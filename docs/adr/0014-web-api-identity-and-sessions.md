@@ -1,0 +1,91 @@
+---
+status: accepted
+date: 2026-09-23
+---
+
+# 0014 — Web API identity: chat-bound magic links, Access for the owner, cookie JWTs
+
+[ADR 0012](./0012-relational-config-store.md) refused a REST/JWT surface because it
+had no consumer, and named the condition that would reverse it: a web dashboard.
+That dashboard is now a goal ([PRD](../prd-web-api.md)) with four real screens
+(group config, owner re-pair, RAG curation, per-group stats), so the no-REST half of
+0012 is superseded. The relational store decision stands.
+
+The hard part is identity. WhatsApp has no OAuth, and the re-pair screen is needed
+exactly when WhatsApp is dead. So one login mechanism can't serve every user.
+
+## Decisions
+
+### 1. Members and admins log in with a chat-bound magic link from `,login`
+
+`,login` sent in a group DMs the sender a link
+`https://resenhazord.smarzaro.dev/login#t=<token>`. The token is 32 random bytes,
+single-use, and lives 5 minutes in Redis (`GETDEL`). It rides in the URL
+**fragment**, which browsers never send to servers or logs, and link-preview
+crawlers (Telegram fetches server-side) don't run the JS that redeems it. The front
+POSTs it to `/v1/auth/exchange`, which sets the session cookie.
+
+The JWT is **bound to that chat**: `sub` (the person), `chat` (`platform:native_id`)
+and `role` (`admin` | `member`). The role is computed at issue time by the existing
+`GroupAdminService`. A second group means a second `,login`. That removes any
+"list my groups" lookup, which would need a per-platform group enumeration, and it
+removes chat ids from URLs, so there is no IDOR surface: routes read the chat from
+the token.
+
+`,login` is not togglable by `,config`. An admin disabling it would lock their own
+panel. It works on all three platforms through `CommandRegistry`, and the link always
+goes private: a WhatsApp DM, a Discord ephemeral reply, a Telegram private message.
+Telegram forbids a bot from opening a DM, so a user who never sent `/start` gets
+told to do it first.
+
+### 2. The owner logs in through Cloudflare Access, never through the bot
+
+The owner-only scopes (`ops`, `curation`) come from `/v1/owner/session`, the one
+route behind a Cloudflare Access application (GitHub or email OTP identity
+providers). Access forwards a Cloudflare-signed `Cf-Access-Jwt-Assertion`. The API
+verifies it against the team's JWKS and `aud` tag, checks the email against an
+allow-list, and sets the owner cookie. This path works with every chat platform
+down, which is the precondition for re-pairing WhatsApp. Cloudflare acts as the
+identity provider (OIDC-style). The app never stores a credential.
+
+### 3. Stateless HS256 JWTs in `__Host-` cookies, one per identity
+
+- `pyjwt`, HS256, a single `JWT_SECRET`. Only the core issues and verifies, so there
+  is no need for asymmetric keys. `algorithms=['HS256']` is fixed, and every
+  `InvalidTokenError` maps to 401.
+- 15-minute `exp` with no refresh token. Revocation means waiting for expiry or
+  rotating the secret. A lost admin role outlives its removal by at most 15 minutes.
+- Transport is an httpOnly cookie, not `Authorization` + `sessionStorage`: XSS can't
+  read it. `__Host-member` and `__Host-owner` are separate, so logging into a group
+  never drops the owner session. Attributes: `Secure; HttpOnly; SameSite=Strict;
+  Path=/; Max-Age=900`, host-only on the API host.
+- Every state-changing request must carry an `Origin` equal to the front's origin.
+  `SameSite` alone is not enough: every `*.smarzaro.dev` is the same *site*, so a
+  compromised sibling subdomain would pass `SameSite=Strict`.
+- CORS allows exactly the front origin, with credentials.
+
+## Considered options
+
+- **Password accounts** (the fastpath pattern, `OAuth2PasswordRequestForm`).
+  Rejected: identities already live on the chat platforms, and a password store is
+  a liability with no upside.
+- **6- or 8-character typed code instead of a link.** At best about 41 bits, so it
+  needs lockouts. Rejected for the 256-bit link, which takes one click and can't be
+  brute forced.
+- **Person-only JWT with a "my groups" listing.** Rejected: WhatsApp would need an
+  RPC that enumerates groups and cross-references participants on every panel load.
+- **Owner `,login` via Telegram/Discord DM.** Rejected: it couples platforms that
+  should not know about each other, and it still depends on the bot being healthy.
+- **`sessionStorage` + Bearer header.** Rejected: CSP mitigates XSS token theft but
+  doesn't prevent it.
+- **Refresh tokens.** Rejected for now (YAGNI). A 15-minute session with a
+  one-click re-login is enough for a settings panel.
+
+## Consequences
+
+- New settings: `JWT_SECRET`, `WEB_ORIGIN`, `OWNER_EMAILS`, `CF_ACCESS_TEAM_DOMAIN`,
+  `CF_ACCESS_AUD`.
+- The FastAPI security dependency is `APIKeyCookie`, not `OAuth2PasswordBearer`.
+  The fastpath dependency and error pattern (`Annotated[..., Depends()]` plus a
+  `BaseError.schema()` feeding `responses=`) carries over.
+- Rotating `JWT_SECRET` logs everyone out, which doubles as the emergency revoke.
