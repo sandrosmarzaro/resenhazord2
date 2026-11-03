@@ -64,6 +64,25 @@ identity provider (OIDC-style). The app never stores a credential.
   compromised sibling subdomain would pass `SameSite=Strict`.
 - CORS allows exactly the front origin, with credentials.
 
+### 4. The API is the only authority
+
+Anything in the browser can be read and changed by its user, so the front decides
+nothing.
+
+- Every route derives the person, the chat, the role and the owner scope from the
+  cookie and checks them itself. The front hides admin controls from members based
+  on `/v1/me`, which is a convenience for the screen, and a member session that
+  calls an admin write still gets 403.
+- Request bodies never carry identity or authority. No schema has a `sub`, `chat`,
+  `role` or `scope` field, and request models set `extra='forbid'`, so a smuggled
+  field is a 422 instead of being trusted or silently dropped.
+- The API validates everything the front validates. Command names are checked
+  against `CommandRegistry` and the togglable set, `days` against its bounds, and
+  curation ids against the table. Validation in the front exists for feedback only.
+- `/v1/ops/*` and `/v1/curation/*` require the owner scope. `GET /v1/ops/platforms`
+  predates this ADR and has no auth because port 8000 has no route from the
+  internet. It gets the owner `ops` dependency before the tunnel serves `/v1/*`.
+
 ## Considered options
 
 - **Password accounts** (the fastpath pattern, `OAuth2PasswordRequestForm`).
@@ -89,3 +108,5 @@ identity provider (OIDC-style). The app never stores a credential.
   The fastpath dependency and error pattern (`Annotated[..., Depends()]` plus a
   `BaseError.schema()` feeding `responses=`) carries over.
 - Rotating `JWT_SECRET` logs everyone out, which doubles as the emergency revoke.
+- Every protected route has a test that calls it with no session and with the wrong
+  one (member on an admin write, member on an owner route) and expects 401 or 403.

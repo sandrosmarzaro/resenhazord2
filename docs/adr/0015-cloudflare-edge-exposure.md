@@ -26,6 +26,13 @@ an attack.
   `wrangler pages deploy` from `pipeline.yml` on releases only. Branch previews stay
   off: `*.pages.dev` is a different site, so previews would fail CORS, `SameSite` and
   the `Origin` check anyway.
+- **The front bundle is public.** Vite inlines every `VITE_*` variable into
+  JavaScript that any visitor can read, so only values that are public by design
+  take the prefix, such as the API origin. Every secret stays in the core `.env` or
+  in GitHub Actions secrets. `CLOUDFLARE_API_TOKEN` reaches `wrangler` as the deploy
+  step's environment and never as a build variable. The release job runs gitleaks
+  over `web/dist/` after the build, so a secret inlined by mistake fails the deploy
+  before Pages serves it.
 - **Edge protection, all free tier:**
   - DDoS mitigation L3/4/7, always on and unmetered on every plan.
   - Bot Fight Mode on. It can't be bypassed per path, which is why HTTP-as-a-platform
@@ -61,3 +68,6 @@ an attack.
   calls. If legitimate calls get challenged, turn it off. DDoS protection doesn't
   depend on it.
 - A new secret, `CLOUDFLARE_TUNNEL_TOKEN`, in the core `.env`.
+- A secret that reaches a deploy counts as leaked and gets rotated. Deleting the
+  deploy doesn't unpublish it, because Pages keeps every past deployment reachable
+  at its own `*.pages.dev` URL.

@@ -206,8 +206,10 @@ Deployed with `wrangler pages deploy` on releases, no previews.
    Access; OCI VCN, subnets and security lists (imported). `cloudflared` in
    `compose.core.yml`.
 3. **Foundation.** JWT + cookies + `Origin`/CORS, `BaseError` responses, `,login`,
-   `/v1/auth/*`, `/v1/me`, `/v1/owner/session`. The `web/` skeleton with login and
-   generated types. `/v1/me` goes live behind the tunnel.
+   `/v1/auth/*`, `/v1/me`, `/v1/owner/session`, and the owner `ops` dependency on
+   the existing `GET /v1/ops/platforms`. The `web/` skeleton with login and
+   generated types, and gitleaks over `web/dist/` in the deploy job. `/v1/me` goes
+   live behind the tunnel.
 4. **Config.** Extract the togglable-commands service, add the config routes and
    screen.
 5. **Re-pair.** The session events (consumers first), the pairing-code flow on the
@@ -246,3 +248,4 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 | `BOT_PHONE_NUMBER` | edge `.env` |
 | Cloudflare API token, OCI API key | HCP workspace, sensitive |
 | `CLOUDFLARE_API_TOKEN` for Pages deploys | GitHub Actions secret |
+| `VITE_API_ORIGIN` (public by design) | `web/` build env |
