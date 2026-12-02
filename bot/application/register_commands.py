@@ -99,7 +99,7 @@ def build_agent_graph(
 ) -> GraphAgentOrchestrator:
     # redis_url present -> durable Redis checkpointer; absent -> in-memory MemorySaver.
     provider = LangChainProvider.from_credentials(
-        settings.mistral_api_key, settings.groq_api_key, settings.google_ai_studio_token
+        settings.groq_api_key, settings.google_ai_studio_token
     )
     retriever = None
     if settings.upstash_vector_rest_url:

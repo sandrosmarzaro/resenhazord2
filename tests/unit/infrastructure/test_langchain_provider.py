@@ -8,7 +8,7 @@ from bot.ports.llm_provider_port import LLMProviderError
 
 @pytest.fixture
 def provider() -> LangChainProvider:
-    return LangChainProvider.from_credentials('mistral', 'groq', 'google')
+    return LangChainProvider.from_credentials('groq', 'google')
 
 
 class TestResponseMapping:
@@ -48,17 +48,17 @@ class TestResponseMapping:
 
 class TestProviderSelection:
     def test_skips_providers_without_credentials(self):
-        provider = LangChainProvider.from_credentials('mistral', '', '')
+        provider = LangChainProvider.from_credentials('groq', '')
 
         assert len(provider._models) == 1
 
     def test_groq_supports_tools(self):
-        provider = LangChainProvider.from_credentials('', 'groq', '')
+        provider = LangChainProvider.from_credentials('groq', '')
 
         assert provider._models[0].supports_tools is True
 
     def test_google_supports_tools(self):
-        provider = LangChainProvider.from_credentials('', '', 'google')
+        provider = LangChainProvider.from_credentials('', 'google')
 
         assert provider._models[0].supports_tools is True
 
@@ -79,7 +79,7 @@ class TestComplete:
 
     @pytest.mark.anyio
     async def test_no_credentials_raise_provider_error_so_the_agent_reports_unavailable(self):
-        provider = LangChainProvider.from_credentials('', '', '')
+        provider = LangChainProvider.from_credentials('', '')
 
         with pytest.raises(LLMProviderError, match='No LLM providers configured'):
             await provider.complete('placar', [])

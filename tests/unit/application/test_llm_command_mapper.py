@@ -235,7 +235,7 @@ class TestProviderFailure:
         respx_mock.post(
             'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
         ).respond(401)
-        provider = LangChainProvider.from_credentials('', 'groq', 'google')
+        provider = LangChainProvider.from_credentials('groq', 'google')
         mapper = LLMCommandMapper(CommandRegistry.instance(), provider)
 
         decision = await mapper.map(_data('placar'), [])
