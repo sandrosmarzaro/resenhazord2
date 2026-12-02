@@ -148,4 +148,6 @@ A classic queue cannot be redeclared as quorum (`PRECONDITION_FAILED`), so
    `Commands backlog` alert narrow to `commands.quorum`. The `command.#` binding of
    ADR 0017 moves to `commands.quorum` then, and `resenhazord.retry` needs a binding for
    that key to the 5 s step, because a command published through that exchange arrives
-   with `command.whatsapp` instead of `commands.quorum`.
+   with `command.whatsapp` instead of `commands.quorum`. The gateway switches to
+   `command.whatsapp` only in the release after, once `commands` is deleted
+   ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md) explains why).

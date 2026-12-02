@@ -78,10 +78,10 @@ through the app's own engine before any platform starts.
 4. Gateway's `CommandPublisher` publishes the command to the `commands.quorum` queue
    (RabbitMQ); the bot's `CommandConsumer` consumes it and runs
    `CommandHandler.handle(data)`.
-5. The bot publishes the resulting `BotMessage`s to the `replies` queue; the gateway's
-   `ReplyConsumer` deserializes them and pushes them to Baileys. WhatsApp side-effects
-   mid-command ride `wa_actions` (fire-and-forget writes) and `wa_rpc` (on_whatsapp,
-   group_metadata). See [prd-event-driven-gateway.md](./prd-event-driven-gateway.md).
+5. The bot publishes the resulting `BotMessage`s as `reply.whatsapp`, which lands in the
+   `replies` queue; the gateway's `ReplyConsumer` deserializes them and pushes them to
+   Baileys. WhatsApp side-effects mid-command ride `wa_actions` (fire-and-forget writes,
+   `wa.action.<method>`) and `wa_rpc` (on_whatsapp, group_metadata, `wa.rpc.<method>`). See [prd-event-driven-gateway.md](./prd-event-driven-gateway.md).
 
 ### Broker topology
 
@@ -110,9 +110,13 @@ Its dead letters go to `resenhazord.dlx`, a headers exchange that routes by deat
 The gateway publishes straight to `commands.quorum`. The core still drains the classic
 `commands` into it, for a gateway from before the migrate step and for the old 30 s
 `commands.retry`, which dead-letters into `commands`. Both stay declared until the
-contract step in ADR 0004. Producers publish through the default exchange by queue name
-until the migrate step of
-[ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md) moves them to routing keys.
+contract step in ADR 0004.
+
+Replies, WhatsApp actions and RPCs from the core and group events from the gateway are
+published by routing key to the exchanges above. Commands still go through the default
+exchange to `commands.quorum` until the `command.#` binding moves off the classic queue
+([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC replies, the DLQ and
+the drain stay on the default exchange by queue name.
 
 ### Discord
 
