@@ -1,4 +1,4 @@
-FROM oven/bun:1.3.9-alpine AS builder
+FROM oven/bun:1.4.5-alpine AS builder
 
 RUN apk add --no-cache git ca-certificates
 
@@ -7,7 +7,7 @@ COPY package.json bun.lock ./
 COPY patches ./patches
 RUN bun install --frozen-lockfile
 
-FROM oven/bun:1.3.9-alpine
+FROM oven/bun:1.4.5-alpine
 
 RUN apk add --no-cache ca-certificates \
     && addgroup -S nonroot && adduser -S -G nonroot nonroot

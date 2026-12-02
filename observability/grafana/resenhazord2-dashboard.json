@@ -1175,6 +1175,18 @@
           "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
           "expr": "process_memory_external_bytes{service_name=\"whatsapp\"}",
           "legendFormat": "external"
+        },
+        {
+          "refId": "D",
+          "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+          "expr": "process_memory_heap_total_bytes{service_name=\"whatsapp\"}",
+          "legendFormat": "heap total"
+        },
+        {
+          "refId": "E",
+          "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+          "expr": "process_memory_array_buffers_bytes{service_name=\"whatsapp\"}",
+          "legendFormat": "array buffers"
         }
       ]
     },
