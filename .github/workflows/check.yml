@@ -74,8 +74,8 @@ jobs:
           save-cache: false
       - run: uv sync --frozen
       - run: uv run bandit -c bandit.toml -r bot/
-      - name: Dependency cooldown (no package younger than 7 days)
-        run: uv run task cooldown:check
+      - name: Lockfile resolved with the 7-day cooldown
+        run: uv lock --check
 
   test-ts:
     name: TS tests
