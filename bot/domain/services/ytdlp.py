@@ -4,7 +4,6 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from bot.data.youtube_domains import YOUTUBE_DOMAINS
-from bot.domain.exceptions import DownloadError
 from bot.infrastructure.http_client import HttpClient
 
 
@@ -73,7 +72,7 @@ class YtDlpService:
 
         if len(video_stdout) > cls.MAX_BUFFER:
             msg = 'Video exceeds maximum buffer size'
-            raise DownloadError(msg)
+            raise RuntimeError(msg)
 
         return video_stdout, title
 

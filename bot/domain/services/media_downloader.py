@@ -21,8 +21,6 @@ class MediaDownloader:
             return await self._fetch(url, seconds)
         except RuntimeError as error:
             raise DownloadError(self._match_error(str(error)), detail=str(error)) from error
-        except DownloadError:
-            raise
         except Exception as error:
             raise DownloadError(FALLBACK_MESSAGE, detail=str(error)) from error
 

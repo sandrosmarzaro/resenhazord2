@@ -152,6 +152,20 @@ class TestRun:
 
         assert exc_info.value.user_message == 'Vídeo muito grande pra baixar 📦'
 
+    @pytest.mark.anyio
+    async def test_video_over_the_buffer_limit_is_too_large(self, command, mock_subprocess, mocker):
+        data = GroupCommandDataFactory.build(text=',dl https://x.com/i/status/123')
+        mock_subprocess(
+            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+            calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
+        )
+        mocker.patch.object(YtDlpService, 'MAX_BUFFER', len(b'video-data') - 1)
+
+        with pytest.raises(DownloadError) as exc_info:
+            await command.run(data)
+
+        assert exc_info.value.user_message == 'Vídeo muito grande pra baixar 📦'
+
 
 def _box(kind: bytes, payload: bytes) -> bytes:
     return (len(payload) + 8).to_bytes(4, 'big') + kind + payload
