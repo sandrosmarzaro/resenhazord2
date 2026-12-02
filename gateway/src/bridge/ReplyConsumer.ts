@@ -48,29 +48,32 @@ export default class ReplyConsumer {
     // processes when tracing a command (§12).
     logger.info({ event: 'reply_received', correlationId: envelope.id, bytes: body.length });
 
-    // The registry carries the jid even for an empty terminal reply (no-output
-    // commands), so the typing indicator always stops. It also holds the original
-    // message, which Baileys needs to quote the reply.
+    const progress = { sent: 0 };
     try {
-      await this.deliver(envelope);
+      await this.deliver(envelope, progress);
     } catch (error) {
-      if (!ReplyConsumer.isSocketClosed(error)) throw error;
+      // Resending a reply that is partly out would repeat the part already sent.
+      if (progress.sent > 0 || !ReplyConsumer.isSocketClosed(error)) throw error;
       // The socket died under the send. The reconnect closes the broker channel, which
       // hands the reply back to the queue for the next socket (#437).
       throw new DeliveryDeferredError(`WhatsApp socket closed: ${envelope.id}`);
     }
   }
 
-  private async deliver(envelope: ReplyEnvelope): Promise<void> {
+  private async deliver(envelope: ReplyEnvelope, progress: { sent: number }): Promise<void> {
+    // The registry carries the jid even for an empty terminal reply (no-output
+    // commands), so the typing indicator always stops. It also holds the original
+    // message, which Baileys needs to quote the reply.
     const command = this.inFlight.resolve(envelope.id);
     for (const raw of envelope.messages) {
       const message = await ReplyDeserializer.toMessage(raw);
       if (raw.group_status) {
         await this.postGroupStatus(message, command?.quoted);
-        continue;
+      } else {
+        const options = ReplyConsumer.withQuoted(message.options, raw, command?.quoted);
+        await this.send(message, options);
       }
-      const options = ReplyConsumer.withQuoted(message.options, raw, command?.quoted);
-      await this.send(message, options);
+      progress.sent += 1;
     }
 
     if (command) await TypingIndicator.stop(command.jid);

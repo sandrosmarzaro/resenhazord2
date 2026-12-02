@@ -90,6 +90,17 @@ describe('ReplyConsumer', () => {
       await expect(deliver(reply)).rejects.toThrow(DeliveryDeferredError);
     });
 
+    it('fails a reply whose socket closed after part of it went out', async () => {
+      const { whatsapp, deliver } = await startConsumer();
+      const closed = new Boom('Connection Closed', {
+        statusCode: DisconnectReason.connectionClosed,
+      });
+      vi.mocked(whatsapp.sendMessage).mockResolvedValueOnce(undefined).mockRejectedValue(closed);
+      const twoParts = { id: 'corr-1', messages: [...reply.messages, ...reply.messages] };
+
+      await expect(deliver(twoParts)).rejects.toBe(closed);
+    });
+
     it('fails the reply on any other error', async () => {
       const { whatsapp, deliver } = await startConsumer();
       vi.mocked(whatsapp.sendMessage).mockRejectedValue(new Error('bad media'));
