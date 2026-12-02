@@ -25,7 +25,7 @@ function publishedEnvelope(broker: BrokerPort): { id: string; data: Record<strin
 
 describe('CommandPublisher', () => {
   describe('without media', () => {
-    it('publishes a command envelope to the commands queue', async () => {
+    it('publishes a command envelope to the quorum commands queue', async () => {
       const broker = makeBroker();
       const mediaHandler = {
         detectMedia: vi.fn().mockReturnValue(null),
@@ -36,7 +36,7 @@ describe('CommandPublisher', () => {
 
       expect(broker.publish).toHaveBeenCalledOnce();
       const [queue] = (broker.publish as ReturnType<typeof vi.fn>).mock.calls[0];
-      expect(queue).toBe('commands');
+      expect(queue).toBe('commands.quorum');
       const envelope = publishedEnvelope(broker);
       expect(envelope.id).toBe(id);
       expect(envelope.data.text).toBe(',ping');

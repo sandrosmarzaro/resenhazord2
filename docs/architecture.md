@@ -75,8 +75,9 @@ through the app's own engine before any platform starts.
 1. Baileys socket receives a message → `messages.upsert` event.
 2. The TS gateway filters against allowed group JIDs.
 3. If media is attached, gateway downloads it proactively (small media base64-inline).
-4. Gateway's `BrokerForwarder` publishes the command to the `commands` queue (RabbitMQ);
-   the bot's `CommandConsumer` consumes it and runs `CommandHandler.handle(data)`.
+4. Gateway's `CommandPublisher` publishes the command to the `commands.quorum` queue
+   (RabbitMQ); the bot's `CommandConsumer` consumes it and runs
+   `CommandHandler.handle(data)`.
 5. The bot publishes the resulting `BotMessage`s to the `replies` queue; the gateway's
    `ReplyConsumer` deserializes them and pushes them to Baileys. WhatsApp side-effects
    mid-command ride `wa_actions` (fire-and-forget writes) and `wa_rpc` (on_whatsapp,
@@ -106,10 +107,11 @@ Its dead letters go to `resenhazord.dlx`, a headers exchange that routes by deat
 | `expired` (a step ends) | `commands.quorum` |
 | `delivery_limit` (a poison command) | `commands.dlq` |
 
-The gateway still publishes to the classic `commands`, which the core drains into
-`commands.quorum`, and the old 30 s `commands.retry` drains into `commands`. Both stay
-declared until the contract step in ADR 0004. Producers publish through the default
-exchange by queue name until the migrate step of
+The gateway publishes straight to `commands.quorum`. The core still drains the classic
+`commands` into it, for a gateway from before the migrate step and for the old 30 s
+`commands.retry`, which dead-letters into `commands`. Both stay declared until the
+contract step in ADR 0004. Producers publish through the default exchange by queue name
+until the migrate step of
 [ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md) moves them to routing keys.
 
 ### Discord

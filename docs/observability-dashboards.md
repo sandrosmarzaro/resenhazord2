@@ -127,7 +127,7 @@ The node exporter sees the VM, these see the bot
 ([`bot/infrastructure/runtime_metrics.py`](../bot/infrastructure/runtime_metrics.py)).
 Loop lag is the one that explains a slow command with no slow span: CPU left on the event
 loop delays everything else by the same amount. In flight pinned at 4 means the consumer is
-saturated and the `commands` queue grows toward its 100 cap.
+saturated and the `commands.quorum` queue grows toward its 100 cap.
 ```promql
 histogram_quantile(0.99, sum by (le) (rate(event_loop_lag_milliseconds_bucket[5m])))
 sum(command_in_flight)
