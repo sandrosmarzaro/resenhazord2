@@ -112,6 +112,20 @@ class TestRoundTrip:
 
         assert captured == [b'ola mundo']
 
+    @pytest.mark.anyio
+    async def test_publishes_the_correlation_id_as_a_message_property(self, rabbitmq_url):
+        broker = RabbitBroker()
+        await broker.connect(rabbitmq_url)
+        async with await aio_pika.connect(rabbitmq_url) as connection:
+            queue = await (await connection.channel()).declare_queue('tagged', durable=True)
+
+            await broker.publish(DEFAULT_EXCHANGE, 'tagged', b'reply', correlation_id='corr-1')
+
+            message = await queue.get(no_ack=True, timeout=10)
+        await broker.close()
+
+        assert message.correlation_id == 'corr-1'
+
 
 class TestPublishInsideConsume:
     @pytest.mark.anyio

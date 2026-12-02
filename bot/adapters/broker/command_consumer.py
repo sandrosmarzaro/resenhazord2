@@ -187,7 +187,12 @@ class CommandConsumer:
         reply = CommandEnvelope.reply(envelope['id'], messages)
         # Carry the trace forward so the gateway's reply consumer can join it (Phase 4).
         inject_trace_context(reply)
-        await self._broker.publish(EVENTS_EXCHANGE, REPLY_ROUTING_KEY, json.dumps(reply).encode())
+        await self._broker.publish(
+            EVENTS_EXCHANGE,
+            REPLY_ROUTING_KEY,
+            json.dumps(reply).encode(),
+            correlation_id=envelope['id'],
+        )
         for payload in reply['messages']:
             content = payload['content']
             summary = content.get('text') or content.get('caption') or content['type']

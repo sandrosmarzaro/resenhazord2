@@ -88,6 +88,18 @@ class TestDispatch:
         assert (exchange, routing_key) == ('resenhazord.events', 'reply.whatsapp')
         assert reply == {'id': 'corr-1', 'messages': [message.to_dict()]}
 
+    @pytest.mark.anyio
+    async def test_tags_the_reply_with_the_command_correlation_id(self, mocker):
+        broker = MockBrokerPort()
+        handler = mocker.AsyncMock()
+        handler.handle.return_value = [BotMessage(jid='g@g.us', content=TextContent('pong'))]
+        consumer = CommandConsumer(broker, handler)
+        await consumer.start()
+
+        await broker.deliver(COMMANDS, _envelope('ping'))
+
+        assert broker.correlation_ids == ['corr-1']
+
 
 class TestLegacyQueue:
     @pytest.fixture

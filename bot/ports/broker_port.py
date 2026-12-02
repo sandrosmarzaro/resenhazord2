@@ -21,8 +21,11 @@ RpcHandler = Callable[[bytes], Awaitable[bytes]]
 class BrokerPort(Protocol):
     async def connect(self, url: str) -> None: ...
 
-    # The default exchange ('') routes by queue name (ADR 0017).
-    async def publish(self, exchange: str, routing_key: str, body: bytes) -> None: ...
+    # The default exchange ('') routes by queue name (ADR 0017). The correlation id rides
+    # as a message property, so the consumer can log it without parsing the body.
+    async def publish(
+        self, exchange: str, routing_key: str, body: bytes, correlation_id: str | None = None
+    ) -> None: ...
 
     async def consume(self, queue: str, handler: MessageHandler) -> None: ...
 

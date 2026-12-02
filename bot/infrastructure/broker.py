@@ -56,8 +56,12 @@ class RabbitBroker:
         except (OSError, aio_pika.exceptions.AMQPError) as error:
             raise BrokerConnectionError(str(error)) from error
 
-    async def publish(self, exchange: str, routing_key: str, body: bytes) -> None:
-        message = aio_pika.Message(body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT)
+    async def publish(
+        self, exchange: str, routing_key: str, body: bytes, correlation_id: str | None = None
+    ) -> None:
+        message = aio_pika.Message(
+            body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT, correlation_id=correlation_id
+        )
         await self._publish(exchange, routing_key, message)
 
     async def consume(self, queue: str, handler: MessageHandler) -> None:
