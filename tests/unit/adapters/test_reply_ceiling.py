@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import anyio
 import pytest
@@ -6,7 +7,7 @@ from structlog.testing import capture_logs
 
 from bot.adapters.broker.reply_ceiling import ReplyCeiling
 from bot.domain.models.contents.sticker_content import StickerContent
-from bot.domain.models.contents.video_content import VideoBufferContent
+from bot.domain.models.contents.video_content import VideoBufferContent, VideoFileContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.media_links import MediaLinks
 
@@ -121,3 +122,31 @@ class TestByReference:
 
         assert reply['messages'][0]['content']['text'] == ReplyCeiling.TOO_LARGE_MESSAGE
         assert [path async for path in anyio.Path(tmp_path).iterdir()] == []
+
+
+class TestSpooledDownload:
+    @pytest.fixture
+    def download(self, tmp_path) -> BotMessage:
+        video = tmp_path / 'download.mp4'
+        video.write_bytes(b'v' * 1024)
+        return BotMessage(jid='g@g.us', content=VideoFileContent(video, caption='Gato'))
+
+    @pytest.mark.anyio
+    async def test_links_the_file_without_reading_it(self, links, download, mocker):
+        read = mocker.spy(Path, 'read_bytes')
+
+        reply, _ = await ReplyCeiling.encode('corr-1', [download], links)
+
+        read.assert_not_called()
+        assert reply['messages'][0]['content']['url'].startswith('http://core/media/')
+
+    @pytest.mark.anyio
+    async def test_sends_it_as_the_video_buffer_the_gateway_fetches(self, links, download):
+        reply, _ = await ReplyCeiling.encode('corr-1', [download], links)
+
+        content = reply['messages'][0]['content']
+        assert (content['type'], content['caption'], 'buffer_b64' in content) == (
+            'video_buffer',
+            'Gato',
+            False,
+        )
