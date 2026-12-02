@@ -15,6 +15,9 @@ import logger from './Logger.js';
 export default class RabbitBroker implements BrokerPort {
   // all-with-x: a plain headers match skips every header that starts with x-.
   private static readonly DEATH_MATCH = 'all-with-x';
+  // One message at a time per consumer: a reply is held in memory several times over
+  // while it is sent, and the broker would otherwise push the whole backlog at once (#437).
+  private static readonly PREFETCH = 1;
 
   private connection: RecoveringChannelModel | null = null;
   private channel: ConfirmChannel | null = null;
@@ -26,6 +29,7 @@ export default class RabbitBroker implements BrokerPort {
     this.connection = await amqpConnect(url, { recovery: true });
     this.channel = await this.connection.createConfirmChannel();
     this.consumeChannel = await this.connection.createChannel();
+    await this.consumeChannel.prefetch(RabbitBroker.PREFETCH);
     await this.declareTopology(this.channel);
   }
 

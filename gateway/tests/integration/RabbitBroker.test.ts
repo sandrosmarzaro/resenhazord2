@@ -165,6 +165,25 @@ describe('RabbitBroker', () => {
     await broker.close();
   });
 
+  it('holds the next message until the one in hand settles', async () => {
+    const broker = new RabbitBroker();
+    await broker.connect(url);
+    await purge(url, 'replies.quorum');
+    await publishTo(url, '', 'replies.quorum');
+    await publishTo(url, '', 'replies.quorum');
+    const handled: string[] = [];
+
+    await broker.consume('replies.quorum', (body) => {
+      handled.push(body.toString());
+      return new Promise<void>(() => {});
+    });
+    await vi.waitFor(() => expect(handled).toHaveLength(1));
+    const waiting = await readyCount(url, 'replies.quorum');
+
+    await broker.close();
+    expect(waiting).toBe(1);
+  });
+
   it('responds to an RPC request on the reply queue', async () => {
     const broker = new RabbitBroker();
     await broker.connect(url);
@@ -395,6 +414,14 @@ async function purge(url: string, queue: string): Promise<void> {
   const channel = await connection.createChannel();
   await channel.purgeQueue(queue);
   await connection.close();
+}
+
+async function readyCount(url: string, queue: string): Promise<number> {
+  const connection = await connect(url);
+  const channel = await connection.createChannel();
+  const { messageCount } = await channel.checkQueue(queue);
+  await connection.close();
+  return messageCount;
 }
 
 async function getOne(url: string, queue: string): Promise<string> {
