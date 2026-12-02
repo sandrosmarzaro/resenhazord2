@@ -9,7 +9,9 @@ from bot.infrastructure.http_client import HttpClient
 
 class YtDlpService:
     MAX_BUFFER = 100 * 1024 * 1024  # 100 MB
-    MAX_FILESIZE_MIB = 50
+    # Under the 24 MiB reply ceiling once base64-encoded (ReplyCeiling, #437), so yt-dlp
+    # picks a format the gateway can take instead of one the core refuses to send.
+    MAX_FILESIZE_MIB = 16
     MAX_FILESIZE = f'{MAX_FILESIZE_MIB}M'
     MAX_FILESIZE_BYTES = MAX_FILESIZE_MIB * 1024 * 1024
     # H.264 and AAC, which every WhatsApp client plays.
