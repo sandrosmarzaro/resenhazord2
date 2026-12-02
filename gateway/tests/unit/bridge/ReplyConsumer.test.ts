@@ -1,3 +1,4 @@
+import { access } from 'node:fs/promises';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Boom } from '@hapi/boom';
 import { DisconnectReason } from '@whiskeysockets/baileys';
@@ -13,6 +14,7 @@ import type { MessageHandler } from '../../../src/ports/BrokerPort.js';
 import type WhatsAppPort from '../../../src/ports/WhatsAppPort.js';
 import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
 import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPort.js';
+import { serves, startMediaServer } from '../../fixtures/MediaServer.js';
 
 function brokerCapturingHandler(): {
   broker: BrokerPort;
@@ -106,6 +108,44 @@ describe('ReplyConsumer', () => {
       vi.mocked(whatsapp.sendMessage).mockRejectedValue(new Error('bad media'));
 
       await expect(deliver(reply)).rejects.toThrow('bad media');
+    });
+  });
+
+  describe('media by reference', () => {
+    it('removes the fetched file once the media is sent', async () => {
+      const server = await startMediaServer(serves(Buffer.from('video-bytes')));
+      const { whatsapp, deliver } = await startConsumer();
+
+      await deliver({
+        id: 'corr-1',
+        messages: [{ jid: 'g@g.us', content: { type: 'video_buffer', url: server.url } }],
+      });
+
+      await server.close();
+      const [, sent] = vi.mocked(whatsapp.sendMessage).mock.calls[0];
+      const file = (sent as { video: { url: string } }).video.url;
+      expect(file).toContain('reply-media-');
+      await expect(access(file)).rejects.toThrow();
+    });
+
+    it('answers with a text when the core no longer has the media', async () => {
+      const server = await startMediaServer((_request, response) => {
+        response.writeHead(404);
+        response.end();
+      });
+      const { whatsapp, deliver } = await startConsumer();
+
+      await deliver({
+        id: 'corr-1',
+        messages: [{ jid: 'g@g.us', content: { type: 'video_buffer', url: server.url } }],
+      });
+
+      await server.close();
+      expect(whatsapp.sendMessage).toHaveBeenCalledExactlyOnceWith(
+        'g@g.us',
+        { text: 'Essa mídia expirou, manda o comando de novo 🔁' },
+        {},
+      );
     });
   });
 
