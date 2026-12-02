@@ -3,6 +3,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from bot.infrastructure.llm.langchain_provider import LangChainProvider, _Model
+from bot.ports.llm_provider_port import LLMProviderError
 
 
 @pytest.fixture
@@ -77,8 +78,8 @@ class TestComplete:
         assert response.content == ',menu'
 
     @pytest.mark.anyio
-    async def test_no_credentials_raise_runtime_error_so_the_agent_reports_unavailable(self):
+    async def test_no_credentials_raise_provider_error_so_the_agent_reports_unavailable(self):
         provider = LangChainProvider.from_credentials('', '', '')
 
-        with pytest.raises(RuntimeError, match='No LLM providers configured'):
+        with pytest.raises(LLMProviderError, match='No LLM providers configured'):
             await provider.complete('placar', [])

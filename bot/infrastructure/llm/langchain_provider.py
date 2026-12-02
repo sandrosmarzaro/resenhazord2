@@ -2,6 +2,9 @@ import json
 from dataclasses import dataclass
 from typing import ClassVar
 
+import groq
+import httpx
+import openai
 import structlog
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
@@ -12,6 +15,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from bot.domain.models.llm_response import LLMResponse
+from bot.ports.llm_provider_port import LLMProviderError
 
 logger = structlog.get_logger()
 
@@ -66,12 +70,16 @@ class LangChainProvider:
 
     async def complete(self, prompt: str, tools: list[dict]) -> LLMResponse:
         chain = self._build_chain(tools)
-        message = await chain.ainvoke([HumanMessage(content=prompt)])
+        try:
+            message = await chain.ainvoke([HumanMessage(content=prompt)])
+        except (httpx.HTTPError, groq.APIError, openai.APIError) as error:
+            # with_fallbacks re-raises the first model's error, whatever its SDK.
+            raise LLMProviderError(str(error)) from error
         return self._to_response(message)
 
     def _build_chain(self, tools: list[dict]) -> Runnable:
         if not self._models:
-            raise RuntimeError(self.NO_PROVIDERS_MSG)
+            raise LLMProviderError(self.NO_PROVIDERS_MSG)
         runnables = [self._bind(model, tools) for model in self._models]
         primary, fallbacks = runnables[0], runnables[1:]
         return primary.with_fallbacks(fallbacks) if fallbacks else primary
