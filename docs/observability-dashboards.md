@@ -243,19 +243,27 @@ jq -c '.[]' observability/grafana/alert-rules.json | while read -r rule; do
 done
 ```
 
-Every rule but one uses `noDataState: OK`: `command_dlq_total` has no series until the
+Most rules use `noDataState: OK`: `command_dlq_total` has no series until the
 first dead-letter, and the ratio rules go blank when there is no traffic (~20 commands/day).
-The exception is Scrape target down. The core Alloy scrapes the edge and RabbitMQ too, so
-when the core dies every series vanishes and the other rules read OK. Its `noDataState:
-Alerting` turns that silence into an alert.
+Scrape target down uses `Alerting`. The core Alloy scrapes the edge and RabbitMQ too, so
+when the core dies every series vanishes and the other rules read OK. Alerting turns that
+silence into an alert. Gateway memory high uses `KeepLast`. Its gauge comes from the
+gateway itself, so a dead gateway stops the series, and `OK` turned that into a resolve
+while the gateway was down ([#439](https://github.com/sandrosmarzaro/resenhazord2/issues/439)).
+Gateway down keeps `OK` because `absent_over_time` returns nothing while the gateway exports.
 And `execErrState: KeepLast`: Grafana Cloud's evaluator sometimes times out reaching its
 own Prometheus, and `Error` turned each blip into an email.
+
+Summaries print the query values, such as `{{ humanize1024 .Value }}B` for RSS, inside
+`{{ with $values.A }}`. On a no-data evaluation `$values` is empty and Grafana expands
+templates with `missingkey=invalid`, so a bare `$values.A.Value` fails to expand. The
+`with` falls back to text without the number.
 
 | Alert | Expression | For | Why |
 |---|---|---|---|
 | Node memory low | `100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 10` | 5m | The documented OOM/host-freeze risk on the 1 GB nodes; fires per `instance` (core/edge) |
 | Swap thrashing | `100 * (1 - node_memory_SwapFree_bytes / node_memory_SwapTotal_bytes) > 80` | 10m | Sustained swap pressure precedes the freeze |
-| Swap thrash (iowait) | iowait `> 20%` and `rate(node_vmstat_pgmajfault[5m]) > 20`, per `instance` | 5m | The node is paging and its event loops stall. Both edge thrashes ([#393](https://github.com/sandrosmarzaro/resenhazord2/issues/393)) ran at 42-50% iowait and ~53 faults/s with 639 MB of swap used, under the 80% rule above |
+| Node disk thrash | iowait `> 20%` and `rate(node_vmstat_pgmajfault[5m]) > 20`, per `instance` | 5m | The node keeps reading pages back from disk and its event loops stall. Both edge swap thrashes ([#393](https://github.com/sandrosmarzaro/resenhazord2/issues/393)) ran at 42-50% iowait and ~53 faults/s with 639 MB of swap used, under the 80% rule above. Since [#416](https://github.com/sandrosmarzaro/resenhazord2/issues/416) the `whatsapp` container cannot swap, so at its 384 MiB limit the kernel evicts file pages (the Bun binary) and rereads them. Three such windows on the edge peaked at 31-64% iowait and 34-51 MB/s of disk reads with swap-in under 1 MB/s ([#439](https://github.com/sandrosmarzaro/resenhazord2/issues/439)). Formerly Swap thrash (iowait), same `uid` |
 | Dead-letters rising | `sum(increase(command_dlq_total[15m])) > 5` | 0m | Commands giving up after their last retry |
 | Commands backlog | `sum(rabbitmq_queue_messages_ready{queue=~"commands\|commands.quorum"}) > 80` | 5m | The bot is falling behind / stalled consuming. The `commands-bounded` policy caps each queue at 100 and drops the oldest, so the alert has to fire before that. The classic `commands` only holds what the core has not drained into `commands.quorum` yet |
 | Agent provider down | `sum(rate(agent_mappings_total{agent_outcome="unavailable"}[10m])) / clamp_min(sum(rate(agent_mappings_total[10m])), 0.0001) > 0.5` | 10m | Most NL mappings hit no working LLM provider (e.g. GitHub Models retirement) — direct commands still work, but the agent is effectively down |
@@ -266,7 +274,8 @@ own Prometheus, and `Error` turned each blip into an email.
 | SLO latency slow burn | 6h and 30m share over 10s > 0.3, 5+ runs | 15m | 3× burn |
 | Upstream failing | `sum by (upstream) (increase(upstream_failures_total[1h])) >= 5` | 0m | One third party keeps failing, even when a fallback hides it from users; fires per `upstream` |
 | Event loop lagging | p99 `event_loop_lag_milliseconds` > 500 | 10m | CPU on the loop is holding every command back |
-| Gateway memory high | `max(process_memory_rss_bytes{service_name="whatsapp"}) > 320 MiB` | 15m | The gateway nears its 384 MiB limit, past which it is OOM-killed and restarts. Time to take a heap snapshot |
+| Gateway memory high | `max(process_memory_rss_bytes{service_name="whatsapp"}) > 320 MiB` | 15m | The gateway nears its 384 MiB limit, past which it is OOM-killed and restarts. Split RSS against heap and external on the [Gateway memory](#gateway-memory) panel. RSS growing alone is native memory a heap snapshot does not show ([#393](https://github.com/sandrosmarzaro/resenhazord2/issues/393)). No data keeps the last state |
+| Gateway down | `absent_over_time(process_memory_rss_bytes{service_name="whatsapp"}[5m])` | 5m | The gateway pushes its metrics by OTLP, so it has no `up` series and Scrape target down never sees it. Fires about 10 minutes after the last sample, so a deploy restart stays quiet. Check `docker logs whatsapp` and the `replies` queue for an OOM-kill loop ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)) |
 
 ### SLOs and burn rate
 
