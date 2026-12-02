@@ -59,23 +59,28 @@ export default class Resenhazord2 {
   private static async connectBroker(): Promise<void> {
     try {
       await this.broker.connect(process.env.RABBITMQ_URL ?? 'amqp://guest:guest@localhost:5672/');
-      await this.startCommandPath();
+      const publisher = new CommandPublisher(
+        this.broker,
+        new MediaHandler(this.adapter!),
+        stickerAudioStore,
+      );
+      this.brokerForwarder = new BrokerForwarder(publisher, this.inFlightCommands);
     } catch (error) {
       logger.warn({ event: 'broker_unavailable', error: String(error) });
     }
   }
 
-  private static async startCommandPath(): Promise<void> {
+  // Replies, actions and RPCs all go out through WhatsApp, so they wait for an open
+  // socket: one taken before it opens fails to send and is dead-lettered (#437).
+  static async startConsumers(): Promise<void> {
     const adapter = this.adapter!;
-    const publisher = new CommandPublisher(
-      this.broker,
-      new MediaHandler(adapter),
-      stickerAudioStore,
-    );
-    this.brokerForwarder = new BrokerForwarder(publisher, this.inFlightCommands);
-    await new ReplyConsumer(this.broker, adapter, this.inFlightCommands).start();
-    await new WaActionConsumer(this.broker, adapter).start();
-    await new WaRpcConsumer(this.broker, adapter).start();
+    try {
+      await new ReplyConsumer(this.broker, adapter, this.inFlightCommands).start();
+      await new WaActionConsumer(this.broker, adapter).start();
+      await new WaRpcConsumer(this.broker, adapter).start();
+    } catch (error) {
+      logger.warn({ event: 'broker_unavailable', error: String(error) });
+    }
   }
 
   static async onConnectionUpdate(update: BaileysEventMap['connection.update']): Promise<void> {

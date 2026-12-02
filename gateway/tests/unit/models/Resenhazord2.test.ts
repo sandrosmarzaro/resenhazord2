@@ -5,7 +5,9 @@ import CallEvent from '../../../src/events/CallEvent.js';
 import ConnectionWatchdog from '../../../src/infra/ConnectionWatchdog.js';
 import CreateAuthState from '../../../src/auth/CreateAuthState.js';
 import CreateSocket from '../../../src/infra/CreateSocket.js';
+import logger from '../../../src/infra/Logger.js';
 import { GroupMetadataFactory } from '../../fixtures/factories/GroupMetadataFactory.js';
+import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPort.js';
 
 describe('Resenhazord2', () => {
   describe('cleanup()', () => {
@@ -99,13 +101,56 @@ describe('Resenhazord2', () => {
         updateMediaMessage: vi.fn(),
       } as never);
       vi.spyOn(Resenhazord2.broker, 'connect').mockResolvedValue();
-      const consume = vi.spyOn(Resenhazord2.broker, 'consume').mockResolvedValue();
-      vi.spyOn(Resenhazord2.broker, 'respondRpc').mockResolvedValue();
 
       await Resenhazord2.connectToWhatsApp();
 
-      expect(consume).toHaveBeenCalledWith('replies', expect.any(Function));
       expect(Resenhazord2.brokerForwarder).not.toBeNull();
+    });
+
+    // A reply taken before the socket opens fails to send and is dead-lettered (#437).
+    it('waits for the connection to open before consuming replies', async () => {
+      vi.spyOn(ConnectionWatchdog, 'arm').mockImplementation(() => {});
+      vi.spyOn(CreateAuthState, 'getAuthState').mockResolvedValue({
+        state: {} as never,
+        saveCreds: vi.fn(),
+      });
+      vi.spyOn(CreateSocket, 'getSocket').mockResolvedValue({
+        updateMediaMessage: vi.fn(),
+      } as never);
+      vi.spyOn(Resenhazord2.broker, 'connect').mockResolvedValue();
+      const consume = vi.spyOn(Resenhazord2.broker, 'consume').mockResolvedValue();
+
+      await Resenhazord2.connectToWhatsApp();
+
+      expect(consume).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('startConsumers()', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('consumes the replies queues', async () => {
+      Resenhazord2.adapter = createMockWhatsAppPort();
+      const consume = vi.spyOn(Resenhazord2.broker, 'consume').mockResolvedValue();
+      vi.spyOn(Resenhazord2.broker, 'respondRpc').mockResolvedValue();
+
+      await Resenhazord2.startConsumers();
+
+      expect(consume).toHaveBeenCalledWith('replies.quorum', expect.any(Function));
+    });
+
+    it('logs and carries on when the broker is down', async () => {
+      Resenhazord2.adapter = createMockWhatsAppPort();
+      vi.spyOn(Resenhazord2.broker, 'consume').mockRejectedValue(new Error('not connected'));
+
+      await Resenhazord2.startConsumers();
+
+      expect(logger.warn).toHaveBeenCalledWith({
+        event: 'broker_unavailable',
+        error: 'Error: not connected',
+      });
     });
   });
 });
