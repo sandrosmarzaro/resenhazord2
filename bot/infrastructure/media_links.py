@@ -61,7 +61,7 @@ class MediaLinks:
         # The id is checked first: it becomes a path under the spool.
         if not self.ID_PATTERN.fullmatch(media_id):
             return 'unknown id'
-        if not hmac.compare_digest(signature, self._sign(media_id, expires)):
+        if not hmac.compare_digest(signature.encode(), self._sign(media_id, expires).encode()):
             return 'bad signature'
         if expires < self.clock():
             return 'expired'

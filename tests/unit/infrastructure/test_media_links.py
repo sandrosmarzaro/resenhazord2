@@ -61,6 +61,14 @@ class TestOpen:
             links.open(media_id, expires, 'f' * 64)
 
     @pytest.mark.anyio
+    async def test_refuses_a_signature_that_is_not_ascii(self, tmp_path):
+        links = _links(tmp_path)
+        media_id, expires, _ = await _publish(links)
+
+        with pytest.raises(MediaLinkError):
+            links.open(media_id, expires, 'é' * 64)
+
+    @pytest.mark.anyio
     async def test_refuses_a_link_whose_expiry_was_pushed_back(self, tmp_path):
         links = _links(tmp_path)
         media_id, expires, signature = await _publish(links)
