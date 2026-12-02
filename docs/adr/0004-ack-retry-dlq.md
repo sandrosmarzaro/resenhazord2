@@ -177,8 +177,10 @@ which dropped that reply. These guards apply to `replies` now:
   reply that always fails. A send that fails because the WhatsApp socket closed
   (Boom 428) is the exception: the reply stays unsettled (`consume_deferred`), and the
   reconnect, which closes the broker connection before it opens the next socket, hands
-  it back to the queue for that socket. On `replies.quorum` that return counts toward
-  the delivery limit.
+  it back to the queue for that socket. It defers once: back from a closed channel, a
+  reply that defers again is dead-lettered. A reply defers only before its first message
+  went out, since sending it again would repeat that part. Nothing requeues it, so it
+  can't spin: with prefetch 1 the consumer takes nothing else until the channel closes.
 - **One message at a time.** The gateway's consumers take a prefetch of 1, so a backlog
   stays in the broker instead of landing in memory at once.
 - **Consumers wait for WhatsApp.** The gateway consumes replies, actions and RPCs only
