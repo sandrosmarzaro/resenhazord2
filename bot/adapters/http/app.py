@@ -1,6 +1,7 @@
 """FastAPI app factory — assembles routers and lifespan."""
 
 import asyncio
+import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
@@ -79,7 +80,7 @@ def _media_links() -> MediaLinks | None:
     return MediaLinks(
         base_url=settings.media_base_url.rstrip('/'),
         secret=settings.media_url_secret.encode(),
-        spool=Path(settings.media_spool_dir),
+        spool=Path(settings.media_spool_dir or tempfile.mkdtemp(prefix='resenhazord-media-')),
     )
 
 

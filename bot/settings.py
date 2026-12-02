@@ -54,7 +54,8 @@ class Settings(BaseSettings):
     # Unset, media keeps riding inline in the reply, under the 24 MiB ceiling.
     media_base_url: str = ''
     media_url_secret: str = ''
-    media_spool_dir: str = '/tmp/resenhazord-media'
+    # Empty: a private temp directory (0700) made when the app starts.
+    media_spool_dir: str = ''
 
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
     # Empty = no auth; path is in-container, mounted as a secret on the core node.
