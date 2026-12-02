@@ -84,7 +84,7 @@ through the bot's own clients (`PING`, `select 1`, index `info`).
 | Grafana Cloud | metrics, logs, traces | AWS `sa-east-1` | 1 ms | | |
 | Sentry | errors | `ingest.us`, GCP anycast | 2 ms | | |
 | LangSmith | prompt registry | GCP anycast | 2 ms | | |
-| Mistral, Groq | LLM providers | Cloudflare edge | 1 ms | | |
+| Groq | LLM provider | Cloudflare edge | 1 ms | | |
 | Gemini | LLM provider | Google edge | 1 ms | | |
 | WhatsApp | Baileys socket and media | Meta `gru1`/`gru2` (Guarulhos) | 1 ms | | |
 | Discord | gateway and API | Cloudflare edge | 1 ms | | |

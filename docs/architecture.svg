@@ -62,9 +62,8 @@
   <text class="muted" x="1060" y="78" text-anchor="middle">bot API</text>
 
   <rect class="ext" x="1130" y="30" width="110" height="66" rx="8"/>
-  <text class="title" x="1185" y="52" text-anchor="middle">LLM providers</text>
-  <text class="muted" x="1185" y="70" text-anchor="middle">Mistral → Groq</text>
-  <text class="muted" x="1185" y="86" text-anchor="middle">→ Gemini</text>
+  <text class="title" x="1185" y="58" text-anchor="middle">LLM providers</text>
+  <text class="muted" x="1185" y="78" text-anchor="middle">Groq → Gemini</text>
 
   <!-- Nodes -->
   <rect class="node edge" x="40" y="120" width="540" height="360" rx="12"/>

@@ -36,7 +36,7 @@ names captured from Alloy (see the table below). The alerts are versioned too (b
 | Minors filter drops | `compliance_minors_dropped_total` | `source` (redgifs/rule34/hentai) |
 | Retries scheduled | `command_retries_total` | `service_name` |
 | Dead-lettered | `command_dlq_total` | `service_name` |
-| Agent NL→command | `agent_mappings_total` | `agent_outcome` (command/direct/confirm/confirmed/denied/clarify/suggest/menu_hint/unresolvable/unavailable/over_budget), `agent_provider` (github/mistral/groq; empty when unavailable), `agent_prompt_version` (LangSmith commit hash; empty for the in-code prompt) |
+| Agent NL→command | `agent_mappings_total` | `agent_outcome` (command/direct/confirm/confirmed/denied/clarify/suggest/menu_hint/unresolvable/unavailable/over_budget), `agent_provider` (`langchain`; empty when unavailable), `agent_prompt_version` (LangSmith commit hash; empty for the in-code prompt) |
 | Agent retrieval (live) | `agent_retrievals_total` | `agent_outcome` (command/confirmed), `agent_retrieval_hit` (true/false) |
 | Agent retrieval (eval) | `agent_eval_recall` | `k`; `job="resenhazord2/prompt-eval"`, pushed by the prompt-eval workflow |
 | Agent LLM tokens | `agent_tokens_total` | none; the provider-reported `total_tokens` of each LLM call |

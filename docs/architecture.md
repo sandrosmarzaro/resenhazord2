@@ -185,8 +185,8 @@ early filtering before forwarding to Python.
 
 Three ports (`bot/ports/`) keep the frameworks out of the domain:
 
-- **`LLMProviderPort`** → `LangChainProvider` (gpt-4o/Groq/Mistral, `bind_tools` +
-  `with_fallbacks`).
+- **`LLMProviderPort`** → `LangChainProvider` (Groq, then Gemini, `bind_tools` +
+  `with_fallbacks`). Any SDK error becomes one `LLMProviderError`.
 - **`ExampleRetrieverPort`** → `UpstashExampleRetriever` (Upstash Vector, RAG
   few-shot) when `UPSTASH_VECTOR_REST_URL` set, else a static slice. Build:
   `uv run task index:examples`.
