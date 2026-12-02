@@ -4,6 +4,7 @@ import json
 import pytest
 
 from bot.adapters.broker.command_consumer import CommandConsumer
+from bot.data.broker_topology import DEFAULT_EXCHANGE, REPLIES_QUEUE
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.broker import RabbitBroker
@@ -31,10 +32,10 @@ class TestCommandPathOverBroker:
             replies.append(delivery.body)
             replied.set()
 
-        await broker.consume(CommandConsumer.REPLIES_QUEUE, capture)
+        await broker.consume(REPLIES_QUEUE, capture)
 
         envelope = {'id': 'corr-1', 'data': {'text': 'ping', 'jid': 'g@g.us', 'sender_jid': 'u@s'}}
-        await broker.publish(queue, json.dumps(envelope).encode())
+        await broker.publish(DEFAULT_EXCHANGE, queue, json.dumps(envelope).encode())
 
         async with asyncio.timeout(10):
             await replied.wait()

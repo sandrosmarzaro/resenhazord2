@@ -15,7 +15,14 @@ from bot.adapters.broker.command_envelope import CommandEnvelope
 from bot.adapters.broker.delivery_guard import DeliveryGuard
 from bot.adapters.broker.retry_router import RetryRouter
 from bot.application.command_handler import CommandHandler
-from bot.data.broker_topology import COMMANDS_QUEUE, DEAD_LETTER_QUEUE, LEGACY_COMMANDS_QUEUE
+from bot.data.broker_topology import (
+    COMMANDS_QUEUE,
+    DEAD_LETTER_QUEUE,
+    DEFAULT_EXCHANGE,
+    EVENTS_EXCHANGE,
+    LEGACY_COMMANDS_QUEUE,
+    REPLY_ROUTING_KEY,
+)
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, ExternalServiceError
@@ -35,7 +42,6 @@ _tracer = trace.get_tracer(__name__)
 class CommandConsumer:
     COMMANDS_QUEUE = COMMANDS_QUEUE
     LEGACY_COMMANDS_QUEUE = LEGACY_COMMANDS_QUEUE
-    REPLIES_QUEUE = 'replies'
     DLQ_QUEUE = DEAD_LETTER_QUEUE
     MAX_ATTEMPTS: ClassVar[int] = RetryRouter.MAX_ATTEMPTS
     DOWNLOAD_MAX_ATTEMPTS: ClassVar[int] = RetryRouter.DOWNLOAD_MAX_ATTEMPTS
@@ -63,7 +69,7 @@ class CommandConsumer:
         await self._broker.consume(self.COMMANDS_QUEUE, self._handle)
 
     async def _forward(self, delivery: Delivery) -> None:
-        await self._broker.publish(self.COMMANDS_QUEUE, delivery.body)
+        await self._broker.publish(DEFAULT_EXCHANGE, self.COMMANDS_QUEUE, delivery.body)
 
     async def _handle(self, delivery: Delivery) -> None:
         # A fresh Sentry isolation scope per message: set_tag mutates the scope object,
@@ -179,7 +185,7 @@ class CommandConsumer:
         reply = CommandEnvelope.reply(envelope['id'], messages)
         # Carry the trace forward so the gateway's reply consumer can join it (Phase 4).
         inject_trace_context(reply)
-        await self._broker.publish(self.REPLIES_QUEUE, json.dumps(reply).encode())
+        await self._broker.publish(EVENTS_EXCHANGE, REPLY_ROUTING_KEY, json.dumps(reply).encode())
         for payload in reply['messages']:
             content = payload['content']
             summary = content.get('text') or content.get('caption') or content['type']
