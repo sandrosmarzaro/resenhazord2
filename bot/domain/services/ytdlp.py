@@ -19,7 +19,13 @@ class YtDlpService:
     IMAGE_HOST_SUFFIX = '.fbcdn.net'
 
     @classmethod
-    async def download(cls, url: str, cookies_path: str = '') -> tuple[bytes, str]:
+    async def download(
+        cls, url: str, cookies_path: str = '', seconds: int | None = None
+    ) -> tuple[bytes, str]:
+        # A clip of the first seconds is cut by ffmpeg, which streams to stdout only as
+        # MPEG-TS, a container the sticker pipeline doesn't read; the merge writes an mp4.
+        if seconds:
+            return await cls.download_merged(url, cookies_path, seconds)
         cookies = cls._cookie_args(cookies_path)
 
         title_proc = await asyncio.create_subprocess_exec(
@@ -72,10 +78,13 @@ class YtDlpService:
         return video_stdout, title
 
     @classmethod
-    async def download_merged(cls, url: str, cookies_path: str = '') -> tuple[bytes, str]:
+    async def download_merged(
+        cls, url: str, cookies_path: str = '', seconds: int | None = None
+    ) -> tuple[bytes, str]:
         # YouTube no longer serves one mp4 with both streams, and yt-dlp merges into
         # stdout only as MPEG-TS, so the streams merge into an mp4 file first.
         cookies = cls._cookie_args(cookies_path)
+        sections = ['--download-sections', f'*0-{seconds}'] if seconds else []
         with tempfile.TemporaryDirectory() as directory:
             process = await asyncio.create_subprocess_exec(
                 'yt-dlp',
@@ -94,6 +103,7 @@ class YtDlpService:
                 f'size:{cls.MAX_FILESIZE}',
                 '--max-filesize',
                 cls.MAX_FILESIZE,
+                *sections,
                 '--merge-output-format',
                 'mp4',
                 '-o',
