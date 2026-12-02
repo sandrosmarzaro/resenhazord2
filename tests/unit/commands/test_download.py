@@ -553,13 +553,13 @@ class TestYouTube:
         assert download_args[download_args.index('--cookies') + 1] == '/secrets/cookies.txt'
 
     @pytest.mark.anyio
-    async def test_solves_the_player_challenge_with_bun(self, command, youtube):
+    async def test_solves_the_player_challenge_with_node(self, command, youtube):
         data = GroupCommandDataFactory.build(text=',dl https://youtu.be/abc')
 
         await command.run(data)
 
         download_args = youtube.download_args()
-        assert download_args[download_args.index('--js-runtimes') + 1] == 'bun'
+        assert download_args[download_args.index('--js-runtimes') + 1] == 'node'
 
     @pytest.mark.anyio
     async def test_lookalike_host_keeps_the_stream(self, command, youtube):
