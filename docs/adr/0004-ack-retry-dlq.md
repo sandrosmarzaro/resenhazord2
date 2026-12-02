@@ -135,12 +135,17 @@ A classic queue cannot be redeclared as quorum (`PRECONDITION_FAILED`), so
    `commands.quorum` before its ack, and an old core's `commands.retry` dead-letters into
    `commands`, so both drain into the quorum queue. Either node can deploy first. The
    `commands-bounded` policy matches `^commands(\.quorum)?$`.
-2. **Migrate (next release).** The gateway publishes to `commands.quorum`. This needs a
-   core that consumes it, so it ships only after step 1 is deployed.
-3. **Contract (the release after).** Once `rabbitmqctl list_queues name messages` shows
-   `commands` and `commands.retry` empty, the nodes stop declaring them, the core stops
-   draining `commands`, and the owner runs `rabbitmqctl delete_queue commands` and
-   `rabbitmqctl delete_queue commands.retry`. The `command.#` binding of ADR 0017 moves to
-   `commands.quorum` then, and `resenhazord.retry` needs a binding for that key to the 5 s
-   step, because a command published through that exchange arrives with
-   `command.whatsapp` instead of `commands.quorum`.
+2. **Migrate (done).** The gateway publishes to `commands.quorum`, so a command reaches
+   the ladder without the drain hop. A core from step 1 already consumes the quorum queue
+   and still drains `commands`, so either node can deploy first: an old gateway's
+   commands go through the drain, a new gateway's go straight in.
+3. **Contract (the release after).** It needs a gateway from step 2 on the edge, because
+   a gateway that still publishes to `commands` would lose its commands once the queue is
+   gone. Once `rabbitmqctl list_queues name messages` shows `commands` and
+   `commands.retry` empty, the nodes stop declaring them, the core stops draining
+   `commands`, and the owner runs `rabbitmqctl delete_queue commands` and
+   `rabbitmqctl delete_queue commands.retry`. The `commands-bounded` policy and the
+   `Commands backlog` alert narrow to `commands.quorum`. The `command.#` binding of
+   ADR 0017 moves to `commands.quorum` then, and `resenhazord.retry` needs a binding for
+   that key to the 5 s step, because a command published through that exchange arrives
+   with `command.whatsapp` instead of `commands.quorum`.

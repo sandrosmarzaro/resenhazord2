@@ -12,7 +12,7 @@ from bot.ports.broker_port import Delivery
 
 class TestCommandPathOverBroker:
     @pytest.mark.anyio
-    # The gateway still publishes to the classic queue, which the core drains.
+    # A gateway from before the migrate step publishes to the classic queue, which the core drains.
     @pytest.mark.parametrize(
         'queue', [CommandConsumer.COMMANDS_QUEUE, CommandConsumer.LEGACY_COMMANDS_QUEUE]
     )
