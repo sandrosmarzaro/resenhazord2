@@ -103,9 +103,9 @@ class TestDispatch:
     @pytest.mark.anyio
     async def test_swaps_a_reply_too_large_for_the_gateway_for_a_notice(self, mocker):
         broker = MockBrokerPort()
-        video = BotMessage(jid='g@g.us', content=VideoBufferContent(b'v' * 18 * 1024 * 1024))
+        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'i' * 18 * 1024 * 1024))
         handler = mocker.AsyncMock()
-        handler.handle.return_value = [video]
+        handler.handle.return_value = [image]
         consumer = CommandConsumer(broker, handler)
         await consumer.start()
 
