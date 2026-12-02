@@ -46,6 +46,14 @@ class Settings(BaseSettings):
     telegram_token: str = ''
     telegram_bot_username: str = ''
 
+    # Reply media by reference (#437). With both set, media over a megabyte is spooled
+    # here and the gateway fetches it from MEDIA_BASE_URL (the core's private address,
+    # e.g. http://10.0.0.2:8000) by a link signed with MEDIA_URL_SECRET (32+ chars).
+    # Unset, media keeps riding inline in the reply, under the 24 MiB ceiling.
+    media_base_url: str = ''
+    media_url_secret: str = ''
+    media_spool_dir: str = '/tmp/resenhazord-media'
+
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
     # Empty = no auth; path is in-container, mounted as a secret on the core node.
     ytdlp_cookies: str = ''
