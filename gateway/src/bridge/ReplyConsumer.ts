@@ -17,7 +17,10 @@ export default class ReplyConsumer {
   // every gateway reads both (#437).
   private static readonly QUEUES = ['replies', 'replies.quorum'];
   private static readonly POSTED_REACTION = '✅';
-
+  // A reply is held about four times over while it is parsed, decoded and sent, so a
+  // larger one could take the gateway past its 384 MiB limit. The core keeps its replies
+  // under the same ceiling (ReplyCeiling); this one stops an older core's (#437).
+  private static readonly MAX_REPLY_BYTES = 24 * 1024 * 1024;
 
   constructor(
     private readonly broker: BrokerPort,
@@ -32,10 +35,15 @@ export default class ReplyConsumer {
   }
 
   private async handle(body: Buffer): Promise<void> {
+    if (body.length > ReplyConsumer.MAX_REPLY_BYTES) {
+      throw new Error(
+        `Reply of ${body.length} bytes is over the ${ReplyConsumer.MAX_REPLY_BYTES} byte limit`,
+      );
+    }
     const envelope = JSON.parse(body.toString()) as ReplyEnvelope;
     // Carry the correlation id in the gateway's logs too, so one id spans both
     // processes when tracing a command (§12).
-    logger.info({ event: 'reply_received', correlationId: envelope.id });
+    logger.info({ event: 'reply_received', correlationId: envelope.id, bytes: body.length });
 
     // The registry carries the jid even for an empty terminal reply (no-output
     // commands), so the typing indicator always stops. It also holds the original

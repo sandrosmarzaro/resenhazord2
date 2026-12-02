@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { WAMessage } from '@whiskeysockets/baileys';
 
 import ReplyConsumer from '../../../src/bridge/ReplyConsumer.js';
+import logger from '../../../src/infra/Logger.js';
 import InFlightCommands from '../../../src/bridge/InFlightCommands.js';
 import TypingIndicator from '../../../src/utils/TypingIndicator.js';
 import type BrokerPort from '../../../src/ports/BrokerPort.js';
@@ -13,6 +14,7 @@ import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPor
 function brokerCapturingHandler(): {
   broker: BrokerPort;
   deliver: (envelope: unknown) => Promise<void>;
+  deliverBody: (body: Buffer) => Promise<void>;
 } {
   let handler: MessageHandler;
   const broker = createMockBrokerPort({
@@ -24,6 +26,7 @@ function brokerCapturingHandler(): {
   return {
     broker,
     deliver: (envelope) => handler(Buffer.from(JSON.stringify(envelope))),
+    deliverBody: (body) => handler(body),
   };
 }
 
@@ -32,14 +35,15 @@ interface Harness {
   whatsapp: WhatsAppPort;
   inFlight: InFlightCommands;
   deliver: (envelope: unknown) => Promise<void>;
+  deliverBody: (body: Buffer) => Promise<void>;
 }
 
 async function startConsumer(): Promise<Harness> {
-  const { broker, deliver } = brokerCapturingHandler();
+  const { broker, deliver, deliverBody } = brokerCapturingHandler();
   const whatsapp = createMockWhatsAppPort();
   const inFlight = new InFlightCommands();
   await new ReplyConsumer(broker, whatsapp, inFlight).start();
-  return { broker, whatsapp, inFlight, deliver };
+  return { broker, whatsapp, inFlight, deliver, deliverBody };
 }
 
 describe('ReplyConsumer', () => {
@@ -52,6 +56,45 @@ describe('ReplyConsumer', () => {
 
     expect(broker.consume).toHaveBeenCalledWith('replies', expect.any(Function));
     expect(broker.consume).toHaveBeenCalledWith('replies.quorum', expect.any(Function));
+  });
+
+  it('logs the size of the reply it received', async () => {
+    const { deliverBody } = await startConsumer();
+    const body = Buffer.from(JSON.stringify({ id: 'corr-1', messages: [] }));
+
+    await deliverBody(body);
+
+    expect(logger.info).toHaveBeenCalledWith({
+      event: 'reply_received',
+      correlationId: 'corr-1',
+      bytes: body.length,
+    });
+  });
+
+  describe('a reply over the size limit', () => {
+    const text = 'a'.repeat(24 * 1024 * 1024);
+    const oversized = Buffer.from(
+      JSON.stringify({
+        id: 'corr-1',
+        messages: [{ jid: 'g@g.us', content: { type: 'text', text } }],
+      }),
+    );
+
+    it('fails so the broker dead-letters it', async () => {
+      const { deliverBody } = await startConsumer();
+
+      await expect(deliverBody(oversized)).rejects.toThrow(
+        `Reply of ${oversized.length} bytes is over the 25165824 byte limit`,
+      );
+    });
+
+    it('is never sent', async () => {
+      const { whatsapp, deliverBody } = await startConsumer();
+
+      await deliverBody(oversized).catch(() => {});
+
+      expect(whatsapp.sendMessage).not.toHaveBeenCalled();
+    });
   });
 
   it('pushes a text reply to WhatsApp', async () => {
