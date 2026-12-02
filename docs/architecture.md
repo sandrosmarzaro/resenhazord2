@@ -112,6 +112,14 @@ The gateway publishes straight to `commands.quorum`. The core still drains the c
 `commands.retry`, which dead-letters into `commands`. Both stay declared until the
 contract step in ADR 0004.
 
+Replies still land in the classic `replies`. Both nodes also declare `replies.quorum`, a
+quorum queue with a delivery limit of 3, and the gateway consumes both. The core moves its
+replies there in a later release (ADR 0004, "Amended 2026-12-02: replies"). A reply the
+gateway fails to send, or one over 24 MiB, is dead-lettered to `replies.dlq`: by the
+quorum queue's own arguments, and by the `replies-dead-letter` policy on the classic one.
+The gateway takes one message at a time from each queue, and starts consuming only once
+the WhatsApp connection opens.
+
 Replies, WhatsApp actions and RPCs from the core and group events from the gateway are
 published by routing key to the exchanges above. Commands still go through the default
 exchange to `commands.quorum` until the `command.#` binding moves off the classic queue
@@ -268,6 +276,11 @@ Media is downloaded **proactively by the TS gateway** when a WhatsApp message
 arrives; small media rides base64-inline in the command payload. Python commands
 access media via `self._get_media(data)` which returns the proactive buffer
 (large media over the broker is a deferred dedicated `media` queue).
+
+Reply media rides base64-inline in the reply JSON too, so a reply is capped at 24 MiB
+encoded. The core swaps a larger reply for a short notice (`ReplyCeiling`), and the
+gateway parks one from an older core in `replies.dlq` before parsing it. yt-dlp downloads
+at most 16 MiB for the same reason ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
 
 ## Reply Builder
 
