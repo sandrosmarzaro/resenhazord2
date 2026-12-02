@@ -125,8 +125,10 @@ class TestRun:
         assert download_args[download_args.index('--cookies') + 1] == '/secrets/cookies.txt'
 
     @pytest.mark.anyio
-    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(self, feed_page, yt_dlp):
-        command = ReelsCommand(by_reference=True)
+    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(
+        self, tmp_path, feed_page, yt_dlp
+    ):
+        command = ReelsCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(text=',reels', platform=Platform.WHATSAPP)
 
         await command.run(data)

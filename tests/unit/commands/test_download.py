@@ -7,6 +7,7 @@ import pytest
 from bot.domain.commands.base import Platform
 from bot.domain.commands.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import ImageBufferContent, VideoBufferContent
 from bot.domain.services.ytdlp import YtDlpService
 from tests.factories.command_data import GroupCommandDataFactory
@@ -121,8 +122,10 @@ class TestRun:
         assert messages[0].content.caption == 'Vídeo'
 
     @pytest.mark.anyio
-    async def test_raises_the_cap_to_whatsapps_once_media_goes_by_reference(self, mock_ytdlp):
-        command = DownloadCommand(by_reference=True)
+    async def test_raises_the_cap_to_whatsapps_once_media_goes_by_reference(
+        self, tmp_path, mock_ytdlp
+    ):
+        command = DownloadCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',dl https://x.com/i/status/123', platform=Platform.WHATSAPP
         )
@@ -136,8 +139,8 @@ class TestRun:
         assert video_args[video_args.index('--max-filesize') + 1] == '100M'
 
     @pytest.mark.anyio
-    async def test_keeps_the_inline_cap_on_a_platform_that_sends_inline(self, mock_ytdlp):
-        command = DownloadCommand(by_reference=True)
+    async def test_keeps_the_inline_cap_on_a_platform_that_sends_inline(self, tmp_path, mock_ytdlp):
+        command = DownloadCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',dl https://x.com/i/status/123', platform=Platform.DISCORD
         )
@@ -183,7 +186,7 @@ class TestRun:
         mock_ytdlp(
             calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
         )
-        mocker.patch.object(YtDlpService, 'INLINE_MAX_BYTES', len(b'video-data') - 1)
+        mocker.patch.object(DownloadTarget, 'INLINE_MAX_BYTES', len(b'video-data') - 1)
 
         with pytest.raises(DownloadError) as exc_info:
             await command.run(data)

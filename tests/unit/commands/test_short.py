@@ -202,8 +202,8 @@ class TestRun:
         assert download_args[download_args.index('--max-filesize') + 1] == '16M'
 
     @pytest.mark.anyio
-    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(self, yt_dlp):
-        command = ShortCommand(by_reference=True)
+    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(self, tmp_path, yt_dlp):
+        command = ShortCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(text=',short gato', platform=Platform.WHATSAPP)
 
         await command.run(data)

@@ -5,6 +5,7 @@ from bot.data.download_errors import (
     YTDLP_ERROR_MESSAGES,
 )
 from bot.domain.exceptions import DownloadError
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.downloaded_media import DownloadedMedia
 from bot.domain.services.x_photos import XPhotoService
 from bot.domain.services.ytdlp import YtDlpService
@@ -17,19 +18,21 @@ class MediaDownloader:
         self._cookies_path = cookies_path
 
     async def download(
-        self, url: str, seconds: int | None = None, *, max_bytes: int | None = None
+        self, url: str, seconds: int | None = None, *, target: DownloadTarget | None = None
     ) -> DownloadedMedia:
         try:
-            return await self._fetch(url, seconds, max_bytes)
+            return await self._fetch(url, seconds, target)
         except RuntimeError as error:
             raise DownloadError(self._match_error(str(error)), detail=str(error)) from error
         except Exception as error:
             raise DownloadError(FALLBACK_MESSAGE, detail=str(error)) from error
 
-    async def _fetch(self, url: str, seconds: int | None, max_bytes: int | None) -> DownloadedMedia:
+    async def _fetch(
+        self, url: str, seconds: int | None, target: DownloadTarget | None
+    ) -> DownloadedMedia:
         try:
             video, title = await YtDlpService.download(
-                url, self._cookies_path, seconds, max_bytes=max_bytes
+                url, self._cookies_path, seconds, target=target
             )
         except RuntimeError as error:
             return await self._fetch_photos(url, error)
