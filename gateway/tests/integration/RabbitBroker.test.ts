@@ -2,10 +2,14 @@ import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainer
 import { connect } from 'amqplib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import CommandPublisher from '../../src/bridge/CommandPublisher.js';
+import type MediaHandler from '../../src/bridge/MediaHandler.js';
+import type StickerAudioStore from '../../src/cache/StickerAudioStore.js';
 import logger from '../../src/infra/Logger.js';
 import defaultTopology from '../../src/data/BrokerTopology.json' with { type: 'json' };
 import RabbitBroker from '../../src/infra/RabbitBroker.js';
 import type { BrokerTopology } from '../../src/types/brokerTopology.js';
+import { GroupCommandData } from '../fixtures/index.js';
 
 // What the nodes declared before the exchanges existed (ADR 0004): the topology must
 // redeclare each queue with exactly these arguments, or the broker answers
@@ -217,6 +221,21 @@ describe('RabbitBroker retry ladder', () => {
     await broker.close();
     expect(runs).toHaveLength(2);
     expect(runs[1] - runs[0]).toBeGreaterThanOrEqual(STEP_MS[0]);
+  });
+
+  it('runs a command the gateway publishes under the ladder', async () => {
+    const broker = new RabbitBroker(shortLadder());
+    await broker.connect(url);
+    const core = await rejectingCore(url, 1);
+    const noMedia = { detectMedia: () => null } as unknown as MediaHandler;
+    const publisher = new CommandPublisher(broker, noMedia, {} as StickerAudioStore);
+
+    await publisher.publish(GroupCommandData.build({ text: ',ping' }));
+    const runs = await core.accepted;
+
+    await core.close();
+    await broker.close();
+    expect(runs).toHaveLength(2);
   });
 
   it('sends a command rejected past the last step to the DLQ', async () => {

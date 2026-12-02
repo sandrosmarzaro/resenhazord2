@@ -12,7 +12,8 @@ interface ConversationMentionShape {
 }
 
 export default class CommandPublisher {
-  private static readonly QUEUE = 'commands';
+  // The quorum queue runs a command under the retry ladder (ADR 0004).
+  private static readonly QUEUE = 'commands.quorum';
   // A real sticker's audio is ~0.5 MB (60s of opus); the cap keeps a forged one from
   // doubling the envelope's memory next to the 64 MiB media download.
   private static readonly MAX_STICKER_AUDIO_BYTES = 4 * 1024 * 1024;
