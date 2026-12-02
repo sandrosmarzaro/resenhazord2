@@ -18,8 +18,9 @@ logger = structlog.get_logger()
 class ReplyCeiling:
     """Encodes a reply, swapping one too large to send for a notice.
 
-    With media links on, media over a megabyte goes as a link the gateway fetches, and the
-    ceiling is WhatsApp's for its type. Inline, the whole reply must fit MAX_BYTES."""
+    With media links on, media over a megabyte or already in the spool goes as a link the
+    gateway fetches, and the ceiling is WhatsApp's for its type. Inline, the whole reply
+    must fit MAX_BYTES."""
 
     # The gateway holds a reply about four times over while it sends it, and a 47 MiB one
     # took it past its 384 MiB limit in a loop (#437). Its ReplyConsumer.MAX_REPLY_BYTES
