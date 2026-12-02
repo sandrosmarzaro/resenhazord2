@@ -68,6 +68,15 @@ class TestFromVideo:
         assert encode[encode.index('-f') + 1] == 'ogg'
 
     @pytest.mark.anyio
+    async def test_cuts_the_audio_as_long_as_a_shorter_sticker(self, fake_tools):
+        tools = fake_tools()
+
+        await StickerAudio.from_video(b'mp4', 3)
+
+        encode = _call(tools, 1)
+        assert encode[encode.index('-t') + 1] == '3'
+
+    @pytest.mark.anyio
     @pytest.mark.parametrize('index', [0, 1])
     async def test_opens_only_a_local_video_file(self, fake_tools, index):
         tools = fake_tools()
