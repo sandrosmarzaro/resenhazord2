@@ -1,6 +1,7 @@
 import asyncio
 import tempfile
 from pathlib import Path
+from typing import ClassVar
 from urllib.parse import urlparse
 
 from bot.data.youtube_domains import YOUTUBE_DOMAINS
@@ -9,17 +10,27 @@ from bot.infrastructure.http_client import HttpClient
 
 class YtDlpService:
     MAX_BUFFER = 100 * 1024 * 1024  # 100 MB
+    MIB: ClassVar[int] = 1024 * 1024
     # Under the 24 MiB reply ceiling once base64-encoded (ReplyCeiling, #437), so yt-dlp
     # picks a format the gateway can take instead of one the core refuses to send.
-    MAX_FILESIZE_MIB = 16
-    MAX_FILESIZE = f'{MAX_FILESIZE_MIB}M'
-    MAX_FILESIZE_BYTES = MAX_FILESIZE_MIB * 1024 * 1024
+    INLINE_MAX_BYTES: ClassVar[int] = 16 * MIB
+    # WhatsApp's video limit, once reply media goes by reference and skips that ceiling.
+    REFERENCE_MAX_BYTES: ClassVar[int] = 100 * MIB
+    max_filesize_bytes: ClassVar[int] = INLINE_MAX_BYTES
     # H.264 and AAC, which every WhatsApp client plays.
     MERGED_FORMAT = 'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]'
     CAPTION_TEMPLATE = '%(title)s · %(channel)s'
     # Signed-in YouTube needs its player's n challenge solved; the image ships Node.
     JS_RUNTIME = 'node'
     IMAGE_HOST_SUFFIX = '.fbcdn.net'
+
+    @classmethod
+    def send_by_reference(cls) -> None:
+        cls.max_filesize_bytes = cls.REFERENCE_MAX_BYTES
+
+    @classmethod
+    def _max_filesize(cls) -> str:
+        return f'{cls.max_filesize_bytes // cls.MIB}M'
 
     @classmethod
     async def download(
@@ -57,9 +68,9 @@ class YtDlpService:
             'best[ext=mp4]/best',
             # Pick the best format under the cap; --max-filesize alone aborts on the top one.
             '-S',
-            f'size:{cls.MAX_FILESIZE}',
+            f'size:{cls._max_filesize()}',
             '--max-filesize',
-            cls.MAX_FILESIZE,
+            cls._max_filesize(),
             '-o',
             '-',
             url,
@@ -103,9 +114,9 @@ class YtDlpService:
                 '-f',
                 cls.MERGED_FORMAT,
                 '-S',
-                f'size:{cls.MAX_FILESIZE}',
+                f'size:{cls._max_filesize()}',
                 '--max-filesize',
-                cls.MAX_FILESIZE,
+                cls._max_filesize(),
                 *sections,
                 '--merge-output-format',
                 'mp4',
@@ -122,7 +133,7 @@ class YtDlpService:
                 msg = f'yt-dlp failed: {stderr.decode().strip()}'
                 raise RuntimeError(msg)
             # A cut overshoots -fs a little, and its streams are capped one by one.
-            if video.stat().st_size > cls.MAX_FILESIZE_BYTES:
+            if video.stat().st_size > cls.max_filesize_bytes:
                 msg = 'File is larger than max-filesize'
                 raise RuntimeError(msg)
             return video.read_bytes(), stdout.decode().strip()
@@ -134,7 +145,7 @@ class YtDlpService:
             '--download-sections',
             f'*0-{seconds}',
             '--downloader-args',
-            f'ffmpeg:-fs {cls.MAX_FILESIZE_BYTES}',
+            f'ffmpeg:-fs {cls.max_filesize_bytes}',
         ]
 
     @staticmethod

@@ -27,6 +27,7 @@ from bot.application.throttled_agent import ThrottledAgent
 from bot.domain.commands.base import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
+from bot.domain.services.ytdlp import YtDlpService
 from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.command_inbox import RedisCommandInbox
@@ -130,6 +131,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.platforms = platforms
     media_links = _media_links()
     fastapi_app.state.media_links = media_links
+    if media_links:
+        YtDlpService.send_by_reference()
     if settings.rabbitmq_url:
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
         platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, agent, media_links))
