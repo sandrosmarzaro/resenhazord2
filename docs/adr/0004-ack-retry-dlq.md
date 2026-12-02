@@ -155,3 +155,70 @@ A classic queue cannot be redeclared as quorum (`PRECONDITION_FAILED`), so
    with `command.whatsapp` instead of `commands.quorum`. The gateway switches to
    `command.whatsapp` only in the release after, once `commands` is deleted
    ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md) explains why).
+
+## Amended 2026-12-02: replies
+
+Twice in a week a large `,dl` or `,porno` reply took the gateway past its 384 MiB memory
+limit while it was parsed, decoded and handed to Baileys
+([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)). The reply was
+redelivered on every restart, so the gateway died in a loop for about two hours each
+time. One loop ended only because a send failed and the gateway acked the failure,
+which dropped that reply. These guards apply to `replies` now:
+
+- **A ceiling on both sides.** The core encodes each reply and swaps one over 24 MiB for
+  a short notice to the chat (`ReplyCeiling`, `reply_too_large`). The gateway rejects a
+  reply over the same 24 MiB before it parses it, which covers an older core. yt-dlp
+  downloads at most 16 MiB, so a video fits under the ceiling once base64-encoded, and
+  `-S size:16M` picks a smaller format when the link offers one.
+- **A failed reply is dead-lettered, never acked.** The gateway's broker adapter rejects a
+  message whose handler fails, without requeue, and logs `consume_handler_error` with the
+  queue and the AMQP `correlation_id`, which the core now sets to the envelope id. The
+  queue's dead-letter route takes it to `replies.dlq`. Requeueing it would loop on a
+  reply that always fails. A send that fails because the WhatsApp socket closed
+  (Boom 428) is the exception: the reply stays unsettled (`consume_deferred`), and the
+  reconnect, which closes the broker connection before it opens the next socket, hands
+  it back to the queue for that socket. It defers once: back from a closed channel, a
+  reply that defers again is dead-lettered. A reply defers only before its first message
+  went out, since sending it again would repeat that part. Nothing requeues it, so it
+  can't spin: with prefetch 1 the consumer takes nothing else until the channel closes.
+- **One message at a time.** The gateway's consumers take a prefetch of 1, so a backlog
+  stays in the broker instead of landing in memory at once.
+- **Consumers wait for WhatsApp.** The gateway consumes replies, actions and RPCs only
+  once the connection opens, one set per broker connection. Before, it took queued
+  replies at boot and died on a large one before it reconnected. Each reconnect closes
+  the broker connection first, so a set of consumers never outlives its socket.
+
+`replies.dlq` is bounded by the same `dlq-retention` policy as `commands.dlq`. A single
+reply over its 32 MiB is dropped on arrival, after the gateway has logged it.
+
+### Delivery limit for replies
+
+The gateway cannot count its own deaths, so a reply that kills it needs the broker's
+`x-delivery-limit`, which only a quorum queue has. `replies.quorum` ships
+expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)), like `commands.quorum`:
+
+| Queue | Type and arguments | Dead-letters to |
+|---|---|---|
+| `replies.quorum` | quorum, `x-delivery-limit: 3`, DLX `''`, key `replies.dlq` | `replies.dlq` |
+| `replies` (classic, until the contract) | no arguments; the `replies-dead-letter` policy adds the DLX | `replies.dlq` |
+| `replies.dlq` | classic, bounded by `dlq-retention` | terminal |
+
+`replies.quorum` dead-letters through the default exchange, not `resenhazord.dlx`. That
+exchange routes by death reason alone, so a reply would land in `commands.dlq`, and
+`dlq:replay` would run it as a command.
+
+1. **Expand (2026-12-02).** Both nodes declare `replies.quorum` and `replies.dlq`. The
+   gateway consumes `replies` and `replies.quorum`. The core still publishes
+   `reply.whatsapp`, which the existing binding routes to the classic `replies`. Either
+   node can deploy first, since no producer has moved.
+2. **Migrate (the release after).** It needs a gateway from step 1 on the edge. The core
+   publishes replies by queue name to `replies.quorum` on the default exchange, as the
+   gateway did for commands in #444. The delivery limit applies from here.
+3. **Contract (the release after that).** Once `rabbitmqctl list_queues name messages`
+   shows `replies` empty, the nodes stop declaring `replies` and its `reply.whatsapp`
+   binding, the gateway stops consuming it, the `replies-dead-letter` policy goes, and
+   the owner runs `rabbitmqctl delete_queue replies` after both nodes run that release.
+4. **Routing key again (the release after the contract).** Bind `reply.whatsapp` to
+   `replies.quorum` and publish by routing key. Moving the binding earlier would let an
+   older node redeclare `reply.whatsapp → replies` beside it, and each reply would be
+   sent twice ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md)).

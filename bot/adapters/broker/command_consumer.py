@@ -13,6 +13,7 @@ from opentelemetry.trace import StatusCode
 
 from bot.adapters.broker.command_envelope import CommandEnvelope
 from bot.adapters.broker.delivery_guard import DeliveryGuard
+from bot.adapters.broker.reply_ceiling import ReplyCeiling
 from bot.adapters.broker.retry_router import RetryRouter
 from bot.application.command_handler import CommandHandler
 from bot.data.broker_topology import (
@@ -31,7 +32,7 @@ from bot.domain.models.message import BotMessage
 from bot.domain.services.video_thumbnail import VideoThumbnail
 from bot.infrastructure.command_trail import CommandTrail
 from bot.infrastructure.metrics import record_lane_wait, track_in_flight
-from bot.infrastructure.trace_propagation import extract_trace_context, inject_trace_context
+from bot.infrastructure.trace_propagation import extract_trace_context
 from bot.ports.broker_port import BrokerPort, Delivery
 from bot.ports.command_inbox_port import CommandInboxPort
 
@@ -184,10 +185,10 @@ class CommandConsumer:
         record_lane_wait((time.monotonic() - queued_at) * self.MS_PER_SECOND)
 
     async def _publish_reply(self, envelope: dict[str, Any], messages: list[BotMessage]) -> None:
-        reply = CommandEnvelope.reply(envelope['id'], messages)
-        # Carry the trace forward so the gateway's reply consumer can join it (Phase 4).
-        inject_trace_context(reply)
-        await self._broker.publish(EVENTS_EXCHANGE, REPLY_ROUTING_KEY, json.dumps(reply).encode())
+        reply, body = ReplyCeiling.encode(envelope['id'], messages)
+        await self._broker.publish(
+            EVENTS_EXCHANGE, REPLY_ROUTING_KEY, body, correlation_id=envelope['id']
+        )
         for payload in reply['messages']:
             content = payload['content']
             summary = content.get('text') or content.get('caption') or content['type']

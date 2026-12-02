@@ -1,5 +1,8 @@
+import { isBoom } from '@hapi/boom';
+import { DisconnectReason } from '@whiskeysockets/baileys';
 import type { MiscMessageGenerationOptions, WAMessage } from '@whiskeysockets/baileys';
 import type BrokerPort from '../ports/BrokerPort.js';
+import DeliveryDeferredError from '../ports/DeliveryDeferredError.js';
 import type WhatsAppPort from '../ports/WhatsAppPort.js';
 import type InFlightCommands from './InFlightCommands.js';
 import type { Message } from '../types/message.js';
@@ -13,8 +16,14 @@ interface ReplyEnvelope {
 }
 
 export default class ReplyConsumer {
-  private static readonly QUEUE = 'replies';
+  // The classic queue the core publishes to today, and the quorum one it moves to once
+  // every gateway reads both (#437).
+  private static readonly QUEUES = ['replies', 'replies.quorum'];
   private static readonly POSTED_REACTION = '✅';
+  // A reply is held about four times over while it is parsed, decoded and sent, so a
+  // larger one could take the gateway past its 384 MiB limit. The core keeps its replies
+  // under the same ceiling (ReplyCeiling); this one stops an older core's (#437).
+  private static readonly MAX_REPLY_BYTES = 24 * 1024 * 1024;
 
   constructor(
     private readonly broker: BrokerPort,
@@ -23,15 +32,35 @@ export default class ReplyConsumer {
   ) {}
 
   async start(): Promise<void> {
-    await this.broker.consume(ReplyConsumer.QUEUE, (body) => this.handle(body));
+    for (const queue of ReplyConsumer.QUEUES) {
+      await this.broker.consume(queue, (body) => this.handle(body));
+    }
   }
 
   private async handle(body: Buffer): Promise<void> {
+    if (body.length > ReplyConsumer.MAX_REPLY_BYTES) {
+      throw new Error(
+        `Reply of ${body.length} bytes is over the ${ReplyConsumer.MAX_REPLY_BYTES} byte limit`,
+      );
+    }
     const envelope = JSON.parse(body.toString()) as ReplyEnvelope;
     // Carry the correlation id in the gateway's logs too, so one id spans both
     // processes when tracing a command (§12).
-    logger.info({ event: 'reply_received', correlationId: envelope.id });
+    logger.info({ event: 'reply_received', correlationId: envelope.id, bytes: body.length });
 
+    const progress = { sent: 0 };
+    try {
+      await this.deliver(envelope, progress);
+    } catch (error) {
+      // Resending a reply that is partly out would repeat the part already sent.
+      if (progress.sent > 0 || !ReplyConsumer.isSocketClosed(error)) throw error;
+      // The socket died under the send. The reconnect closes the broker channel, which
+      // hands the reply back to the queue for the next socket (#437).
+      throw new DeliveryDeferredError(`WhatsApp socket closed: ${envelope.id}`);
+    }
+  }
+
+  private async deliver(envelope: ReplyEnvelope, progress: { sent: number }): Promise<void> {
     // The registry carries the jid even for an empty terminal reply (no-output
     // commands), so the typing indicator always stops. It also holds the original
     // message, which Baileys needs to quote the reply.
@@ -40,10 +69,11 @@ export default class ReplyConsumer {
       const message = await ReplyDeserializer.toMessage(raw);
       if (raw.group_status) {
         await this.postGroupStatus(message, command?.quoted);
-        continue;
+      } else {
+        const options = ReplyConsumer.withQuoted(message.options, raw, command?.quoted);
+        await this.send(message, options);
       }
-      const options = ReplyConsumer.withQuoted(message.options, raw, command?.quoted);
-      await this.send(message, options);
+      progress.sent += 1;
     }
 
     if (command) await TypingIndicator.stop(command.jid);
@@ -66,6 +96,10 @@ export default class ReplyConsumer {
     await this.whatsapp.sendMessage(message.jid, {
       react: { text: ReplyConsumer.POSTED_REACTION, key: request.key },
     });
+  }
+
+  private static isSocketClosed(error: unknown): boolean {
+    return isBoom(error) && error.output.statusCode === DisconnectReason.connectionClosed;
   }
 
   private static withQuoted(

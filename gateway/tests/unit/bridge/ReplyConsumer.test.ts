@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Boom } from '@hapi/boom';
+import { DisconnectReason } from '@whiskeysockets/baileys';
 import type { WAMessage } from '@whiskeysockets/baileys';
 
 import ReplyConsumer from '../../../src/bridge/ReplyConsumer.js';
+import DeliveryDeferredError from '../../../src/ports/DeliveryDeferredError.js';
+import logger from '../../../src/infra/Logger.js';
 import InFlightCommands from '../../../src/bridge/InFlightCommands.js';
 import TypingIndicator from '../../../src/utils/TypingIndicator.js';
 import type BrokerPort from '../../../src/ports/BrokerPort.js';
@@ -13,6 +17,7 @@ import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPor
 function brokerCapturingHandler(): {
   broker: BrokerPort;
   deliver: (envelope: unknown) => Promise<void>;
+  deliverBody: (body: Buffer) => Promise<void>;
 } {
   let handler: MessageHandler;
   const broker = createMockBrokerPort({
@@ -24,6 +29,7 @@ function brokerCapturingHandler(): {
   return {
     broker,
     deliver: (envelope) => handler(Buffer.from(JSON.stringify(envelope))),
+    deliverBody: (body) => handler(body),
   };
 }
 
@@ -32,14 +38,15 @@ interface Harness {
   whatsapp: WhatsAppPort;
   inFlight: InFlightCommands;
   deliver: (envelope: unknown) => Promise<void>;
+  deliverBody: (body: Buffer) => Promise<void>;
 }
 
 async function startConsumer(): Promise<Harness> {
-  const { broker, deliver } = brokerCapturingHandler();
+  const { broker, deliver, deliverBody } = brokerCapturingHandler();
   const whatsapp = createMockWhatsAppPort();
   const inFlight = new InFlightCommands();
   await new ReplyConsumer(broker, whatsapp, inFlight).start();
-  return { broker, whatsapp, inFlight, deliver };
+  return { broker, whatsapp, inFlight, deliver, deliverBody };
 }
 
 describe('ReplyConsumer', () => {
@@ -47,10 +54,85 @@ describe('ReplyConsumer', () => {
     vi.spyOn(TypingIndicator, 'stop').mockResolvedValue(undefined);
   });
 
-  it('consumes the replies queue on start', async () => {
+  it('consumes the classic and the quorum replies queues on start', async () => {
     const { broker } = await startConsumer();
 
     expect(broker.consume).toHaveBeenCalledWith('replies', expect.any(Function));
+    expect(broker.consume).toHaveBeenCalledWith('replies.quorum', expect.any(Function));
+  });
+
+  it('logs the size of the reply it received', async () => {
+    const { deliverBody } = await startConsumer();
+    const body = Buffer.from(JSON.stringify({ id: 'corr-1', messages: [] }));
+
+    await deliverBody(body);
+
+    expect(logger.info).toHaveBeenCalledWith({
+      event: 'reply_received',
+      correlationId: 'corr-1',
+      bytes: body.length,
+    });
+  });
+
+  describe('a send that fails', () => {
+    const reply = {
+      id: 'corr-1',
+      messages: [{ jid: 'g@g.us', content: { type: 'text', text: 'oi' } }],
+    };
+
+    it('defers the reply when the socket closed under it', async () => {
+      const { whatsapp, deliver } = await startConsumer();
+      const closed = new Boom('Connection Closed', {
+        statusCode: DisconnectReason.connectionClosed,
+      });
+      vi.mocked(whatsapp.sendMessage).mockRejectedValue(closed);
+
+      await expect(deliver(reply)).rejects.toThrow(DeliveryDeferredError);
+    });
+
+    it('fails a reply whose socket closed after part of it went out', async () => {
+      const { whatsapp, deliver } = await startConsumer();
+      const closed = new Boom('Connection Closed', {
+        statusCode: DisconnectReason.connectionClosed,
+      });
+      vi.mocked(whatsapp.sendMessage).mockResolvedValueOnce(undefined).mockRejectedValue(closed);
+      const twoParts = { id: 'corr-1', messages: [...reply.messages, ...reply.messages] };
+
+      await expect(deliver(twoParts)).rejects.toBe(closed);
+    });
+
+    it('fails the reply on any other error', async () => {
+      const { whatsapp, deliver } = await startConsumer();
+      vi.mocked(whatsapp.sendMessage).mockRejectedValue(new Error('bad media'));
+
+      await expect(deliver(reply)).rejects.toThrow('bad media');
+    });
+  });
+
+  describe('a reply over the size limit', () => {
+    const text = 'a'.repeat(24 * 1024 * 1024);
+    const oversized = Buffer.from(
+      JSON.stringify({
+        id: 'corr-1',
+        messages: [{ jid: 'g@g.us', content: { type: 'text', text } }],
+      }),
+    );
+
+    it('fails so the broker dead-letters it', async () => {
+      const { deliverBody } = await startConsumer();
+
+      await expect(deliverBody(oversized)).rejects.toThrow(
+        `Reply of ${oversized.length} bytes is over the 25165824 byte limit`,
+      );
+    });
+
+    it('is never sent', async () => {
+      const { whatsapp, deliverBody } = await startConsumer();
+
+      await deliverBody(oversized).catch(() => {});
+
+      expect(whatsapp.sendMessage).not.toHaveBeenCalled();
+    });
   });
 
   it('pushes a text reply to WhatsApp', async () => {

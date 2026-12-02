@@ -1,0 +1,136 @@
+import { Boom } from '@hapi/boom';
+import { DisconnectReason } from '@whiskeysockets/baileys';
+import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainers/rabbitmq';
+import { connect } from 'amqplib';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import CreateAuthState from '../../src/auth/CreateAuthState.js';
+import ConnectionUpdateEvent from '../../src/events/ConnectionUpdateEvent.js';
+import ConnectionState from '../../src/infra/ConnectionState.js';
+import ConnectionWatchdog from '../../src/infra/ConnectionWatchdog.js';
+import CreateSocket from '../../src/infra/CreateSocket.js';
+import Resenhazord2 from '../../src/models/Resenhazord2.js';
+
+// Baileys reconnects in-process: a closed socket is replaced by a new one, with a new
+// adapter, and `connection: open` fires again. The replies must follow the new socket.
+describe('Gateway reconnect on a real broker', () => {
+  let container: StartedRabbitMQContainer;
+  let url: string;
+
+  beforeAll(async () => {
+    container = await new RabbitMQContainer('rabbitmq:3.13').start();
+    url = container.getAmqpUrl();
+  }, 120_000);
+
+  afterAll(async () => {
+    await container.stop();
+  });
+
+  beforeEach(() => {
+    vi.stubEnv('RABBITMQ_URL', url);
+    vi.spyOn(ConnectionWatchdog, 'arm').mockImplementation(() => {});
+    vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
+    vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
+    vi.spyOn(CreateAuthState, 'getAuthState').mockResolvedValue({
+      state: {} as never,
+      saveCreds: vi.fn(),
+    });
+    Resenhazord2.isConnecting = false;
+  });
+
+  afterEach(async () => {
+    await Resenhazord2.cleanup();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps one consumer per replies queue across a reconnect', async () => {
+    await openSocket();
+    await reconnect();
+
+    expect(await consumers(url, 'replies.quorum')).toBe(1);
+  });
+
+  it('keeps one consumer per replies queue when the connection opens twice', async () => {
+    await openSocket();
+    await ConnectionUpdateEvent.run({ connection: 'open' });
+
+    expect(await consumers(url, 'replies.quorum')).toBe(1);
+  });
+
+  it('sends a reply after a reconnect through the new socket', async () => {
+    const stale = await openSocket();
+    const current = await reconnect();
+
+    await publishReply(url);
+
+    await vi.waitFor(() => expect(current.sendMessage).toHaveBeenCalled());
+    expect(stale.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('holds a reply the closed socket could not send until the next socket opens', async () => {
+    const closed = await openSocket();
+    closed.sendMessage.mockRejectedValue(
+      new Boom('Connection Closed', { statusCode: DisconnectReason.connectionClosed }),
+    );
+    await publishReply(url);
+    await vi.waitFor(() => expect(closed.sendMessage).toHaveBeenCalled());
+
+    const current = await reconnect();
+
+    await vi.waitFor(() => expect(current.sendMessage).toHaveBeenCalled());
+    expect(await ready(url, 'replies.dlq')).toBe(0);
+  });
+});
+
+function fakeSocket() {
+  return {
+    updateMediaMessage: vi.fn(),
+    sendMessage: vi.fn().mockResolvedValue(undefined),
+    sendPresenceUpdate: vi.fn().mockResolvedValue(undefined),
+    end: vi.fn(),
+    ev: { on: vi.fn(), removeAllListeners: vi.fn() },
+  };
+}
+
+async function openSocket(): Promise<ReturnType<typeof fakeSocket>> {
+  const socket = fakeSocket();
+  vi.spyOn(CreateSocket, 'getSocket').mockResolvedValue(socket as never);
+  await Resenhazord2.connectToWhatsApp();
+  await ConnectionUpdateEvent.run({ connection: 'open' });
+  return socket;
+}
+
+// What ConnectionUpdateEvent.scheduleReconnect runs once its delay is up.
+async function reconnect(): Promise<ReturnType<typeof fakeSocket>> {
+  await Resenhazord2.cleanup();
+  return openSocket();
+}
+
+async function consumers(url: string, queue: string): Promise<number> {
+  return (await inspect(url, queue)).consumerCount;
+}
+
+async function ready(url: string, queue: string): Promise<number> {
+  return (await inspect(url, queue)).messageCount;
+}
+
+async function inspect(url: string, queue: string) {
+  const connection = await connect(url);
+  const channel = await connection.createChannel();
+  const counts = await channel.checkQueue(queue);
+  await connection.close();
+  return counts;
+}
+
+async function publishReply(url: string): Promise<void> {
+  const body = {
+    id: 'corr-1',
+    messages: [{ jid: 'g@g.us', content: { type: 'text', text: 'oi' } }],
+  };
+  const connection = await connect(url);
+  const channel = await connection.createConfirmChannel();
+  channel.publish('', 'replies.quorum', Buffer.from(JSON.stringify(body)));
+  await channel.waitForConfirms();
+  await connection.close();
+}

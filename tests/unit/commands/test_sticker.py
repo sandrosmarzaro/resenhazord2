@@ -507,7 +507,7 @@ class TestLink:
         await command.run(GroupCommandDataFactory.build(text=f',stic {LINK}'))
 
         args = yt_dlp.clip_args()
-        assert args[args.index('--max-filesize') + 1] == '50M'
+        assert args[args.index('--max-filesize') + 1] == '16M'
 
     @pytest.mark.anyio
     async def test_caps_the_cut_while_it_downloads(self, command, yt_dlp):

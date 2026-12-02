@@ -4,6 +4,7 @@ from bot.ports.broker_port import Delivery, DeliveryRejectedError, MessageHandle
 class MockBrokerPort:
     def __init__(self) -> None:
         self.published: list[tuple[str, str, bytes]] = []
+        self.correlation_ids: list[str | None] = []
         self.rejected: list[tuple[str, bytes]] = []
         self.connected_urls: list[str] = []
         self.rpc_calls: list[tuple[str, str, bytes]] = []
@@ -17,8 +18,11 @@ class MockBrokerPort:
         self.rpc_calls.append((exchange, routing_key, body))
         return self.rpc_response
 
-    async def publish(self, exchange: str, routing_key: str, body: bytes) -> None:
+    async def publish(
+        self, exchange: str, routing_key: str, body: bytes, correlation_id: str | None = None
+    ) -> None:
         self.published.append((exchange, routing_key, body))
+        self.correlation_ids.append(correlation_id)
 
     async def consume(self, queue: str, handler: MessageHandler) -> None:
         self._handlers[queue] = handler

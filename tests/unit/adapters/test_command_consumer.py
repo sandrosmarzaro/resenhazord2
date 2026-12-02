@@ -88,6 +88,36 @@ class TestDispatch:
         assert (exchange, routing_key) == ('resenhazord.events', 'reply.whatsapp')
         assert reply == {'id': 'corr-1', 'messages': [message.to_dict()]}
 
+    @pytest.mark.anyio
+    async def test_tags_the_reply_with_the_command_correlation_id(self, mocker):
+        broker = MockBrokerPort()
+        handler = mocker.AsyncMock()
+        handler.handle.return_value = [BotMessage(jid='g@g.us', content=TextContent('pong'))]
+        consumer = CommandConsumer(broker, handler)
+        await consumer.start()
+
+        await broker.deliver(COMMANDS, _envelope('ping'))
+
+        assert broker.correlation_ids == ['corr-1']
+
+    @pytest.mark.anyio
+    async def test_swaps_a_reply_too_large_for_the_gateway_for_a_notice(self, mocker):
+        broker = MockBrokerPort()
+        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'i' * 18 * 1024 * 1024))
+        handler = mocker.AsyncMock()
+        handler.handle.return_value = [image]
+        consumer = CommandConsumer(broker, handler)
+        await consumer.start()
+
+        await broker.deliver(COMMANDS, _envelope('dl'))
+
+        [(_, _, body)] = broker.published
+        [message] = json.loads(body)['messages']
+        assert message['content'] == {
+            'type': 'text',
+            'text': 'Arquivo muito grande pra mandar por aqui 📦',
+        }
+
 
 class TestLegacyQueue:
     @pytest.fixture
@@ -348,7 +378,7 @@ class TestTracePropagation:
 
     @pytest.mark.anyio
     async def test_injects_trace_context_into_reply(self, mocker):
-        inject = mocker.patch('bot.adapters.broker.command_consumer.inject_trace_context')
+        inject = mocker.patch('bot.adapters.broker.reply_ceiling.inject_trace_context')
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []

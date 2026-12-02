@@ -12,6 +12,8 @@ from bot.data.broker_topology import (
     COMMANDS_QUEUE_ARGUMENTS,
     DEAD_LETTER_QUEUE,
     DEFAULT_EXCHANGE,
+    REPLIES_DEAD_LETTER_QUEUE,
+    REPLIES_QUORUM_QUEUE,
 )
 from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
@@ -110,6 +112,20 @@ class TestRoundTrip:
 
         assert captured == [b'ola mundo']
 
+    @pytest.mark.anyio
+    async def test_publishes_the_correlation_id_as_a_message_property(self, rabbitmq_url):
+        broker = RabbitBroker()
+        await broker.connect(rabbitmq_url)
+        async with await aio_pika.connect(rabbitmq_url) as connection:
+            queue = await (await connection.channel()).declare_queue('tagged', durable=True)
+
+            await broker.publish(DEFAULT_EXCHANGE, 'tagged', b'reply', correlation_id='corr-1')
+
+            message = await queue.get(no_ack=True, timeout=10)
+        await broker.close()
+
+        assert message.correlation_id == 'corr-1'
+
 
 class TestPublishInsideConsume:
     @pytest.mark.anyio
@@ -205,20 +221,27 @@ def _record(captured: list[bytes], event: asyncio.Event):
 
 class TestDeliveryLimit:
     @pytest.mark.anyio
-    async def test_a_command_past_the_delivery_limit_goes_to_the_dlq(self, rabbitmq_url):
+    @pytest.mark.parametrize(
+        ('queue', 'dead_letter_queue'),
+        [
+            (COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
+            (REPLIES_QUORUM_QUEUE, REPLIES_DEAD_LETTER_QUEUE),
+        ],
+    )
+    async def test_a_message_past_the_delivery_limit_goes_to_its_dlq(
+        self, rabbitmq_url, queue, dead_letter_queue
+    ):
         dead = asyncio.Event()
         dead_letters: list[bytes] = []
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
-        await broker.consume(DEAD_LETTER_QUEUE, _record(dead_letters, dead))
+        await broker.consume(dead_letter_queue, _record(dead_letters, dead))
 
         async with await aio_pika.connect(rabbitmq_url) as connection:
             channel = await connection.channel()
-            commands = await channel.get_queue(COMMANDS_QUEUE)
-            await commands.consume(_crash_before_the_ack)
-            await channel.default_exchange.publish(
-                aio_pika.Message(b'poison'), routing_key=COMMANDS_QUEUE
-            )
+            poisoned = await channel.get_queue(queue)
+            await poisoned.consume(_crash_before_the_ack)
+            await channel.default_exchange.publish(aio_pika.Message(b'poison'), routing_key=queue)
 
             async with asyncio.timeout(10):
                 await dead.wait()

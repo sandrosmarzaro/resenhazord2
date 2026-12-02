@@ -135,7 +135,7 @@ class TestRun:
         await command.run(data)
 
         video_args = mock_exec.call_args_list[1][0]
-        assert video_args[video_args.index('-S') + 1] == 'size:50M'
+        assert video_args[video_args.index('-S') + 1] == 'size:16M'
 
     @pytest.mark.anyio
     async def test_empty_download_is_too_large(self, command, mock_subprocess):
@@ -554,7 +554,7 @@ class TestYouTube:
         download_args = youtube.download_args()
         assert download_args[download_args.index('-f') + 1] == self.MERGED_FORMAT
         assert download_args[download_args.index('--merge-output-format') + 1] == 'mp4'
-        assert download_args[download_args.index('--max-filesize') + 1] == '50M'
+        assert download_args[download_args.index('--max-filesize') + 1] == '16M'
 
     @pytest.mark.anyio
     async def test_passes_cookies_to_the_merge(self, youtube):

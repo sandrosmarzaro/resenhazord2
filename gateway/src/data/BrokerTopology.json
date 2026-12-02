@@ -9,6 +9,13 @@
       "x-dead-letter-exchange": "resenhazord.dlx"
     },
     "replies": {},
+    "replies.quorum": {
+      "x-queue-type": "quorum",
+      "x-delivery-limit": 3,
+      "x-dead-letter-exchange": "",
+      "x-dead-letter-routing-key": "replies.dlq"
+    },
+    "replies.dlq": {},
     "wa_actions": {},
     "wa_rpc": {},
     "group_events": {},

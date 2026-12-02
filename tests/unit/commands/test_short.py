@@ -198,7 +198,7 @@ class TestRun:
         download_args = yt_dlp.args(1)
         assert download_args[download_args.index('-f') + 1] == MERGED_FORMAT
         assert download_args[download_args.index('--merge-output-format') + 1] == 'mp4'
-        assert download_args[download_args.index('--max-filesize') + 1] == '50M'
+        assert download_args[download_args.index('--max-filesize') + 1] == '16M'
 
     @pytest.mark.parametrize(
         ('video', 'gif_playback'),

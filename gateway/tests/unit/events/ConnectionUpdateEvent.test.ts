@@ -39,6 +39,16 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     expect(disarm).toHaveBeenCalledOnce();
   });
 
+  it('starts the broker consumers once the connection opens', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
+    vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
+    const startConsumers = vi.spyOn(Resenhazord2, 'startConsumers').mockResolvedValue();
+
+    await ConnectionUpdateEvent.run({ connection: 'open' });
+
+    expect(startConsumers).toHaveBeenCalledOnce();
+  });
+
   it('disables the watchdog when the session is logged out', async () => {
     const disable = vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
     const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
