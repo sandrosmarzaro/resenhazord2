@@ -50,7 +50,7 @@ The `prompt-eval` GitHub workflow runs the same eval automatically on changes to
 (`workflow_dispatch`, input `prompt_tag`). By default it evaluates `prod`, the prompt
 the bot serves, and falls back to `dev` while `prod` is unpublished. Dispatch it with
 `prompt_tag=dev` before promoting. A tag that can't be pulled fails the eval. It needs a
-provider secret to do real work (`MISTRAL_API_KEY` or `GROQ_API_KEY`), and a provider
+provider secret to do real work (`GROQ_API_KEY` or `GOOGLE_AI_STUDIO_TOKEN`), and a provider
 outage is inconclusive, so when none answers it self-skips and stays green. **Promote
 only a commit whose eval is green (not skipped).**
 

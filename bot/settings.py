@@ -64,8 +64,7 @@ class Settings(BaseSettings):
     # OP.GG MCP
     opgg_mcp_url: str = 'https://mcp-api.op.gg/mcp'
 
-    # LLM Providers (fallback order: mistral, groq, google)
-    mistral_api_key: str = ''
+    # LLM Providers (fallback order: groq, google)
     groq_api_key: str = ''
     google_ai_studio_token: str = ''
 

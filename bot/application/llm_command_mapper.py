@@ -1,7 +1,6 @@
 import json
 from typing import ClassVar
 
-import httpx
 import sentry_sdk
 import structlog
 
@@ -24,7 +23,7 @@ from bot.infrastructure.llm.tools import (
     build_tools_for_prompt,
     get_command_list_with_descriptions,
 )
-from bot.ports.llm_provider_port import LLMProviderPort
+from bot.ports.llm_provider_port import LLMProviderError, LLMProviderPort
 from bot.ports.prompt_registry_port import PromptRegistryError, PromptRegistryPort
 from bot.ports.token_budget_port import TokenBudgetPort
 
@@ -68,7 +67,7 @@ class LLMCommandMapper:
             version = system_prompt.version
             prompt = self._build_prompt(system_prompt.template, data, examples)
             response = await self._provider.complete(prompt, self._tools)
-        except (httpx.HTTPError, RuntimeError, PromptRegistryError) as error:
+        except (LLMProviderError, PromptRegistryError) as error:
             logger.warning('agent_provider_failed', error=str(error))
             # Per-provider 429s are filtered as noise, so this is the only Sentry signal
             # that the user got no answer. A plain message keeps the log's bound jid/sender

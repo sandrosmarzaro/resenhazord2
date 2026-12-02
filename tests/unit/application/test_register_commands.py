@@ -30,13 +30,12 @@ class TestAgentWiring:
     def test_builds_the_llm_provider_from_the_keys(
         self, monkeypatch: pytest.MonkeyPatch, factories
     ):
-        monkeypatch.setenv('MISTRAL_API_KEY', 'mistral')
         monkeypatch.setenv('GROQ_API_KEY', 'groq')
         monkeypatch.setenv('GOOGLE_AI_STUDIO_TOKEN', 'google')
 
         register_all_commands(Settings())
 
-        factories['LangChainProvider'].assert_called_once_with('mistral', 'groq', 'google')
+        factories['LangChainProvider'].assert_called_once_with('groq', 'google')
 
     def test_optional_services_stay_off_without_credentials(
         self, monkeypatch: pytest.MonkeyPatch, factories

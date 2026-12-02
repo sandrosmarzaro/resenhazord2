@@ -14,6 +14,7 @@ from bot.domain.models.llm_response import LLMResponse
 from bot.domain.models.retrieved_example import RetrievedExample
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
+from bot.ports.llm_provider_port import LLMProviderError
 
 _NODES_MODULE = 'bot.infrastructure.llm.agent_graph_nodes'
 _FEEDBACK_MODULE = 'bot.infrastructure.llm.agent_feedback'
@@ -325,7 +326,7 @@ class TestOpenEndedReplies:
 
     @pytest.mark.anyio
     async def test_provider_failure_replies_unavailable(self, provider, clock):
-        provider.complete.side_effect = RuntimeError('No LLM providers configured')
+        provider.complete.side_effect = LLMProviderError('No LLM providers configured')
 
         result = await _orchestrator(provider).run(_data('placar'))
 
@@ -344,7 +345,7 @@ class TestOpenEndedReplies:
 
     @pytest.mark.anyio
     async def test_reply_keeps_the_media(self, provider, clock):
-        provider.complete.side_effect = RuntimeError('No LLM providers configured')
+        provider.complete.side_effect = LLMProviderError('No LLM providers configured')
         data = CommandData(
             text='faz uma figurinha',
             jid='g@g.us',
