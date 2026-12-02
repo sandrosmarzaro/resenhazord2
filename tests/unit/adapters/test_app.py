@@ -298,14 +298,12 @@ class TestLifespan:
         mocker.patch.object(app.settings, 'media_spool_dir', str(tmp_path))
         swept = asyncio.Event()
         mocker.patch.object(app.MediaLinks, 'sweep', side_effect=swept.set)
-        send_by_reference = mocker.patch.object(app.YtDlpService, 'send_by_reference')
         fastapi_app = FastAPI()
 
         async with app.lifespan(fastapi_app), asyncio.timeout(5):
             await swept.wait()
 
             assert fastapi_app.state.media_links.base_url == 'http://10.0.0.2:8000'
-        send_by_reference.assert_called_once_with()
 
     @pytest.mark.anyio
     async def test_keeps_media_inline_while_unconfigured(self):

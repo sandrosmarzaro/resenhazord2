@@ -1,5 +1,7 @@
 """Application settings loaded from environment variables."""
 
+from typing import ClassVar
+
 from pydantic_settings import BaseSettings
 
 
@@ -105,3 +107,11 @@ class Settings(BaseSettings):
     sentry_org: str = ''
 
     model_config = {'env_file': '.env', 'extra': 'ignore'}
+
+    # A shorter secret would make the media links guessable.
+    MIN_MEDIA_SECRET_BYTES: ClassVar[int] = 32
+
+    @property
+    def media_by_reference(self) -> bool:
+        secret = self.media_url_secret.encode()
+        return bool(self.media_base_url) and len(secret) >= self.MIN_MEDIA_SECRET_BYTES

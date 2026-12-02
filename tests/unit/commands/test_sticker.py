@@ -515,12 +515,12 @@ class TestLink:
         await command.run(GroupCommandDataFactory.build(text=f',stic {LINK}'))
 
         args = yt_dlp.clip_args()
-        expected = f'ffmpeg:-fs {YtDlpService.max_filesize_bytes}'
+        expected = f'ffmpeg:-fs {YtDlpService.INLINE_MAX_BYTES}'
         assert args[args.index('--downloader-args') + 1] == expected
 
     @pytest.mark.anyio
     async def test_a_clip_over_the_cap_is_too_large(self, command, yt_dlp, create, mocker):
-        mocker.patch.object(YtDlpService, 'max_filesize_bytes', len(FakeYtDlp.CLIP) - 1)
+        mocker.patch.object(YtDlpService, 'INLINE_MAX_BYTES', len(FakeYtDlp.CLIP) - 1)
         data = GroupCommandDataFactory.build(text=f',stic {LINK}')
 
         with pytest.raises(DownloadError) as exc_info:

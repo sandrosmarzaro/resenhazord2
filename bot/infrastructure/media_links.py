@@ -26,7 +26,6 @@ class MediaLinks:
     # redelivery finds the link expired and the gateway answers with a text.
     TTL_SECONDS: ClassVar[int] = 600
     SWEEP_SECONDS: ClassVar[int] = 60
-    MIN_SECRET_BYTES: ClassVar[int] = 32
     ID_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'[0-9a-f]{32}')
 
     base_url: str

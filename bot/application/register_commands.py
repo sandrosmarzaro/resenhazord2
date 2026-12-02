@@ -186,9 +186,10 @@ def _register_configured_commands(registry: CommandRegistry, settings: Settings)
         )
     )
     registry.register(CountryFlagCommand(api_key=settings.restcountries_api_key))
-    registry.register(DownloadCommand(cookies_path=settings.ytdlp_cookies))
-    registry.register(ReelsCommand(cookies_path=settings.ytdlp_cookies))
-    registry.register(ShortCommand(cookies_path=settings.ytdlp_cookies))
+    by_reference = settings.media_by_reference
+    registry.register(DownloadCommand(settings.ytdlp_cookies, by_reference=by_reference))
+    registry.register(ReelsCommand(settings.ytdlp_cookies, by_reference=by_reference))
+    registry.register(ShortCommand(settings.ytdlp_cookies, by_reference=by_reference))
     registry.register(StickerCommand(cookies_path=settings.ytdlp_cookies))
     registry.register(
         DriveCommand(

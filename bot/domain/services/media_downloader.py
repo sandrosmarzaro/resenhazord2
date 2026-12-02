@@ -16,17 +16,21 @@ class MediaDownloader:
     def __init__(self, cookies_path: str = '') -> None:
         self._cookies_path = cookies_path
 
-    async def download(self, url: str, seconds: int | None = None) -> DownloadedMedia:
+    async def download(
+        self, url: str, seconds: int | None = None, *, max_bytes: int | None = None
+    ) -> DownloadedMedia:
         try:
-            return await self._fetch(url, seconds)
+            return await self._fetch(url, seconds, max_bytes)
         except RuntimeError as error:
             raise DownloadError(self._match_error(str(error)), detail=str(error)) from error
         except Exception as error:
             raise DownloadError(FALLBACK_MESSAGE, detail=str(error)) from error
 
-    async def _fetch(self, url: str, seconds: int | None) -> DownloadedMedia:
+    async def _fetch(self, url: str, seconds: int | None, max_bytes: int | None) -> DownloadedMedia:
         try:
-            video, title = await YtDlpService.download(url, self._cookies_path, seconds)
+            video, title = await YtDlpService.download(
+                url, self._cookies_path, seconds, max_bytes=max_bytes
+            )
         except RuntimeError as error:
             return await self._fetch_photos(url, error)
         return DownloadedMedia(title, video=video)

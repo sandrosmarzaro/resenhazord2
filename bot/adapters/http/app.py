@@ -27,7 +27,6 @@ from bot.application.throttled_agent import ThrottledAgent
 from bot.domain.commands.base import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
-from bot.domain.services.ytdlp import YtDlpService
 from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.command_inbox import RedisCommandInbox
@@ -74,14 +73,12 @@ async def _stop_whatsapp(broker: RabbitBroker, birthdays: asyncio.Task[None]) ->
 def _media_links() -> MediaLinks | None:
     if not settings.media_base_url:
         return None
-    secret = settings.media_url_secret.encode()
-    # A short secret would make the links guessable; media stays inline instead.
-    if len(secret) < MediaLinks.MIN_SECRET_BYTES:
+    if not settings.media_by_reference:
         logger.error('media_links_disabled', reason='MEDIA_URL_SECRET is too short')
         return None
     return MediaLinks(
         base_url=settings.media_base_url.rstrip('/'),
-        secret=secret,
+        secret=settings.media_url_secret.encode(),
         spool=Path(settings.media_spool_dir),
     )
 
@@ -131,8 +128,6 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.platforms = platforms
     media_links = _media_links()
     fastapi_app.state.media_links = media_links
-    if media_links:
-        YtDlpService.send_by_reference()
     if settings.rabbitmq_url:
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
         platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, agent, media_links))
