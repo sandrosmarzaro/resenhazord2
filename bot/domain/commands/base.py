@@ -145,6 +145,10 @@ class Command(ABC):
     def parse(self, text: str) -> ParsedCommand:
         return self.parser.parse(text)
 
+    # Per run, for a command whose memory cost depends on its input (,stic with a link).
+    def is_exclusive(self, data: CommandData) -> bool:
+        return self.config.exclusive
+
     async def run(self, data: CommandData) -> list[BotMessage]:
         attributes = {
             'command.name': self.config.name,

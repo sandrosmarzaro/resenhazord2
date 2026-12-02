@@ -13,7 +13,7 @@ from opentelemetry.trace import StatusCode
 from structlog.testing import capture_logs
 
 from bot.adapters.broker.command_consumer import CommandConsumer
-from bot.domain.commands.base import CommandConfig, Platform
+from bot.domain.commands.base import Command, CommandConfig, Platform
 from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError, ValidationError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.image_content import ImageBufferContent
@@ -691,16 +691,40 @@ class TestConcurrentDelivery:
         assert handler.runs == self.BOTH_RAN
 
 
+class _LaneCommand(Command):
+    def __init__(self, *, exclusive: bool) -> None:
+        super().__init__()
+        self._exclusive = exclusive
+
+    @property
+    def config(self) -> CommandConfig:
+        return CommandConfig(name='dl', exclusive=self._exclusive)
+
+    @property
+    def menu_description(self) -> str:
+        return ''
+
+    async def execute(self, data, parsed):
+        return []
+
+
+class _LinkLaneCommand(_LaneCommand):
+    """Exclusive only for the runs that download a link, like ,stic."""
+
+    def is_exclusive(self, data: CommandData) -> bool:
+        return data.text.startswith('link')
+
+
 class _LaneHandler:
     """Records how many replies were already out when each command started running."""
 
-    def __init__(self, broker: MockBrokerPort, mocker, *, exclusive: bool) -> None:
+    def __init__(self, broker: MockBrokerPort, command: Command) -> None:
         self._broker = broker
-        self._command = mocker.Mock(config=CommandConfig(name='dl', exclusive=exclusive))
+        self._command = command
         self.replies_out_at_start: dict[str, int] = {}
 
     async def handle(self, data, *, on_match):
-        await on_match(self._command)
+        await on_match(self._command, data)
         self.replies_out_at_start[data.text] = len(self._broker.published)
         await asyncio.sleep(0)  # simulated work: lets the other delivery interleave
         if data.text == 'boom':
@@ -720,7 +744,7 @@ class TestExclusiveLane:
     @pytest.mark.anyio
     async def test_exclusive_commands_run_one_at_a_time_until_replied(self, mocker):
         broker = MockBrokerPort()
-        handler = _LaneHandler(broker, mocker, exclusive=True)
+        handler = _LaneHandler(broker, _LaneCommand(exclusive=True))
         await CommandConsumer(broker, handler).start()
 
         await self._deliver_together(broker, 'first', 'second')
@@ -730,7 +754,7 @@ class TestExclusiveLane:
     @pytest.mark.anyio
     async def test_other_commands_run_side_by_side(self, mocker):
         broker = MockBrokerPort()
-        handler = _LaneHandler(broker, mocker, exclusive=False)
+        handler = _LaneHandler(broker, _LaneCommand(exclusive=False))
         await CommandConsumer(broker, handler).start()
 
         await self._deliver_together(broker, 'first', 'second')
@@ -741,7 +765,7 @@ class TestExclusiveLane:
     async def test_times_the_wait_for_the_lane_of_each_exclusive_command(self, mocker):
         lane_wait = mocker.patch('bot.infrastructure.metrics._lane_wait')
         broker = MockBrokerPort()
-        handler = _LaneHandler(broker, mocker, exclusive=True)
+        handler = _LaneHandler(broker, _LaneCommand(exclusive=True))
         await CommandConsumer(broker, handler).start()
 
         await self._deliver_together(broker, 'first', 'second')
@@ -754,7 +778,7 @@ class TestExclusiveLane:
     async def test_other_commands_never_wait_for_the_lane(self, mocker):
         lane_wait = mocker.patch('bot.infrastructure.metrics._lane_wait')
         broker = MockBrokerPort()
-        handler = _LaneHandler(broker, mocker, exclusive=False)
+        handler = _LaneHandler(broker, _LaneCommand(exclusive=False))
         await CommandConsumer(broker, handler).start()
 
         await self._deliver_together(broker, 'first', 'second')
@@ -762,9 +786,21 @@ class TestExclusiveLane:
         lane_wait.record.assert_not_called()
 
     @pytest.mark.anyio
+    async def test_a_command_takes_the_lane_only_for_the_runs_that_need_it(self):
+        broker = MockBrokerPort()
+        handler = _LaneHandler(broker, _LinkLaneCommand(exclusive=False))
+        await CommandConsumer(broker, handler).start()
+
+        await self._deliver_together(broker, 'link-1', 'link-2', 'media')
+
+        started = handler.replies_out_at_start
+        assert (started['link-1'], started['media']) == (0, 0)
+        assert started['link-2'] > 0
+
+    @pytest.mark.anyio
     async def test_a_failed_exclusive_command_frees_the_lane(self, mocker):
         broker = MockBrokerPort()
-        handler = _LaneHandler(broker, mocker, exclusive=True)
+        handler = _LaneHandler(broker, _LaneCommand(exclusive=True))
         await CommandConsumer(broker, handler).start()
 
         await self._deliver_together(broker, 'boom', 'second')
