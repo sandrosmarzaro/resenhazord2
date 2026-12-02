@@ -109,7 +109,9 @@ export default class RabbitBroker implements BrokerPort {
       await handler(message.content);
     } catch (error) {
       const { correlationId } = message.properties;
-      if (error instanceof DeliveryDeferredError) {
+      // Deferred once: a message back from a closed channel that defers again fails like
+      // any other, so a reply can't wait through reconnect after reconnect.
+      if (error instanceof DeliveryDeferredError && !message.fields.redelivered) {
         logger.warn({ event: 'consume_deferred', queue, correlationId, error: error.message });
         return;
       }

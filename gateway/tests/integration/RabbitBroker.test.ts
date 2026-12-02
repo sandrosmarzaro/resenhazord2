@@ -8,6 +8,7 @@ import type StickerAudioStore from '../../src/cache/StickerAudioStore.js';
 import logger from '../../src/infra/Logger.js';
 import defaultTopology from '../../src/data/BrokerTopology.json' with { type: 'json' };
 import RabbitBroker from '../../src/infra/RabbitBroker.js';
+import DeliveryDeferredError from '../../src/ports/DeliveryDeferredError.js';
 import type { BrokerTopology } from '../../src/types/brokerTopology.js';
 import { GroupCommandData } from '../fixtures/index.js';
 
@@ -144,6 +145,29 @@ describe('RabbitBroker', () => {
     const deadLetter = await waitForOne(url, 'replies.dlq');
 
     await broker.close();
+    expect(deadLetter).toBe('roteado');
+  });
+
+  it('dead-letters a deferred reply that comes back deferred again', async () => {
+    const deferring = async () => {
+      throw new DeliveryDeferredError('WhatsApp socket closed');
+    };
+    const first = new RabbitBroker();
+    await first.connect(url);
+    await purge(url, 'replies.dlq');
+    await purge(url, 'replies.quorum');
+    const deferred = vi.fn(deferring);
+    await first.consume('replies.quorum', deferred);
+    await publishTo(url, '', 'replies.quorum');
+    await vi.waitFor(() => expect(deferred).toHaveBeenCalled());
+
+    await first.close();
+    const second = new RabbitBroker();
+    await second.connect(url);
+    await second.consume('replies.quorum', deferring);
+    const deadLetter = await waitForOne(url, 'replies.dlq');
+
+    await second.close();
     expect(deadLetter).toBe('roteado');
   });
 
