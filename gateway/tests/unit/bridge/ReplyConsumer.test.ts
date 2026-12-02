@@ -47,10 +47,11 @@ describe('ReplyConsumer', () => {
     vi.spyOn(TypingIndicator, 'stop').mockResolvedValue(undefined);
   });
 
-  it('consumes the replies queue on start', async () => {
+  it('consumes the classic and the quorum replies queues on start', async () => {
     const { broker } = await startConsumer();
 
     expect(broker.consume).toHaveBeenCalledWith('replies', expect.any(Function));
+    expect(broker.consume).toHaveBeenCalledWith('replies.quorum', expect.any(Function));
   });
 
   it('pushes a text reply to WhatsApp', async () => {

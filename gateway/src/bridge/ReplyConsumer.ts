@@ -13,8 +13,11 @@ interface ReplyEnvelope {
 }
 
 export default class ReplyConsumer {
-  private static readonly QUEUE = 'replies';
+  // The classic queue the core publishes to today, and the quorum one it moves to once
+  // every gateway reads both (#437).
+  private static readonly QUEUES = ['replies', 'replies.quorum'];
   private static readonly POSTED_REACTION = '✅';
+
 
   constructor(
     private readonly broker: BrokerPort,
@@ -23,7 +26,9 @@ export default class ReplyConsumer {
   ) {}
 
   async start(): Promise<void> {
-    await this.broker.consume(ReplyConsumer.QUEUE, (body) => this.handle(body));
+    for (const queue of ReplyConsumer.QUEUES) {
+      await this.broker.consume(queue, (body) => this.handle(body));
+    }
   }
 
   private async handle(body: Buffer): Promise<void> {
