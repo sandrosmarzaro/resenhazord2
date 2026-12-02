@@ -8,6 +8,7 @@ from bot.domain.commands.sticker import StickerCommand
 from bot.domain.exceptions import DownloadError, StickerAudioError
 from bot.domain.services.sticker.sticker_audio import StickerAudio
 from bot.domain.services.sticker_creator import StickerCreator
+from bot.domain.services.ytdlp import YtDlpService
 from tests.factories.command_data import GroupCommandDataFactory
 
 MESSAGE_ID = 'MSG_42'
@@ -507,6 +508,26 @@ class TestLink:
 
         args = yt_dlp.clip_args()
         assert args[args.index('--max-filesize') + 1] == '50M'
+
+    @pytest.mark.anyio
+    async def test_caps_the_cut_while_it_downloads(self, command, yt_dlp):
+        # yt-dlp skips --max-filesize for a cut: ffmpeg downloads it and stops at -fs.
+        await command.run(GroupCommandDataFactory.build(text=f',stic {LINK}'))
+
+        args = yt_dlp.clip_args()
+        expected = f'ffmpeg:-fs {YtDlpService.MAX_FILESIZE_BYTES}'
+        assert args[args.index('--downloader-args') + 1] == expected
+
+    @pytest.mark.anyio
+    async def test_a_clip_over_the_cap_is_too_large(self, command, yt_dlp, create, mocker):
+        mocker.patch.object(YtDlpService, 'MAX_FILESIZE_BYTES', len(FakeYtDlp.CLIP) - 1)
+        data = GroupCommandDataFactory.build(text=f',stic {LINK}')
+
+        with pytest.raises(DownloadError) as exc_info:
+            await command.run(data)
+
+        assert exc_info.value.user_message == 'Vídeo muito grande pra baixar 📦'
+        create.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_takes_the_link_from_the_quoted_message(self, command, yt_dlp):
