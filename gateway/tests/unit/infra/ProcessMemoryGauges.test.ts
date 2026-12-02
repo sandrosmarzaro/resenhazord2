@@ -21,11 +21,13 @@ async function collectGauges(): Promise<Record<string, number>> {
 }
 
 describe('ProcessMemoryGauges', () => {
-  it('reports resident memory, JS heap and external memory in bytes', async () => {
+  it('reports resident memory, JS heap, external and ArrayBuffer memory in bytes', async () => {
     const gauges = await collectGauges();
 
     expect(Object.keys(gauges).sort()).toEqual([
+      'process.memory.array_buffers',
       'process.memory.external',
+      'process.memory.heap_total',
       'process.memory.heap_used',
       'process.memory.rss',
     ]);

@@ -31,7 +31,7 @@ names captured from Alloy (see the table below). The alerts are versioned too (b
 | `,dl` lane wait | `command_lane_wait_milliseconds_bucket` | none |
 | Event loop lag | `event_loop_lag_milliseconds_bucket` | none; one sample a second |
 | Bot process | `process_memory_rss_bytes`, `process_cpu_time_seconds_total` | `service_name` |
-| Gateway memory | `process_memory_rss_bytes`, `process_memory_heap_used_bytes`, `process_memory_external_bytes` | `service_name="whatsapp"`; exported OTLP-direct from the edge every 60s, see [Gateway memory](#gateway-memory) |
+| Gateway memory | `process_memory_rss_bytes`, `process_memory_heap_{used,total}_bytes`, `process_memory_external_bytes`, `process_memory_array_buffers_bytes` | `service_name="whatsapp"`; exported OTLP-direct from the edge every 60s, see [Gateway memory](#gateway-memory) |
 | Gate refusals | `command_rejections_total` | `reason` (disabled/dev_only/off_here/nsfw_channel/blocked), `command_name`, `command_scope` (`agent` for agent text from a blocked member) |
 | Minors filter drops | `compliance_minors_dropped_total` | `source` (redgifs/rule34/hentai) |
 | Retries scheduled | `command_retries_total` | `service_name` |
@@ -145,6 +145,8 @@ Buffers (media downloads) are; RSS climbing alone means the allocator keeps free
 process_memory_rss_bytes{service_name="whatsapp"}
 process_memory_heap_used_bytes{service_name="whatsapp"}
 process_memory_external_bytes{service_name="whatsapp"}
+process_memory_heap_total_bytes{service_name="whatsapp"}
+process_memory_array_buffers_bytes{service_name="whatsapp"}
 ```
 
 ### Flow state, compliance and product
