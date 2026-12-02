@@ -40,8 +40,8 @@ def _envelope(text: str, jid: str = 'g@g.us', message_id: str | None = None) -> 
     return json.dumps(payload).encode()
 
 
-def _queues(broker: MockBrokerPort) -> list[str]:
-    return [queue for queue, _ in broker.published]
+def _routing_keys(broker: MockBrokerPort) -> list[str]:
+    return [routing_key for _, routing_key, _ in broker.published]
 
 
 def _exhausted_logs(logs: list[dict]) -> list[dict]:
@@ -82,10 +82,10 @@ class TestDispatch:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        queue, body = broker.published[0]
+        exchange, routing_key, body = broker.published[0]
         reply = json.loads(body)
         reply['messages'][0].pop('message_id')
-        assert queue == 'replies'
+        assert (exchange, routing_key) == ('', 'replies')
         assert reply == {'id': 'corr-1', 'messages': [message.to_dict()]}
 
 
@@ -102,7 +102,7 @@ class TestLegacyQueue:
 
         await broker.deliver('commands', _envelope('ping'))
 
-        assert broker.published == [('commands.quorum', _envelope('ping'))]
+        assert broker.published == [('', 'commands.quorum', _envelope('ping'))]
         handler.handle.assert_not_awaited()
 
 
@@ -122,7 +122,7 @@ class TestMediaReply:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        _, body = broker.published[0]
+        _, _, body = broker.published[0]
         content = json.loads(body)['messages'][0]['content']
         assert content['type'] == 'image_buffer'
         assert content['buffer_b64'] == base64.b64encode(b'\x01\x02\x03').decode()
@@ -143,7 +143,7 @@ class TestMediaReply:
 
         await broker.deliver(COMMANDS, _envelope(',dl'))
 
-        _, body = broker.published[0]
+        _, _, body = broker.published[0]
         content = json.loads(body)['messages'][0]['content']
         assert content['jpeg_thumbnail'] == base64.b64encode(b'jpeg').decode()
 
@@ -187,7 +187,7 @@ class TestRetry:
 
         await broker.deliver(COMMANDS, _envelope('ping'), attempt=CommandConsumer.MAX_ATTEMPTS)
 
-        assert _queues(broker) == ['commands.dlq', 'replies']
+        assert _routing_keys(broker) == ['commands.dlq', 'replies']
         assert broker.rejected == []
 
     @pytest.mark.anyio
@@ -199,7 +199,7 @@ class TestRetry:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        assert _queues(broker) == ['commands.dlq', 'replies']
+        assert _routing_keys(broker) == ['commands.dlq', 'replies']
         assert broker.rejected == []
 
     @pytest.mark.anyio
@@ -240,7 +240,7 @@ class TestRetry:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        assert _queues(broker) == ['replies']
+        assert _routing_keys(broker) == ['replies']
 
 
 class TestErrors:
@@ -258,7 +258,7 @@ class TestErrors:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        _, body = broker.published[0]
+        _, _, body = broker.published[0]
         reply = json.loads(body)
         assert reply['messages'][0]['content']['text'] == 'nope'
 
@@ -272,7 +272,7 @@ class TestErrors:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        _, body = broker.published[0]
+        _, _, body = broker.published[0]
         reply = json.loads(body)
         assert reply['messages'][0]['content']['text'] == 'Ocorreu um erro ao executar o comando.'
 
@@ -286,7 +286,7 @@ class TestErrors:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        _, body = broker.published[0]
+        _, _, body = broker.published[0]
         assert json.loads(body) == {'id': 'corr-1', 'messages': []}
 
 
@@ -526,7 +526,7 @@ class TestRedelivery:
         await broker.deliver(COMMANDS, body)
 
         assert handler.handle.await_count == 1
-        assert _queues(broker) == ['replies']
+        assert _routing_keys(broker) == ['replies']
 
     @pytest.mark.anyio
     async def test_scheduled_retry_still_runs(self, mocker, inbox):
@@ -629,7 +629,7 @@ class TestConcurrentDelivery:
         await self._deliver_while_running(broker, handler, body, body)
 
         assert handler.runs == 1
-        assert _queues(broker) == ['replies']
+        assert _routing_keys(broker) == ['replies']
 
     @pytest.mark.anyio
     async def test_commands_without_message_id_both_run(self, inbox):
@@ -672,7 +672,7 @@ class TestConcurrentDelivery:
         await broker.deliver(COMMANDS, body)
 
         assert handler.runs == 1
-        assert _queues(broker) == ['replies']
+        assert _routing_keys(broker) == ['replies']
 
     @pytest.mark.anyio
     async def test_message_runs_again_once_a_failed_run_let_it_go(self, inbox):
@@ -802,7 +802,7 @@ def _full_envelope(**extra: object) -> dict:
 
 
 class _RecordingInbox:
-    """Records which queues had a publish when each message was marked answered."""
+    """Records which routing keys had a publish when each message was marked answered."""
 
     def __init__(self, broker: MockBrokerPort) -> None:
         self._broker = broker
@@ -812,7 +812,7 @@ class _RecordingInbox:
         return False
 
     async def mark_done(self, key: str) -> None:
-        self.marked.append((key, _queues(self._broker)))
+        self.marked.append((key, _routing_keys(self._broker)))
 
 
 class TestQueueContract:
@@ -862,9 +862,9 @@ class TestQueueContract:
 
         await broker.deliver(COMMANDS, json.dumps(_full_envelope()).encode())
 
-        queue, body = broker.published[0]
+        exchange, routing_key, body = broker.published[0]
         reply = json.loads(body)
-        assert queue == 'replies'
+        assert (exchange, routing_key) == ('', 'replies')
         assert reply.pop('traceparent').split('-')[1] == _TRACE_ID
         for message in reply['messages']:
             assert _WHATSAPP_MESSAGE_ID.fullmatch(message.pop('message_id'))
@@ -908,9 +908,11 @@ class TestQueueContract:
             COMMANDS, json.dumps(envelope).encode(), attempt=CommandConsumer.MAX_ATTEMPTS
         )
 
-        (dlq_queue, dlq_body), (reply_queue, reply_body) = broker.published
-        assert (dlq_queue, json.loads(dlq_body)) == ('commands.dlq', envelope)
-        assert reply_queue == 'replies'
+        (dlq_exchange, dlq_key, dlq_body), (reply_exchange, reply_key, reply_body) = (
+            broker.published
+        )
+        assert (dlq_exchange, dlq_key, json.loads(dlq_body)) == ('', 'commands.dlq', envelope)
+        assert (reply_exchange, reply_key) == ('', 'replies')
         assert json.loads(reply_body)['messages'][0]['content']['text'] == 'still down'
 
     @pytest.mark.anyio
@@ -947,7 +949,7 @@ class TestReplyIds:
         handler.handle.side_effect = error
         await CommandConsumer(broker, handler).start()
         await broker.deliver(COMMANDS, _envelope('ping'), attempt=attempt)
-        bodies = [json.loads(body) for queue, body in broker.published if queue == 'replies']
+        bodies = [json.loads(body) for _, key, body in broker.published if key == 'replies']
         return broker, [message for body in bodies for message in body['messages']]
 
     @pytest.mark.anyio
@@ -1023,7 +1025,7 @@ class TestReplyIds:
 
         await broker.deliver(COMMANDS, rejected, attempt=2)
 
-        [(_, body)] = [(queue, body) for queue, body in broker.published if queue == 'replies']
+        [body] = [body for _, key, body in broker.published if key == 'replies']
         [reply] = json.loads(body)['messages']
         record = await store.find(Platform.WHATSAPP, 'g@g.us', reply['message_id'])
         assert record['attempt'] == 2

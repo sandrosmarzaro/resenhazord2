@@ -1,6 +1,8 @@
 # The broker topology both nodes declare at startup (ADR 0017). The gateway declares the
 # same in gateway/src/data/BrokerTopology.json, and a test keeps the two equal.
 
+# Routes by queue name: what every publish used before the named exchanges.
+DEFAULT_EXCHANGE = ''
 COMMANDS_EXCHANGE = 'resenhazord.commands'
 EVENTS_EXCHANGE = 'resenhazord.events'
 # Picks the retry ladder step for a rejected command by its routing key (ADR 0004).

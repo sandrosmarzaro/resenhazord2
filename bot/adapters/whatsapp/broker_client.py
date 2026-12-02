@@ -12,6 +12,7 @@ import base64
 import json
 from typing import Any, ClassVar
 
+from bot.data.broker_topology import DEFAULT_EXCHANGE
 from bot.domain.exceptions import MediaUnavailableError
 from bot.ports.broker_port import BrokerPort
 
@@ -43,7 +44,7 @@ class BrokerWhatsAppClient:
     async def _rpc(self, method: str, **data: Any) -> dict:
         request = json.dumps({'method': method, **data}).encode()
         async with asyncio.timeout(self.RPC_TIMEOUT_SECONDS):
-            reply = await self._broker.rpc_call(self.RPC_QUEUE, request)
+            reply = await self._broker.rpc_call(DEFAULT_EXCHANGE, self.RPC_QUEUE, request)
         return json.loads(reply)
 
     async def group_participants_update(
@@ -74,4 +75,6 @@ class BrokerWhatsAppClient:
 
     async def _publish(self, method: str, **data: Any) -> None:
         action = {'method': method, **data}
-        await self._broker.publish(self.ACTIONS_QUEUE, json.dumps(action).encode())
+        await self._broker.publish(
+            DEFAULT_EXCHANGE, self.ACTIONS_QUEUE, json.dumps(action).encode()
+        )
