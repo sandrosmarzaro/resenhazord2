@@ -1,3 +1,4 @@
+import re
 from typing import ClassVar
 
 import structlog
@@ -14,8 +15,10 @@ from bot.domain.commands.base import (
 from bot.domain.exceptions import StickerAudioError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.services.media_downloader import MediaDownloader
 from bot.domain.services.sticker.media_format import MediaFormat
 from bot.domain.services.sticker.sticker_audio import StickerAudio
+from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
 from bot.domain.services.sticker_creator import StickerCreator
 
 logger = structlog.get_logger()
@@ -26,6 +29,13 @@ class StickerCommand(Command):
     STICKER_TYPES: ClassVar[list[str]] = ['crop', 'full', 'circle', 'rounded']
     QUALITY_PATTERN = r'-?\d{1,2}%?'
     MUTE = 'mute'
+    LINK: ClassVar[re.Pattern[str]] = re.compile(r'https?://[^\s|]+')
+    # The link, and the pipe that may follow it before pack | autor.
+    LINK_ARG: ClassVar[re.Pattern[str]] = re.compile(r'https?://[^\s|]+\s*\|?')
+
+    def __init__(self, cookies_path: str = '') -> None:
+        super().__init__()
+        self._downloader = MediaDownloader(cookies_path)
 
     @property
     def config(self) -> CommandConfig:
@@ -38,29 +48,34 @@ class StickerCommand(Command):
             ],
             flags=[self.MUTE],
             args=ArgType.OPTIONAL,
-            args_label='pack | autor',
+            args_label='link | pack | autor',
             category=Category.DOWNLOAD,
         )
 
     @property
     def menu_description(self) -> str:
         return (
-            'Transforme sua imagem anexada em sticker.'
+            'Transforme sua imagem anexada ou o vídeo de um link em sticker.'
             ' Vídeo vira sticker com áudio, use mute pra vir sem som.'
         )
 
+    def is_exclusive(self, data: CommandData) -> bool:
+        # A link's video is a download as heavy as ,dl's; attached media runs alongside.
+        return self._link(data, self.parse(data.text)) is not None
+
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        if not data.has_media or data.media_type not in self.MEDIA_TYPES:
+        link = self._link(data, parsed)
+        if not self._has_sticker_media(data) and link is None:
             return [
                 Reply.to(data).text(
-                    'Burro burro! Você precisa enviar uma imagem, gif ou sticker'
+                    'Burro burro! Você precisa enviar uma imagem, gif, sticker ou link'
                     ' para fazer um sticker! 🤦\u200d♂️'
                 )
             ]
 
         sticker_type = parsed.options.get('type', 'full')
         quality_reduction = self._parse_quality_reduction(parsed.options.get('quality'))
-        pack, author = self._parse_pack_author(parsed.rest)
+        pack, author = self._parse_pack_author(self.LINK_ARG.sub('', parsed.rest))
         pack = pack or StickerCreator.DEFAULT_PACK
         author = author or StickerCreator.DEFAULT_AUTHOR
 
@@ -74,10 +89,27 @@ class StickerCommand(Command):
             author=author,
         )
 
-        buffer = await self._get_media(data)
+        buffer = await self._source(data, link)
         sticker = await StickerCreator.create(buffer, sticker_type, quality_reduction)
         audio = None if self.MUTE in parsed.flags else await self._audio(data, buffer)
         return [Reply.to(data).sticker(sticker, pack=pack, author=author, audio=audio)]
+
+    def _has_sticker_media(self, data: CommandData) -> bool:
+        return data.has_media and data.media_type in self.MEDIA_TYPES
+
+    def _link(self, data: CommandData, parsed: ParsedCommand) -> str | None:
+        # Attached or quoted media wins over a link.
+        if self._has_sticker_media(data):
+            return None
+        match = self.LINK.search(parsed.rest) or self.LINK.search(data.quoted_text or '')
+        return match.group(0) if match else None
+
+    async def _source(self, data: CommandData, link: str | None) -> bytes:
+        if link is None:
+            return await self._get_media(data)
+        # A sticker plays at most its first seconds, so only those are downloaded.
+        media = await self._downloader.download(link, VideoStickerEncoder.MAX_VIDEO_DURATION)
+        return media.video or media.photos[0]
 
     @staticmethod
     async def _audio(data: CommandData, buffer: bytes) -> bytes | None:

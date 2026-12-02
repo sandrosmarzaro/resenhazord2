@@ -4,13 +4,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from bot.data.youtube_domains import YOUTUBE_DOMAINS
-from bot.domain.exceptions import DownloadError
 from bot.infrastructure.http_client import HttpClient
 
 
 class YtDlpService:
     MAX_BUFFER = 100 * 1024 * 1024  # 100 MB
-    MAX_FILESIZE = '50M'
+    MAX_FILESIZE_MIB = 50
+    MAX_FILESIZE = f'{MAX_FILESIZE_MIB}M'
+    MAX_FILESIZE_BYTES = MAX_FILESIZE_MIB * 1024 * 1024
     # H.264 and AAC, which every WhatsApp client plays.
     MERGED_FORMAT = 'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]'
     CAPTION_TEMPLATE = '%(title)s · %(channel)s'
@@ -19,7 +20,13 @@ class YtDlpService:
     IMAGE_HOST_SUFFIX = '.fbcdn.net'
 
     @classmethod
-    async def download(cls, url: str, cookies_path: str = '') -> tuple[bytes, str]:
+    async def download(
+        cls, url: str, cookies_path: str = '', seconds: int | None = None
+    ) -> tuple[bytes, str]:
+        # A clip of the first seconds is cut by ffmpeg, which streams to stdout only as
+        # MPEG-TS, a container the sticker pipeline doesn't read; the merge writes an mp4.
+        if seconds:
+            return await cls.download_merged(url, cookies_path, seconds)
         cookies = cls._cookie_args(cookies_path)
 
         title_proc = await asyncio.create_subprocess_exec(
@@ -67,15 +74,18 @@ class YtDlpService:
 
         if len(video_stdout) > cls.MAX_BUFFER:
             msg = 'Video exceeds maximum buffer size'
-            raise DownloadError(msg)
+            raise RuntimeError(msg)
 
         return video_stdout, title
 
     @classmethod
-    async def download_merged(cls, url: str, cookies_path: str = '') -> tuple[bytes, str]:
+    async def download_merged(
+        cls, url: str, cookies_path: str = '', seconds: int | None = None
+    ) -> tuple[bytes, str]:
         # YouTube no longer serves one mp4 with both streams, and yt-dlp merges into
         # stdout only as MPEG-TS, so the streams merge into an mp4 file first.
         cookies = cls._cookie_args(cookies_path)
+        sections = cls._section_args(seconds) if seconds else []
         with tempfile.TemporaryDirectory() as directory:
             process = await asyncio.create_subprocess_exec(
                 'yt-dlp',
@@ -94,6 +104,7 @@ class YtDlpService:
                 f'size:{cls.MAX_FILESIZE}',
                 '--max-filesize',
                 cls.MAX_FILESIZE,
+                *sections,
                 '--merge-output-format',
                 'mp4',
                 '-o',
@@ -108,7 +119,21 @@ class YtDlpService:
             if process.returncode != 0 or not video.exists():
                 msg = f'yt-dlp failed: {stderr.decode().strip()}'
                 raise RuntimeError(msg)
+            # A cut overshoots -fs a little, and its streams are capped one by one.
+            if video.stat().st_size > cls.MAX_FILESIZE_BYTES:
+                msg = 'File is larger than max-filesize'
+                raise RuntimeError(msg)
             return video.read_bytes(), stdout.decode().strip()
+
+    @classmethod
+    def _section_args(cls, seconds: int) -> list[str]:
+        # ffmpeg downloads a cut, and yt-dlp skips --max-filesize for it: -fs caps it.
+        return [
+            '--download-sections',
+            f'*0-{seconds}',
+            '--downloader-args',
+            f'ffmpeg:-fs {cls.MAX_FILESIZE_BYTES}',
+        ]
 
     @staticmethod
     def _cookie_args(cookies_path: str) -> list[str]:

@@ -174,8 +174,10 @@ class CommandConsumer:
                 finally:
                     span.set_attribute('command.outcome', outcome)
 
-    async def _enter_lane(self, lane: AsyncExitStack, command: Command) -> None:
-        if not command.config.exclusive:
+    async def _enter_lane(
+        self, lane: AsyncExitStack, command: Command, command_data: CommandData
+    ) -> None:
+        if not command.is_exclusive(command_data):
             return
         queued_at = time.monotonic()
         await lane.enter_async_context(self._exclusive_lane)

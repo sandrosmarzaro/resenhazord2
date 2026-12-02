@@ -67,6 +67,10 @@ inside the JSON, roughly three copies of up to 50 MB. A command marked
 `CommandConfig.exclusive` (today only `,dl`) takes a lane of one from the moment it
 matches until its reply is published, so two downloads never overlap.
 
+The lane is decided per run by `Command.is_exclusive(data)`, which returns that flag by
+default. `,stic` overrides it: a run that downloads a link takes the lane, a run on
+attached media does not ([#436](https://github.com/sandrosmarzaro/resenhazord2/issues/436)).
+
 ## Amended 2026-11-27: the ladder as built
 
 The decision above is implemented
