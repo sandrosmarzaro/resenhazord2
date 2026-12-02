@@ -79,7 +79,7 @@
   },
   {
     "uid": "rz2-swap-thrash-iowait",
-    "title": "Swap thrash (iowait)",
+    "title": "Node disk thrash",
     "ruleGroup": "resenhazord2",
     "folderUID": "resenhazord2",
     "condition": "C",
@@ -87,8 +87,8 @@
     "noDataState": "OK",
     "execErrState": "KeepLast",
     "annotations": {
-      "summary": "{{ $labels.instance }} is waiting on swap",
-      "description": "iowait over 20% with 20+ major page faults/s for 5 minutes: the node is paging, its event loops stall and WhatsApp and RabbitMQ drop (#393). Swap percent stayed under the 80% rule through both edge thrashes."
+      "summary": "{{ $labels.instance }} is thrashing on page faults{{ with $values.A }}: iowait {{ printf \"%.0f\" .Value }}%{{ end }}{{ with $values.B }}, {{ printf \"%.0f\" .Value }} major faults/s{{ end }}",
+      "description": "iowait over 20% with 20+ major page faults/s for 5 minutes: the node keeps reading pages back from disk and its event loops stall. On the edge this is rarely swap. The whatsapp container cannot swap (#416), so at its 384 MiB memory limit the kernel evicts its file pages, the Bun binary among them, and reads them back on every fault until WhatsApp drops or the container is OOM-killed (#437). Check Gateway memory high, `docker logs whatsapp` and the swap-in rate."
     },
     "notification_settings": { "receiver": "resenhazord2-email" },
     "data": [
