@@ -222,3 +222,49 @@ exchange routes by death reason alone, so a reply would land in `commands.dlq`, 
    `replies.quorum` and publish by routing key. Moving the binding earlier would let an
    older node redeclare `reply.whatsapp → replies` beside it, and each reply would be
    sent twice ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md)).
+
+## Amended 2026-12-02: reply media by reference
+
+The guards above keep a reply under 24 MiB, which also caps `,dl` at 16 MiB. Reply media
+can go by reference instead, which lifts that cap without bringing back the memory
+problem ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
+
+- **Core.** With `MEDIA_BASE_URL` and a 32+ byte `MEDIA_URL_SECRET` set, `ReplyCeiling`
+  spools each video, image or audio buffer of 1 MiB or more under `MEDIA_SPOOL_DIR`
+  (`MediaLinks`) and puts a link in the reply in place of `buffer_b64`:
+  `{base}/media/{id}?exp=…&sig=…`, an HMAC-SHA256 over the id and expiry, compared in
+  constant time, valid for 10 minutes. Stickers and smaller media stay inline. Before
+  spooling, each buffer must fit WhatsApp's limit for its type (100 MiB video, 16 MiB
+  image and audio), or the reply becomes the too-large notice. `GET /media/{id}` streams
+  the file with Range support and answers 404 to anything forged, expired or swept.
+  A sweep in the app lifespan removes files past the TTL every minute. Files are not
+  removed on their first download: a reply deferred by a WhatsApp reconnect fetches its
+  media again.
+- **Download caps.** `,dl`, `,short` and `,reels` take a 100 MiB yt-dlp cap on WhatsApp
+  when links are on (`Settings.media_by_reference`). Discord, Telegram and `,stic` clips
+  send inline and keep 16 MiB. The cap is a per-call argument.
+- **Gateway.** A `_buffer` content with a `url` is fetched by `MediaFetcher` into a temp
+  file, under a 120 s timeout and a 100 MiB limit, and handed to Baileys as a file, which
+  it streams while it encrypts. Baileys' own URL fetch has no timeout or size limit, so a
+  slow core would hold the replies lane. The file is removed once sent. A link the core
+  refuses ends in a text to the chat, not a retry. The thumbnail stays inline.
+- **Memory.** On a real broker, a reply linking to a 47 MiB video leaves the gateway's
+  live heap and Buffer memory less than 8 MiB above where it started. The core still
+  holds a downloaded video in memory once (yt-dlp writes to stdout), so its 640m
+  container bounds the download size, and the exclusive lane keeps it to one at a time.
+
+### Rollout
+
+The gateway learns the `url` field in this release. A gateway from before it would read
+a missing `buffer_b64` and send a broken file, so links stay off until the owner sets
+them, after this gateway runs on the edge:
+
+1. Deploy this release on both nodes. Media keeps riding inline.
+2. Open the core's port 8000 to the edge's private IP only, in the OCI security list, and
+   set `MEDIA_BIND_ADDR` to the core's private IP so compose publishes it there.
+3. Set `MEDIA_BASE_URL=http://<core private IP>:8000` and `MEDIA_URL_SECRET` on the core,
+   then recreate the bot container.
+
+Contract, when a later release can assume every gateway reads `url`: nothing to remove.
+Links stay optional, and inline remains the path for small media and for a core without
+them.
