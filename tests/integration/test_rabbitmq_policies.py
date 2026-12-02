@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 
@@ -77,10 +78,19 @@ class TestRepliesQueue:
     async def test_a_rejected_reply_goes_to_the_replies_dlq(self, channel):
         replies = await channel.declare_queue(REPLIES_QUEUE, durable=True)
         parked = await channel.declare_queue(REPLIES_DEAD_LETTER_QUEUE, durable=True)
+        arrived = asyncio.Event()
+        dead_letters: list[bytes] = []
+
+        async def collect(message: aio_pika.abc.AbstractIncomingMessage) -> None:
+            dead_letters.append(message.body)
+            arrived.set()
+
+        await parked.consume(collect, no_ack=True)
         await channel.default_exchange.publish(aio_pika.Message(b'poison'), routing_key='replies')
         message = await replies.get(timeout=10)
 
         await message.reject(requeue=False)
 
-        dead_letter = await parked.get(no_ack=True, timeout=10)
-        assert dead_letter.body == b'poison'
+        async with asyncio.timeout(10):
+            await arrived.wait()
+        assert dead_letters == [b'poison']
