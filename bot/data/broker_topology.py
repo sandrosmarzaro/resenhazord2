@@ -15,6 +15,11 @@ COMMANDS_QUEUE = 'commands.quorum'
 DEAD_LETTER_QUEUE = 'commands.dlq'
 REPLIES_QUEUE = 'replies'
 REPLY_ROUTING_KEY = 'reply.whatsapp'
+# Replies move to a quorum queue for its delivery limit (#437), as commands did. A reply
+# that kills the gateway before its ack comes back on every restart; past the limit the
+# broker parks it in the replies DLQ, where a reply the gateway fails to send goes too.
+REPLIES_QUORUM_QUEUE = 'replies.quorum'
+REPLIES_DEAD_LETTER_QUEUE = 'replies.dlq'
 # The classic queues the nodes declared before the quorum queue. Their names and
 # arguments stay as they were: the live policies match them by name, and a redeclare
 # with other arguments fails with PRECONDITION_FAILED. The core drains the old commands
@@ -58,11 +63,24 @@ COMMANDS_QUEUE_ARGUMENTS: frozendict[str, int | str] = frozendict(
         'x-dead-letter-exchange': DEAD_LETTER_EXCHANGE,
     }
 )
+# Straight to its own DLQ through the default exchange, not resenhazord.dlx: that one
+# routes by death reason alone, so a reply would land in the commands DLQ, and
+# dlq:replay would run it as a command.
+REPLIES_QUORUM_QUEUE_ARGUMENTS: frozendict[str, int | str] = frozendict(
+    {
+        'x-queue-type': 'quorum',
+        'x-delivery-limit': 3,
+        'x-dead-letter-exchange': DEFAULT_EXCHANGE,
+        'x-dead-letter-routing-key': REPLIES_DEAD_LETTER_QUEUE,
+    }
+)
 DURABLE_QUEUES: frozendict[str, frozendict[str, int | str]] = frozendict(
     {
         LEGACY_COMMANDS_QUEUE: frozendict(),
         COMMANDS_QUEUE: COMMANDS_QUEUE_ARGUMENTS,
         REPLIES_QUEUE: frozendict(),
+        REPLIES_QUORUM_QUEUE: REPLIES_QUORUM_QUEUE_ARGUMENTS,
+        REPLIES_DEAD_LETTER_QUEUE: frozendict(),
         'wa_actions': frozendict(),
         'wa_rpc': frozendict(),
         'group_events': frozendict(),

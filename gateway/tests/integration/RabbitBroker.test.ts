@@ -78,14 +78,17 @@ describe('RabbitBroker', () => {
     },
   );
 
-  it('dead-letters a command past the delivery limit to the DLQ', async () => {
+  it.each([
+    ['commands.quorum', 'commands.dlq'],
+    ['replies.quorum', 'replies.dlq'],
+  ])('dead-letters a message past the %s delivery limit to %s', async (queue, deadLetterQueue) => {
     const broker = new RabbitBroker();
     await broker.connect(url);
-    await purge(url, 'commands.dlq');
-    const crashes = await crashBeforeTheAck(url, 'commands.quorum');
+    await purge(url, deadLetterQueue);
+    const crashes = await crashBeforeTheAck(url, queue);
 
-    await publishTo(url, '', 'commands.quorum');
-    const deadLetter = await waitForOne(url, 'commands.dlq');
+    await publishTo(url, '', queue);
+    const deadLetter = await waitForOne(url, deadLetterQueue);
 
     await crashes.close();
     await broker.close();
