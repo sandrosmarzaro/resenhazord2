@@ -128,6 +128,15 @@ describe('ReplyConsumer', () => {
       await expect(access(file)).rejects.toThrow();
     });
 
+    it('fails a reply it cannot read instead of answering with the text', async () => {
+      const { whatsapp, deliver } = await startConsumer();
+
+      await expect(deliver({ id: 'corr-1', messages: [{ jid: 'g@g.us' }] })).rejects.toThrow(
+        TypeError,
+      );
+      expect(whatsapp.sendMessage).not.toHaveBeenCalled();
+    });
+
     it('answers with a text when the core no longer has the media', async () => {
       const server = await startMediaServer((_request, response) => {
         response.writeHead(404);
