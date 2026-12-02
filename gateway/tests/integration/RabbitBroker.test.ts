@@ -70,7 +70,7 @@ describe('RabbitBroker', () => {
       await broker.connect(url);
       await purge(url, queue);
 
-      await publishTo(url, exchange, routingKey);
+      await broker.publish(exchange, routingKey, Buffer.from('roteado'));
       const received = await getOne(url, queue);
 
       await broker.close();

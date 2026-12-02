@@ -4,17 +4,20 @@ import GroupEventPublisher from '../../../src/bridge/GroupEventPublisher.js';
 import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
 
 describe('GroupEventPublisher', () => {
-  it('publishes the serialized event to the group_events queue', async () => {
-    const broker = createMockBrokerPort();
-    const publisher = new GroupEventPublisher(broker);
+  it.each(['promote', 'joined'])(
+    'publishes a %s event as group.<action> on the events exchange',
+    async (action) => {
+      const broker = createMockBrokerPort();
+      const publisher = new GroupEventPublisher(broker);
 
-    const event = { id: 'g@g.us', action: 'promote', participants: [] };
-    await publisher.publish(event);
+      const event = { id: 'g@g.us', action, participants: [] };
+      await publisher.publish(event);
 
-    expect(broker.publish).toHaveBeenCalledWith(
-      '',
-      'group_events',
-      Buffer.from(JSON.stringify(event)),
-    );
-  });
+      expect(broker.publish).toHaveBeenCalledWith(
+        'resenhazord.events',
+        `group.${action}`,
+        Buffer.from(JSON.stringify(event)),
+      );
+    },
+  );
 });
