@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from bot.data.download_errors import (
     FALLBACK_MESSAGE,
     NO_VIDEO_IN_POST,
@@ -36,6 +38,8 @@ class MediaDownloader:
             )
         except RuntimeError as error:
             return await self._fetch_photos(url, error)
+        if isinstance(video, Path):
+            return DownloadedMedia(title, spooled=video)
         return DownloadedMedia(title, video=video)
 
     async def _fetch_photos(self, url: str, error: RuntimeError) -> DownloadedMedia:

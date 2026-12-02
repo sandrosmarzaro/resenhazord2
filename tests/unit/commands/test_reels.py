@@ -184,3 +184,14 @@ class TestErrors:
             await command.run(data)
 
         assert 'login required' in str(exc_info.value)
+
+
+class TestByReference:
+    @pytest.mark.anyio
+    async def test_leaves_the_reel_in_the_spool(self, feed_page, yt_dlp, tmp_path):
+        command = ReelsCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(text=',reels', platform=Platform.WHATSAPP)
+
+        [message] = await command.run(data)
+
+        assert message.content.path.read_bytes() == b'video-bytes'

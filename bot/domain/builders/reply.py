@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Self
 
 from bot.domain.models.command_data import CommandData
@@ -12,6 +13,7 @@ from bot.domain.models.message import (
     TextContent,
     VideoBufferContent,
     VideoContent,
+    VideoFileContent,
 )
 
 
@@ -49,15 +51,26 @@ class Reply:
 
     def video_buffer(
         self,
-        data: bytes,
+        data: bytes | Path,
         caption: str | None = None,
         *,
         gif_playback: bool = False,
         mentions: list[str] | None = None,
         view_once: bool = True,
     ) -> BotMessage:
+        if isinstance(data, Path):
+            # A download in the reply spool stays a file, never read into memory (#437).
+            return self._build(
+                VideoFileContent(
+                    data,
+                    caption=caption,
+                    view_once=view_once,
+                    gif_playback=gif_playback,
+                    mentions=mentions,
+                )
+            )
         content = VideoBufferContent(
-            data=data,
+            data,
             caption=caption,
             view_once=view_once,
             gif_playback=gif_playback,
@@ -86,6 +99,7 @@ class Reply:
         | ImageBufferContent
         | VideoContent
         | VideoBufferContent
+        | VideoFileContent
         | AudioContent
         | AudioBufferContent
         | StickerContent

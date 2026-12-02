@@ -139,6 +139,22 @@ class TestRun:
         assert video_args[video_args.index('--max-filesize') + 1] == '100M'
 
     @pytest.mark.anyio
+    async def test_leaves_the_video_in_the_spool_unread_when_it_goes_by_reference(
+        self, tmp_path, mock_ytdlp, mocker
+    ):
+        command = DownloadCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(
+            text=',dl https://x.com/i/status/123', platform=Platform.WHATSAPP
+        )
+        mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
+        read = mocker.spy(Path, 'read_bytes')
+
+        [message] = await command.run(data)
+
+        read.assert_not_called()
+        assert message.content.path.parent == tmp_path
+
+    @pytest.mark.anyio
     async def test_keeps_the_inline_cap_on_a_platform_that_sends_inline(self, tmp_path, mock_ytdlp):
         command = DownloadCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(
@@ -223,6 +239,56 @@ class TestSilentVideo:
         messages = await command.run(data)
 
         assert messages[0].content.gif_playback is gif_playback
+
+
+class TestByReference:
+    @pytest.fixture
+    def command(self, tmp_path):
+        return DownloadCommand(spool=tmp_path)
+
+    def _data(self, text: str = ',dl https://x.com/a/status/1'):
+        return GroupCommandDataFactory.build(text=text, platform=Platform.WHATSAPP)
+
+    @pytest.mark.parametrize(
+        ('video', 'gif_playback'),
+        [(_mp4(b'vide'), True), (_mp4(b'vide', b'soun'), False)],
+        ids=['silent', 'with-audio'],
+    )
+    @pytest.mark.anyio
+    async def test_checks_the_spooled_file_for_sound(
+        self, command, mock_ytdlp, video, gif_playback
+    ):
+        mock_ytdlp(calls=[(b'Title\n', b'', 0), (video, b'', 0)])
+
+        [message] = await command.run(self._data())
+
+        assert message.content.gif_playback is gif_playback
+
+    @pytest.mark.anyio
+    async def test_show_sends_the_spooled_file_to_keep(self, command, mock_ytdlp):
+        mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
+
+        [message] = await command.run(self._data(',dl show https://x.com/a/status/1'))
+
+        assert message.content.view_once is False
+
+    @pytest.mark.anyio
+    async def test_spools_the_merged_youtube_mp4(self, command, youtube, tmp_path):
+        [message] = await command.run(self._data(',dl https://youtu.be/abc'))
+
+        assert (message.content.path.parent, message.content.path.suffix) == (tmp_path, '.mp4')
+
+    @pytest.mark.anyio
+    async def test_removes_a_file_over_the_cap_from_the_spool(
+        self, command, mock_ytdlp, mocker, tmp_path
+    ):
+        mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
+        mocker.patch.object(DownloadTarget, 'REFERENCE_MAX_BYTES', len(b'video-data') - 1)
+
+        with pytest.raises(DownloadError):
+            await command.run(self._data())
+
+        assert list(tmp_path.iterdir()) == []
 
 
 class TestQuotedLink:

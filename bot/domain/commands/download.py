@@ -53,7 +53,8 @@ class DownloadCommand(Command):
 
         target = DownloadTarget.for_reply(self._spool, data.platform)
         media = await self._downloader.download(match.group(0), target=target)
-        if media.video is None:
+        video = media.spooled or media.video
+        if video is None:
             # One message per photo, in post order; the caption rides the first only.
             return [
                 Reply.to(data).image_buffer(photo, media.title if index == 0 else None)
@@ -61,5 +62,5 @@ class DownloadCommand(Command):
             ]
         # X GIFs are audio-less MP4s, which WhatsApp on Android rejects as a plain
         # video ("something is wrong with the video file"); send them as GIFs.
-        gif_playback = Mp4.is_silent(media.video)
-        return [Reply.to(data).video_buffer(media.video, media.title, gif_playback=gif_playback)]
+        gif_playback = Mp4.is_silent(video)
+        return [Reply.to(data).video_buffer(video, media.title, gif_playback=gif_playback)]
