@@ -95,6 +95,10 @@ AGENT_EXAMPLES = [
     ('sticker circular', ',stic type circle'),
     ('figurinha sem som', ',stic mute'),
     ('sticker mudo do vídeo', ',stic mute'),
+    (
+        'faz figurinha desse link https://x.com/fulano/status/123',
+        ',stic https://x.com/fulano/status/123',
+    ),
     # Greetings
     ('oi', ',oi'),
     ('me mande um oi', ',oi'),
