@@ -13,6 +13,8 @@ DEAD_LETTER_EXCHANGE = 'resenhazord.dlx'
 
 COMMANDS_QUEUE = 'commands.quorum'
 DEAD_LETTER_QUEUE = 'commands.dlq'
+REPLIES_QUEUE = 'replies'
+REPLY_ROUTING_KEY = 'reply.whatsapp'
 # The classic queues the nodes declared before the quorum queue. Their names and
 # arguments stay as they were: the live policies match them by name, and a redeclare
 # with other arguments fails with PRECONDITION_FAILED. The core drains the old commands
@@ -60,7 +62,7 @@ DURABLE_QUEUES: frozendict[str, frozendict[str, int | str]] = frozendict(
     {
         LEGACY_COMMANDS_QUEUE: frozendict(),
         COMMANDS_QUEUE: COMMANDS_QUEUE_ARGUMENTS,
-        'replies': frozendict(),
+        REPLIES_QUEUE: frozendict(),
         'wa_actions': frozendict(),
         'wa_rpc': frozendict(),
         'group_events': frozendict(),
@@ -77,7 +79,7 @@ BINDINGS = (
     (COMMANDS_EXCHANGE, 'command.#', LEGACY_COMMANDS_QUEUE),
     (COMMANDS_EXCHANGE, 'wa.action.#', 'wa_actions'),
     (COMMANDS_EXCHANGE, 'wa.rpc.#', 'wa_rpc'),
-    (EVENTS_EXCHANGE, 'reply.whatsapp', 'replies'),
+    (EVENTS_EXCHANGE, REPLY_ROUTING_KEY, REPLIES_QUEUE),
     (EVENTS_EXCHANGE, 'group.#', 'group_events'),
     # A command enters the quorum queue by its name through the default exchange.
     (RETRY_EXCHANGE, COMMANDS_QUEUE, RETRY_LADDER[0]),

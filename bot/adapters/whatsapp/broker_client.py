@@ -1,10 +1,11 @@
 """WhatsApp operations over the broker.
 
-Writes are fire-and-forget actions published to the ``wa_actions`` queue (the gateway
+Writes are fire-and-forget actions published as ``wa.action.<method>`` (the gateway
 consumes and applies them via Baileys); only their *failure to publish* is observable,
 which matches how the commands use them (they check whether the call threw, not its
-return value). Reads (group_metadata) and the on_whatsapp lookup are added alongside as
-proactive-push and wa_rpc respectively.
+return value). Reads (group_metadata, on_whatsapp) are RPCs published as
+``wa.rpc.<method>``. Both keys go through resenhazord.commands to the gateway's
+``wa_actions`` and ``wa_rpc`` queues (ADR 0017).
 """
 
 import asyncio
@@ -12,14 +13,14 @@ import base64
 import json
 from typing import Any, ClassVar
 
-from bot.data.broker_topology import DEFAULT_EXCHANGE
+from bot.data.broker_topology import COMMANDS_EXCHANGE
 from bot.domain.exceptions import MediaUnavailableError
 from bot.ports.broker_port import BrokerPort
 
 
 class BrokerWhatsAppClient:
-    ACTIONS_QUEUE = 'wa_actions'
-    RPC_QUEUE = 'wa_rpc'
+    ACTION_KEY_PREFIX: ClassVar[str] = 'wa.action.'
+    RPC_KEY_PREFIX: ClassVar[str] = 'wa.rpc.'
     RPC_TIMEOUT_SECONDS: ClassVar[float] = 30.0
     MEDIA_UNAVAILABLE_MESSAGE: ClassVar[str] = '❌ Não consegui baixar essa mídia.'
 
@@ -44,7 +45,9 @@ class BrokerWhatsAppClient:
     async def _rpc(self, method: str, **data: Any) -> dict:
         request = json.dumps({'method': method, **data}).encode()
         async with asyncio.timeout(self.RPC_TIMEOUT_SECONDS):
-            reply = await self._broker.rpc_call(DEFAULT_EXCHANGE, self.RPC_QUEUE, request)
+            reply = await self._broker.rpc_call(
+                COMMANDS_EXCHANGE, self.RPC_KEY_PREFIX + method, request
+            )
         return json.loads(reply)
 
     async def group_participants_update(
@@ -76,5 +79,5 @@ class BrokerWhatsAppClient:
     async def _publish(self, method: str, **data: Any) -> None:
         action = {'method': method, **data}
         await self._broker.publish(
-            DEFAULT_EXCHANGE, self.ACTIONS_QUEUE, json.dumps(action).encode()
+            COMMANDS_EXCHANGE, self.ACTION_KEY_PREFIX + method, json.dumps(action).encode()
         )

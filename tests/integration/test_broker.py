@@ -7,6 +7,7 @@ import pytest
 from testcontainers.rabbitmq import RabbitMqContainer
 
 from bot.data.broker_topology import (
+    COMMANDS_EXCHANGE,
     COMMANDS_QUEUE,
     COMMANDS_QUEUE_ARGUMENTS,
     DEAD_LETTER_QUEUE,
@@ -55,9 +56,8 @@ class TestTopology:
             channel = await connection.channel()
             legacy = await channel.declare_queue(queue, durable=True)
             await legacy.purge()
-            target = await channel.get_exchange(exchange)
 
-            await target.publish(aio_pika.Message(b'roteado'), routing_key=routing_key)
+            await broker.publish(exchange, routing_key, b'roteado')
 
             message = await legacy.get(no_ack=True, timeout=10)
         await broker.close()
@@ -160,7 +160,7 @@ class TestRpc:
 
         async with asyncio.timeout(10):
             reply = await client.rpc_call(
-                DEFAULT_EXCHANGE, 'wa_rpc', json.dumps({'jids': ['x@s']}).encode()
+                COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', json.dumps({'jids': ['x@s']}).encode()
             )
 
         await client.close()

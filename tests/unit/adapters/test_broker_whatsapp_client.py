@@ -10,8 +10,9 @@ from tests.fixtures.mock_broker import MockBrokerPort
 
 def _action(broker: MockBrokerPort, index: int = 0) -> dict:
     exchange, routing_key, body = broker.published[index]
-    assert (exchange, routing_key) == ('', 'wa_actions')
-    return json.loads(body)
+    action = json.loads(body)
+    assert (exchange, routing_key) == ('resenhazord.commands', f'wa.action.{action["method"]}')
+    return action
 
 
 class TestFireAndForgetWrites:
@@ -88,7 +89,7 @@ class TestOnWhatsApp:
 
         assert results == [{'exists': True, 'jid': '5511@s.whatsapp.net'}]
         exchange, routing_key, body = broker.rpc_calls[0]
-        assert (exchange, routing_key) == ('', 'wa_rpc')
+        assert (exchange, routing_key) == ('resenhazord.commands', 'wa.rpc.on_whatsapp')
         assert json.loads(body) == {'method': 'on_whatsapp', 'jids': ['5511']}
 
     @pytest.mark.anyio
