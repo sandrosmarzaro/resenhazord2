@@ -32,6 +32,8 @@ export default class Resenhazord2 {
   static readonly groupEventPublisher = new GroupEventPublisher(this.broker);
   static readonly inFlightCommands = new InFlightCommands();
   static brokerForwarder: BrokerForwarder | null = null;
+  // Per broker connection: cleanup closes it, and with it the consumers.
+  private static consumersStarted = false;
   static isConnecting = false;
 
   static async connectToWhatsApp(): Promise<void> {
@@ -73,11 +75,13 @@ export default class Resenhazord2 {
   // Replies, actions and RPCs all go out through WhatsApp, so they wait for an open
   // socket: one taken before it opens fails to send and is dead-lettered (#437).
   static async startConsumers(): Promise<void> {
+    if (this.consumersStarted) return;
     const adapter = this.adapter!;
     try {
       await new ReplyConsumer(this.broker, adapter, this.inFlightCommands).start();
       await new WaActionConsumer(this.broker, adapter).start();
       await new WaRpcConsumer(this.broker, adapter).start();
+      this.consumersStarted = true;
     } catch (error) {
       logger.warn({ event: 'broker_unavailable', error: String(error) });
     }
@@ -141,6 +145,7 @@ export default class Resenhazord2 {
     }
     CommandFactory.reset();
     this.brokerForwarder = null;
+    this.consumersStarted = false;
     await this.broker.close();
     this.isConnecting = false;
   }

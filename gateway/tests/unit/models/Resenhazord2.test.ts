@@ -127,6 +127,10 @@ describe('Resenhazord2', () => {
   });
 
   describe('startConsumers()', () => {
+    beforeEach(async () => {
+      await Resenhazord2.cleanup();
+    });
+
     afterEach(() => {
       vi.restoreAllMocks();
     });
