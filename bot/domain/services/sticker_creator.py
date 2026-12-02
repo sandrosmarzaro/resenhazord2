@@ -23,6 +23,7 @@ class StickerCreator:
         buffer: bytes,
         sticker_type: str = 'full',
         quality_reduction: int = 0,
+        seconds: int = VideoStickerEncoder.MAX_VIDEO_DURATION,
     ) -> bytes:
         # Encoding a sticker that is already whole again only loses quality: the gateway
         # rewrites its pack and author either way.
@@ -34,7 +35,8 @@ class StickerCreator:
         # high they may go.
         max_quality = cls._effective_quality(quality_reduction, MAX_STICKER_QUALITY)
         if MediaFormat.is_video(buffer):
-            return await VideoStickerEncoder.encode(buffer, sticker_type, max_quality, working_size)
+            encoder = VideoStickerEncoder(seconds)
+            return await encoder.encode(buffer, sticker_type, max_quality, working_size)
         if MediaFormat.is_animated_webp(buffer):
             return await AnimatedWebpEncoder.encode(buffer, sticker_type, max_quality, working_size)
         quality = cls._effective_quality(quality_reduction)
