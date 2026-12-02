@@ -1,6 +1,7 @@
-import type { AnyMessageContent } from '@whiskeysockets/baileys';
+import type { AnyMessageContent, WAMediaUpload } from '@whiskeysockets/baileys';
 import type { Message } from '../types/message.js';
 import injectStickerExif from '../utils/StickerExif.js';
+import MediaFetcher from './MediaFetcher.js';
 
 // Reply messages arrive as dynamic JSON from the broker, so every field read here is
 // a narrowing cast. Buffer-backed content carries its bytes base64-inline.
@@ -18,7 +19,13 @@ export default class ReplyDeserializer {
 
   private static async body(
     content: ContentDict,
-  ): Promise<Pick<Message, 'content' | 'audioSticker'>> {
+  ): Promise<Pick<Message, 'content' | 'audioSticker' | 'mediaFile'>> {
+    // Media the core sent by reference (#437): fetched into a file Baileys streams from.
+    if (typeof content.url === 'string' && String(content.type).endsWith('_buffer')) {
+      const mediaFile = await MediaFetcher.toFile(content.url);
+      const fetched = await ReplyDeserializer.body({ ...content, url: undefined, mediaFile });
+      return { ...fetched, mediaFile };
+    }
     if (content.type === 'sticker' && typeof content.audio_b64 === 'string') {
       const sticker = await ReplyDeserializer.sticker(content);
       const audio = Buffer.from(content.audio_b64, 'base64');
@@ -54,6 +61,12 @@ export default class ReplyDeserializer {
     return Buffer.from(String(content.buffer_b64), 'base64');
   }
 
+  private static media(content: ContentDict): WAMediaUpload {
+    return typeof content.mediaFile === 'string'
+      ? { url: content.mediaFile }
+      : ReplyDeserializer.buffer(content);
+  }
+
   // Baileys only shells out to ffmpeg for a video thumbnail when none is given, and the
   // edge image has no ffmpeg, so the core sends one. Baileys takes it as base64 as is.
   private static thumbnail(content: ContentDict): { jpegThumbnail?: string } {
@@ -61,7 +74,7 @@ export default class ReplyDeserializer {
   }
 
   private static deserializers(): Record<string, Deserializer> {
-    const buf = ReplyDeserializer.buffer;
+    const buf = ReplyDeserializer.media;
     const thumbnail = ReplyDeserializer.thumbnail;
     return {
       text: (c) =>

@@ -3,6 +3,7 @@ import json
 import httpx
 import pytest
 
+from bot.domain.commands.base import Platform
 from bot.domain.commands.reels import ReelsCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.message import VideoBufferContent
@@ -123,6 +124,16 @@ class TestRun:
 
         download_args = yt_dlp.call_args_list[1][0]
         assert download_args[download_args.index('--cookies') + 1] == '/secrets/cookies.txt'
+
+    @pytest.mark.anyio
+    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(self, feed_page, yt_dlp):
+        command = ReelsCommand(by_reference=True)
+        data = GroupCommandDataFactory.build(text=',reels', platform=Platform.WHATSAPP)
+
+        await command.run(data)
+
+        download_args = yt_dlp.call_args_list[1][0]
+        assert download_args[download_args.index('--max-filesize') + 1] == '100M'
 
     @pytest.mark.parametrize(
         ('video', 'gif_playback'),

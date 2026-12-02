@@ -1,6 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { readFile, rm } from 'node:fs/promises';
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 
 import ReplyDeserializer from '../../../src/bridge/ReplyDeserializer.js';
+import { serves, startMediaServer } from '../../fixtures/MediaServer.js';
 
 vi.mock('../../../src/utils/StickerExif.js', () => ({
   default: vi.fn().mockResolvedValue(Buffer.from('exif-sticker')),
@@ -157,6 +159,28 @@ describe('ReplyDeserializer', () => {
       );
 
       expect(message.audioSticker).toBeUndefined();
+    });
+  });
+
+  describe('media by reference', () => {
+    let server: Awaited<ReturnType<typeof startMediaServer>>;
+
+    beforeAll(async () => {
+      server = await startMediaServer(serves(Buffer.from('video-bytes')));
+    });
+
+    afterAll(async () => {
+      await server.close();
+    });
+
+    it('fetches the media into a file Baileys streams from', async () => {
+      const message = await ReplyDeserializer.toMessage(
+        content({ type: 'video_buffer', url: server.url, view_once: false }),
+      );
+
+      expect(message.content).toMatchObject({ video: { url: message.mediaFile } });
+      expect(await readFile(message.mediaFile!, 'utf8')).toBe('video-bytes');
+      await rm(message.mediaFile!);
     });
   });
 

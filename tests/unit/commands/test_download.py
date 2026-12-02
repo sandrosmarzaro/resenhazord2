@@ -4,6 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from bot.domain.commands.base import Platform
 from bot.domain.commands.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.message import ImageBufferContent, VideoBufferContent
@@ -123,6 +124,38 @@ class TestRun:
         messages = await command.run(data)
 
         assert messages[0].content.caption == 'Vídeo'
+
+    @pytest.mark.anyio
+    async def test_raises_the_cap_to_whatsapps_once_media_goes_by_reference(self, mock_subprocess):
+        command = DownloadCommand(by_reference=True)
+        data = GroupCommandDataFactory.build(
+            text=',dl https://x.com/i/status/123', platform=Platform.WHATSAPP
+        )
+        mock_exec = mock_subprocess(
+            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+            calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
+        )
+
+        await command.run(data)
+
+        video_args = mock_exec.call_args_list[1][0]
+        assert video_args[video_args.index('--max-filesize') + 1] == '100M'
+
+    @pytest.mark.anyio
+    async def test_keeps_the_inline_cap_on_a_platform_that_sends_inline(self, mock_subprocess):
+        command = DownloadCommand(by_reference=True)
+        data = GroupCommandDataFactory.build(
+            text=',dl https://x.com/i/status/123', platform=Platform.DISCORD
+        )
+        mock_exec = mock_subprocess(
+            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+            calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
+        )
+
+        await command.run(data)
+
+        video_args = mock_exec.call_args_list[1][0]
+        assert video_args[video_args.index('--max-filesize') + 1] == '16M'
 
     @pytest.mark.anyio
     async def test_prefers_the_best_format_under_the_size_cap(self, command, mock_subprocess):

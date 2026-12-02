@@ -31,6 +31,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.video_thumbnail import VideoThumbnail
 from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.metrics import record_lane_wait, track_in_flight
 from bot.infrastructure.trace_propagation import extract_trace_context
 from bot.ports.broker_port import BrokerPort, Delivery
@@ -54,8 +55,10 @@ class CommandConsumer:
         broker: BrokerPort,
         command_handler: CommandHandler,
         inbox: CommandInboxPort | None = None,
+        media_links: MediaLinks | None = None,
     ) -> None:
         self._broker = broker
+        self._media_links = media_links
         self._command_handler = command_handler
         self._delivery = DeliveryGuard(inbox)
         self._retries = RetryRouter(broker, self.DLQ_QUEUE)
@@ -185,7 +188,7 @@ class CommandConsumer:
         record_lane_wait((time.monotonic() - queued_at) * self.MS_PER_SECOND)
 
     async def _publish_reply(self, envelope: dict[str, Any], messages: list[BotMessage]) -> None:
-        reply, body = ReplyCeiling.encode(envelope['id'], messages)
+        reply, body = await ReplyCeiling.encode(envelope['id'], messages, self._media_links)
         await self._broker.publish(
             EVENTS_EXCHANGE, REPLY_ROUTING_KEY, body, correlation_id=envelope['id']
         )

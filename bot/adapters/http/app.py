@@ -1,9 +1,11 @@
 """FastAPI app factory — assembles routers and lifespan."""
 
 import asyncio
+import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
+from pathlib import Path
 
 import structlog
 from fastapi import FastAPI
@@ -13,6 +15,7 @@ from redis.asyncio import Redis
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.adapters.discord.bot import DiscordBot
+from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
 from bot.adapters.telegram.bot import TelegramBot
@@ -29,6 +32,7 @@ from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
+from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.mongodb import MongoDBConnection
 from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
@@ -40,7 +44,9 @@ logger = structlog.get_logger()
 settings = Settings()
 
 
-async def _connect_whatsapp(agent: AgentOrchestratorPort) -> Shutdown:
+async def _connect_whatsapp(
+    agent: AgentOrchestratorPort, media_links: MediaLinks | None = None
+) -> Shutdown:
     broker = RabbitBroker()
     try:
         await broker.connect(settings.rabbitmq_url)
@@ -48,7 +54,7 @@ async def _connect_whatsapp(agent: AgentOrchestratorPort) -> Shutdown:
         registry = CommandRegistry.instance()
         registry.set_whatsapp(whatsapp)
         handler = CommandHandler(registry, _throttled(agent))
-        await CommandConsumer(broker, handler, _inbox()).start()
+        await CommandConsumer(broker, handler, _inbox(), media_links).start()
         steal_group = StealGroupService(whatsapp, settings.resenhazord2_jid, settings.resenha_jid)
         await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp)).start()
     except BaseException:
@@ -63,6 +69,25 @@ async def _stop_whatsapp(broker: RabbitBroker, birthdays: asyncio.Task[None]) ->
     birthdays.cancel()
     await asyncio.gather(birthdays, return_exceptions=True)
     await broker.close()
+
+
+def _media_links() -> MediaLinks | None:
+    if not settings.media_base_url:
+        return None
+    if not settings.media_by_reference:
+        logger.error('media_links_disabled', reason='MEDIA_URL_SECRET is too short')
+        return None
+    return MediaLinks(
+        base_url=settings.media_base_url.rstrip('/'),
+        secret=settings.media_url_secret.encode(),
+        spool=Path(settings.media_spool_dir or tempfile.mkdtemp(prefix='resenhazord-media-')),
+    )
+
+
+async def _sweep_media(media_links: MediaLinks) -> None:
+    while True:
+        await asyncio.to_thread(media_links.sweep)
+        await asyncio.sleep(media_links.SWEEP_SECONDS)
 
 
 def _throttled(agent: AgentOrchestratorPort) -> ThrottledAgent:
@@ -102,18 +127,23 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     await SchemaMigrator.upgrade(Database.engine())
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
+    media_links = _media_links()
+    fastapi_app.state.media_links = media_links
     if settings.rabbitmq_url:
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
-        platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, agent))
+        platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, agent, media_links))
     if settings.discord_token and settings.discord_server_guild_id:
         platforms.start(Platform.DISCORD, partial(_connect_discord, agent))
     if settings.telegram_token:
         platforms.start(Platform.TELEGRAM, partial(_connect_telegram, agent))
-    loop_lag = asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run())
+    background = [asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run())]
+    if media_links:
+        background.append(asyncio.create_task(_sweep_media(media_links)))
     logger.info('app_started')
     yield
-    loop_lag.cancel()
-    await asyncio.gather(loop_lag, return_exceptions=True)
+    for task in background:
+        task.cancel()
+    await asyncio.gather(*background, return_exceptions=True)
     await platforms.stop()
     await MongoDBConnection.close()
     await Database.close()
@@ -123,3 +153,4 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title='Resenhazord2 Python Core', lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(platforms_router)
+app.include_router(media_router)

@@ -1,12 +1,17 @@
 import asyncio
+import stat
 
+import anyio
 import pytest
 from fastapi import FastAPI
+from structlog.testing import capture_logs
 
 from bot.adapters.http import app
 from bot.domain.commands.base import Platform
 from bot.infrastructure.broker import BrokerConnectionError
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError, PlatformStatus
+
+PRIVATE_DIRECTORY = 0o700
 
 
 @pytest.fixture
@@ -105,7 +110,7 @@ class TestConnectWhatsapp:
 
         from_url.assert_called_once_with('redis://cache')
         command_consumer.assert_called_once_with(
-            broker, handler.return_value, from_url.return_value
+            broker, handler.return_value, from_url.return_value, None
         )
 
     @pytest.mark.anyio
@@ -116,7 +121,20 @@ class TestConnectWhatsapp:
 
         await app._connect_whatsapp(mocker.Mock())
 
-        command_consumer.assert_called_once_with(broker, handler.return_value, None)
+        command_consumer.assert_called_once_with(broker, handler.return_value, None, None)
+
+    @pytest.mark.anyio
+    async def test_consumer_publishes_media_by_reference_once_links_are_on(
+        self, mocker, broker, consumers
+    ):
+        command_consumer, _ = consumers
+        mocker.patch.object(app.settings, 'redis_url', '')
+        handler = mocker.patch.object(app, 'CommandHandler')
+        links = mocker.Mock(spec=app.MediaLinks)
+
+        await app._connect_whatsapp(mocker.Mock(), links)
+
+        command_consumer.assert_called_once_with(broker, handler.return_value, None, links)
 
     @pytest.mark.anyio
     async def test_scheduler_claims_greetings_in_redis(
@@ -213,6 +231,7 @@ class TestLifespan:
         mocker.patch.object(app.settings, 'discord_token', '')
         mocker.patch.object(app.settings, 'telegram_token', '')
         mocker.patch.object(app.settings, 'rabbitmq_url', '')
+        mocker.patch.object(app.settings, 'media_base_url', '')
 
     @pytest.mark.anyio
     async def test_migrates_the_schema_before_any_platform_starts(self, mocker):
@@ -223,7 +242,7 @@ class TestLifespan:
         )
         connected = asyncio.Event()
 
-        async def connect(_agent):
+        async def connect(_agent, _media_links):
             steps.append('whatsapp')
             connected.set()
             return mocker.AsyncMock()
@@ -262,8 +281,8 @@ class TestLifespan:
         connected = asyncio.Event()
         received: list = []
 
-        async def connect(agent):
-            received.append(agent)
+        async def connect(agent, media_links):
+            received.append((agent, media_links))
             connected.set()
             return mocker.AsyncMock()
 
@@ -274,7 +293,55 @@ class TestLifespan:
             await connected.wait()
 
             assert fastapi_app.state.platforms.statuses() == {Platform.WHATSAPP: PlatformStatus.UP}
-        assert received == [app.register_all_commands.return_value]
+        assert received == [(app.register_all_commands.return_value, None)]
+
+    @pytest.mark.anyio
+    async def test_serves_and_sweeps_media_links_once_configured(self, mocker, tmp_path):
+        mocker.patch.object(app.settings, 'media_base_url', 'http://10.0.0.2:8000')
+        mocker.patch.object(app.settings, 'media_url_secret', 's' * 32)
+        mocker.patch.object(app.settings, 'media_spool_dir', str(tmp_path))
+        swept = asyncio.Event()
+        mocker.patch.object(app.MediaLinks, 'sweep', side_effect=swept.set)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app), asyncio.timeout(5):
+            await swept.wait()
+
+            assert fastapi_app.state.media_links.base_url == 'http://10.0.0.2:8000'
+
+    @pytest.mark.anyio
+    async def test_spools_media_in_a_private_directory_by_default(self, mocker):
+        mocker.patch.object(app.settings, 'media_base_url', 'http://10.0.0.2:8000')
+        mocker.patch.object(app.settings, 'media_url_secret', 's' * 32)
+        mocker.patch.object(app.settings, 'media_spool_dir', '')
+        mocker.patch.object(app.MediaLinks, 'sweep')
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            spool = fastapi_app.state.media_links.spool
+
+        mode = (await anyio.Path(spool).stat()).st_mode
+        await anyio.Path(spool).rmdir()
+        assert stat.S_IMODE(mode) == PRIVATE_DIRECTORY
+
+    @pytest.mark.anyio
+    async def test_keeps_media_inline_while_unconfigured(self):
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            assert fastapi_app.state.media_links is None
+
+    @pytest.mark.anyio
+    async def test_keeps_media_inline_when_the_secret_is_too_short(self, mocker):
+        mocker.patch.object(app.settings, 'media_base_url', 'http://10.0.0.2:8000')
+        mocker.patch.object(app.settings, 'media_url_secret', 'short')
+        fastapi_app = FastAPI()
+
+        with capture_logs() as logs:
+            async with app.lifespan(fastapi_app):
+                assert fastapi_app.state.media_links is None
+
+        assert 'media_links_disabled' in [log['event'] for log in logs]
 
     @pytest.mark.anyio
     async def test_watches_the_event_loop_lag_until_shutdown(self, mocker):

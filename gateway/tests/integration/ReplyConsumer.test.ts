@@ -1,3 +1,6 @@
+import { stat } from 'node:fs/promises';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainers/rabbitmq';
 import { connect } from 'amqplib';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -6,6 +9,7 @@ import InFlightCommands from '../../src/bridge/InFlightCommands.js';
 import ReplyConsumer from '../../src/bridge/ReplyConsumer.js';
 import RabbitBroker from '../../src/infra/RabbitBroker.js';
 import { createMockWhatsAppPort } from '../fixtures/factories/MockWhatsAppPort.js';
+import { serves, startMediaServer } from '../fixtures/MediaServer.js';
 
 describe('ReplyConsumer on a real broker', () => {
   let container: StartedRabbitMQContainer;
@@ -38,7 +42,45 @@ describe('ReplyConsumer on a real broker', () => {
     expect(whatsapp.sendMessage).toHaveBeenCalledExactlyOnceWith('g@g.us', { text: 'pong' }, {});
     expect(parked).toBe(2);
   });
+
+  // The same 47 MiB video, sent by reference: the reply stays small and the gateway
+  // streams the media to disk, so its memory doesn't grow with the video.
+  it('sends a 47 MiB video by reference without holding it in memory', async () => {
+    const video = Buffer.alloc(47 * 1024 * 1024, 7);
+    const server = await startMediaServer(serves(video));
+    const broker = new RabbitBroker();
+    await broker.connect(url);
+    let growth = Infinity;
+    const before = inMemory();
+    const whatsapp = createMockWhatsAppPort({
+      sendMessage: vi.fn(async (_jid, content) => {
+        growth = inMemory() - before;
+        const sent = await stat((content as { video: { url: string } }).video.url);
+        expect(sent.size).toBe(video.length);
+        return undefined;
+      }),
+    });
+    await publish(url, envelope('by-ref', { type: 'video_buffer', url: server.url }));
+
+    await new ReplyConsumer(broker, whatsapp, new InFlightCommands()).start();
+    await vi.waitFor(() => expect(whatsapp.sendMessage).toHaveBeenCalled(), { timeout: 20_000 });
+
+    await broker.close();
+    await server.close();
+    expect(growth).toBeLessThan(8 * 1024 * 1024);
+  });
 });
+
+// Live JS heap plus Buffer memory, after a full GC: what a reply's bytes stay in when
+// they ride inline. The flag is set at runtime so no vitest option is needed.
+setFlagsFromString('--expose_gc');
+const collectGarbage = runInNewContext('gc') as () => void; // exposed by the flag above
+
+function inMemory(): number {
+  collectGarbage();
+  const { heapUsed, arrayBuffers } = process.memoryUsage();
+  return heapUsed + arrayBuffers;
+}
 
 function envelope(id: string, content: Record<string, unknown>): Buffer {
   return Buffer.from(JSON.stringify({ id, messages: [{ jid: 'g@g.us', content }] }));

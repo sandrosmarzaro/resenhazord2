@@ -282,6 +282,13 @@ encoded. The core swaps a larger reply for a short notice (`ReplyCeiling`), and 
 gateway parks one from an older core in `replies.dlq` before parsing it. yt-dlp downloads
 at most 16 MiB for the same reason ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
 
+With `MEDIA_BASE_URL` and `MEDIA_URL_SECRET` set on the core, reply media of 1 MiB or more
+goes by reference instead. The core spools it (`MediaLinks`) and the reply carries a
+signed `url` in place of `buffer_b64`. The gateway's `MediaFetcher` streams it from
+`GET /media/{id}` on the core's private IP into a temp file for Baileys, so its memory
+stays flat, and `,dl`, `,short` and `,reels` on WhatsApp may download up to 100 MiB. See
+the ADR 0004 amendment "reply media by reference".
+
 ## Reply Builder
 
 `Reply` (`bot/domain/builders/reply.py`) is a fluent builder for `BotMessage`:
