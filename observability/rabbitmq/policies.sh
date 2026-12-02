@@ -14,6 +14,13 @@ rabbitmqctl -q await_startup
 rabbitmqctl -q set_policy --apply-to queues commands-bounded '^commands(\.quorum)?$' \
   '{"max-length":100,"max-length-bytes":67108864,"overflow":"drop-head"}'
 
-# Dead letters keep a week, 500 messages or 32 MiB, oldest dropped first.
-rabbitmqctl -q set_policy --apply-to queues dlq-retention '^commands\.dlq$' \
+# A reply the gateway rejects from the classic replies queue goes to the replies DLQ,
+# as one from replies.quorum does through its own arguments (#437). Gone with the
+# classic queue in the replies contract release.
+rabbitmqctl -q set_policy --apply-to queues replies-dead-letter '^replies$' \
+  '{"dead-letter-exchange":"","dead-letter-routing-key":"replies.dlq"}'
+
+# Dead letters keep a week, 500 messages or 32 MiB, oldest dropped first. A single
+# reply over 32 MiB is dropped on arrival; the gateway has logged it by then.
+rabbitmqctl -q set_policy --apply-to queues dlq-retention '^(commands|replies)\.dlq$' \
   '{"message-ttl":604800000,"max-length":500,"max-length-bytes":33554432,"overflow":"drop-head"}'
