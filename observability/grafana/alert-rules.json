@@ -603,5 +603,39 @@
         "model": { "refId": "C", "type": "math", "expression": "$A > 335544320" }
       }
     ]
+  },
+  {
+    "uid": "rz2-gateway-down",
+    "title": "Gateway down",
+    "ruleGroup": "resenhazord2",
+    "folderUID": "resenhazord2",
+    "condition": "C",
+    "for": "5m",
+    "noDataState": "OK",
+    "execErrState": "KeepLast",
+    "annotations": {
+      "summary": "The WhatsApp gateway stopped exporting metrics",
+      "description": "The gateway sent no RSS sample for about 10 minutes, so it is dead or stalled and WhatsApp is down. Check `docker logs whatsapp` on the edge for an OOM-kill loop and the `replies` queue for a large reply it keeps redelivering (#437)."
+    },
+    "notification_settings": { "receiver": "resenhazord2-email" },
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-prom",
+        "relativeTimeRange": { "from": 300, "to": 0 },
+        "model": {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "absent_over_time(process_memory_rss_bytes{service_name=\"whatsapp\"}[5m])"
+        }
+      },
+      {
+        "refId": "C",
+        "datasourceUid": "__expr__",
+        "relativeTimeRange": { "from": 0, "to": 0 },
+        "model": { "refId": "C", "type": "math", "expression": "$A > 0" }
+      }
+    ]
   }
 ]
