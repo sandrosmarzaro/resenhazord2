@@ -102,7 +102,7 @@ describe('RabbitBroker', () => {
     });
     await broker.connect(url);
 
-    await broker.publish('round_trip', Buffer.from('ola mundo'));
+    await broker.publish('', 'round_trip', Buffer.from('ola mundo'));
     const received = await getOne(url, 'round_trip');
 
     await broker.close();
@@ -124,7 +124,7 @@ describe('RabbitBroker', () => {
       resolve();
     });
 
-    await broker.publish('consume_q', Buffer.from('oi'));
+    await broker.publish('', 'consume_q', Buffer.from('oi'));
     await done;
     await broker.close();
 
@@ -152,7 +152,7 @@ describe('RabbitBroker', () => {
     await publisher.connect(url);
     await broker.consume('closing_q', () => broker.close());
 
-    await publisher.publish('closing_q', Buffer.from('oi'));
+    await publisher.publish('', 'closing_q', Buffer.from('oi'));
 
     await vi.waitFor(() =>
       expect(logger.warn).toHaveBeenCalledWith({
@@ -173,7 +173,7 @@ describe('RabbitBroker', () => {
       return Buffer.from('tarde demais');
     });
 
-    await publisher.publish('closing_rpc_q', Buffer.from('oi'));
+    await publisher.publish('', 'closing_rpc_q', Buffer.from('oi'));
 
     await vi.waitFor(() =>
       expect(logger.warn).toHaveBeenCalledWith({

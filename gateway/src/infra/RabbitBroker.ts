@@ -29,9 +29,9 @@ export default class RabbitBroker implements BrokerPort {
     await this.declareTopology(this.channel);
   }
 
-  async publish(queue: string, body: Buffer): Promise<void> {
+  async publish(exchange: string, routingKey: string, body: Buffer): Promise<void> {
     const channel = this.activeChannel();
-    channel.sendToQueue(queue, body, { persistent: true });
+    channel.publish(exchange, routingKey, body, { persistent: true });
     await channel.waitForConfirms();
   }
 

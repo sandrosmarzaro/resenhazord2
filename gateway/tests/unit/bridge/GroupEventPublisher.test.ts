@@ -11,6 +11,10 @@ describe('GroupEventPublisher', () => {
     const event = { id: 'g@g.us', action: 'promote', participants: [] };
     await publisher.publish(event);
 
-    expect(broker.publish).toHaveBeenCalledWith('group_events', Buffer.from(JSON.stringify(event)));
+    expect(broker.publish).toHaveBeenCalledWith(
+      '',
+      'group_events',
+      Buffer.from(JSON.stringify(event)),
+    );
   });
 });

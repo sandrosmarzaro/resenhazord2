@@ -19,7 +19,7 @@ function audioStore(audio?: object): StickerAudioStore {
 }
 
 function publishedEnvelope(broker: BrokerPort): { id: string; data: Record<string, unknown> } {
-  const body = (broker.publish as ReturnType<typeof vi.fn>).mock.calls[0][1] as Buffer;
+  const body = (broker.publish as ReturnType<typeof vi.fn>).mock.calls[0][2] as Buffer;
   return JSON.parse(body.toString());
 }
 
@@ -35,8 +35,8 @@ describe('CommandPublisher', () => {
       const id = await new CommandPublisher(broker, mediaHandler, audioStore()).publish(data);
 
       expect(broker.publish).toHaveBeenCalledOnce();
-      const [queue] = (broker.publish as ReturnType<typeof vi.fn>).mock.calls[0];
-      expect(queue).toBe('commands.quorum');
+      const [exchange, routingKey] = (broker.publish as ReturnType<typeof vi.fn>).mock.calls[0];
+      expect([exchange, routingKey]).toEqual(['', 'commands.quorum']);
       const envelope = publishedEnvelope(broker);
       expect(envelope.id).toBe(id);
       expect(envelope.data.text).toBe(',ping');

@@ -12,6 +12,8 @@ interface ConversationMentionShape {
 }
 
 export default class CommandPublisher {
+  // The default exchange: routes by queue name.
+  private static readonly EXCHANGE = '';
   // The quorum queue runs a command under the retry ladder (ADR 0004).
   private static readonly QUEUE = 'commands.quorum';
   // A real sticker's audio is ~0.5 MB (60s of opus); the cap keeps a forged one from
@@ -40,7 +42,11 @@ export default class CommandPublisher {
     // Open the trace here and carry it in the envelope so the core bot's command
     // handling hangs under this gateway span (edge -> core).
     injectPublishTrace(envelope);
-    await this.broker.publish(CommandPublisher.QUEUE, Buffer.from(JSON.stringify(envelope)));
+    await this.broker.publish(
+      CommandPublisher.EXCHANGE,
+      CommandPublisher.QUEUE,
+      Buffer.from(JSON.stringify(envelope)),
+    );
     return id;
   }
 
