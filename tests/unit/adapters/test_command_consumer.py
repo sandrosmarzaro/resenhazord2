@@ -100,6 +100,24 @@ class TestDispatch:
 
         assert broker.correlation_ids == ['corr-1']
 
+    @pytest.mark.anyio
+    async def test_swaps_a_reply_too_large_for_the_gateway_for_a_notice(self, mocker):
+        broker = MockBrokerPort()
+        video = BotMessage(jid='g@g.us', content=VideoBufferContent(b'v' * 18 * 1024 * 1024))
+        handler = mocker.AsyncMock()
+        handler.handle.return_value = [video]
+        consumer = CommandConsumer(broker, handler)
+        await consumer.start()
+
+        await broker.deliver(COMMANDS, _envelope('dl'))
+
+        [(_, _, body)] = broker.published
+        [message] = json.loads(body)['messages']
+        assert message['content'] == {
+            'type': 'text',
+            'text': 'Arquivo muito grande pra mandar por aqui 📦',
+        }
+
 
 class TestLegacyQueue:
     @pytest.fixture
@@ -360,7 +378,7 @@ class TestTracePropagation:
 
     @pytest.mark.anyio
     async def test_injects_trace_context_into_reply(self, mocker):
-        inject = mocker.patch('bot.adapters.broker.command_consumer.inject_trace_context')
+        inject = mocker.patch('bot.adapters.broker.reply_ceiling.inject_trace_context')
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
