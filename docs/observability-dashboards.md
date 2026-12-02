@@ -243,13 +243,20 @@ jq -c '.[]' observability/grafana/alert-rules.json | while read -r rule; do
 done
 ```
 
-Every rule but one uses `noDataState: OK`: `command_dlq_total` has no series until the
+Most rules use `noDataState: OK`: `command_dlq_total` has no series until the
 first dead-letter, and the ratio rules go blank when there is no traffic (~20 commands/day).
-The exception is Scrape target down. The core Alloy scrapes the edge and RabbitMQ too, so
-when the core dies every series vanishes and the other rules read OK. Its `noDataState:
-Alerting` turns that silence into an alert.
+Scrape target down uses `Alerting`. The core Alloy scrapes the edge and RabbitMQ too, so
+when the core dies every series vanishes and the other rules read OK. Alerting turns that
+silence into an alert. Gateway memory high uses `KeepLast`: its gauge comes from the
+gateway itself, so a dead gateway stops the series, and `OK` turned that into a resolve
+while the gateway was down ([#439](https://github.com/sandrosmarzaro/resenhazord2/issues/439)).
 And `execErrState: KeepLast`: Grafana Cloud's evaluator sometimes times out reaching its
 own Prometheus, and `Error` turned each blip into an email.
+
+Summaries print the query values, such as `{{ humanize1024 .Value }}B` for RSS, inside
+`{{ with $values.A }}`. On a no-data evaluation `$values` is empty and Grafana expands
+templates with `missingkey=invalid`, so a bare `$values.A.Value` fails to expand. The
+`with` falls back to text without the number.
 
 | Alert | Expression | For | Why |
 |---|---|---|---|
@@ -266,7 +273,7 @@ own Prometheus, and `Error` turned each blip into an email.
 | SLO latency slow burn | 6h and 30m share over 10s > 0.3, 5+ runs | 15m | 3× burn |
 | Upstream failing | `sum by (upstream) (increase(upstream_failures_total[1h])) >= 5` | 0m | One third party keeps failing, even when a fallback hides it from users; fires per `upstream` |
 | Event loop lagging | p99 `event_loop_lag_milliseconds` > 500 | 10m | CPU on the loop is holding every command back |
-| Gateway memory high | `max(process_memory_rss_bytes{service_name="whatsapp"}) > 320 MiB` | 15m | The gateway nears its 384 MiB limit, past which it is OOM-killed and restarts. Time to take a heap snapshot |
+| Gateway memory high | `max(process_memory_rss_bytes{service_name="whatsapp"}) > 320 MiB` | 15m | The gateway nears its 384 MiB limit, past which it is OOM-killed and restarts. Split RSS against heap and external on the [Gateway memory](#gateway-memory) panel: RSS growing alone is native memory a heap snapshot does not show ([#393](https://github.com/sandrosmarzaro/resenhazord2/issues/393)). No data keeps the last state |
 
 ### SLOs and burn rate
 

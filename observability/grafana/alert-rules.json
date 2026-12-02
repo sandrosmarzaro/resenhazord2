@@ -577,11 +577,11 @@
     "folderUID": "resenhazord2",
     "condition": "C",
     "for": "15m",
-    "noDataState": "OK",
+    "noDataState": "KeepLast",
     "execErrState": "KeepLast",
     "annotations": {
-      "summary": "The gateway's RSS is near its 384 MiB limit",
-      "description": "Gateway RSS over 320 MiB for 15 minutes. Past 384 MiB the container is OOM-killed and restarts (#393). Take a heap snapshot before it does."
+      "summary": "{{ with $values.A }}Gateway RSS at {{ humanize1024 .Value }}B of its 384 MiB limit{{ else }}The gateway's RSS is near its 384 MiB limit{{ end }}",
+      "description": "Gateway RSS over 320 MiB for 15 minutes. Past 384 MiB the container is OOM-killed and restarts. Compare RSS with the heap and external gauges on the Gateway memory panel: RSS growing alone is native memory that a heap snapshot does not show (Bun 1.3.9, #393), heap growing means JS objects are kept, and external growing means Buffers such as a large media reply (#437). No data keeps the last state, so a dead gateway does not resolve this alert."
     },
     "notification_settings": { "receiver": "resenhazord2-email" },
     "data": [
