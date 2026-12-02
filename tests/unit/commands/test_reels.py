@@ -11,7 +11,6 @@ from tests.factories.command_data import GroupCommandDataFactory
 
 DOWNLOAD_FAILED = 'Não consegui baixar um reels agora, tenta de novo! 😅'
 FEED_URL = 'https://www.instagram.com/reels/'
-YTDLP_TARGET = 'bot.domain.services.ytdlp.asyncio.create_subprocess_exec'
 TITLE = (b'Video by drexlee\n', b'', 0)
 
 # Trimmed from the relay preload of a real logged-out https://www.instagram.com/reels/.
@@ -62,8 +61,8 @@ def feed_page(respx_mock):
 
 
 @pytest.fixture
-def yt_dlp(mock_subprocess):
-    return mock_subprocess(YTDLP_TARGET, calls=[TITLE, (b'video-bytes', b'', 0)])
+def yt_dlp(mock_ytdlp):
+    return mock_ytdlp(calls=[TITLE, (b'video-bytes', b'', 0)])
 
 
 class TestMatches:
@@ -142,10 +141,10 @@ class TestRun:
     )
     @pytest.mark.anyio
     async def test_sends_a_silent_reel_as_gif(
-        self, command, feed_page, mock_subprocess, video, gif_playback
+        self, command, feed_page, mock_ytdlp, video, gif_playback
     ):
         data = GroupCommandDataFactory.build(text=',reels')
-        mock_subprocess(YTDLP_TARGET, calls=[TITLE, (video, b'', 0)])
+        mock_ytdlp(calls=[TITLE, (video, b'', 0)])
 
         messages = await command.run(data)
 
@@ -173,10 +172,9 @@ class TestErrors:
         assert exc_info.value.user_message == DOWNLOAD_FAILED
 
     @pytest.mark.anyio
-    async def test_download_failure_is_a_download_error(self, command, feed_page, mock_subprocess):
+    async def test_download_failure_is_a_download_error(self, command, feed_page, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',reels')
-        mock_subprocess(
-            YTDLP_TARGET,
+        mock_ytdlp(
             calls=[TITLE, (b'', b'ERROR: [Instagram] Df21PhIILQ3: login required', 1)],
         )
 

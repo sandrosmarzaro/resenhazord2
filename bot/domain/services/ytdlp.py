@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import ClassVar
 from urllib.parse import urlparse
 
+import anyio
+
 from bot.data.youtube_domains import YOUTUBE_DOMAINS
 from bot.infrastructure.http_client import HttpClient
 
@@ -42,8 +44,7 @@ class YtDlpService:
         max_bytes: int | None = None,
     ) -> tuple[bytes, str]:
         cap = max_bytes or cls.INLINE_MAX_BYTES
-        # A clip of the first seconds is cut by ffmpeg, which streams to stdout only as
-        # MPEG-TS, a container the sticker pipeline doesn't read; the merge writes an mp4.
+        # A clip of the first seconds is cut by ffmpeg into the merge's mp4.
         if seconds:
             return await cls.download_merged(url, cookies_path, seconds, max_bytes=cap)
         cookies = cls._cookie_args(cookies_path)
@@ -65,37 +66,28 @@ class YtDlpService:
             video, _ = await cls.download_merged(url, cookies_path, max_bytes=cap)
             return video, title
 
-        video_proc = await asyncio.create_subprocess_exec(
-            'yt-dlp',
-            *cookies,
-            '--playlist-items',
-            '1',
-            '-f',
-            'best[ext=mp4]/best',
-            # Pick the best format under the cap; --max-filesize alone aborts on the top one.
-            '-S',
-            f'size:{cls._max_filesize(cap)}',
-            '--max-filesize',
-            cls._max_filesize(cap),
-            '-o',
-            '-',
-            url,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        video_stdout, video_stderr = await video_proc.communicate()
-
-        # An over-cap file aborts with exit 0 and an empty stdout.
-        if video_proc.returncode != 0 or not video_stdout:
-            error_msg = video_stderr.decode().strip()
-            msg = f'yt-dlp failed: {error_msg}'
-            raise RuntimeError(msg)
-
-        if len(video_stdout) > cls.MAX_BUFFER:
-            msg = 'Video exceeds maximum buffer size'
-            raise RuntimeError(msg)
-
-        return video_stdout, title
+        with tempfile.TemporaryDirectory() as directory:
+            video = Path(directory) / 'video'
+            await cls._run_to_file(
+                [
+                    *cookies,
+                    '--playlist-items',
+                    '1',
+                    '-f',
+                    'best[ext=mp4]/best',
+                    # The best format under the cap; --max-filesize alone aborts on the top one.
+                    '-S',
+                    f'size:{cls._max_filesize(cap)}',
+                    '--max-filesize',
+                    cls._max_filesize(cap),
+                    '-o',
+                    str(video),
+                    url,
+                ],
+                video,
+                cap,
+            )
+            return video.read_bytes(), title
 
     @classmethod
     async def download_merged(
@@ -106,49 +98,62 @@ class YtDlpService:
         *,
         max_bytes: int | None = None,
     ) -> tuple[bytes, str]:
-        # YouTube no longer serves one mp4 with both streams, and yt-dlp merges into
-        # stdout only as MPEG-TS, so the streams merge into an mp4 file first.
+        # YouTube no longer serves one mp4 with both streams, so they merge into one.
         cap = max_bytes or cls.INLINE_MAX_BYTES
         cookies = cls._cookie_args(cookies_path)
         sections = cls._section_args(seconds, cap) if seconds else []
         with tempfile.TemporaryDirectory() as directory:
-            process = await asyncio.create_subprocess_exec(
-                'yt-dlp',
-                *cookies,
-                '--js-runtimes',
-                cls.JS_RUNTIME,
-                # The caption rides the same run; --print alone would skip the download.
-                '--no-simulate',
-                '--print',
-                cls.CAPTION_TEMPLATE,
-                '--playlist-items',
-                '1',
-                '-f',
-                cls.MERGED_FORMAT,
-                '-S',
-                f'size:{cls._max_filesize(cap)}',
-                '--max-filesize',
-                cls._max_filesize(cap),
-                *sections,
-                '--merge-output-format',
-                'mp4',
-                '-o',
-                str(Path(directory) / 'video.%(ext)s'),
-                url,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            stdout, stderr = await process.communicate()
             video = Path(directory) / 'video.mp4'
-            # An over-cap file aborts with exit 0 and writes nothing.
-            if process.returncode != 0 or not video.exists():
-                msg = f'yt-dlp failed: {stderr.decode().strip()}'
-                raise RuntimeError(msg)
-            # A cut overshoots -fs a little, and its streams are capped one by one.
-            if video.stat().st_size > cap:
-                msg = 'File is larger than max-filesize'
-                raise RuntimeError(msg)
-            return video.read_bytes(), stdout.decode().strip()
+            caption = await cls._run_to_file(
+                [
+                    *cookies,
+                    '--js-runtimes',
+                    cls.JS_RUNTIME,
+                    # The caption rides the same run; --print alone would skip the download.
+                    '--no-simulate',
+                    '--print',
+                    cls.CAPTION_TEMPLATE,
+                    '--playlist-items',
+                    '1',
+                    '-f',
+                    cls.MERGED_FORMAT,
+                    '-S',
+                    f'size:{cls._max_filesize(cap)}',
+                    '--max-filesize',
+                    cls._max_filesize(cap),
+                    *sections,
+                    '--merge-output-format',
+                    'mp4',
+                    '-o',
+                    str(Path(directory) / 'video.%(ext)s'),
+                    url,
+                ],
+                video,
+                cap,
+            )
+            return video.read_bytes(), caption
+
+    @staticmethod
+    async def _run_to_file(arguments: list[str], file: Path, max_bytes: int) -> str:
+        process = await asyncio.create_subprocess_exec(
+            'yt-dlp',
+            *arguments,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await process.communicate()
+        video = anyio.Path(file)
+        # An over-cap file aborts with exit 0 and writes nothing.
+        if process.returncode != 0 or not await video.exists():
+            msg = f'yt-dlp failed: {stderr.decode().strip()}'
+            raise RuntimeError(msg)
+        # A cut overshoots -fs a little, a merge's streams are capped one by one, and a
+        # stream of unknown size slips past --max-filesize.
+        if (await video.stat()).st_size > max_bytes:
+            await video.unlink()
+            msg = 'File is larger than max-filesize'
+            raise RuntimeError(msg)
+        return stdout.decode().strip()
 
     @classmethod
     def _section_args(cls, seconds: int, max_bytes: int) -> list[str]:
