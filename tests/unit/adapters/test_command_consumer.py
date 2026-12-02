@@ -22,6 +22,7 @@ from bot.domain.models.contents.video_content import VideoBufferContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.media_links import MediaLinks
 from tests.fixtures.mock_broker import MockBrokerPort
 
 COMMANDS = CommandConsumer.COMMANDS_QUEUE
@@ -99,6 +100,22 @@ class TestDispatch:
         await broker.deliver(COMMANDS, _envelope('ping'))
 
         assert broker.correlation_ids == ['corr-1']
+
+    @pytest.mark.anyio
+    async def test_publishes_large_media_by_reference_once_links_are_on(self, mocker, tmp_path):
+        broker = MockBrokerPort()
+        links = MediaLinks(base_url='http://core', secret=b's' * 32, spool=tmp_path)
+        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'i' * 10 * 1024 * 1024))
+        handler = mocker.AsyncMock()
+        handler.handle.return_value = [image]
+        consumer = CommandConsumer(broker, handler, None, links)
+        await consumer.start()
+
+        await broker.deliver(COMMANDS, _envelope('dl'))
+
+        [(_, _, body)] = broker.published
+        [message] = json.loads(body)['messages']
+        assert message['content']['url'].startswith('http://core/media/')
 
     @pytest.mark.anyio
     async def test_swaps_a_reply_too_large_for_the_gateway_for_a_notice(self, mocker):

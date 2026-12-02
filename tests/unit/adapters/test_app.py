@@ -106,7 +106,7 @@ class TestConnectWhatsapp:
 
         from_url.assert_called_once_with('redis://cache')
         command_consumer.assert_called_once_with(
-            broker, handler.return_value, from_url.return_value
+            broker, handler.return_value, from_url.return_value, None
         )
 
     @pytest.mark.anyio
@@ -117,7 +117,20 @@ class TestConnectWhatsapp:
 
         await app._connect_whatsapp(mocker.Mock())
 
-        command_consumer.assert_called_once_with(broker, handler.return_value, None)
+        command_consumer.assert_called_once_with(broker, handler.return_value, None, None)
+
+    @pytest.mark.anyio
+    async def test_consumer_publishes_media_by_reference_once_links_are_on(
+        self, mocker, broker, consumers
+    ):
+        command_consumer, _ = consumers
+        mocker.patch.object(app.settings, 'redis_url', '')
+        handler = mocker.patch.object(app, 'CommandHandler')
+        links = mocker.Mock(spec=app.MediaLinks)
+
+        await app._connect_whatsapp(mocker.Mock(), links)
+
+        command_consumer.assert_called_once_with(broker, handler.return_value, None, links)
 
     @pytest.mark.anyio
     async def test_scheduler_claims_greetings_in_redis(

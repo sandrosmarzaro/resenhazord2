@@ -1,5 +1,6 @@
 import base64
 import secrets
+from collections.abc import Sequence
 from typing import Any, ClassVar
 
 from bot.adapters.http.schemas import CommandPayload
@@ -40,11 +41,20 @@ class CommandEnvelope:
         )
 
     @classmethod
-    def reply(cls, envelope_id: str, messages: list[BotMessage]) -> dict[str, Any]:
-        return {'id': envelope_id, 'messages': [cls._serialize(message) for message in messages]}
+    def reply(
+        cls, envelope_id: str, messages: list[BotMessage], urls: Sequence[str | None] = ()
+    ) -> dict[str, Any]:
+        # urls[i], when set, is where the gateway fetches message i's media from (#437).
+        links = [*urls, *[None] * (len(messages) - len(urls))]
+        return {
+            'id': envelope_id,
+            'messages': [
+                cls._serialize(message, url) for message, url in zip(messages, links, strict=True)
+            ],
+        }
 
     @classmethod
-    def _serialize(cls, message: BotMessage) -> dict[str, Any]:
+    def _serialize(cls, message: BotMessage, url: str | None) -> dict[str, Any]:
         payload = message.to_dict()
         # The core names each chat reply, so the record of the command that made it is
         # found again when a dev quotes it with ,bug. A status leaves the chat, so it
@@ -53,7 +63,9 @@ class CommandEnvelope:
             payload['message_id'] = (
                 cls._MESSAGE_ID_PREFIX + secrets.token_hex(cls._MESSAGE_ID_BYTES).upper()
             )
-        if message.content.has_buffer:
+        if url:
+            payload['content']['url'] = url
+        elif message.content.has_buffer:
             # Small media rides base64-inline in the reply JSON (the WS path sent it as a
             # separate binary frame); the gateway decodes it back in ReplyDeserializer.
             # has_buffer guarantees .buffer exists but the union can't be narrowed on it.

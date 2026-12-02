@@ -5,37 +5,71 @@ from typing import Any, ClassVar
 import structlog
 
 from bot.adapters.broker.command_envelope import CommandEnvelope
+from bot.data.whatsapp_media import WHATSAPP_MEDIA_LIMITS
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
+from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.trace_propagation import inject_trace_context
 
 logger = structlog.get_logger()
 
 
 class ReplyCeiling:
-    """Encodes a reply, swapping one too large for the gateway to hold for a notice."""
+    """Encodes a reply, swapping one too large to send for a notice.
+
+    With media links on, media over a megabyte goes as a link the gateway fetches, and the
+    ceiling is WhatsApp's for its type. Inline, the whole reply must fit MAX_BYTES."""
 
     # The gateway holds a reply about four times over while it sends it, and a 47 MiB one
     # took it past its 384 MiB limit in a loop (#437). Its ReplyConsumer.MAX_REPLY_BYTES
     # parks anything larger, so the two must stay equal.
     MAX_BYTES: ClassVar[int] = 24 * 1024 * 1024
+    # Smaller media rides inline: a fetch costs more than its base64.
+    REFERENCE_FROM_BYTES: ClassVar[int] = 1024 * 1024
     TOO_LARGE_MESSAGE: ClassVar[str] = 'Arquivo muito grande pra mandar por aqui 📦'
 
     @classmethod
-    def encode(cls, envelope_id: str, messages: list[BotMessage]) -> tuple[dict[str, Any], bytes]:
-        reply, body = cls._encode(envelope_id, messages)
+    async def encode(
+        cls, envelope_id: str, messages: list[BotMessage], links: MediaLinks | None = None
+    ) -> tuple[dict[str, Any], bytes]:
+        if links and any(cls._over_whatsapp_limit(message) for message in messages):
+            logger.warning('reply_too_large', limit='whatsapp')
+            return cls._notice(envelope_id, messages)
+        urls = [await cls._link(message, links) for message in messages]
+        reply, body = cls._encode(envelope_id, messages, urls)
         if len(body) <= cls.MAX_BYTES:
             return reply, body
         logger.warning('reply_too_large', bytes=len(body), limit=cls.MAX_BYTES)
+        return cls._notice(envelope_id, messages)
+
+    @classmethod
+    def _notice(cls, envelope_id: str, messages: list[BotMessage]) -> tuple[dict[str, Any], bytes]:
         # A status would post the notice to the group's status; it belongs in the chat.
         notice = replace(
             messages[0], content=TextContent(cls.TOO_LARGE_MESSAGE), group_status=False
         )
-        return cls._encode(envelope_id, [notice])
+        return cls._encode(envelope_id, [notice], [])
 
     @staticmethod
-    def _encode(envelope_id: str, messages: list[BotMessage]) -> tuple[dict[str, Any], bytes]:
-        reply = CommandEnvelope.reply(envelope_id, messages)
+    def _over_whatsapp_limit(message: BotMessage) -> bool:
+        limit = WHATSAPP_MEDIA_LIMITS.get(message.content.type)
+        # has_buffer guarantees .buffer exists but the union can't be narrowed on it.
+        return limit is not None and len(message.content.buffer) > limit  # type: ignore[union-attr]
+
+    @classmethod
+    async def _link(cls, message: BotMessage, links: MediaLinks | None) -> str | None:
+        if links is None or message.content.type not in WHATSAPP_MEDIA_LIMITS:
+            return None
+        buffer = message.content.buffer  # type: ignore[union-attr]
+        if len(buffer) < cls.REFERENCE_FROM_BYTES:
+            return None
+        return await links.publish(buffer)
+
+    @staticmethod
+    def _encode(
+        envelope_id: str, messages: list[BotMessage], urls: list[str | None]
+    ) -> tuple[dict[str, Any], bytes]:
+        reply = CommandEnvelope.reply(envelope_id, messages, urls)
         # Carry the trace forward so the gateway's reply consumer can join it (Phase 4).
         inject_trace_context(reply)
         return reply, json.dumps(reply).encode()

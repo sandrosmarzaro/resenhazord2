@@ -44,8 +44,7 @@ settings = Settings()
 
 
 async def _connect_whatsapp(
-    agent: AgentOrchestratorPort,
-    media_links: MediaLinks | None = None,  # noqa: ARG001
+    agent: AgentOrchestratorPort, media_links: MediaLinks | None = None
 ) -> Shutdown:
     broker = RabbitBroker()
     try:
@@ -54,7 +53,7 @@ async def _connect_whatsapp(
         registry = CommandRegistry.instance()
         registry.set_whatsapp(whatsapp)
         handler = CommandHandler(registry, _throttled(agent))
-        await CommandConsumer(broker, handler, _inbox()).start()
+        await CommandConsumer(broker, handler, _inbox(), media_links).start()
         steal_group = StealGroupService(whatsapp, settings.resenhazord2_jid, settings.resenha_jid)
         await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp)).start()
     except BaseException:
