@@ -1,5 +1,8 @@
+import { isBoom } from '@hapi/boom';
+import { DisconnectReason } from '@whiskeysockets/baileys';
 import type { MiscMessageGenerationOptions, WAMessage } from '@whiskeysockets/baileys';
 import type BrokerPort from '../ports/BrokerPort.js';
+import DeliveryDeferredError from '../ports/DeliveryDeferredError.js';
 import type WhatsAppPort from '../ports/WhatsAppPort.js';
 import type InFlightCommands from './InFlightCommands.js';
 import type { Message } from '../types/message.js';
@@ -48,6 +51,17 @@ export default class ReplyConsumer {
     // The registry carries the jid even for an empty terminal reply (no-output
     // commands), so the typing indicator always stops. It also holds the original
     // message, which Baileys needs to quote the reply.
+    try {
+      await this.deliver(envelope);
+    } catch (error) {
+      if (!ReplyConsumer.isSocketClosed(error)) throw error;
+      // The socket died under the send. The reconnect closes the broker channel, which
+      // hands the reply back to the queue for the next socket (#437).
+      throw new DeliveryDeferredError(`WhatsApp socket closed: ${envelope.id}`);
+    }
+  }
+
+  private async deliver(envelope: ReplyEnvelope): Promise<void> {
     const command = this.inFlight.resolve(envelope.id);
     for (const raw of envelope.messages) {
       const message = await ReplyDeserializer.toMessage(raw);
@@ -79,6 +93,10 @@ export default class ReplyConsumer {
     await this.whatsapp.sendMessage(message.jid, {
       react: { text: ReplyConsumer.POSTED_REACTION, key: request.key },
     });
+  }
+
+  private static isSocketClosed(error: unknown): boolean {
+    return isBoom(error) && error.output.statusCode === DisconnectReason.connectionClosed;
   }
 
   private static withQuoted(

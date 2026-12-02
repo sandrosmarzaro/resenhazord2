@@ -9,6 +9,7 @@ import {
 import defaultTopology from '../data/BrokerTopology.json' with { type: 'json' };
 import type BrokerPort from '../ports/BrokerPort.js';
 import type { MessageHandler, RpcHandler } from '../ports/BrokerPort.js';
+import DeliveryDeferredError from '../ports/DeliveryDeferredError.js';
 import type { BrokerTopology } from '../types/brokerTopology.js';
 import logger from './Logger.js';
 
@@ -95,7 +96,8 @@ export default class RabbitBroker implements BrokerPort {
 
   // A failed message is rejected without requeue, so the queue's dead-letter route takes
   // it, or the broker drops it when the queue has none. Acking it would lose it silently,
-  // and requeueing it would loop on a message that always fails.
+  // and requeueing it would loop on a message that always fails. A deferred one stays
+  // unsettled until the channel closes and hands it back to the queue.
   private async dispatch(
     channel: Channel,
     queue: string,
@@ -107,6 +109,10 @@ export default class RabbitBroker implements BrokerPort {
       await handler(message.content);
     } catch (error) {
       const { correlationId } = message.properties;
+      if (error instanceof DeliveryDeferredError) {
+        logger.warn({ event: 'consume_deferred', queue, correlationId, error: error.message });
+        return;
+      }
       logger.error({ event: 'consume_handler_error', queue, correlationId, error: String(error) });
       this.settle(() => channel.nack(message, false, false));
       return;

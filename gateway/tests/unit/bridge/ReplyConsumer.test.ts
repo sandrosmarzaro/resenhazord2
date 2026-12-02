@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Boom } from '@hapi/boom';
+import { DisconnectReason } from '@whiskeysockets/baileys';
 import type { WAMessage } from '@whiskeysockets/baileys';
 
 import ReplyConsumer from '../../../src/bridge/ReplyConsumer.js';
+import DeliveryDeferredError from '../../../src/ports/DeliveryDeferredError.js';
 import logger from '../../../src/infra/Logger.js';
 import InFlightCommands from '../../../src/bridge/InFlightCommands.js';
 import TypingIndicator from '../../../src/utils/TypingIndicator.js';
@@ -68,6 +71,30 @@ describe('ReplyConsumer', () => {
       event: 'reply_received',
       correlationId: 'corr-1',
       bytes: body.length,
+    });
+  });
+
+  describe('a send that fails', () => {
+    const reply = {
+      id: 'corr-1',
+      messages: [{ jid: 'g@g.us', content: { type: 'text', text: 'oi' } }],
+    };
+
+    it('defers the reply when the socket closed under it', async () => {
+      const { whatsapp, deliver } = await startConsumer();
+      const closed = new Boom('Connection Closed', {
+        statusCode: DisconnectReason.connectionClosed,
+      });
+      vi.mocked(whatsapp.sendMessage).mockRejectedValue(closed);
+
+      await expect(deliver(reply)).rejects.toThrow(DeliveryDeferredError);
+    });
+
+    it('fails the reply on any other error', async () => {
+      const { whatsapp, deliver } = await startConsumer();
+      vi.mocked(whatsapp.sendMessage).mockRejectedValue(new Error('bad media'));
+
+      await expect(deliver(reply)).rejects.toThrow('bad media');
     });
   });
 

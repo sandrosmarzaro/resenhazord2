@@ -1,3 +1,5 @@
+import { Boom } from '@hapi/boom';
+import { DisconnectReason } from '@whiskeysockets/baileys';
 import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainers/rabbitmq';
 import { connect } from 'amqplib';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,6 +67,20 @@ describe('Gateway reconnect on a real broker', () => {
     await vi.waitFor(() => expect(current.sendMessage).toHaveBeenCalled());
     expect(stale.sendMessage).not.toHaveBeenCalled();
   });
+
+  it('holds a reply the closed socket could not send until the next socket opens', async () => {
+    const closed = await openSocket();
+    closed.sendMessage.mockRejectedValue(
+      new Boom('Connection Closed', { statusCode: DisconnectReason.connectionClosed }),
+    );
+    await publishReply(url);
+    await vi.waitFor(() => expect(closed.sendMessage).toHaveBeenCalled());
+
+    const current = await reconnect();
+
+    await vi.waitFor(() => expect(current.sendMessage).toHaveBeenCalled());
+    expect(await ready(url, 'replies.dlq')).toBe(0);
+  });
 });
 
 function fakeSocket() {
@@ -93,6 +109,10 @@ async function reconnect(): Promise<ReturnType<typeof fakeSocket>> {
 
 async function consumers(url: string, queue: string): Promise<number> {
   return (await inspect(url, queue)).consumerCount;
+}
+
+async function ready(url: string, queue: string): Promise<number> {
+  return (await inspect(url, queue)).messageCount;
 }
 
 async function inspect(url: string, queue: string) {
