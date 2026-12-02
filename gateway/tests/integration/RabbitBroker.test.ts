@@ -1,5 +1,5 @@
 import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainers/rabbitmq';
-import { connect } from 'amqplib';
+import { connect, type Options } from 'amqplib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import CommandPublisher from '../../src/bridge/CommandPublisher.js';
@@ -132,6 +132,37 @@ describe('RabbitBroker', () => {
     await broker.close();
 
     expect(received).toEqual(['oi']);
+  });
+
+  it('dead-letters a reply whose handler fails instead of acking it', async () => {
+    const broker = new RabbitBroker();
+    await broker.connect(url);
+    await purge(url, 'replies.dlq');
+    await broker.consume('replies.quorum', () => Promise.reject(new Error('Connection Closed')));
+
+    await publishTo(url, '', 'replies.quorum', { correlationId: 'corr-1' });
+    const deadLetter = await waitForOne(url, 'replies.dlq');
+
+    await broker.close();
+    expect(deadLetter).toBe('roteado');
+  });
+
+  it('logs the failed message with its queue and correlation id', async () => {
+    const broker = new RabbitBroker();
+    await broker.connect(url);
+    await broker.consume('replies.quorum', () => Promise.reject(new Error('Connection Closed')));
+
+    await publishTo(url, '', 'replies.quorum', { correlationId: 'corr-1' });
+
+    await vi.waitFor(() =>
+      expect(logger.error).toHaveBeenCalledWith({
+        event: 'consume_handler_error',
+        queue: 'replies.quorum',
+        correlationId: 'corr-1',
+        error: 'Error: Connection Closed',
+      }),
+    );
+    await broker.close();
   });
 
   it('responds to an RPC request on the reply queue', async () => {
@@ -320,10 +351,15 @@ async function declareLegacyQueues(url: string): Promise<void> {
   await connection.close();
 }
 
-async function publishTo(url: string, exchange: string, routingKey: string): Promise<void> {
+async function publishTo(
+  url: string,
+  exchange: string,
+  routingKey: string,
+  options: Options.Publish = {},
+): Promise<void> {
   const connection = await connect(url);
   const channel = await connection.createConfirmChannel();
-  channel.publish(exchange, routingKey, Buffer.from('roteado'));
+  channel.publish(exchange, routingKey, Buffer.from('roteado'), options);
   await channel.waitForConfirms();
   await connection.close();
 }
