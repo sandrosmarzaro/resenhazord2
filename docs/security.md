@@ -31,7 +31,7 @@ The outer `?` handles the optional/empty case. `\s+` between mentions eliminates
 New releases are held out of resolution for 7 days, giving a compromised release a review window.
 
 - **bun**: `gateway/bunfig.toml` → `[install] minimumReleaseAge = 604800` (native, at resolve; `minimumReleaseAgeExcludes` to exempt).
-- **uv**: a global `exclude-newer` is unsatisfiable against the fresh LangChain floors, so the cooldown is audited not baked: `scripts/check_dep_cooldown.py` (task `cooldown:check`, `security-py` CI job) flags non-allowlisted packages in `uv.lock` younger than 7 days without re-resolving. LangChain/LangGraph/LangSmith are allowlisted. On upgrades: `uv lock --upgrade --exclude-newer "7 days"`.
+- **uv**: `pyproject.toml` → `[tool.uv] exclude-newer = "7 days"` (native, at resolve; `exclude-newer-package` to exempt). Same rule for every package, LangChain/LangGraph/LangSmith included. The `security-py` CI job runs `uv lock --check`, which fails when the lock was resolved with another window (e.g. a `--exclude-newer` override).
 
 ## Aikido — access
 
