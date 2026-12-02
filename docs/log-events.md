@@ -58,6 +58,7 @@ The gateway logs to Loki as `service_name="whatsapp"`, with camelCase fields.
 | Event | Level | Fields | Means |
 |---|---|---|---|
 | `reply_received` | info | `correlationId`, `bytes` | a reply came off the broker, with its size on the wire |
+| `consume_deferred` | warning | `queue`, `correlationId`, `error` | the WhatsApp socket closed under a send. The reply waits unsettled and goes back to the queue on the reconnect |
 | `consume_handler_error` | error | `queue`, `correlationId`, `error` | a message failed and went to its queue's dead-letter route (`replies.dlq` for replies). `correlationId` is the core's envelope id, unset for an older core and for `wa_actions` |
 
 ## Queries

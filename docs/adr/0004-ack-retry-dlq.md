@@ -174,13 +174,17 @@ which dropped that reply. These guards apply to `replies` now:
   message whose handler fails, without requeue, and logs `consume_handler_error` with the
   queue and the AMQP `correlation_id`, which the core now sets to the envelope id. The
   queue's dead-letter route takes it to `replies.dlq`. Requeueing it would loop on a
-  reply that always fails. A socket that drops mid-send parks the reply too; moving it
-  back is a manual step.
+  reply that always fails. A send that fails because the WhatsApp socket closed
+  (Boom 428) is the exception: the reply stays unsettled (`consume_deferred`), and the
+  reconnect, which closes the broker connection before it opens the next socket, hands
+  it back to the queue for that socket. On `replies.quorum` that return counts toward
+  the delivery limit.
 - **One message at a time.** The gateway's consumers take a prefetch of 1, so a backlog
   stays in the broker instead of landing in memory at once.
 - **Consumers wait for WhatsApp.** The gateway consumes replies, actions and RPCs only
-  once the connection opens. Before, it took queued replies at boot and died on a large
-  one before it reconnected.
+  once the connection opens, one set per broker connection. Before, it took queued
+  replies at boot and died on a large one before it reconnected. Each reconnect closes
+  the broker connection first, so a set of consumers never outlives its socket.
 
 `replies.dlq` is bounded by the same `dlq-retention` policy as `commands.dlq`. A single
 reply over its 32 MiB is dropped on arrival, after the gateway has logged it.
