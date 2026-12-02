@@ -69,6 +69,10 @@ dev = [
     "diff-cover>=10.6.0",
 ]
 
+[tool.uv]
+# Supply-chain cooldown: resolve only releases at least 7 days old (docs/security.md).
+exclude-newer = "7 days"
+
 [tool.taskipy.tasks]
 test = "pytest"
 "test:py" = "pytest -v"
