@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -17,7 +18,7 @@ def _links(tmp_path, now: float = NOW) -> MediaLinks:
     )
 
 
-async def _publish(links: MediaLinks, data: bytes = b'video') -> tuple[str, int, str]:
+async def _publish(links: MediaLinks, data: bytes | Path = b'video') -> tuple[str, int, str]:
     url = urlsplit(await links.publish(data))
     query = parse_qs(url.query)
     return url.path.removeprefix('/media/'), int(query['exp'][0]), query['sig'][0]
@@ -40,6 +41,31 @@ class TestPublish:
         _, expires, _ = await _publish(_links(tmp_path))
 
         assert expires == int(NOW) + MediaLinks.TTL_SECONDS
+
+    @pytest.mark.anyio
+    async def test_moves_a_spooled_file_under_its_link_without_copying_it(self, tmp_path):
+        links = _links(tmp_path)
+        download = tmp_path / 'download.mp4'
+        download.write_bytes(b'video')
+        inode = download.stat().st_ino
+
+        url = urlsplit(await links.publish(download))
+
+        linked = tmp_path / url.path.removeprefix('/media/')
+        assert (linked.stat().st_ino, download.exists()) == (inode, False)
+
+    @pytest.mark.anyio
+    async def test_starts_the_ttl_of_a_spooled_file_when_it_is_linked(self, tmp_path):
+        links = _links(tmp_path)
+        download = tmp_path / 'download.mp4'
+        download.write_bytes(b'video')
+        stale = NOW - MediaLinks.TTL_SECONDS - 1
+        os.utime(download, (stale, stale))
+        media_id, _, _ = await _publish(links, download)
+
+        links.sweep()
+
+        assert (tmp_path / media_id).exists()
 
 
 class TestOpen:
@@ -121,3 +147,15 @@ class TestSweep:
         links.sweep()
 
         assert (tmp_path / media_id).exists()
+
+    def test_skips_a_file_that_goes_while_it_sweeps(self, tmp_path):
+        # yt-dlp renames and removes its own files in the spool as it downloads.
+        stale = NOW - MediaLinks.TTL_SECONDS - 1
+        (tmp_path / 'fragment.part').symlink_to(tmp_path / 'gone')
+        leftover = tmp_path / 'leftover.part'
+        leftover.write_bytes(b'video')
+        os.utime(leftover, (stale, stale))
+
+        _links(tmp_path).sweep()
+
+        assert not leftover.exists()

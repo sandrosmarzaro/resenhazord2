@@ -14,7 +14,11 @@ from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoContent
+from bot.domain.models.contents.video_content import (
+    VideoBufferContent,
+    VideoContent,
+    VideoFileContent,
+)
 from bot.domain.models.message import BotMessage
 from bot.domain.parsers.command_parser import CommandParser
 from bot.domain.services.voice_note import VoiceNote
@@ -118,6 +122,7 @@ class Command(ABC):
         ImageBufferContent,
         VideoContent,
         VideoBufferContent,
+        VideoFileContent,
         AudioContent,
     )
 

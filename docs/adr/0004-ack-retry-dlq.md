@@ -242,16 +242,21 @@ problem ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
   media again.
 - **Download caps.** `,dl`, `,short` and `,reels` take a 100 MiB yt-dlp cap on WhatsApp
   when links are on (`Settings.media_by_reference`). Discord, Telegram and `,stic` clips
-  send inline and keep 16 MiB. The cap is a per-call argument.
+  send inline and keep 16 MiB. The cap is a per-call argument (`DownloadTarget`).
+- **Downloads straight to the spool.** On that by-reference path yt-dlp writes the file
+  into the spool itself (`-o`), checked against the cap with a `stat` and removed when
+  over it. The reply carries the path (`VideoFileContent`) and `MediaLinks` renames the
+  file under its link, so the core never loads the video. Inline downloads go to a temp
+  directory that is removed once the bytes are read. yt-dlp's part and fragment files in
+  the spool expire with the same sweep.
 - **Gateway.** A `_buffer` content with a `url` is fetched by `MediaFetcher` into a temp
   file, under a 120 s timeout and a 100 MiB limit, and handed to Baileys as a file, which
   it streams while it encrypts. Baileys' own URL fetch has no timeout or size limit, so a
   slow core would hold the replies lane. The file is removed once sent. A link the core
   refuses ends in a text to the chat, not a retry. The thumbnail stays inline.
 - **Memory.** On a real broker, a reply linking to a 47 MiB video leaves the gateway's
-  live heap and Buffer memory less than 8 MiB above where it started. The core still
-  holds a downloaded video in memory once (yt-dlp writes to stdout), so its 640m
-  container bounds the download size, and the exclusive lane keeps it to one at a time.
+  live heap and Buffer memory less than 8 MiB above where it started. The core holds a
+  download in memory only on the inline path, under its 16 MiB cap.
 
 ### Rollout
 

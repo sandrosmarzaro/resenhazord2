@@ -122,3 +122,21 @@ class TestBugReportWiring:
         reply = await self._bug_reply(monkeypatch, 'test-token', 'redis://127.0.0.1:1')
 
         assert reply == BugReportCommand.USAGE
+
+
+class TestMediaSpoolWiring:
+    @pytest.mark.anyio
+    async def test_download_commands_take_the_whatsapp_cap_with_a_spool(
+        self, factories, mock_ytdlp, tmp_path
+    ):
+        register_all_commands(Settings(), media_spool=tmp_path)
+        command = CommandRegistry.instance().get_by_name('dl')
+        data = GroupCommandDataFactory.build(
+            text=',dl https://x.com/i/status/1', platform=Platform.WHATSAPP
+        )
+        yt_dlp = mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
+
+        await command.run(data)
+
+        video_args = yt_dlp.call_args_list[1][0]
+        assert video_args[video_args.index('--max-filesize') + 1] == '100M'
