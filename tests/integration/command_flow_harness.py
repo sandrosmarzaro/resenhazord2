@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 import structlog
 
 from bot.adapters.broker.command_consumer import CommandConsumer
-from bot.data.broker_topology import DEFAULT_EXCHANGE, REPLIES_QUEUE
+from bot.data.broker_topology import DEFAULT_EXCHANGE, REPLIES_QUORUM_QUEUE
 from bot.domain.commands.ban import BanCommand
 from bot.domain.models.command_data import CommandData
 from bot.infrastructure.broker import RabbitBroker
@@ -88,7 +88,7 @@ class BotUnderTest:
 
     async def start(self, consumer: CommandConsumer) -> None:
         await consumer.start()
-        await self._broker.consume(REPLIES_QUEUE, self.replies.capture)
+        await self._broker.consume(REPLIES_QUORUM_QUEUE, self.replies.capture)
         await self._broker.consume(CommandConsumer.DLQ_QUEUE, self.dead_letters.capture)
 
     @staticmethod
