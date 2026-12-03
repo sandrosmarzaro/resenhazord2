@@ -123,12 +123,12 @@ async def _connect_discord(agent: AgentOrchestratorPort) -> Shutdown:
 
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
-    agent = register_all_commands()
+    media_links = _media_links()
+    fastapi_app.state.media_links = media_links
+    agent = register_all_commands(media_spool=media_links.spool if media_links else None)
     await SchemaMigrator.upgrade(Database.engine())
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
-    media_links = _media_links()
-    fastapi_app.state.media_links = media_links
     if settings.rabbitmq_url:
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
         platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, agent, media_links))

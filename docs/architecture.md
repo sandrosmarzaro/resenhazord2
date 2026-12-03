@@ -286,8 +286,9 @@ With `MEDIA_BASE_URL` and `MEDIA_URL_SECRET` set on the core, reply media of 1 M
 goes by reference instead. The core spools it (`MediaLinks`) and the reply carries a
 signed `url` in place of `buffer_b64`. The gateway's `MediaFetcher` streams it from
 `GET /media/{id}` on the core's private IP into a temp file for Baileys, so its memory
-stays flat, and `,dl`, `,short` and `,reels` on WhatsApp may download up to 100 MiB. See
-the ADR 0004 amendment "reply media by reference".
+stays flat, and `,dl`, `,short` and `,reels` on WhatsApp may download up to 100 MiB.
+Those downloads are written by yt-dlp into the spool and linked from there, so the core
+never loads them either. See the ADR 0004 amendment "reply media by reference".
 
 ## Reply Builder
 

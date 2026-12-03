@@ -7,6 +7,7 @@ import structlog
 from bot.adapters.broker.command_envelope import CommandEnvelope
 from bot.data.whatsapp_media import WHATSAPP_MEDIA_LIMITS
 from bot.domain.models.contents.text_content import TextContent
+from bot.domain.models.contents.video_content import VideoFileContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.trace_propagation import inject_trace_context
@@ -17,8 +18,9 @@ logger = structlog.get_logger()
 class ReplyCeiling:
     """Encodes a reply, swapping one too large to send for a notice.
 
-    With media links on, media over a megabyte goes as a link the gateway fetches, and the
-    ceiling is WhatsApp's for its type. Inline, the whole reply must fit MAX_BYTES."""
+    With media links on, media over a megabyte or already in the spool goes as a link the
+    gateway fetches, and the ceiling is WhatsApp's for its type. Inline, the whole reply
+    must fit MAX_BYTES."""
 
     # The gateway holds a reply about four times over while it sends it, and a 47 MiB one
     # took it past its 384 MiB limit in a loop (#437). Its ReplyConsumer.MAX_REPLY_BYTES
@@ -52,15 +54,22 @@ class ReplyCeiling:
 
     @staticmethod
     def _over_whatsapp_limit(message: BotMessage) -> bool:
-        limit = WHATSAPP_MEDIA_LIMITS.get(message.content.type)
+        content = message.content
+        limit = WHATSAPP_MEDIA_LIMITS.get(content.type)
+        # A spooled download has no buffer: yt-dlp kept it under the limit on disk.
+        if limit is None or not content.has_buffer:
+            return False
         # has_buffer guarantees .buffer exists but the union can't be narrowed on it.
-        return limit is not None and len(message.content.buffer) > limit  # type: ignore[union-attr]
+        return len(content.buffer) > limit  # type: ignore[union-attr]
 
     @classmethod
     async def _link(cls, message: BotMessage, links: MediaLinks | None) -> str | None:
-        if links is None or message.content.type not in WHATSAPP_MEDIA_LIMITS:
+        content = message.content
+        if links is None or content.type not in WHATSAPP_MEDIA_LIMITS:
             return None
-        buffer = message.content.buffer  # type: ignore[union-attr]
+        if isinstance(content, VideoFileContent):
+            return await links.publish(content.path)
+        buffer = content.buffer  # type: ignore[union-attr]
         if len(buffer) < cls.REFERENCE_FROM_BYTES:
             return None
         return await links.publish(buffer)

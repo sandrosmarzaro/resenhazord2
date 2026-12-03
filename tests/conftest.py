@@ -1,4 +1,5 @@
 import threading
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -109,6 +110,27 @@ def mock_subprocess(mocker):
             procs.append(proc)
 
         return mocker.patch(target, side_effect=procs)
+
+    return _factory
+
+
+@pytest.fixture
+def mock_ytdlp(mocker):
+    # A run with -o writes its stdout there, as the file yt-dlp downloads.
+    def _factory(*, calls: list[tuple[bytes, bytes, int]]):
+        answers = iter(calls)
+
+        def _run(*args, **_kwargs):
+            stdout, stderr, returncode = next(answers)
+            if stdout and '-o' in args:
+                Path(args[args.index('-o') + 1].replace('%(ext)s', 'mp4')).write_bytes(stdout)
+            process = mocker.AsyncMock(returncode=returncode)
+            process.communicate.return_value = (stdout, stderr)
+            return process
+
+        return mocker.patch(
+            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec', side_effect=_run
+        )
 
     return _factory
 

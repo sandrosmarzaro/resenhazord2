@@ -10,7 +10,11 @@ from PIL import Image
 from structlog.testing import capture_logs
 
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoContent
+from bot.domain.models.contents.video_content import (
+    VideoBufferContent,
+    VideoContent,
+    VideoFileContent,
+)
 from bot.domain.models.message import BotMessage
 from bot.domain.services.video_thumbnail import VideoThumbnail
 
@@ -86,6 +90,25 @@ class TestBufferVideo:
         await VideoThumbnail.attach(message)
 
         ffmpeg.assert_not_called()
+
+
+class TestSpooledVideo:
+    @pytest.mark.anyio
+    async def test_draws_the_frame_from_the_spooled_file_itself(self, fake_ffmpeg, tmp_path):
+        ffmpeg = fake_ffmpeg(b'jpeg')
+        video = tmp_path / 'abc'
+        video.write_bytes(b'mp4')
+        message = BotMessage(jid='g@g.us', content=VideoFileContent(video))
+
+        await VideoThumbnail.attach(message)
+
+        args = ffmpeg.call_args.args
+        assert (args[args.index('-i') + 1], message.content.jpeg_thumbnail) == (str(video), b'jpeg')
+
+    def test_goes_to_the_gateway_with_the_thumbnail(self, tmp_path):
+        content = VideoFileContent(tmp_path / 'abc', jpeg_thumbnail=b'jpeg')
+
+        assert content.to_dict()['jpeg_thumbnail'] == 'anBlZw=='
 
 
 class TestUrlVideo:

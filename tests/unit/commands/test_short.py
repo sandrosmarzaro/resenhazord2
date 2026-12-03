@@ -202,8 +202,8 @@ class TestRun:
         assert download_args[download_args.index('--max-filesize') + 1] == '16M'
 
     @pytest.mark.anyio
-    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(self, yt_dlp):
-        command = ShortCommand(by_reference=True)
+    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(self, tmp_path, yt_dlp):
+        command = ShortCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(text=',short gato', platform=Platform.WHATSAPP)
 
         await command.run(data)
@@ -323,3 +323,14 @@ class TestErrors:
             await command.run(data)
 
         assert 'Video unavailable' in str(exc_info.value)
+
+
+class TestByReference:
+    @pytest.mark.anyio
+    async def test_leaves_the_short_in_the_spool(self, yt_dlp, tmp_path):
+        command = ShortCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(text=',short gato', platform=Platform.WHATSAPP)
+
+        [message] = await command.run(data)
+
+        assert message.content.path.read_bytes() == b'video-bytes'
