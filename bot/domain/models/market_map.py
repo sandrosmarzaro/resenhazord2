@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from datetime import date
 
+from bot.data.market_map import Market, Period
+
 
 @dataclass(frozen=True)
 class Rect:
@@ -45,3 +47,27 @@ class B3Paper:
     company: str
     sector: str
     weight: float
+
+
+@dataclass(frozen=True)
+class MarketTile:
+    ticker: str
+    company: str
+    sector: str
+    weight: float
+    change: float
+
+
+@dataclass(frozen=True)
+class MarketSnapshot:
+    market: Market
+    period: Period
+    index_change: float
+    live: bool
+    session: date
+    tiles: tuple[MarketTile, ...]
+    missing: tuple[str, ...]
+
+    def extremes(self) -> tuple[MarketTile, MarketTile]:
+        ranked = sorted(self.tiles, key=lambda tile: tile.change)
+        return ranked[-1], ranked[0]
