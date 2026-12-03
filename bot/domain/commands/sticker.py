@@ -30,9 +30,7 @@ class StickerCommand(Command):
     QUALITY_PATTERN = r'-?\d{1,2}%?'
     MAX_SECONDS: ClassVar[int] = VideoStickerEncoder.MAX_VIDEO_DURATION
     # 1s up to the cap, spelled out so 0s, 11s or 7.5s stay part of the pack name.
-    DURATION_PATTERN: ClassVar[str] = (
-        f'(?:{"|".join(str(seconds) for seconds in range(MAX_SECONDS, 0, -1))})s'
-    )
+    DURATION_PATTERN: ClassVar[str] = f'(?:{"|".join(map(str, range(MAX_SECONDS, 0, -1)))})s'
     MUTE = 'mute'
     LINK: ClassVar[re.Pattern[str]] = re.compile(r'https?://[^\s|]+')
     # The link, and the pipe that may follow it before pack | autor.
