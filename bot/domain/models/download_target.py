@@ -51,4 +51,9 @@ class DownloadTarget:
         if size > self.max_bytes:
             file.unlink()
             raise DownloadError(FILE_TOO_LARGE_MESSAGE, detail=f'{size} > {self.max_bytes} bytes')
-        return file if self.spool else file.read_bytes()
+        if self.spool is None:
+            return file.read_bytes()
+        # Aged from now: the spool's sweep must not take it before the reply sends it, and
+        # yt-dlp's --mtime would date it from the server's Last-Modified.
+        file.touch()
+        return file

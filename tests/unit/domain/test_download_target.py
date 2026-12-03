@@ -1,8 +1,11 @@
+import os
+
 import pytest
 
 from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.download_target import DownloadTarget
+from bot.infrastructure.media_spool import MediaSpool
 
 PLATFORM_CAP = 25 * DownloadTarget.MIB
 
@@ -50,6 +53,18 @@ class TestSpooled:
             kept = target.keep(file)
 
         assert (kept, kept.parent, kept.exists()) == (file, tmp_path, True)
+
+    def test_restarts_the_files_age_so_the_sweep_keeps_it_for_the_reply(self, tmp_path):
+        # yt-dlp's --mtime dates a download from the server's Last-Modified.
+        target = DownloadTarget.for_reply(tmp_path, PLATFORM_CAP)
+        with target.file() as file:
+            file.write_bytes(b'video')
+            os.utime(file, (0, 0))
+            kept = target.keep(file)
+
+        MediaSpool(tmp_path).sweep()
+
+        assert kept.exists()
 
     def test_makes_the_spool_when_it_is_missing(self, tmp_path):
         target = DownloadTarget.for_reply(tmp_path / 'spool', PLATFORM_CAP)
