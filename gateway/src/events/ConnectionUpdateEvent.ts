@@ -39,6 +39,7 @@ export default class ConnectionUpdateEvent {
       ConnectionWatchdog.disarm();
       await ConnectionState.markOpen();
       logger.info({ event: 'connection_opened' });
+      await Resenhazord2.startConsumers();
       Sentry.addBreadcrumb({
         category: 'whatsapp.connection',
         message: `Status: ${connection}`,

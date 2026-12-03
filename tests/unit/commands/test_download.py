@@ -4,8 +4,10 @@ from pathlib import Path
 import httpx
 import pytest
 
+from bot.domain.commands.base import Platform
 from bot.domain.commands.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import ImageBufferContent, VideoBufferContent
 from bot.domain.services.ytdlp import YtDlpService
 from tests.factories.command_data import GroupCommandDataFactory
@@ -43,10 +45,9 @@ class TestConfig:
 
 class TestRun:
     @pytest.mark.anyio
-    async def test_returns_video_buffer(self, command, mock_subprocess):
+    async def test_returns_video_buffer(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://tiktok.com/@user/video/123')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'Test Video Title\n', b'', 0),
                 (b'fake-video-data', b'', 0),
@@ -60,10 +61,9 @@ class TestRun:
         assert messages[0].content.caption == 'Test Video Title'
 
     @pytest.mark.anyio
-    async def test_video_data_is_buffer(self, command, mock_subprocess):
+    async def test_video_data_is_buffer(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://tiktok.com/@user/video/123')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'\x00\x01\x02video', b'', 0),
@@ -75,12 +75,11 @@ class TestRun:
         assert messages[0].content.data == b'\x00\x01\x02video'
 
     @pytest.mark.anyio
-    async def test_extracts_url_from_text(self, command, mock_subprocess):
+    async def test_extracts_url_from_text(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(
             text=',dl check this https://tiktok.com/@user/video/123 nice'
         )
-        mock_exec = mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_exec = mock_ytdlp(
             calls=[
                 (b'TikTok\n', b'', 0),
                 (b'data', b'', 0),
@@ -93,10 +92,9 @@ class TestRun:
         assert 'https://tiktok.com/@user/video/123' in first_call_args
 
     @pytest.mark.anyio
-    async def test_limits_to_single_playlist_item(self, command, mock_subprocess):
+    async def test_limits_to_single_playlist_item(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://x.com/i/status/123')
-        mock_exec = mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_exec = mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'video-data', b'', 0),
@@ -110,10 +108,9 @@ class TestRun:
             assert '1' in call[0]
 
     @pytest.mark.anyio
-    async def test_empty_title_defaults_to_video(self, command, mock_subprocess):
+    async def test_empty_title_defaults_to_video(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://example.com/v')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'\n', b'', 0),
                 (b'data', b'', 0),
@@ -125,27 +122,87 @@ class TestRun:
         assert messages[0].content.caption == 'Vídeo'
 
     @pytest.mark.anyio
-    async def test_prefers_the_best_format_under_the_size_cap(self, command, mock_subprocess):
-        data = GroupCommandDataFactory.build(text=',dl https://x.com/i/status/123')
-        mock_exec = mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+    async def test_raises_the_cap_to_whatsapps_once_media_goes_by_reference(
+        self, tmp_path, mock_ytdlp
+    ):
+        command = DownloadCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(
+            text=',dl https://x.com/i/status/123', platform=Platform.WHATSAPP
+        )
+        mock_exec = mock_ytdlp(
             calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
         )
 
         await command.run(data)
 
         video_args = mock_exec.call_args_list[1][0]
-        assert video_args[video_args.index('-S') + 1] == 'size:50M'
+        assert video_args[video_args.index('--max-filesize') + 1] == '100M'
 
     @pytest.mark.anyio
-    async def test_empty_download_is_too_large(self, command, mock_subprocess):
+    async def test_leaves_the_video_in_the_spool_unread_when_it_goes_by_reference(
+        self, tmp_path, mock_ytdlp, mocker
+    ):
+        command = DownloadCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(
+            text=',dl https://x.com/i/status/123', platform=Platform.WHATSAPP
+        )
+        mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
+        read = mocker.spy(Path, 'read_bytes')
+
+        [message] = await command.run(data)
+
+        read.assert_not_called()
+        assert message.content.path.parent == tmp_path
+
+    @pytest.mark.anyio
+    async def test_keeps_the_inline_cap_on_a_platform_that_sends_inline(self, tmp_path, mock_ytdlp):
+        command = DownloadCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(
+            text=',dl https://x.com/i/status/123', platform=Platform.DISCORD
+        )
+        mock_exec = mock_ytdlp(
+            calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
+        )
+
+        await command.run(data)
+
+        video_args = mock_exec.call_args_list[1][0]
+        assert video_args[video_args.index('--max-filesize') + 1] == '16M'
+
+    @pytest.mark.anyio
+    async def test_prefers_the_best_format_under_the_size_cap(self, command, mock_ytdlp):
+        data = GroupCommandDataFactory.build(text=',dl https://x.com/i/status/123')
+        mock_exec = mock_ytdlp(
+            calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
+        )
+
+        await command.run(data)
+
+        video_args = mock_exec.call_args_list[1][0]
+        assert video_args[video_args.index('-S') + 1] == 'size:16M'
+
+    @pytest.mark.anyio
+    async def test_empty_download_is_too_large(self, command, mock_ytdlp):
         # yt-dlp aborts an over-cap file with exit 0 and nothing on stdout.
         data = GroupCommandDataFactory.build(text=',dl https://x.com/i/status/123')
         stderr = b'[download] File is larger than max-filesize (72228985 bytes > 52428800 bytes).'
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[(b'Title\n', b'', 0), (b'', stderr, 0)],
         )
+
+        with pytest.raises(DownloadError) as exc_info:
+            await command.run(data)
+
+        assert exc_info.value.user_message == 'Vídeo muito grande pra baixar 📦'
+
+    @pytest.mark.anyio
+    async def test_file_over_the_cap_is_too_large(self, command, mock_ytdlp, mocker):
+        # A stream of unknown size slips past --max-filesize, so the file is checked too.
+        data = GroupCommandDataFactory.build(text=',dl https://x.com/i/status/123')
+        mock_ytdlp(
+            calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
+        )
+        mocker.patch.object(DownloadTarget, 'INLINE_MAX_BYTES', len(b'video-data') - 1)
 
         with pytest.raises(DownloadError) as exc_info:
             await command.run(data)
@@ -173,10 +230,9 @@ class TestSilentVideo:
         ids=['silent', 'with-audio', 'not-mp4'],
     )
     @pytest.mark.anyio
-    async def test_sends_silent_mp4_as_gif(self, command, mock_subprocess, video, gif_playback):
+    async def test_sends_silent_mp4_as_gif(self, command, mock_ytdlp, video, gif_playback):
         data = GroupCommandDataFactory.build(text=',dl https://x.com/a/status/1')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[(b'Title\n', b'', 0), (video, b'', 0)],
         )
 
@@ -185,14 +241,64 @@ class TestSilentVideo:
         assert messages[0].content.gif_playback is gif_playback
 
 
+class TestByReference:
+    @pytest.fixture
+    def command(self, tmp_path):
+        return DownloadCommand(spool=tmp_path)
+
+    def _data(self, text: str = ',dl https://x.com/a/status/1'):
+        return GroupCommandDataFactory.build(text=text, platform=Platform.WHATSAPP)
+
+    @pytest.mark.parametrize(
+        ('video', 'gif_playback'),
+        [(_mp4(b'vide'), True), (_mp4(b'vide', b'soun'), False)],
+        ids=['silent', 'with-audio'],
+    )
+    @pytest.mark.anyio
+    async def test_checks_the_spooled_file_for_sound(
+        self, command, mock_ytdlp, video, gif_playback
+    ):
+        mock_ytdlp(calls=[(b'Title\n', b'', 0), (video, b'', 0)])
+
+        [message] = await command.run(self._data())
+
+        assert message.content.gif_playback is gif_playback
+
+    @pytest.mark.anyio
+    async def test_show_sends_the_spooled_file_to_keep(self, command, mock_ytdlp):
+        mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
+
+        [message] = await command.run(self._data(',dl show https://x.com/a/status/1'))
+
+        assert message.content.view_once is False
+
+    @pytest.mark.anyio
+    async def test_spools_the_merged_youtube_mp4(self, command, youtube, tmp_path):
+        [message] = await command.run(self._data(',dl https://youtu.be/abc'))
+
+        assert (message.content.path.parent, message.content.path.suffix) == (tmp_path, '.mp4')
+
+    @pytest.mark.anyio
+    async def test_removes_a_file_over_the_cap_from_the_spool(
+        self, command, mock_ytdlp, mocker, tmp_path
+    ):
+        mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
+        mocker.patch.object(DownloadTarget, 'REFERENCE_MAX_BYTES', len(b'video-data') - 1)
+        data = self._data()
+
+        with pytest.raises(DownloadError):
+            await command.run(data)
+
+        assert list(tmp_path.iterdir()) == []
+
+
 class TestQuotedLink:
     @pytest.mark.anyio
-    async def test_downloads_link_from_quoted_message(self, command, mock_subprocess):
+    async def test_downloads_link_from_quoted_message(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(
             text=',dl show', quoted_text=',dl https://instagram.com/reel/abc'
         )
-        mock_exec = mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_exec = mock_ytdlp(
             calls=[
                 (b'Reel\n', b'', 0),
                 (b'video-data', b'', 0),
@@ -205,13 +311,12 @@ class TestQuotedLink:
         assert messages[0].content.view_once is False
 
     @pytest.mark.anyio
-    async def test_prefers_own_link_over_quoted(self, command, mock_subprocess):
+    async def test_prefers_own_link_over_quoted(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(
             text=',dl https://tiktok.com/@user/video/own',
             quoted_text=',dl https://instagram.com/reel/abc',
         )
-        mock_exec = mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_exec = mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'video-data', b'', 0),
@@ -236,13 +341,12 @@ class TestImagePost:
     IMAGE_URL = 'https://instagram.fvix7-1.fna.fbcdn.net/v/photo.jpg'
 
     @pytest.fixture
-    def image_post(self, mock_subprocess, respx_mock):
+    def image_post(self, mock_ytdlp, respx_mock):
         def _factory(image_url: str = self.IMAGE_URL):
             image_route = respx_mock.get(image_url).mock(
                 return_value=httpx.Response(HTTPStatus.OK, content=b'fake-image')
             )
-            mock_exec = mock_subprocess(
-                'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+            mock_exec = mock_ytdlp(
                 calls=[
                     (b'\n', b'', 0),
                     (b'', b'ERROR: [Instagram] abc: There is no video in this post', 1),
@@ -295,10 +399,9 @@ class TestImagePost:
         assert 'Não consegui baixar' in exc_info.value.user_message
 
     @pytest.mark.anyio
-    async def test_image_extraction_error(self, command, mock_subprocess):
+    async def test_image_extraction_error(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://instagram.com/p/abc')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'\n', b'', 0),
                 (b'', b'ERROR: [Instagram] abc: There is no video in this post', 1),
@@ -333,10 +436,9 @@ class TestXPhotoPost:
     NO_VIDEO = f'ERROR: [twitter] {STATUS_ID}: No video could be found in this tweet'
 
     @pytest.fixture
-    def photo_tweet(self, mock_subprocess, respx_mock):
+    def photo_tweet(self, mock_ytdlp, respx_mock):
         def _factory(photo_urls: tuple[str, ...] = self.PHOTO_URLS):
-            mock_subprocess(
-                'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+            mock_ytdlp(
                 calls=[(b'\n', b'', 0), (b'', self.NO_VIDEO.encode(), 1)],
             )
             tweet = {
@@ -427,11 +529,8 @@ class TestXPhotoPost:
         assert exc_info.value.user_message == 'Esse tweet não tem vídeo 📸'
 
     @pytest.mark.anyio
-    async def test_error_without_a_status_id_keeps_the_no_video_reply(
-        self, command, mock_subprocess
-    ):
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+    async def test_error_without_a_status_id_keeps_the_no_video_reply(self, command, mock_ytdlp):
+        mock_ytdlp(
             calls=[(b'\n', b'', 0), (b'', b'ERROR: No video could be found in this tweet', 1)],
         )
         data = self._data()
@@ -443,10 +542,9 @@ class TestXPhotoPost:
 
     @pytest.mark.anyio
     async def test_unreachable_photo_api_keeps_the_no_video_reply(
-        self, command, mock_subprocess, respx_mock
+        self, command, mock_ytdlp, respx_mock
     ):
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[(b'\n', b'', 0), (b'', self.NO_VIDEO.encode(), 1)],
         )
         # 500, not 503: HttpClient retries 502-504 with backoff, which would only slow this down.
@@ -473,7 +571,7 @@ class TestXPhotoPost:
 
 
 class FakeYouTube:
-    # YouTube serves video and audio apart: a stream to stdout fails, a merge writes a file.
+    # YouTube serves video and audio apart: a single format fails, a merge writes a file.
     NO_SINGLE_FORMAT = b'ERROR: [youtube] abc: Requested format is not available.'
 
     def __init__(self, mocker) -> None:
@@ -496,9 +594,9 @@ class FakeYouTube:
         # --print alone only simulates; --no-simulate prints and downloads.
         if '--print' in args and '--no-simulate' not in args:
             return b'Gato caindo\n', b'', 0
-        template = args[args.index('-o') + 1]
-        if template == '-':
+        if '--merge-output-format' not in args:
             return b'', self.NO_SINGLE_FORMAT, 1
+        template = args[args.index('-o') + 1]
         Path(template.replace('%(ext)s', 'mp4')).write_bytes(self.video)
         return b'', b'', 0
 
@@ -540,7 +638,7 @@ class TestYouTube:
         download_args = youtube.download_args()
         assert download_args[download_args.index('-f') + 1] == self.MERGED_FORMAT
         assert download_args[download_args.index('--merge-output-format') + 1] == 'mp4'
-        assert download_args[download_args.index('--max-filesize') + 1] == '50M'
+        assert download_args[download_args.index('--max-filesize') + 1] == '16M'
 
     @pytest.mark.anyio
     async def test_passes_cookies_to_the_merge(self, youtube):
@@ -553,13 +651,13 @@ class TestYouTube:
         assert download_args[download_args.index('--cookies') + 1] == '/secrets/cookies.txt'
 
     @pytest.mark.anyio
-    async def test_solves_the_player_challenge_with_bun(self, command, youtube):
+    async def test_solves_the_player_challenge_with_node(self, command, youtube):
         data = GroupCommandDataFactory.build(text=',dl https://youtu.be/abc')
 
         await command.run(data)
 
         download_args = youtube.download_args()
-        assert download_args[download_args.index('--js-runtimes') + 1] == 'bun'
+        assert download_args[download_args.index('--js-runtimes') + 1] == 'node'
 
     @pytest.mark.anyio
     async def test_lookalike_host_keeps_the_stream(self, command, youtube):
@@ -573,11 +671,10 @@ class TestYouTube:
 
 class TestCookies:
     @pytest.mark.anyio
-    async def test_passes_cookies_to_both_subprocesses(self, mock_subprocess):
+    async def test_passes_cookies_to_both_subprocesses(self, mock_ytdlp):
         command = DownloadCommand(cookies_path='/secrets/cookies.txt')
         data = GroupCommandDataFactory.build(text=',dl https://instagram.com/reel/abc')
-        mock_exec = mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_exec = mock_ytdlp(
             calls=[
                 (b'Reel\n', b'', 0),
                 (b'video-data', b'', 0),
@@ -591,10 +688,9 @@ class TestCookies:
             assert '/secrets/cookies.txt' in call[0]
 
     @pytest.mark.anyio
-    async def test_omits_cookies_when_unset(self, command, mock_subprocess):
+    async def test_omits_cookies_when_unset(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://instagram.com/reel/abc')
-        mock_exec = mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_exec = mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'data', b'', 0),
@@ -609,10 +705,9 @@ class TestCookies:
 
 class TestErrors:
     @pytest.mark.anyio
-    async def test_generic_ytdlp_error(self, command, mock_subprocess):
+    async def test_generic_ytdlp_error(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'', b'ERROR: not found', 1),
@@ -625,10 +720,9 @@ class TestErrors:
         assert 'Não consegui baixar' in exc_info.value.user_message
 
     @pytest.mark.anyio
-    async def test_private_video(self, command, mock_subprocess):
+    async def test_private_video(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'', b'ERROR: Private video', 1),
@@ -641,10 +735,9 @@ class TestErrors:
         assert 'privado' in exc_info.value.user_message
 
     @pytest.mark.anyio
-    async def test_video_unavailable(self, command, mock_subprocess):
+    async def test_video_unavailable(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'', b'ERROR: Video unavailable', 1),
@@ -657,10 +750,9 @@ class TestErrors:
         assert 'não está disponível' in exc_info.value.user_message
 
     @pytest.mark.anyio
-    async def test_age_restricted(self, command, mock_subprocess):
+    async def test_age_restricted(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'', b'ERROR: Sign in to confirm your age', 1),
@@ -673,10 +765,9 @@ class TestErrors:
         assert 'restrição de idade' in exc_info.value.user_message
 
     @pytest.mark.anyio
-    async def test_forbidden(self, command, mock_subprocess):
+    async def test_forbidden(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'', b'HTTP Error 403: Forbidden', 1),
@@ -689,10 +780,9 @@ class TestErrors:
         assert 'bloqueado' in exc_info.value.user_message
 
     @pytest.mark.anyio
-    async def test_unsupported_url(self, command, mock_subprocess):
+    async def test_unsupported_url(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://example.com/unknown')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (b'', b'ERROR: Unsupported URL: https://example.com/unknown', 1),
@@ -705,10 +795,9 @@ class TestErrors:
         assert 'não é suportado' in exc_info.value.user_message
 
     @pytest.mark.anyio
-    async def test_login_required(self, command, mock_subprocess):
+    async def test_login_required(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://instagram.com/reel/abc')
-        mock_subprocess(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+        mock_ytdlp(
             calls=[
                 (b'Title\n', b'', 0),
                 (

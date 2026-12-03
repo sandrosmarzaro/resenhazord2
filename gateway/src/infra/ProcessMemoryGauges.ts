@@ -1,30 +1,37 @@
 import type { Meter } from '@opentelemetry/api';
 
+type MemoryField = keyof NodeJS.MemoryUsage;
+
 // The edge VM swap-thrashes every few days and the gateway is the only process on it that
-// grows (#393). RSS says how big it is; heap against external says whether JS objects or
-// Buffers (media downloads) hold the memory. RSS matches the core bot's metric name.
+// grows (#393). RSS says how big it is; heap, external and ArrayBuffers say whether JS
+// objects or Buffers hold it, or whether it lives outside all of them (native).
+// RSS matches the core bot's metric name.
 export default class ProcessMemoryGauges {
-  static register(meter: Meter): void {
-    const rss = meter.createObservableGauge('process.memory.rss', {
-      unit: 'By',
-      description: 'Resident memory of the gateway process',
-    });
-    const heapUsed = meter.createObservableGauge('process.memory.heap_used', {
-      unit: 'By',
-      description: 'JavaScript heap in use',
-    });
-    const external = meter.createObservableGauge('process.memory.external', {
-      unit: 'By',
+  private static readonly GAUGES: Record<MemoryField, { name: string; description: string }> = {
+    rss: { name: 'process.memory.rss', description: 'Resident memory of the gateway process' },
+    heapTotal: { name: 'process.memory.heap_total', description: 'JavaScript heap reserved' },
+    heapUsed: { name: 'process.memory.heap_used', description: 'JavaScript heap in use' },
+    external: {
+      name: 'process.memory.external',
       description: 'Memory held outside the JavaScript heap, Buffers included',
-    });
+    },
+    arrayBuffers: {
+      name: 'process.memory.array_buffers',
+      description: 'Memory held by ArrayBuffers and Buffers',
+    },
+  };
+
+  static register(meter: Meter): void {
+    const gauges = Object.entries(this.GAUGES).map(([field, { name, description }]) => ({
+      field: field as MemoryField, // Object.entries widens keys to string
+      gauge: meter.createObservableGauge(name, { unit: 'By', description }),
+    }));
     meter.addBatchObservableCallback(
       (result) => {
         const usage = process.memoryUsage();
-        result.observe(rss, usage.rss);
-        result.observe(heapUsed, usage.heapUsed);
-        result.observe(external, usage.external);
+        gauges.forEach(({ field, gauge }) => result.observe(gauge, usage[field]));
       },
-      [rss, heapUsed, external],
+      gauges.map(({ gauge }) => gauge),
     );
   }
 }

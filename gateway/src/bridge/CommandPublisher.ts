@@ -12,7 +12,11 @@ interface ConversationMentionShape {
 }
 
 export default class CommandPublisher {
-  private static readonly QUEUE = 'commands';
+  // The default exchange routes by queue name. command.whatsapp waits until the command.#
+  // binding leaves the classic commands queue (ADR 0017).
+  private static readonly EXCHANGE = '';
+  // The quorum queue runs a command under the retry ladder (ADR 0004).
+  private static readonly QUEUE = 'commands.quorum';
   // A real sticker's audio is ~0.5 MB (60s of opus); the cap keeps a forged one from
   // doubling the envelope's memory next to the 64 MiB media download.
   private static readonly MAX_STICKER_AUDIO_BYTES = 4 * 1024 * 1024;
@@ -39,7 +43,11 @@ export default class CommandPublisher {
     // Open the trace here and carry it in the envelope so the core bot's command
     // handling hangs under this gateway span (edge -> core).
     injectPublishTrace(envelope);
-    await this.broker.publish(CommandPublisher.QUEUE, Buffer.from(JSON.stringify(envelope)));
+    await this.broker.publish(
+      CommandPublisher.EXCHANGE,
+      CommandPublisher.QUEUE,
+      Buffer.from(JSON.stringify(envelope)),
+    );
     return id;
   }
 

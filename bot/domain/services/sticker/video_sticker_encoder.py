@@ -36,25 +36,26 @@ class VideoStickerEncoder:
     _FFMPEG: ClassVar[tuple[str, ...]] = ('ffmpeg', '-nostdin', '-y')
     _WEBP_ARGS: ClassVar[tuple[str, ...]] = ('-preset', 'default', '-an', '-vsync', '0')
 
-    @classmethod
+    def __init__(self, seconds: int = MAX_VIDEO_DURATION) -> None:
+        self._seconds = seconds
+
     async def encode(
-        cls, buffer: bytes, sticker_type: str, max_quality: int, working_size: int
+        self, buffer: bytes, sticker_type: str, max_quality: int, working_size: int
     ) -> bytes:
         with tempfile.TemporaryDirectory() as tmpdir:
             source = Path(tmpdir) / 'input'
             source.write_bytes(buffer)
-            clip = await cls._probe(source)
-            graph = partial(cls._filter_graph, sticker_type, working_size)
-            sample = await cls._sample(source, graph(cls.SAMPLE_FRAMES / clip.seconds))
-            ladder = FrameRateLadder(clip, partial(cls._frame_bytes, sample))
-            return await ladder.fit(max_quality, partial(cls._encode_clip, source, graph))
+            clip = await self._probe(source)
+            graph = partial(self._filter_graph, sticker_type, working_size)
+            sample = await self._sample(source, graph(self.SAMPLE_FRAMES / clip.seconds))
+            ladder = FrameRateLadder(clip, partial(self._frame_bytes, sample))
+            return await ladder.fit(max_quality, partial(self._encode_clip, source, graph))
 
-    @classmethod
-    async def _probe(cls, source: Path) -> VideoClip:
-        stdout = await cls._run(
-            'ffprobe', '-v', 'error', *cls.INPUT_ARGS, '-i', str(source), *cls._PROBE_ARGS
+    async def _probe(self, source: Path) -> VideoClip:
+        stdout = await self._run(
+            'ffprobe', '-v', 'error', *self.INPUT_ARGS, '-i', str(source), *self._PROBE_ARGS
         )
-        return VideoClip.from_probe(json.loads(stdout), cls.MAX_VIDEO_DURATION)
+        return VideoClip.from_probe(json.loads(stdout), self._seconds)
 
     # Shaped once into a lossless file, so each quality the ladder tries encodes only
     # the sample instead of decoding the whole video again.
@@ -91,14 +92,13 @@ class VideoStickerEncoder:
         )
         return len(output.read_bytes()) // cls.SAMPLE_FRAMES
 
-    @classmethod
     async def _encode_clip(
-        cls, source: Path, filter_graph: Callable[[float], str], plan: EncodePlan
+        self, source: Path, filter_graph: Callable[[float], str], plan: EncodePlan
     ) -> bytes:
         output = source.with_name('output.webp')
-        await cls._run(
-            *cls._FFMPEG,
-            *cls._read(source),
+        await self._run(
+            *self._FFMPEG,
+            *self._read(source),
             '-vcodec',
             'libwebp',
             '-vf',
@@ -108,8 +108,8 @@ class VideoStickerEncoder:
             '-loop',
             '0',
             '-t',
-            str(cls.MAX_VIDEO_DURATION),
-            *cls._WEBP_ARGS,
+            str(self._seconds),
+            *self._WEBP_ARGS,
             str(output),
         )
         return output.read_bytes()

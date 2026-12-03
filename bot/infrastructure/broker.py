@@ -56,11 +56,13 @@ class RabbitBroker:
         except (OSError, aio_pika.exceptions.AMQPError) as error:
             raise BrokerConnectionError(str(error)) from error
 
-    async def publish(self, queue: str, body: bytes) -> None:
-        channel = self._active(self._publish_channel)
-        message = aio_pika.Message(body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT)
-        exchange = channel.default_exchange
-        await exchange.publish(message, routing_key=queue)
+    async def publish(
+        self, exchange: str, routing_key: str, body: bytes, correlation_id: str | None = None
+    ) -> None:
+        message = aio_pika.Message(
+            body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT, correlation_id=correlation_id
+        )
+        await self._publish(exchange, routing_key, message)
 
     async def consume(self, queue: str, handler: MessageHandler) -> None:
         channel = self._active(self._consume_channel)
@@ -69,7 +71,7 @@ class RabbitBroker:
         tag = await declared.consume(self._make_callback(queue, handler))
         self._consumers.append((declared, tag))
 
-    async def rpc_call(self, queue: str, body: bytes) -> bytes:
+    async def rpc_call(self, exchange: str, routing_key: str, body: bytes) -> bytes:
         # The caller owns the deadline via `asyncio.timeout(...)`; on cancellation the
         # finally still tears down the temporary callback queue's consumer.
         callback_queue = await self._active(self._consume_channel).declare_queue(exclusive=True)
@@ -82,9 +84,7 @@ class RabbitBroker:
             correlation_id=correlation_id,
             reply_to=callback_queue.name,
         )
-        await self._active(self._publish_channel).default_exchange.publish(
-            request, routing_key=queue
-        )
+        await self._publish(exchange, routing_key, request)
         try:
             return await future
         finally:
@@ -122,6 +122,13 @@ class RabbitBroker:
         self._consume_connection = None
         self._publish_channel = None
         self._consume_channel = None
+
+    async def _publish(self, exchange: str, routing_key: str, message: aio_pika.Message) -> None:
+        # ensure=False builds the exchange locally: connect declared it, and a declare RPC
+        # here would wedge a publish made from inside a consume callback.
+        channel = self._active(self._publish_channel)
+        target = await channel.get_exchange(exchange, ensure=False)
+        await target.publish(message, routing_key=routing_key)
 
     @staticmethod
     def _active(channel: aio_pika.abc.AbstractChannel | None) -> aio_pika.abc.AbstractChannel:

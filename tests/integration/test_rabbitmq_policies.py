@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 
@@ -9,6 +10,8 @@ from bot.data.broker_topology import (
     COMMANDS_QUEUE,
     COMMANDS_QUEUE_ARGUMENTS,
     LEGACY_COMMANDS_QUEUE,
+    REPLIES_DEAD_LETTER_QUEUE,
+    REPLIES_QUEUE,
 )
 
 POLICIES_SCRIPT = Path(__file__).parents[2] / 'observability' / 'rabbitmq' / 'policies.sh'
@@ -58,3 +61,36 @@ class TestDeadLetterQueue:
 
         retention = next(policy for policy in policies if policy['name'] == 'dlq-retention')
         assert json.loads(retention['definition'])['message-ttl'] == WEEK_MS
+
+    @pytest.mark.anyio
+    async def test_bounds_the_replies_dlq_too(self, container, channel):
+        await channel.declare_queue(REPLIES_DEAD_LETTER_QUEUE, durable=True)
+        command = ['rabbitmqctl', '-q', 'list_queues', 'name', 'policy', '--formatter', 'json']
+
+        queues = json.loads(container.exec(command).output)
+
+        policy = next(queue['policy'] for queue in queues if queue['name'] == 'replies.dlq')
+        assert policy == 'dlq-retention'
+
+
+class TestRepliesQueue:
+    @pytest.mark.anyio
+    async def test_a_rejected_reply_goes_to_the_replies_dlq(self, channel):
+        replies = await channel.declare_queue(REPLIES_QUEUE, durable=True)
+        parked = await channel.declare_queue(REPLIES_DEAD_LETTER_QUEUE, durable=True)
+        arrived = asyncio.Event()
+        dead_letters: list[bytes] = []
+
+        async def collect(message: aio_pika.abc.AbstractIncomingMessage) -> None:
+            dead_letters.append(message.body)
+            arrived.set()
+
+        await parked.consume(collect, no_ack=True)
+        await channel.default_exchange.publish(aio_pika.Message(b'poison'), routing_key='replies')
+        message = await replies.get(timeout=10)
+
+        await message.reject(requeue=False)
+
+        async with asyncio.timeout(10):
+            await arrived.wait()
+        assert dead_letters == [b'poison']

@@ -134,6 +134,13 @@ consume; neither holds a connection to the other.
   - **Cost accepted:** large media is a *separate* message from its command, so the
     consumer correlates by id and tolerates arrival order (media may land before the
     command). Bounded by `correlation_id` + `prefetch`.
+  - **Superseded for replies (2026-12, [#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).**
+    The `media` queue was never built. A binary body still lands whole in the gateway's
+    memory through amqplib, and a 47 MiB reply OOM-killed the 384 MiB gateway in a
+    loop. Reply media over 1 MiB now goes by reference instead: the core spools it and
+    the gateway fetches it from `GET /media/{id}` on the core's private IP, streaming it
+    to disk. See ADR 0004, "Amended 2026-12-02: reply media by reference". Command media
+    (gateway to core) still rides base64-inline.
 
 ### Why raw AMQP clients (`aio-pika` / `amqplib`), not Celery
 

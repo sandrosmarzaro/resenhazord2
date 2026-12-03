@@ -9,9 +9,10 @@ from tests.fixtures.mock_broker import MockBrokerPort
 
 
 def _action(broker: MockBrokerPort, index: int = 0) -> dict:
-    queue, body = broker.published[index]
-    assert queue == 'wa_actions'
-    return json.loads(body)
+    exchange, routing_key, body = broker.published[index]
+    action = json.loads(body)
+    assert (exchange, routing_key) == ('resenhazord.commands', f'wa.action.{action["method"]}')
+    return action
 
 
 class TestFireAndForgetWrites:
@@ -87,8 +88,8 @@ class TestOnWhatsApp:
         results = await client.on_whatsapp(['5511'])
 
         assert results == [{'exists': True, 'jid': '5511@s.whatsapp.net'}]
-        queue, body = broker.rpc_calls[0]
-        assert queue == 'wa_rpc'
+        exchange, routing_key, body = broker.rpc_calls[0]
+        assert (exchange, routing_key) == ('resenhazord.commands', 'wa.rpc.on_whatsapp')
         assert json.loads(body) == {'method': 'on_whatsapp', 'jids': ['5511']}
 
     @pytest.mark.anyio
@@ -100,7 +101,7 @@ class TestOnWhatsApp:
         metadata = await client.group_metadata('g@g.us')
 
         assert metadata == {'id': 'g@g.us', 'subject': 'Resenha'}
-        _, body = broker.rpc_calls[0]
+        _, _, body = broker.rpc_calls[0]
         assert json.loads(body) == {'method': 'group_metadata', 'jid': 'g@g.us'}
 
     @pytest.mark.anyio

@@ -424,6 +424,15 @@ class TestVideoFfmpegCommand:
         assert (_fps(sample), _arg(sample, '-frames:v')) == ('fps=2', '20')
 
     @pytest.mark.anyio
+    async def test_cuts_the_sticker_to_a_shorter_length(self, fake_ffmpeg) -> None:
+        calls = fake_ffmpeg(seconds=10)
+
+        await StickerCreator.create(VIDEO_BUFFER, 'full', 0, 4)
+
+        sample = next(argv for argv in calls if '-frames:v' in argv)
+        assert (_fps(sample), _arg(_encodes(calls)[0], '-t')) == ('fps=5', '4')
+
+    @pytest.mark.anyio
     async def test_keeps_the_frame_rate_of_a_slow_source(self, fake_ffmpeg) -> None:
         calls = fake_ffmpeg(fps='15/1')
 

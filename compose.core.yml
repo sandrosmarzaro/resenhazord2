@@ -19,6 +19,11 @@ services:
     # rw lets yt-dlp persist rotated session cookies, extending login validity.
     volumes:
       - ./secrets:/secrets
+    # GET /media/{id} for reply media by reference (#437). Loopback until MEDIA_BIND_ADDR
+    # is set to the core's private IP; the OCI security list must admit the edge's private
+    # IP alone on this port, never the internet.
+    ports:
+      - "${MEDIA_BIND_ADDR:-127.0.0.1}:8000:8000"
     networks:
       - resenha-network
     restart: unless-stopped

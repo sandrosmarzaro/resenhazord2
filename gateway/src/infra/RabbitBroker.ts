@@ -9,12 +9,16 @@ import {
 import defaultTopology from '../data/BrokerTopology.json' with { type: 'json' };
 import type BrokerPort from '../ports/BrokerPort.js';
 import type { MessageHandler, RpcHandler } from '../ports/BrokerPort.js';
+import DeliveryDeferredError from '../ports/DeliveryDeferredError.js';
 import type { BrokerTopology } from '../types/brokerTopology.js';
 import logger from './Logger.js';
 
 export default class RabbitBroker implements BrokerPort {
   // all-with-x: a plain headers match skips every header that starts with x-.
   private static readonly DEATH_MATCH = 'all-with-x';
+  // One message at a time per consumer: a reply is held in memory several times over
+  // while it is sent, and the broker would otherwise push the whole backlog at once (#437).
+  private static readonly PREFETCH = 1;
 
   private connection: RecoveringChannelModel | null = null;
   private channel: ConfirmChannel | null = null;
@@ -26,20 +30,22 @@ export default class RabbitBroker implements BrokerPort {
     this.connection = await amqpConnect(url, { recovery: true });
     this.channel = await this.connection.createConfirmChannel();
     this.consumeChannel = await this.connection.createChannel();
+    await this.consumeChannel.prefetch(RabbitBroker.PREFETCH);
     await this.declareTopology(this.channel);
   }
 
-  async publish(queue: string, body: Buffer): Promise<void> {
+  async publish(exchange: string, routingKey: string, body: Buffer): Promise<void> {
     const channel = this.activeChannel();
-    channel.sendToQueue(queue, body, { persistent: true });
+    channel.publish(exchange, routingKey, body, { persistent: true });
     await channel.waitForConfirms();
   }
 
   async consume(queue: string, handler: MessageHandler): Promise<void> {
     const channel = this.activeConsumeChannel();
-    await channel.assertQueue(queue, { durable: true });
+    // Redeclaring a queue without the arguments it was declared with fails.
+    await channel.assertQueue(queue, { durable: true, arguments: this.topology.queues[queue] });
     await channel.consume(queue, (message) => {
-      void this.dispatch(channel, handler, message);
+      void this.dispatch(channel, queue, handler, message);
     });
   }
 
@@ -88,8 +94,13 @@ export default class RabbitBroker implements BrokerPort {
     );
   }
 
+  // A failed message is rejected without requeue, so the queue's dead-letter route takes
+  // it, or the broker drops it when the queue has none. Acking it would lose it silently,
+  // and requeueing it would loop on a message that always fails. A deferred one stays
+  // unsettled until the channel closes and hands it back to the queue.
   private async dispatch(
     channel: Channel,
+    queue: string,
     handler: MessageHandler,
     message: ConsumeMessage | null,
   ): Promise<void> {
@@ -97,10 +108,18 @@ export default class RabbitBroker implements BrokerPort {
     try {
       await handler(message.content);
     } catch (error) {
-      logger.error({ event: 'consume_handler_error', error: String(error) });
-    } finally {
-      this.ack(channel, message);
+      const { correlationId } = message.properties;
+      // Deferred once: a message back from a closed channel that defers again fails like
+      // any other, so a reply can't wait through reconnect after reconnect.
+      if (error instanceof DeliveryDeferredError && !message.fields.redelivered) {
+        logger.warn({ event: 'consume_deferred', queue, correlationId, error: error.message });
+        return;
+      }
+      logger.error({ event: 'consume_handler_error', queue, correlationId, error: String(error) });
+      this.settle(() => channel.nack(message, false, false));
+      return;
     }
+    this.settle(() => channel.ack(message));
   }
 
   private async reply(
@@ -116,14 +135,14 @@ export default class RabbitBroker implements BrokerPort {
     } catch (error) {
       logger.error({ event: 'rpc_handler_error', error: String(error) });
     } finally {
-      this.ack(channel, message);
+      this.settle(() => channel.ack(message));
     }
   }
 
-  // A channel closed mid-handler can't ack; the broker redelivers the message after reconnect
-  private ack(channel: Channel, message: ConsumeMessage): void {
+  // A channel closed mid-handler can't settle; the broker redelivers the message after reconnect
+  private settle(settlement: () => void): void {
     try {
-      channel.ack(message);
+      settlement();
     } catch (error) {
       logger.warn({ event: 'consume_ack_skipped', error: String(error) });
     }

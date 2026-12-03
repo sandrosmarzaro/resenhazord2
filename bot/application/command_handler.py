@@ -45,7 +45,7 @@ class CommandHandler:
         self,
         data: CommandData,
         *,
-        on_match: Callable[[Command], Awaitable[None]] | None = None,
+        on_match: Callable[[Command, CommandData], Awaitable[None]] | None = None,
     ) -> list[BotMessage] | None:
         logger.debug('handle_raw', text=repr(data.text))
 
@@ -83,7 +83,7 @@ class CommandHandler:
         command: Command,
         data: CommandData,
         repeat: int,
-        on_match: Callable[[Command], Awaitable[None]] | None,
+        on_match: Callable[[Command, CommandData], Awaitable[None]] | None,
     ) -> list[BotMessage] | None:
         rejection, repeat = await self._gate.admit(command, data, repeat)
         if rejection is not None:
@@ -92,7 +92,7 @@ class CommandHandler:
         # Only a command that will run reaches the hook, so a rejected ,dl never waits
         # for the consumer's exclusive lane.
         if on_match:
-            await on_match(command)
+            await on_match(command, data)
 
         logger.debug('executing_command', batch=repeat if repeat > 1 else None)
         return await self._run_command(command, data, repeat)

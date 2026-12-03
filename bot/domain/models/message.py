@@ -7,7 +7,11 @@ from bot.domain.models.contents.image_content import ImageBufferContent, ImageCo
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoContent
+from bot.domain.models.contents.video_content import (
+    VideoBufferContent,
+    VideoContent,
+    VideoFileContent,
+)
 
 __all__ = [
     'AudioBufferContent',
@@ -21,6 +25,7 @@ __all__ = [
     'TextContent',
     'VideoBufferContent',
     'VideoContent',
+    'VideoFileContent',
 ]
 
 MessageContent = (
@@ -29,6 +34,7 @@ MessageContent = (
     | ImageBufferContent
     | VideoContent
     | VideoBufferContent
+    | VideoFileContent
     | AudioContent
     | AudioBufferContent
     | StickerContent

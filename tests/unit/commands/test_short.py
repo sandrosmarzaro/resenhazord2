@@ -4,6 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from bot.domain.commands.base import Platform
 from bot.domain.commands.short import ShortCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.message import TextContent, VideoBufferContent
@@ -198,7 +199,17 @@ class TestRun:
         download_args = yt_dlp.args(1)
         assert download_args[download_args.index('-f') + 1] == MERGED_FORMAT
         assert download_args[download_args.index('--merge-output-format') + 1] == 'mp4'
-        assert download_args[download_args.index('--max-filesize') + 1] == '50M'
+        assert download_args[download_args.index('--max-filesize') + 1] == '16M'
+
+    @pytest.mark.anyio
+    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(self, tmp_path, yt_dlp):
+        command = ShortCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(text=',short gato', platform=Platform.WHATSAPP)
+
+        await command.run(data)
+
+        download_args = yt_dlp.args(1)
+        assert download_args[download_args.index('--max-filesize') + 1] == '100M'
 
     @pytest.mark.parametrize(
         ('video', 'gif_playback'),
@@ -312,3 +323,14 @@ class TestErrors:
             await command.run(data)
 
         assert 'Video unavailable' in str(exc_info.value)
+
+
+class TestByReference:
+    @pytest.mark.anyio
+    async def test_leaves_the_short_in_the_spool(self, yt_dlp, tmp_path):
+        command = ShortCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(text=',short gato', platform=Platform.WHATSAPP)
+
+        [message] = await command.run(data)
+
+        assert message.content.path.read_bytes() == b'video-bytes'

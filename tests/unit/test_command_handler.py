@@ -342,13 +342,15 @@ class TestHandleRouting:
 
 class TestOnMatch:
     @pytest.mark.anyio
-    async def test_hands_the_matched_command_to_the_hook(self, handler, registry, mocker):
+    async def test_hands_the_matched_command_and_its_data_to_the_hook(
+        self, handler, registry, mocker
+    ):
         on_match = mocker.AsyncMock()
         data = GroupCommandDataFactory.build(text=',pub')
 
         await handler.handle(data, on_match=on_match)
 
-        on_match.assert_awaited_once_with(registry.get_strategy(',pub'))
+        on_match.assert_awaited_once_with(registry.get_strategy(',pub'), data)
 
     @pytest.mark.anyio
     async def test_skips_the_hook_for_a_rejected_command(self, handler, mocker):

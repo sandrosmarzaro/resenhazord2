@@ -1,5 +1,7 @@
 """Application settings loaded from environment variables."""
 
+from typing import ClassVar
+
 from pydantic_settings import BaseSettings
 
 
@@ -46,6 +48,15 @@ class Settings(BaseSettings):
     telegram_token: str = ''
     telegram_bot_username: str = ''
 
+    # Reply media by reference (#437). With both set, media over a megabyte is spooled
+    # here and the gateway fetches it from MEDIA_BASE_URL (the core's private address,
+    # e.g. http://10.0.0.2:8000) by a link signed with MEDIA_URL_SECRET (32+ chars).
+    # Unset, media keeps riding inline in the reply, under the 24 MiB ceiling.
+    media_base_url: str = ''
+    media_url_secret: str = ''
+    # Empty: a private temp directory (0700) made when the app starts.
+    media_spool_dir: str = ''
+
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
     # Empty = no auth; path is in-container, mounted as a secret on the core node.
     ytdlp_cookies: str = ''
@@ -64,8 +75,7 @@ class Settings(BaseSettings):
     # OP.GG MCP
     opgg_mcp_url: str = 'https://mcp-api.op.gg/mcp'
 
-    # LLM Providers (fallback order: mistral, groq, google)
-    mistral_api_key: str = ''
+    # LLM Providers (fallback order: groq, google)
     groq_api_key: str = ''
     google_ai_studio_token: str = ''
 
@@ -98,3 +108,11 @@ class Settings(BaseSettings):
     sentry_org: str = ''
 
     model_config = {'env_file': '.env', 'extra': 'ignore'}
+
+    # A shorter secret would make the media links guessable.
+    MIN_MEDIA_SECRET_BYTES: ClassVar[int] = 32
+
+    @property
+    def media_by_reference(self) -> bool:
+        secret = self.media_url_secret.encode()
+        return bool(self.media_base_url) and len(secret) >= self.MIN_MEDIA_SECRET_BYTES

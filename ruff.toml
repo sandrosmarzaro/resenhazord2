@@ -37,9 +37,6 @@ max-complexity = 10
 known-first-party = ["bot"]
 
 [lint.per-file-ignores]
-"scripts/check_dep_cooldown.py" = [
-    "T201", # CLI guard prints its pass/fail report to stdout for CI logs
-]
 "scripts/push_prompt.py" = [
     "T201", # prints the pushed prompt-commit URL for the operator
 ]

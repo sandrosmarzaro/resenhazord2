@@ -67,6 +67,10 @@ inside the JSON, roughly three copies of up to 50 MB. A command marked
 `CommandConfig.exclusive` (today only `,dl`) takes a lane of one from the moment it
 matches until its reply is published, so two downloads never overlap.
 
+The lane is decided per run by `Command.is_exclusive(data)`, which returns that flag by
+default. `,stic` overrides it: a run that downloads a link takes the lane, a run on
+attached media does not ([#436](https://github.com/sandrosmarzaro/resenhazord2/issues/436)).
+
 ## Amended 2026-11-27: the ladder as built
 
 The decision above is implemented
@@ -135,12 +139,137 @@ A classic queue cannot be redeclared as quorum (`PRECONDITION_FAILED`), so
    `commands.quorum` before its ack, and an old core's `commands.retry` dead-letters into
    `commands`, so both drain into the quorum queue. Either node can deploy first. The
    `commands-bounded` policy matches `^commands(\.quorum)?$`.
-2. **Migrate (next release).** The gateway publishes to `commands.quorum`. This needs a
-   core that consumes it, so it ships only after step 1 is deployed.
-3. **Contract (the release after).** Once `rabbitmqctl list_queues name messages` shows
-   `commands` and `commands.retry` empty, the nodes stop declaring them, the core stops
-   draining `commands`, and the owner runs `rabbitmqctl delete_queue commands` and
-   `rabbitmqctl delete_queue commands.retry`. The `command.#` binding of ADR 0017 moves to
-   `commands.quorum` then, and `resenhazord.retry` needs a binding for that key to the 5 s
-   step, because a command published through that exchange arrives with
-   `command.whatsapp` instead of `commands.quorum`.
+2. **Migrate (done).** The gateway publishes to `commands.quorum`, so a command reaches
+   the ladder without the drain hop. A core from step 1 already consumes the quorum queue
+   and still drains `commands`, so either node can deploy first: an old gateway's
+   commands go through the drain, a new gateway's go straight in.
+3. **Contract (the release after).** It needs a gateway from step 2 on the edge, because
+   a gateway that still publishes to `commands` would lose its commands once the queue is
+   gone. Once `rabbitmqctl list_queues name messages` shows `commands` and
+   `commands.retry` empty, the nodes stop declaring them, the core stops draining
+   `commands`, and the owner runs `rabbitmqctl delete_queue commands` and
+   `rabbitmqctl delete_queue commands.retry`. The `commands-bounded` policy and the
+   `Commands backlog` alert narrow to `commands.quorum`. The `command.#` binding of
+   ADR 0017 moves to `commands.quorum` then, and `resenhazord.retry` needs a binding for
+   that key to the 5 s step, because a command published through that exchange arrives
+   with `command.whatsapp` instead of `commands.quorum`. The gateway switches to
+   `command.whatsapp` only in the release after, once `commands` is deleted
+   ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md) explains why).
+
+## Amended 2026-12-02: replies
+
+Twice in a week a large `,dl` or `,porno` reply took the gateway past its 384 MiB memory
+limit while it was parsed, decoded and handed to Baileys
+([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)). The reply was
+redelivered on every restart, so the gateway died in a loop for about two hours each
+time. One loop ended only because a send failed and the gateway acked the failure,
+which dropped that reply. These guards apply to `replies` now:
+
+- **A ceiling on both sides.** The core encodes each reply and swaps one over 24 MiB for
+  a short notice to the chat (`ReplyCeiling`, `reply_too_large`). The gateway rejects a
+  reply over the same 24 MiB before it parses it, which covers an older core. yt-dlp
+  downloads at most 16 MiB, so a video fits under the ceiling once base64-encoded, and
+  `-S size:16M` picks a smaller format when the link offers one.
+- **A failed reply is dead-lettered, never acked.** The gateway's broker adapter rejects a
+  message whose handler fails, without requeue, and logs `consume_handler_error` with the
+  queue and the AMQP `correlation_id`, which the core now sets to the envelope id. The
+  queue's dead-letter route takes it to `replies.dlq`. Requeueing it would loop on a
+  reply that always fails. A send that fails because the WhatsApp socket closed
+  (Boom 428) is the exception: the reply stays unsettled (`consume_deferred`), and the
+  reconnect, which closes the broker connection before it opens the next socket, hands
+  it back to the queue for that socket. It defers once: back from a closed channel, a
+  reply that defers again is dead-lettered. A reply defers only before its first message
+  went out, since sending it again would repeat that part. Nothing requeues it, so it
+  can't spin: with prefetch 1 the consumer takes nothing else until the channel closes.
+- **One message at a time.** The gateway's consumers take a prefetch of 1, so a backlog
+  stays in the broker instead of landing in memory at once.
+- **Consumers wait for WhatsApp.** The gateway consumes replies, actions and RPCs only
+  once the connection opens, one set per broker connection. Before, it took queued
+  replies at boot and died on a large one before it reconnected. Each reconnect closes
+  the broker connection first, so a set of consumers never outlives its socket.
+
+`replies.dlq` is bounded by the same `dlq-retention` policy as `commands.dlq`. A single
+reply over its 32 MiB is dropped on arrival, after the gateway has logged it.
+
+### Delivery limit for replies
+
+The gateway cannot count its own deaths, so a reply that kills it needs the broker's
+`x-delivery-limit`, which only a quorum queue has. `replies.quorum` ships
+expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)), like `commands.quorum`:
+
+| Queue | Type and arguments | Dead-letters to |
+|---|---|---|
+| `replies.quorum` | quorum, `x-delivery-limit: 3`, DLX `''`, key `replies.dlq` | `replies.dlq` |
+| `replies` (classic, until the contract) | no arguments; the `replies-dead-letter` policy adds the DLX | `replies.dlq` |
+| `replies.dlq` | classic, bounded by `dlq-retention` | terminal |
+
+`replies.quorum` dead-letters through the default exchange, not `resenhazord.dlx`. That
+exchange routes by death reason alone, so a reply would land in `commands.dlq`, and
+`dlq:replay` would run it as a command.
+
+1. **Expand (2026-12-02).** Both nodes declare `replies.quorum` and `replies.dlq`. The
+   gateway consumes `replies` and `replies.quorum`. The core still publishes
+   `reply.whatsapp`, which the existing binding routes to the classic `replies`. Either
+   node can deploy first, since no producer has moved.
+2. **Migrate (the release after).** It needs a gateway from step 1 on the edge. The core
+   publishes replies by queue name to `replies.quorum` on the default exchange, as the
+   gateway did for commands in #444. The delivery limit applies from here.
+3. **Contract (the release after that).** Once `rabbitmqctl list_queues name messages`
+   shows `replies` empty, the nodes stop declaring `replies` and its `reply.whatsapp`
+   binding, the gateway stops consuming it, the `replies-dead-letter` policy goes, and
+   the owner runs `rabbitmqctl delete_queue replies` after both nodes run that release.
+4. **Routing key again (the release after the contract).** Bind `reply.whatsapp` to
+   `replies.quorum` and publish by routing key. Moving the binding earlier would let an
+   older node redeclare `reply.whatsapp → replies` beside it, and each reply would be
+   sent twice ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md)).
+
+## Amended 2026-12-02: reply media by reference
+
+The guards above keep a reply under 24 MiB, which also caps `,dl` at 16 MiB. Reply media
+can go by reference instead, which lifts that cap without bringing back the memory
+problem ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
+
+- **Core.** With `MEDIA_BASE_URL` and a 32+ byte `MEDIA_URL_SECRET` set, `ReplyCeiling`
+  spools each video, image or audio buffer of 1 MiB or more under `MEDIA_SPOOL_DIR`
+  (`MediaLinks`) and puts a link in the reply in place of `buffer_b64`:
+  `{base}/media/{id}?exp=…&sig=…`, an HMAC-SHA256 over the id and expiry, compared in
+  constant time, valid for 10 minutes. Stickers and smaller media stay inline. Before
+  spooling, each buffer must fit WhatsApp's limit for its type (100 MiB video, 16 MiB
+  image and audio), or the reply becomes the too-large notice. `GET /media/{id}` streams
+  the file with Range support and answers 404 to anything forged, expired or swept.
+  A sweep in the app lifespan removes files past the TTL every minute. Files are not
+  removed on their first download: a reply deferred by a WhatsApp reconnect fetches its
+  media again.
+- **Download caps.** `,dl`, `,short` and `,reels` take a 100 MiB yt-dlp cap on WhatsApp
+  when links are on (`Settings.media_by_reference`). Discord, Telegram and `,stic` clips
+  send inline and keep 16 MiB. The cap is a per-call argument (`DownloadTarget`).
+- **Downloads straight to the spool.** On that by-reference path yt-dlp writes the file
+  into the spool itself (`-o`), checked against the cap with a `stat` and removed when
+  over it. The reply carries the path (`VideoFileContent`) and `MediaLinks` renames the
+  file under its link, so the core never loads the video. Inline downloads go to a temp
+  directory that is removed once the bytes are read. yt-dlp's part and fragment files in
+  the spool expire with the same sweep.
+- **Gateway.** A `_buffer` content with a `url` is fetched by `MediaFetcher` into a temp
+  file, under a 120 s timeout and a 100 MiB limit, and handed to Baileys as a file, which
+  it streams while it encrypts. Baileys' own URL fetch has no timeout or size limit, so a
+  slow core would hold the replies lane. The file is removed once sent. A link the core
+  refuses ends in a text to the chat, not a retry. The thumbnail stays inline.
+- **Memory.** On a real broker, a reply linking to a 47 MiB video leaves the gateway's
+  live heap and Buffer memory less than 8 MiB above where it started. The core holds a
+  download in memory only on the inline path, under its 16 MiB cap.
+
+### Rollout
+
+The gateway learns the `url` field in this release. A gateway from before it would read
+a missing `buffer_b64` and send a broken file, so links stay off until the owner sets
+them, after this gateway runs on the edge:
+
+1. Deploy this release on both nodes. Media keeps riding inline.
+2. Open the core's port 8000 to the edge's private IP only, in the OCI security list, and
+   set `MEDIA_BIND_ADDR` to the core's private IP so compose publishes it there.
+3. Set `MEDIA_BASE_URL=http://<core private IP>:8000` and `MEDIA_URL_SECRET` on the core,
+   then recreate the bot container.
+
+Contract, when a later release can assume every gateway reads `url`: nothing to remove.
+Links stay optional, and inline remains the path for small media and for a core without
+them.

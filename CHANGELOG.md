@@ -2,6 +2,28 @@
 
 <!-- version list -->
 
+## v2.22.0 (2026-12-02)
+
+### Feat
+
+- **commands**: ,stic Ns makes the sticker from only the first N seconds (#451)
+- **media**: send large reply media by reference so the gateway streams it (#450)
+- **commands**: ,stic <link> downloads the media and makes the sticker (#448)
+- **broker**: publish replies, whatsapp calls and group events by routing key (#447)
+- **gateway**: publish commands to the quorum queue (#444)
+
+### Fix
+
+- **broker**: stop a large reply from looping the gateway into OOM (#449)
+- **deps**: bump yt-dlp to 2026.11.23 and solve challenges with node (#445)
+- **llm**: drop mistral and raise one provider error when the chain fails (#443)
+- **observability**: alert when the gateway is down and stop the false resolves (#442)
+- **gateway**: upgrade Bun to 1.4.5 to stop native memory growth (#441)
+
+### Refactor
+
+- **media**: have yt-dlp write by-reference downloads straight to the spool (#452)
+
 ## v2.21.0 (2026-11-27)
 
 ### Feat

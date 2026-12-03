@@ -1,6 +1,5 @@
 from datetime import UTC, datetime
 
-import httpx
 import pytest
 
 from bot.application.command_registry import CommandRegistry
@@ -10,6 +9,8 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.llm_response import LLMResponse
 from bot.domain.models.retrieved_example import RetrievedExample
 from bot.domain.models.system_prompt import SystemPrompt
+from bot.infrastructure.llm.langchain_provider import LangChainProvider
+from bot.ports.llm_provider_port import LLMProviderError
 from bot.ports.prompt_registry_port import PromptRegistryError
 
 _EXAMPLE = RetrievedExample(text='mostrar placar dos jogos', command=',score --now', score=0.9)
@@ -207,8 +208,7 @@ class TestProviderFailure:
     @pytest.mark.parametrize(
         'error',
         [
-            RuntimeError('No LLM providers configured'),
-            httpx.HTTPError('timeout'),
+            LLMProviderError('No LLM providers configured'),
             PromptRegistryError('hub down'),
         ],
     )
@@ -223,11 +223,24 @@ class TestProviderFailure:
     @pytest.mark.anyio
     async def test_failure_alerts_sentry(self, mapper, provider, mocker):
         capture = mocker.patch('bot.application.llm_command_mapper.sentry_sdk.capture_message')
-        provider.complete.side_effect = httpx.HTTPError('rate limited')
+        provider.complete.side_effect = LLMProviderError('rate limited')
 
         await mapper.map(_data('placar'), [])
 
         capture.assert_called_once_with('agent_unavailable', level='error')
+
+    @pytest.mark.anyio
+    async def test_every_model_failing_is_unavailable(self, respx_mock):
+        respx_mock.post('https://api.groq.com/openai/v1/chat/completions').respond(401)
+        respx_mock.post(
+            'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+        ).respond(401)
+        provider = LangChainProvider.from_credentials('groq', 'google')
+        mapper = LLMCommandMapper(CommandRegistry.instance(), provider)
+
+        decision = await mapper.map(_data('placar'), [])
+
+        assert decision.outcome == AgentOutcome.UNAVAILABLE
 
 
 class TestTokenBudget:
@@ -259,7 +272,7 @@ class TestTokenBudget:
     @pytest.mark.anyio
     async def test_a_failed_call_is_not_debited(self, provider):
         budget = _FakeBudget()
-        provider.complete.side_effect = httpx.HTTPError('timeout')
+        provider.complete.side_effect = LLMProviderError('timeout')
         mapper = LLMCommandMapper(CommandRegistry.instance(), provider, budget=budget)
 
         await mapper.map(_data('placar'), [])

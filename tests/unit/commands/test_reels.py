@@ -3,6 +3,7 @@ import json
 import httpx
 import pytest
 
+from bot.domain.commands.base import Platform
 from bot.domain.commands.reels import ReelsCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.message import VideoBufferContent
@@ -10,7 +11,6 @@ from tests.factories.command_data import GroupCommandDataFactory
 
 DOWNLOAD_FAILED = 'Não consegui baixar um reels agora, tenta de novo! 😅'
 FEED_URL = 'https://www.instagram.com/reels/'
-YTDLP_TARGET = 'bot.domain.services.ytdlp.asyncio.create_subprocess_exec'
 TITLE = (b'Video by drexlee\n', b'', 0)
 
 # Trimmed from the relay preload of a real logged-out https://www.instagram.com/reels/.
@@ -61,8 +61,8 @@ def feed_page(respx_mock):
 
 
 @pytest.fixture
-def yt_dlp(mock_subprocess):
-    return mock_subprocess(YTDLP_TARGET, calls=[TITLE, (b'video-bytes', b'', 0)])
+def yt_dlp(mock_ytdlp):
+    return mock_ytdlp(calls=[TITLE, (b'video-bytes', b'', 0)])
 
 
 class TestMatches:
@@ -124,6 +124,18 @@ class TestRun:
         download_args = yt_dlp.call_args_list[1][0]
         assert download_args[download_args.index('--cookies') + 1] == '/secrets/cookies.txt'
 
+    @pytest.mark.anyio
+    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(
+        self, tmp_path, feed_page, yt_dlp
+    ):
+        command = ReelsCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(text=',reels', platform=Platform.WHATSAPP)
+
+        await command.run(data)
+
+        download_args = yt_dlp.call_args_list[1][0]
+        assert download_args[download_args.index('--max-filesize') + 1] == '100M'
+
     @pytest.mark.parametrize(
         ('video', 'gif_playback'),
         [(_mp4(b'vide'), True), (_mp4(b'vide', b'soun'), False)],
@@ -131,10 +143,10 @@ class TestRun:
     )
     @pytest.mark.anyio
     async def test_sends_a_silent_reel_as_gif(
-        self, command, feed_page, mock_subprocess, video, gif_playback
+        self, command, feed_page, mock_ytdlp, video, gif_playback
     ):
         data = GroupCommandDataFactory.build(text=',reels')
-        mock_subprocess(YTDLP_TARGET, calls=[TITLE, (video, b'', 0)])
+        mock_ytdlp(calls=[TITLE, (video, b'', 0)])
 
         messages = await command.run(data)
 
@@ -162,10 +174,9 @@ class TestErrors:
         assert exc_info.value.user_message == DOWNLOAD_FAILED
 
     @pytest.mark.anyio
-    async def test_download_failure_is_a_download_error(self, command, feed_page, mock_subprocess):
+    async def test_download_failure_is_a_download_error(self, command, feed_page, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',reels')
-        mock_subprocess(
-            YTDLP_TARGET,
+        mock_ytdlp(
             calls=[TITLE, (b'', b'ERROR: [Instagram] Df21PhIILQ3: login required', 1)],
         )
 
@@ -173,3 +184,14 @@ class TestErrors:
             await command.run(data)
 
         assert 'login required' in str(exc_info.value)
+
+
+class TestByReference:
+    @pytest.mark.anyio
+    async def test_leaves_the_reel_in_the_spool(self, feed_page, yt_dlp, tmp_path):
+        command = ReelsCommand(spool=tmp_path)
+        data = GroupCommandDataFactory.build(text=',reels', platform=Platform.WHATSAPP)
+
+        [message] = await command.run(data)
+
+        assert message.content.path.read_bytes() == b'video-bytes'

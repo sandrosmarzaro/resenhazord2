@@ -1,11 +1,16 @@
 import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainers/rabbitmq';
-import { connect } from 'amqplib';
+import { connect, type Options } from 'amqplib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import CommandPublisher from '../../src/bridge/CommandPublisher.js';
+import type MediaHandler from '../../src/bridge/MediaHandler.js';
+import type StickerAudioStore from '../../src/cache/StickerAudioStore.js';
 import logger from '../../src/infra/Logger.js';
 import defaultTopology from '../../src/data/BrokerTopology.json' with { type: 'json' };
 import RabbitBroker from '../../src/infra/RabbitBroker.js';
+import DeliveryDeferredError from '../../src/ports/DeliveryDeferredError.js';
 import type { BrokerTopology } from '../../src/types/brokerTopology.js';
+import { GroupCommandData } from '../fixtures/index.js';
 
 // What the nodes declared before the exchanges existed (ADR 0004): the topology must
 // redeclare each queue with exactly these arguments, or the broker answers
@@ -66,7 +71,7 @@ describe('RabbitBroker', () => {
       await broker.connect(url);
       await purge(url, queue);
 
-      await publishTo(url, exchange, routingKey);
+      await broker.publish(exchange, routingKey, Buffer.from('roteado'));
       const received = await getOne(url, queue);
 
       await broker.close();
@@ -74,14 +79,17 @@ describe('RabbitBroker', () => {
     },
   );
 
-  it('dead-letters a command past the delivery limit to the DLQ', async () => {
+  it.each([
+    ['commands.quorum', 'commands.dlq'],
+    ['replies.quorum', 'replies.dlq'],
+  ])('dead-letters a message past the %s delivery limit to %s', async (queue, deadLetterQueue) => {
     const broker = new RabbitBroker();
     await broker.connect(url);
-    await purge(url, 'commands.dlq');
-    const crashes = await crashBeforeTheAck(url, 'commands.quorum');
+    await purge(url, deadLetterQueue);
+    const crashes = await crashBeforeTheAck(url, queue);
 
-    await publishTo(url, '', 'commands.quorum');
-    const deadLetter = await waitForOne(url, 'commands.dlq');
+    await publishTo(url, '', queue);
+    const deadLetter = await waitForOne(url, deadLetterQueue);
 
     await crashes.close();
     await broker.close();
@@ -98,7 +106,7 @@ describe('RabbitBroker', () => {
     });
     await broker.connect(url);
 
-    await broker.publish('round_trip', Buffer.from('ola mundo'));
+    await broker.publish('', 'round_trip', Buffer.from('ola mundo'));
     const received = await getOne(url, 'round_trip');
 
     await broker.close();
@@ -120,11 +128,84 @@ describe('RabbitBroker', () => {
       resolve();
     });
 
-    await broker.publish('consume_q', Buffer.from('oi'));
+    await broker.publish('', 'consume_q', Buffer.from('oi'));
     await done;
     await broker.close();
 
     expect(received).toEqual(['oi']);
+  });
+
+  it('dead-letters a reply whose handler fails instead of acking it', async () => {
+    const broker = new RabbitBroker();
+    await broker.connect(url);
+    await purge(url, 'replies.dlq');
+    await broker.consume('replies.quorum', () => Promise.reject(new Error('Connection Closed')));
+
+    await publishTo(url, '', 'replies.quorum', { correlationId: 'corr-1' });
+    const deadLetter = await waitForOne(url, 'replies.dlq');
+
+    await broker.close();
+    expect(deadLetter).toBe('roteado');
+  });
+
+  it('dead-letters a deferred reply that comes back deferred again', async () => {
+    const deferring = async () => {
+      throw new DeliveryDeferredError('WhatsApp socket closed');
+    };
+    const first = new RabbitBroker();
+    await first.connect(url);
+    await purge(url, 'replies.dlq');
+    await purge(url, 'replies.quorum');
+    const deferred = vi.fn(deferring);
+    await first.consume('replies.quorum', deferred);
+    await publishTo(url, '', 'replies.quorum');
+    await vi.waitFor(() => expect(deferred).toHaveBeenCalled());
+
+    await first.close();
+    const second = new RabbitBroker();
+    await second.connect(url);
+    await second.consume('replies.quorum', deferring);
+    const deadLetter = await waitForOne(url, 'replies.dlq');
+
+    await second.close();
+    expect(deadLetter).toBe('roteado');
+  });
+
+  it('logs the failed message with its queue and correlation id', async () => {
+    const broker = new RabbitBroker();
+    await broker.connect(url);
+    await broker.consume('replies.quorum', () => Promise.reject(new Error('Connection Closed')));
+
+    await publishTo(url, '', 'replies.quorum', { correlationId: 'corr-1' });
+
+    await vi.waitFor(() =>
+      expect(logger.error).toHaveBeenCalledWith({
+        event: 'consume_handler_error',
+        queue: 'replies.quorum',
+        correlationId: 'corr-1',
+        error: 'Error: Connection Closed',
+      }),
+    );
+    await broker.close();
+  });
+
+  it('holds the next message until the one in hand settles', async () => {
+    const broker = new RabbitBroker();
+    await broker.connect(url);
+    await purge(url, 'replies.quorum');
+    await publishTo(url, '', 'replies.quorum');
+    await publishTo(url, '', 'replies.quorum');
+    const handled: string[] = [];
+
+    await broker.consume('replies.quorum', (body) => {
+      handled.push(body.toString());
+      return new Promise<void>(() => {});
+    });
+    await vi.waitFor(() => expect(handled).toHaveLength(1));
+    const waiting = await readyCount(url, 'replies.quorum');
+
+    await broker.close();
+    expect(waiting).toBe(1);
   });
 
   it('responds to an RPC request on the reply queue', async () => {
@@ -148,7 +229,7 @@ describe('RabbitBroker', () => {
     await publisher.connect(url);
     await broker.consume('closing_q', () => broker.close());
 
-    await publisher.publish('closing_q', Buffer.from('oi'));
+    await publisher.publish('', 'closing_q', Buffer.from('oi'));
 
     await vi.waitFor(() =>
       expect(logger.warn).toHaveBeenCalledWith({
@@ -169,7 +250,7 @@ describe('RabbitBroker', () => {
       return Buffer.from('tarde demais');
     });
 
-    await publisher.publish('closing_rpc_q', Buffer.from('oi'));
+    await publisher.publish('', 'closing_rpc_q', Buffer.from('oi'));
 
     await vi.waitFor(() =>
       expect(logger.warn).toHaveBeenCalledWith({
@@ -217,6 +298,21 @@ describe('RabbitBroker retry ladder', () => {
     await broker.close();
     expect(runs).toHaveLength(2);
     expect(runs[1] - runs[0]).toBeGreaterThanOrEqual(STEP_MS[0]);
+  });
+
+  it('runs a command the gateway publishes under the ladder', async () => {
+    const broker = new RabbitBroker(shortLadder());
+    await broker.connect(url);
+    const core = await rejectingCore(url, 1);
+    const noMedia = { detectMedia: () => null } as unknown as MediaHandler;
+    const publisher = new CommandPublisher(broker, noMedia, {} as StickerAudioStore);
+
+    await publisher.publish(GroupCommandData.build({ text: ',ping' }));
+    const runs = await core.accepted;
+
+    await core.close();
+    await broker.close();
+    expect(runs).toHaveLength(2);
   });
 
   it('sends a command rejected past the last step to the DLQ', async () => {
@@ -298,10 +394,15 @@ async function declareLegacyQueues(url: string): Promise<void> {
   await connection.close();
 }
 
-async function publishTo(url: string, exchange: string, routingKey: string): Promise<void> {
+async function publishTo(
+  url: string,
+  exchange: string,
+  routingKey: string,
+  options: Options.Publish = {},
+): Promise<void> {
   const connection = await connect(url);
   const channel = await connection.createConfirmChannel();
-  channel.publish(exchange, routingKey, Buffer.from('roteado'));
+  channel.publish(exchange, routingKey, Buffer.from('roteado'), options);
   await channel.waitForConfirms();
   await connection.close();
 }
@@ -337,6 +438,14 @@ async function purge(url: string, queue: string): Promise<void> {
   const channel = await connection.createChannel();
   await channel.purgeQueue(queue);
   await connection.close();
+}
+
+async function readyCount(url: string, queue: string): Promise<number> {
+  const connection = await connect(url);
+  const channel = await connection.createChannel();
+  const { messageCount } = await channel.checkQueue(queue);
+  await connection.close();
+  return messageCount;
 }
 
 async function getOne(url: string, queue: string): Promise<string> {

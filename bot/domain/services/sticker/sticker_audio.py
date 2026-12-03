@@ -25,8 +25,6 @@ class StickerAudio:
     _ENCODE_ARGS: ClassVar[tuple[str, ...]] = (
         '-map',
         '0:a:0',
-        '-t',
-        str(VideoStickerEncoder.MAX_VIDEO_DURATION),
         '-ac',
         '1',
         '-ar',
@@ -45,7 +43,9 @@ class StickerAudio:
     )
 
     @classmethod
-    async def from_video(cls, video: bytes) -> bytes | None:
+    async def from_video(
+        cls, video: bytes, seconds: int = VideoStickerEncoder.MAX_VIDEO_DURATION
+    ) -> bytes | None:
         # A file, not stdin: an mp4 keeps its index at the end, which a pipe can't seek to.
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'input'
@@ -56,7 +56,13 @@ class StickerAudio:
             if not probed.strip():
                 return None
             return await cls._run(
-                'ffmpeg', *VideoStickerEncoder.INPUT_ARGS, '-i', str(source), *cls._ENCODE_ARGS
+                'ffmpeg',
+                *VideoStickerEncoder.INPUT_ARGS,
+                '-i',
+                str(source),
+                '-t',
+                str(seconds),
+                *cls._ENCODE_ARGS,
             )
 
     @classmethod

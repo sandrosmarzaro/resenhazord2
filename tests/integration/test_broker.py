@@ -6,7 +6,15 @@ import aio_pika
 import pytest
 from testcontainers.rabbitmq import RabbitMqContainer
 
-from bot.data.broker_topology import COMMANDS_QUEUE, COMMANDS_QUEUE_ARGUMENTS, DEAD_LETTER_QUEUE
+from bot.data.broker_topology import (
+    COMMANDS_EXCHANGE,
+    COMMANDS_QUEUE,
+    COMMANDS_QUEUE_ARGUMENTS,
+    DEAD_LETTER_QUEUE,
+    DEFAULT_EXCHANGE,
+    REPLIES_DEAD_LETTER_QUEUE,
+    REPLIES_QUORUM_QUEUE,
+)
 from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
 from bot.ports.broker_port import Delivery, DeliveryRejectedError
@@ -50,9 +58,8 @@ class TestTopology:
             channel = await connection.channel()
             legacy = await channel.declare_queue(queue, durable=True)
             await legacy.purge()
-            target = await channel.get_exchange(exchange)
 
-            await target.publish(aio_pika.Message(b'roteado'), routing_key=routing_key)
+            await broker.publish(exchange, routing_key, b'roteado')
 
             message = await legacy.get(no_ack=True, timeout=10)
         await broker.close()
@@ -97,13 +104,27 @@ class TestRoundTrip:
         await broker.connect(rabbitmq_url)
         await broker.consume('round_trip', handler)
 
-        await broker.publish('round_trip', b'ola mundo')
+        await broker.publish(DEFAULT_EXCHANGE, 'round_trip', b'ola mundo')
 
         async with asyncio.timeout(10):
             await received.wait()
         await broker.close()
 
         assert captured == [b'ola mundo']
+
+    @pytest.mark.anyio
+    async def test_publishes_the_correlation_id_as_a_message_property(self, rabbitmq_url):
+        broker = RabbitBroker()
+        await broker.connect(rabbitmq_url)
+        async with await aio_pika.connect(rabbitmq_url) as connection:
+            queue = await (await connection.channel()).declare_queue('tagged', durable=True)
+
+            await broker.publish(DEFAULT_EXCHANGE, 'tagged', b'reply', correlation_id='corr-1')
+
+            message = await queue.get(no_ack=True, timeout=10)
+        await broker.close()
+
+        assert message.correlation_id == 'corr-1'
 
 
 class TestPublishInsideConsume:
@@ -118,7 +139,7 @@ class TestPublishInsideConsume:
         await broker.connect(rabbitmq_url)
 
         async def relay(_: Delivery) -> None:
-            await broker.publish('replies_q', b'reply')
+            await broker.publish(DEFAULT_EXCHANGE, 'replies_q', b'reply')
 
         async def collect(delivery: Delivery) -> None:
             captured.append(delivery.body)
@@ -127,7 +148,7 @@ class TestPublishInsideConsume:
         await broker.consume('commands_q', relay)
         await broker.consume('replies_q', collect)
 
-        await broker.publish('commands_q', b'command')
+        await broker.publish(DEFAULT_EXCHANGE, 'commands_q', b'command')
 
         async with asyncio.timeout(10):
             await received.wait()
@@ -154,7 +175,9 @@ class TestRpc:
         await client.connect(rabbitmq_url)
 
         async with asyncio.timeout(10):
-            reply = await client.rpc_call('wa_rpc', json.dumps({'jids': ['x@s']}).encode())
+            reply = await client.rpc_call(
+                COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', json.dumps({'jids': ['x@s']}).encode()
+            )
 
         await client.close()
         await responder.close()
@@ -179,7 +202,7 @@ class TestRetryQueue:
         await broker.connect(rabbitmq_url)
         await broker.consume('retry_target', _record(captured, received))
 
-        await broker.publish('retry_target.retry', b'delayed')
+        await broker.publish(DEFAULT_EXCHANGE, 'retry_target.retry', b'delayed')
 
         async with asyncio.timeout(10):
             await received.wait()
@@ -198,20 +221,27 @@ def _record(captured: list[bytes], event: asyncio.Event):
 
 class TestDeliveryLimit:
     @pytest.mark.anyio
-    async def test_a_command_past_the_delivery_limit_goes_to_the_dlq(self, rabbitmq_url):
+    @pytest.mark.parametrize(
+        ('queue', 'dead_letter_queue'),
+        [
+            (COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
+            (REPLIES_QUORUM_QUEUE, REPLIES_DEAD_LETTER_QUEUE),
+        ],
+    )
+    async def test_a_message_past_the_delivery_limit_goes_to_its_dlq(
+        self, rabbitmq_url, queue, dead_letter_queue
+    ):
         dead = asyncio.Event()
         dead_letters: list[bytes] = []
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
-        await broker.consume(DEAD_LETTER_QUEUE, _record(dead_letters, dead))
+        await broker.consume(dead_letter_queue, _record(dead_letters, dead))
 
         async with await aio_pika.connect(rabbitmq_url) as connection:
             channel = await connection.channel()
-            commands = await channel.get_queue(COMMANDS_QUEUE)
-            await commands.consume(_crash_before_the_ack)
-            await channel.default_exchange.publish(
-                aio_pika.Message(b'poison'), routing_key=COMMANDS_QUEUE
-            )
+            poisoned = await channel.get_queue(queue)
+            await poisoned.consume(_crash_before_the_ack)
+            await channel.default_exchange.publish(aio_pika.Message(b'poison'), routing_key=queue)
 
             async with asyncio.timeout(10):
                 await dead.wait()
@@ -294,7 +324,7 @@ class TestRetryLadder:
         handler = _RejectingHandler(rejections=1)
         await broker.consume(COMMANDS_QUEUE, handler)
 
-        await broker.publish(COMMANDS_QUEUE, b'flaky')
+        await broker.publish(DEFAULT_EXCHANGE, COMMANDS_QUEUE, b'flaky')
         async with asyncio.timeout(10):
             await handler.accepted.wait()
 
@@ -309,7 +339,7 @@ class TestRetryLadder:
         handler = _RejectingHandler(rejections=len(STEP_SECONDS) + 1)
         await broker.consume(COMMANDS_QUEUE, handler)
 
-        await broker.publish(COMMANDS_QUEUE, b'down')
+        await broker.publish(DEFAULT_EXCHANGE, COMMANDS_QUEUE, b'down')
         async with asyncio.timeout(10):
             await dead.wait()
 
@@ -339,8 +369,8 @@ class TestConcurrency:
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
         await broker.consume('concurrency_q', handler)
-        await broker.publish('concurrency_q', b'slow')
-        await broker.publish('concurrency_q', b'fast')
+        await broker.publish(DEFAULT_EXCHANGE, 'concurrency_q', b'slow')
+        await broker.publish(DEFAULT_EXCHANGE, 'concurrency_q', b'fast')
 
         async with asyncio.timeout(10):
             await fast_done.wait()
@@ -365,7 +395,7 @@ class TestGracefulDrain:
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
         await broker.consume('drain_q', slow_handler)
-        await broker.publish('drain_q', b'work')
+        await broker.publish(DEFAULT_EXCHANGE, 'drain_q', b'work')
 
         async with asyncio.timeout(10):
             await started.wait()

@@ -1,4 +1,5 @@
 import random
+from pathlib import Path
 from typing import ClassVar
 
 import httpx
@@ -15,6 +16,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.command_data import CommandData
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import BotMessage
 from bot.domain.services.instagram_reels import InstagramReels
 from bot.domain.services.mp4 import Mp4
@@ -24,8 +26,10 @@ from bot.domain.services.ytdlp import YtDlpService
 class ReelsCommand(Command):
     DOWNLOAD_FAILED: ClassVar[str] = 'Não consegui baixar um reels agora, tenta de novo! 😅'
 
-    def __init__(self, cookies_path: str = '') -> None:
+    def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
         super().__init__()
+        # Set when WhatsApp replies carry media by reference (#437), lifting the size cap.
+        self._spool = spool
         self._cookies_path = cookies_path
 
     @property
@@ -53,5 +57,9 @@ class ReelsCommand(Command):
     async def _send_random_reel(self, data: CommandData) -> list[BotMessage]:
         reels = await InstagramReels.feed()
         # Instagram serves reels as one mp4 with both streams, the same path ,dl takes.
-        video, title = await YtDlpService.download(random.choice(reels), self._cookies_path)
+        video, title = await YtDlpService.download(
+            random.choice(reels),
+            self._cookies_path,
+            target=DownloadTarget.for_reply(self._spool, data.platform),
+        )
         return [Reply.to(data).video_buffer(video, title, gif_playback=Mp4.is_silent(video))]

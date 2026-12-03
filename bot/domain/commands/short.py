@@ -1,4 +1,5 @@
 import random
+from pathlib import Path
 from typing import ClassVar
 
 import httpx
@@ -15,6 +16,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.command_data import CommandData
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import BotMessage
 from bot.domain.services.mp4 import Mp4
 from bot.domain.services.youtube_shorts import YouTubeShorts
@@ -25,8 +27,10 @@ class ShortCommand(Command):
     NO_RESULTS: ClassVar[str] = 'Não achei nenhum short sobre *{term}* 😕'
     DOWNLOAD_FAILED: ClassVar[str] = 'Não consegui baixar um short agora, tenta de novo! 😅'
 
-    def __init__(self, cookies_path: str = '') -> None:
+    def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
         super().__init__()
+        # Set when WhatsApp replies carry media by reference (#437), lifting the size cap.
+        self._spool = spool
         self._cookies_path = cookies_path
 
     @property
@@ -57,6 +61,8 @@ class ShortCommand(Command):
         if not shorts:
             return [Reply.to(data).text(self.NO_RESULTS.format(term=term))]
         video, caption = await YtDlpService.download_merged(
-            random.choice(shorts), self._cookies_path
+            random.choice(shorts),
+            self._cookies_path,
+            target=DownloadTarget.for_reply(self._spool, data.platform),
         )
         return [Reply.to(data).video_buffer(video, caption, gif_playback=Mp4.is_silent(video))]

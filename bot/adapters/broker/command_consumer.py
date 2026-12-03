@@ -13,9 +13,17 @@ from opentelemetry.trace import StatusCode
 
 from bot.adapters.broker.command_envelope import CommandEnvelope
 from bot.adapters.broker.delivery_guard import DeliveryGuard
+from bot.adapters.broker.reply_ceiling import ReplyCeiling
 from bot.adapters.broker.retry_router import RetryRouter
 from bot.application.command_handler import CommandHandler
-from bot.data.broker_topology import COMMANDS_QUEUE, DEAD_LETTER_QUEUE, LEGACY_COMMANDS_QUEUE
+from bot.data.broker_topology import (
+    COMMANDS_QUEUE,
+    DEAD_LETTER_QUEUE,
+    DEFAULT_EXCHANGE,
+    EVENTS_EXCHANGE,
+    LEGACY_COMMANDS_QUEUE,
+    REPLY_ROUTING_KEY,
+)
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, ExternalServiceError
@@ -23,8 +31,9 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.video_thumbnail import VideoThumbnail
 from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.metrics import record_lane_wait, track_in_flight
-from bot.infrastructure.trace_propagation import extract_trace_context, inject_trace_context
+from bot.infrastructure.trace_propagation import extract_trace_context
 from bot.ports.broker_port import BrokerPort, Delivery
 from bot.ports.command_inbox_port import CommandInboxPort
 
@@ -35,7 +44,6 @@ _tracer = trace.get_tracer(__name__)
 class CommandConsumer:
     COMMANDS_QUEUE = COMMANDS_QUEUE
     LEGACY_COMMANDS_QUEUE = LEGACY_COMMANDS_QUEUE
-    REPLIES_QUEUE = 'replies'
     DLQ_QUEUE = DEAD_LETTER_QUEUE
     MAX_ATTEMPTS: ClassVar[int] = RetryRouter.MAX_ATTEMPTS
     DOWNLOAD_MAX_ATTEMPTS: ClassVar[int] = RetryRouter.DOWNLOAD_MAX_ATTEMPTS
@@ -47,8 +55,10 @@ class CommandConsumer:
         broker: BrokerPort,
         command_handler: CommandHandler,
         inbox: CommandInboxPort | None = None,
+        media_links: MediaLinks | None = None,
     ) -> None:
         self._broker = broker
+        self._media_links = media_links
         self._command_handler = command_handler
         self._delivery = DeliveryGuard(inbox)
         self._retries = RetryRouter(broker, self.DLQ_QUEUE)
@@ -63,7 +73,7 @@ class CommandConsumer:
         await self._broker.consume(self.COMMANDS_QUEUE, self._handle)
 
     async def _forward(self, delivery: Delivery) -> None:
-        await self._broker.publish(self.COMMANDS_QUEUE, delivery.body)
+        await self._broker.publish(DEFAULT_EXCHANGE, self.COMMANDS_QUEUE, delivery.body)
 
     async def _handle(self, delivery: Delivery) -> None:
         # A fresh Sentry isolation scope per message: set_tag mutates the scope object,
@@ -168,18 +178,20 @@ class CommandConsumer:
                 finally:
                     span.set_attribute('command.outcome', outcome)
 
-    async def _enter_lane(self, lane: AsyncExitStack, command: Command) -> None:
-        if not command.config.exclusive:
+    async def _enter_lane(
+        self, lane: AsyncExitStack, command: Command, command_data: CommandData
+    ) -> None:
+        if not command.is_exclusive(command_data):
             return
         queued_at = time.monotonic()
         await lane.enter_async_context(self._exclusive_lane)
         record_lane_wait((time.monotonic() - queued_at) * self.MS_PER_SECOND)
 
     async def _publish_reply(self, envelope: dict[str, Any], messages: list[BotMessage]) -> None:
-        reply = CommandEnvelope.reply(envelope['id'], messages)
-        # Carry the trace forward so the gateway's reply consumer can join it (Phase 4).
-        inject_trace_context(reply)
-        await self._broker.publish(self.REPLIES_QUEUE, json.dumps(reply).encode())
+        reply, body = await ReplyCeiling.encode(envelope['id'], messages, self._media_links)
+        await self._broker.publish(
+            EVENTS_EXCHANGE, REPLY_ROUTING_KEY, body, correlation_id=envelope['id']
+        )
         for payload in reply['messages']:
             content = payload['content']
             summary = content.get('text') or content.get('caption') or content['type']

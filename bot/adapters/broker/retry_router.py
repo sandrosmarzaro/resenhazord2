@@ -3,6 +3,7 @@ from typing import Any, ClassVar
 
 import structlog
 
+from bot.data.broker_topology import DEFAULT_EXCHANGE
 from bot.domain.exceptions import DownloadError, ExternalServiceError
 from bot.infrastructure.metrics import record_dlq, record_retry
 from bot.ports.broker_port import BrokerPort, DeliveryRejectedError
@@ -34,7 +35,7 @@ class RetryRouter:
         log = logger.warning if isinstance(error, DownloadError) else logger.error
         log('command_retries_exhausted', attempts=attempt, error=str(error))
         record_dlq()
-        await self._broker.publish(self._dlq_queue, json.dumps(envelope).encode())
+        await self._broker.publish(DEFAULT_EXCHANGE, self._dlq_queue, json.dumps(envelope).encode())
 
     @classmethod
     def _max_attempts(cls, error: ExternalServiceError) -> int:

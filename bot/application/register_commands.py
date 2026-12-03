@@ -1,5 +1,7 @@
 """Register all Python-side commands with the CommandRegistry."""
 
+from pathlib import Path
+
 from redis.asyncio import Redis
 
 from bot.application.agent_response import AgentResponseTranslator
@@ -80,7 +82,9 @@ from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 
 
-def register_all_commands(settings: Settings | None = None) -> AgentOrchestratorPort:
+def register_all_commands(
+    settings: Settings | None = None, media_spool: Path | None = None
+) -> AgentOrchestratorPort:
     if settings is None:
         settings = Settings()
 
@@ -88,7 +92,7 @@ def register_all_commands(settings: Settings | None = None) -> AgentOrchestrator
     Database.configure(settings.database_url)
     registry = CommandRegistry.instance()
     _register_simple_commands(registry)
-    _register_configured_commands(registry, settings)
+    _register_configured_commands(registry, settings, media_spool)
 
     # After commands are registered, so the mapper sees the full tool set.
     return build_agent_graph(registry, settings, settings.redis_url)
@@ -99,7 +103,7 @@ def build_agent_graph(
 ) -> GraphAgentOrchestrator:
     # redis_url present -> durable Redis checkpointer; absent -> in-memory MemorySaver.
     provider = LangChainProvider.from_credentials(
-        settings.mistral_api_key, settings.groq_api_key, settings.google_ai_studio_token
+        settings.groq_api_key, settings.google_ai_studio_token
     )
     retriever = None
     if settings.upstash_vector_rest_url:
@@ -172,12 +176,13 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(PornoCommand())
     registry.register(PuppyCommand())
     registry.register(Rule34Command())
-    registry.register(StickerCommand())
     registry.register(TorahCommand())
     registry.register(YugiohCommand())
 
 
-def _register_configured_commands(registry: CommandRegistry, settings: Settings) -> None:
+def _register_configured_commands(
+    registry: CommandRegistry, settings: Settings, media_spool: Path | None
+) -> None:
     registry.register(AddCommand(bot_jid=settings.resenhazord2_jid))
     registry.register(BanCommand(bot_jid=settings.resenhazord2_jid))
     registry.register(BibleCommand())
@@ -187,9 +192,11 @@ def _register_configured_commands(registry: CommandRegistry, settings: Settings)
         )
     )
     registry.register(CountryFlagCommand(api_key=settings.restcountries_api_key))
-    registry.register(DownloadCommand(cookies_path=settings.ytdlp_cookies))
-    registry.register(ReelsCommand(cookies_path=settings.ytdlp_cookies))
-    registry.register(ShortCommand(cookies_path=settings.ytdlp_cookies))
+    # Set while media links are on: WhatsApp replies then carry downloads by reference.
+    registry.register(DownloadCommand(settings.ytdlp_cookies, spool=media_spool))
+    registry.register(ReelsCommand(settings.ytdlp_cookies, spool=media_spool))
+    registry.register(ShortCommand(settings.ytdlp_cookies, spool=media_spool))
+    registry.register(StickerCommand(cookies_path=settings.ytdlp_cookies))
     registry.register(
         DriveCommand(
             discord=DiscordService(settings.discord_token, settings.discord_drive_guild_id)
