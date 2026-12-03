@@ -163,6 +163,8 @@ class DiscordInteractionHandler:
             push_name=interaction.user.display_name,
             platform=Platform.DISCORD,
             is_admin=DiscordInteractionHandler._resolve_admin(interaction),
+            # Discord's own limit for this interaction: the guild's, or the default in a DM.
+            reply_media_max_bytes=interaction.filesize_limit,
         )
 
     @staticmethod

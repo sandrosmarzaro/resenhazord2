@@ -54,7 +54,10 @@ class Settings(BaseSettings):
     # Unset, media keeps riding inline in the reply, under the 24 MiB ceiling.
     media_base_url: str = ''
     media_url_secret: str = ''
-    # Empty: a private temp directory (0700) made when the app starts.
+    # Where reply media is downloaded, links on or off: Discord and Telegram upload from
+    # it too. Empty: resenhazord-media (0700) in the system temp directory, the same on
+    # every start so the sweep reclaims what a crash left. A symlink or a directory that
+    # is not the bot's own and private there gets a fresh directory for that run.
     media_spool_dir: str = ''
 
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).

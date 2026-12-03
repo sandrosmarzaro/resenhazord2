@@ -85,7 +85,9 @@ class CommandConsumer:
             track_in_flight(-1)
 
     async def _process(self, envelope: dict[str, Any], attempt: int, lane: AsyncExitStack) -> None:
-        command_data = CommandEnvelope.to_command_data(envelope['data'])
+        command_data = CommandEnvelope.to_command_data(
+            envelope['data'], by_reference=self._media_links is not None
+        )
 
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(

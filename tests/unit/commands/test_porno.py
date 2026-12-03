@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bot.domain.commands.base import Platform
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.porno import PornoCommand
 from bot.domain.models.message import (
     ImageContent,
@@ -176,8 +176,8 @@ class TestByReference:
         return mocker.patch(FFMPEG, side_effect=run)
 
     @staticmethod
-    def _data(platform: str):
-        return GroupCommandDataFactory.build(text=', porno pes', platform=platform)
+    def _data(cap: int | None):
+        return GroupCommandDataFactory.build(text=', porno pes', reply_media_max_bytes=cap)
 
     @pytest.mark.anyio
     async def test_leaves_the_video_in_the_spool_unread(
@@ -186,18 +186,18 @@ class TestByReference:
         redgifs(1)
         read = mocker.spy(Path, 'read_bytes')
 
-        [message] = await command.run(self._data(Platform.WHATSAPP))
+        [message] = await command.run(self._data(WHATSAPP_VIDEO_MAX_BYTES))
 
         read.assert_not_called()
         assert message.content.path.parent == tmp_path
 
     @pytest.mark.anyio
-    async def test_sends_the_video_inline_on_a_platform_that_sends_inline(
+    async def test_sends_the_video_inline_when_the_platform_sets_no_cap(
         self, command, redgifs, ffmpeg
     ):
         redgifs(1)
 
-        [message] = await command.run(self._data(Platform.DISCORD))
+        [message] = await command.run(self._data(None))
 
         assert message.content.data == b'm4v'
 

@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from bot.infrastructure.media_links import MediaLinkError, MediaLinks
+from bot.infrastructure.media_spool import MediaSpool
 
 NOW = 1_800_000_000.0
 
@@ -63,7 +64,7 @@ class TestPublish:
         os.utime(download, (stale, stale))
         media_id, _, _ = await _publish(links, download)
 
-        links.sweep()
+        MediaSpool(tmp_path, clock=lambda: NOW).sweep()
 
         assert (tmp_path / media_id).exists()
 
@@ -124,38 +125,3 @@ class TestOpen:
 
         with pytest.raises(MediaLinkError):
             links.open(media_id, expires, signature)
-
-
-class TestSweep:
-    @pytest.mark.anyio
-    async def test_removes_files_past_the_ttl(self, tmp_path):
-        links = _links(tmp_path)
-        media_id, _, _ = await _publish(links)
-        stale = NOW - MediaLinks.TTL_SECONDS - 1
-        os.utime(tmp_path / media_id, (stale, stale))
-
-        links.sweep()
-
-        assert not (tmp_path / media_id).exists()
-
-    @pytest.mark.anyio
-    async def test_keeps_files_within_the_ttl(self, tmp_path):
-        links = _links(tmp_path)
-        media_id, _, _ = await _publish(links)
-        os.utime(tmp_path / media_id, (NOW, NOW))
-
-        links.sweep()
-
-        assert (tmp_path / media_id).exists()
-
-    def test_skips_a_file_that_goes_while_it_sweeps(self, tmp_path):
-        # yt-dlp renames and removes its own files in the spool as it downloads.
-        stale = NOW - MediaLinks.TTL_SECONDS - 1
-        (tmp_path / 'fragment.part').symlink_to(tmp_path / 'gone')
-        leftover = tmp_path / 'leftover.part'
-        leftover.write_bytes(b'video')
-        os.utime(leftover, (stale, stale))
-
-        _links(tmp_path).sweep()
-
-        assert not leftover.exists()

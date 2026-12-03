@@ -1,9 +1,32 @@
+import io
+from pathlib import Path
+
+import httpx
 import pytest
 from telegram import Bot, InputFile
 from telegram.constants import ChatAction, ParseMode
+from telegram.error import BadRequest
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
+
+TOKEN = '123:abc'
+SEND_VIDEO_URL = f'https://api.telegram.org/bot{TOKEN}/sendVideo'
+SENT = {'ok': True, 'result': {'message_id': 7, 'date': 0, 'chat': {'id': 1, 'type': 'private'}}}
+TOO_LARGE = {'ok': False, 'error_code': 400, 'description': 'Bad Request: file is too big'}
+
+
+WHOLE_FILE = -1
+
+
+class _ReadLog(io.FileIO):
+    def __init__(self, path: Path, reads: list[int]) -> None:
+        super().__init__(path, 'rb')
+        self._reads = reads
+
+    def read(self, size: int = WHOLE_FILE) -> bytes:
+        self._reads.append(size)
+        return super().read(size)
 
 
 @pytest.fixture
@@ -93,6 +116,62 @@ class TestSend:
     async def test_missing_url_and_buffer_raises(self, adapter):
         with pytest.raises(ValueError, match='missing both url and buffer'):
             await adapter.send(TelegramOutbound(kind=TelegramKind.PHOTO, chat_id=1))
+
+
+class TestSendSpooledVideo:
+    @pytest.fixture
+    def adapter(self):
+        return TelegramBotAdapter(Bot(TOKEN))
+
+    @pytest.fixture
+    def spooled(self, tmp_path):
+        path = tmp_path / 'video'
+        path.write_bytes(b'spooled-video')
+        return path
+
+    @pytest.fixture
+    def opened(self, mocker):
+        return mocker.spy(Path, 'open')
+
+    @staticmethod
+    def _outbound(path: Path) -> TelegramOutbound:
+        return TelegramOutbound(kind=TelegramKind.VIDEO, chat_id=1, filename='video.mp4', path=path)
+
+    @pytest.mark.anyio
+    async def test_streams_the_video_from_the_spool_in_chunks(
+        self, adapter, spooled, respx_mock, mocker
+    ):
+        route = respx_mock.post(SEND_VIDEO_URL).mock(return_value=httpx.Response(200, json=SENT))
+        reads: list[int] = []
+        mocker.patch.object(
+            Path, 'open', autospec=True, side_effect=lambda path, *_: _ReadLog(path, reads)
+        )
+
+        sent = await adapter.send(self._outbound(spooled))
+
+        uploaded = route.calls.last.request.read()
+        assert (sent, b'spooled-video' in uploaded, WHOLE_FILE in reads) == ('7', True, False)
+
+    @pytest.mark.anyio
+    async def test_removes_the_video_and_closes_it_once_sent(
+        self, adapter, spooled, respx_mock, opened
+    ):
+        respx_mock.post(SEND_VIDEO_URL).mock(return_value=httpx.Response(200, json=SENT))
+
+        await adapter.send(self._outbound(spooled))
+
+        assert (spooled.exists(), opened.spy_return.closed) == (False, True)
+
+    @pytest.mark.anyio
+    async def test_removes_the_video_and_closes_it_when_the_upload_fails(
+        self, adapter, spooled, respx_mock, opened
+    ):
+        respx_mock.post(SEND_VIDEO_URL).mock(return_value=httpx.Response(400, json=TOO_LARGE))
+
+        with pytest.raises(BadRequest):
+            await adapter.send(self._outbound(spooled))
+
+        assert (spooled.exists(), opened.spy_return.closed) == (False, True)
 
 
 class TestSendTyping:

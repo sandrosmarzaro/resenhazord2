@@ -5,6 +5,7 @@ import pytest
 
 from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
 from bot.data.redgifs_media import RedGifsMedia
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.exceptions import (
     DownloadError,
     ExternalServiceError,
@@ -228,7 +229,7 @@ class TestDownload:
     async def test_leaves_only_the_remuxed_video_in_the_spool(
         self, video_route, fake_remux, tmp_path
     ):
-        target = DownloadTarget(DownloadTarget.REFERENCE_MAX_BYTES, tmp_path)
+        target = DownloadTarget(WHATSAPP_VIDEO_MAX_BYTES, tmp_path)
 
         video = await RedGifs.download(self.VIDEO_URL, target)
 
@@ -237,7 +238,7 @@ class TestDownload:
     @pytest.mark.anyio
     async def test_removes_the_download_when_the_remux_fails(self, video_route, mocker, tmp_path):
         mocker.patch.object(Mp4Remux, 'remux', side_effect=VideoRemuxError('Invalid data'))
-        target = DownloadTarget(DownloadTarget.REFERENCE_MAX_BYTES, tmp_path)
+        target = DownloadTarget(WHATSAPP_VIDEO_MAX_BYTES, tmp_path)
 
         with pytest.raises(VideoRemuxError):
             await RedGifs.download(self.VIDEO_URL, target)
@@ -247,6 +248,22 @@ class TestDownload:
     @pytest.mark.anyio
     async def test_refuses_a_video_over_the_cap(self, video_route, fake_remux, tmp_path):
         target = DownloadTarget(len(b'm4v-mp4') - 1, tmp_path)
+
+        with pytest.raises(DownloadError) as error:
+            await RedGifs.download(self.VIDEO_URL, target)
+
+        assert (error.value.user_message, list(tmp_path.iterdir())) == (
+            FILE_TOO_LARGE_MESSAGE,
+            [],
+        )
+
+    @pytest.mark.anyio
+    async def test_refuses_a_remux_that_comes_out_over_the_cap(self, video_route, mocker, tmp_path):
+        async def remux(_source, target):
+            target.write_bytes(b'm4v-mp4-and-more')
+
+        mocker.patch.object(Mp4Remux, 'remux', side_effect=remux)
+        target = DownloadTarget(len(b'm4v-mp4'), tmp_path)
 
         with pytest.raises(DownloadError) as error:
             await RedGifs.download(self.VIDEO_URL, target)

@@ -255,19 +255,36 @@ problem ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
   spooling, each buffer must fit WhatsApp's limit for its type (100 MiB video, 16 MiB
   image and audio), or the reply becomes the too-large notice. `GET /media/{id}` streams
   the file with Range support and answers 404 to anything forged, expired or swept.
-  A sweep in the app lifespan removes files past the TTL every minute. Files are not
-  removed on their first download: a reply deferred by a WhatsApp reconnect fetches its
-  media again.
-- **Download caps.** `,dl`, `,short`, `,reels`, `,porno` and `,fuck` take a 100 MiB
-  download cap on WhatsApp when links are on (`Settings.media_by_reference`). Discord,
-  Telegram and `,stic` clips send inline and keep 16 MiB. The cap is a per-call argument
-  (`DownloadTarget`).
+  A sweep in the app lifespan (`MediaSpool`) removes files past the TTL every minute.
+  Files are not removed on their first download: a reply deferred by a WhatsApp reconnect
+  fetches its media again.
+- **Download caps.** `,dl`, `,short`, `,reels`, `,porno` and `,fuck` take the cap the
+  platform's adapter sets on `CommandData.reply_media_max_bytes`, which
+  `DownloadTarget.for_reply` reads ([#462](https://github.com/sandrosmarzaro/resenhazord2/issues/462)).
+  WhatsApp gets 100 MiB when links are on (`Settings.media_by_reference`) and no cap
+  without them, which keeps the inline 16 MiB. Discord gets the limit Discord reports
+  for the interaction (the guild's, or 10 MiB in a DM). Telegram gets 50 MB, the cloud
+  Bot API's fixed upload limit. `,stic` clips stay inline at 16 MiB.
 - **Downloads straight to the spool.** On that by-reference path yt-dlp writes the file
   into the spool itself (`-o`), checked against the cap with a `stat` and removed when
   over it. The reply carries the path (`VideoFileContent`) and `MediaLinks` renames the
   file under its link, so the core never loads the video. Inline downloads go to a temp
   directory that is removed once the bytes are read. yt-dlp's part and fragment files in
   the spool expire with the same sweep.
+- **Discord and Telegram upload from the spool.** They reply through their SDKs inside
+  the core and never touch the broker, so the 24 MiB ceiling does not apply to them. The
+  download lands in the spool whether links are on or off, and the reply carries its
+  path. Discord gets a `discord.File` over the path and Telegram an `InputFile` over the
+  open file, which aiohttp and httpx stream in chunks. The spool entry is removed as soon
+  as the file is open, so the disk frees it once the upload ends, sent or failed. The
+  core makes and sweeps the spool with links off too. The sweep removes only regular
+  files named by a media id plus dot extensions (`<id>.f137.mp4.part`), and the default
+  spool is one fixed private directory, so a restart's sweep reclaims what a crash left.
+  When someone else holds that name in the temp directory, each run spools in a fresh
+  `mkdtemp` directory and logs `media_spool_default_untrusted`. The sweep covers only the
+  current run's directory, so a crash's leftovers in an earlier fallback stay until the
+  operator removes that `resenhazord-media-*` directory or the container is recreated.
+  Clearing the default name only stops new fallbacks.
 - **RedGifs to the spool.** `,porno` and `,fuck` stream the RedGifs video over HTTP into
   the same target file (`HttpClient.download`). Bytes are counted as they arrive, because
   Content-Length can be missing or wrong, and the file is removed as soon as it passes
@@ -281,7 +298,7 @@ problem ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
   refuses ends in a text to the chat, not a retry. The thumbnail stays inline.
 - **Memory.** On a real broker, a reply linking to a 47 MiB video leaves the gateway's
   live heap and Buffer memory less than 8 MiB above where it started. The core holds a
-  download in memory only on the inline path, under its 16 MiB cap.
+  download in memory only on the WhatsApp inline path, under its 16 MiB cap.
 
 ### Rollout
 

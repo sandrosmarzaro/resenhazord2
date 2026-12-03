@@ -28,7 +28,7 @@ class ReelsCommand(Command):
 
     def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
         super().__init__()
-        # Set when WhatsApp replies carry media by reference (#437), lifting the size cap.
+        # Where downloads land when the platform takes reply media from disk (#437, #462).
         self._spool = spool
         self._cookies_path = cookies_path
 
@@ -60,6 +60,6 @@ class ReelsCommand(Command):
         video, title = await YtDlpService.download(
             random.choice(reels),
             self._cookies_path,
-            target=DownloadTarget.for_reply(self._spool, data.platform),
+            target=DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes),
         )
         return [Reply.to(data).video_buffer(video, title, gif_playback=Mp4.is_silent(video))]

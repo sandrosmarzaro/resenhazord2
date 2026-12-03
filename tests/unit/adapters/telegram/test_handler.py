@@ -234,6 +234,16 @@ class TestPerGroupConfig:
         assert strategy.run.call_args.args[0].is_admin is True
 
     @pytest.mark.anyio
+    async def test_caps_reply_media_at_the_bot_apis_upload_limit(self, handler, port, mocker):
+        strategy = make_strategy(mocker, messages=[_ok_message()])
+        patch_registry(mocker, strategy=strategy)
+
+        await handler.handle(port, make_update('/dl https://x.com/a/status/1'))
+
+        sent = strategy.run.call_args.args[0]
+        assert sent.reply_media_max_bytes == TelegramUpdateHandler.UPLOAD_MAX_BYTES
+
+    @pytest.mark.anyio
     async def test_non_admin_scope_skips_admin_lookup(self, handler, port, mocker):
         strategy = make_strategy(mocker, messages=[_ok_message()], scope=CommandScope.PUBLIC)
         patch_registry(mocker, strategy=strategy)

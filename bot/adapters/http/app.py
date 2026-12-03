@@ -1,7 +1,6 @@
 """FastAPI app factory — assembles routers and lifespan."""
 
 import asyncio
-import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
@@ -33,6 +32,7 @@ from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
 from bot.infrastructure.media_links import MediaLinks
+from bot.infrastructure.media_spool import MediaSpool
 from bot.infrastructure.mongodb import MongoDBConnection
 from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
@@ -71,7 +71,14 @@ async def _stop_whatsapp(broker: RabbitBroker, birthdays: asyncio.Task[None]) ->
     await broker.close()
 
 
-def _media_links() -> MediaLinks | None:
+def _media_spool() -> MediaSpool:
+    # Discord and Telegram upload from it whether or not WhatsApp links to it.
+    if settings.media_spool_dir:
+        return MediaSpool(Path(settings.media_spool_dir))
+    return MediaSpool.private_default()
+
+
+def _media_links(spool: Path) -> MediaLinks | None:
     if not settings.media_base_url:
         return None
     if not settings.media_by_reference:
@@ -80,14 +87,14 @@ def _media_links() -> MediaLinks | None:
     return MediaLinks(
         base_url=settings.media_base_url.rstrip('/'),
         secret=settings.media_url_secret.encode(),
-        spool=Path(settings.media_spool_dir or tempfile.mkdtemp(prefix='resenhazord-media-')),
+        spool=spool,
     )
 
 
-async def _sweep_media(media_links: MediaLinks) -> None:
+async def _sweep_media(spool: MediaSpool) -> None:
     while True:
-        await asyncio.to_thread(media_links.sweep)
-        await asyncio.sleep(media_links.SWEEP_SECONDS)
+        await asyncio.to_thread(spool.sweep)
+        await asyncio.sleep(spool.SWEEP_SECONDS)
 
 
 def _throttled(agent: AgentOrchestratorPort) -> ThrottledAgent:
@@ -123,9 +130,10 @@ async def _connect_discord(agent: AgentOrchestratorPort) -> Shutdown:
 
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
-    media_links = _media_links()
+    spool = _media_spool()
+    media_links = _media_links(spool.path)
     fastapi_app.state.media_links = media_links
-    agent = register_all_commands(media_spool=media_links.spool if media_links else None)
+    agent = register_all_commands(media_spool=spool.path)
     await SchemaMigrator.upgrade(Database.engine())
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
@@ -136,9 +144,10 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         platforms.start(Platform.DISCORD, partial(_connect_discord, agent))
     if settings.telegram_token:
         platforms.start(Platform.TELEGRAM, partial(_connect_telegram, agent))
-    background = [asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run())]
-    if media_links:
-        background.append(asyncio.create_task(_sweep_media(media_links)))
+    background = [
+        asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run()),
+        asyncio.create_task(_sweep_media(spool)),
+    ]
     logger.info('app_started')
     yield
     for task in background:

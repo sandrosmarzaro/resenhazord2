@@ -13,6 +13,7 @@ from opentelemetry.trace import StatusCode
 from structlog.testing import capture_logs
 
 from bot.adapters.broker.command_consumer import CommandConsumer
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Command, CommandConfig, Platform
 from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError, ValidationError
 from bot.domain.models.command_data import CommandData
@@ -71,6 +72,24 @@ class TestDispatch:
         passed = handler.handle.await_args.args[0]
         assert passed.text == 'ping'
         assert passed.jid == 'g@g.us'
+
+    @pytest.mark.parametrize(
+        ('links_on', 'cap'), [(True, WHATSAPP_VIDEO_MAX_BYTES), (False, None)], ids=['on', 'off']
+    )
+    @pytest.mark.anyio
+    async def test_caps_reply_media_at_whatsapps_limit_once_links_are_on(
+        self, mocker, tmp_path, links_on, cap
+    ):
+        broker = MockBrokerPort()
+        handler = mocker.AsyncMock()
+        handler.handle.return_value = []
+        links = MediaLinks(base_url='http://core', secret=b's' * 32, spool=tmp_path)
+        consumer = CommandConsumer(broker, handler, None, links if links_on else None)
+        await consumer.start()
+
+        await broker.deliver(COMMANDS, _envelope('dl'))
+
+        assert handler.handle.await_args.args[0].reply_media_max_bytes == cap
 
     @pytest.mark.anyio
     async def test_publishes_reply_to_the_quorum_replies_queue(self, mocker):

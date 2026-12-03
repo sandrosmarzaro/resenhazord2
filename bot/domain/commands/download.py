@@ -23,7 +23,7 @@ class DownloadCommand(Command):
 
     def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
         super().__init__()
-        # Set when WhatsApp replies carry media by reference (#437), lifting the size cap.
+        # Where downloads land when the platform takes reply media from disk (#437, #462).
         self._spool = spool
         self._downloader = MediaDownloader(cookies_path)
 
@@ -51,7 +51,7 @@ class DownloadCommand(Command):
         if not match:
             return [Reply.to(data).text('Cadê o link pra eu baixar? 🔗')]
 
-        target = DownloadTarget.for_reply(self._spool, data.platform)
+        target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
         media = await self._downloader.download(match.group(0), target=target)
         video = media.spooled or media.video
         if video is None:

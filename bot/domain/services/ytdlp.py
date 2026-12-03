@@ -72,7 +72,6 @@ class YtDlpService:
                     url,
                 ],
                 video,
-                target.max_bytes,
             )
             return target.keep(video), title
 
@@ -116,12 +115,11 @@ class YtDlpService:
                     url,
                 ],
                 video,
-                target.max_bytes,
             )
             return target.keep(video), caption
 
     @staticmethod
-    async def _run_to_file(arguments: list[str], file: Path, max_bytes: int) -> str:
+    async def _run_to_file(arguments: list[str], file: Path) -> str:
         process = await asyncio.create_subprocess_exec(
             'yt-dlp',
             *arguments,
@@ -136,11 +134,7 @@ class YtDlpService:
             msg = f'yt-dlp failed: {stderr.decode().strip()}'
             raise RuntimeError(msg)
         # A cut overshoots -fs a little, a merge's streams are capped one by one, and a
-        # stream of unknown size slips past --max-filesize.
-        if size > max_bytes:
-            await video.unlink()
-            msg = 'File is larger than max-filesize'
-            raise RuntimeError(msg)
+        # stream of unknown size slips past --max-filesize, so DownloadTarget.keep checks it.
         return stdout.decode().strip()
 
     @classmethod
