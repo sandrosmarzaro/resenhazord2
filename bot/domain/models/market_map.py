@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import date
 
 
 @dataclass(frozen=True)
@@ -19,3 +20,20 @@ class Rect:
             max(self.width - 2 * margin, 0),
             max(self.height - 2 * margin, 0),
         )
+
+
+@dataclass(frozen=True)
+class Quote:
+    ticker: str
+    sector: str
+    change: float | None
+    market_cap: float | None
+    traded: float
+
+
+@dataclass(frozen=True)
+class MarketScan:
+    index_change: float
+    live: bool
+    session: date
+    quotes: frozendict[str, Quote]
