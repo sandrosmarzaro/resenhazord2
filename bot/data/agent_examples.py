@@ -83,6 +83,12 @@ AGENT_EXAMPLES = [
     ('quanto tá o dólar', ',moeda dólar'),
     ('cotação do bitcoin', ',moeda bitcoin'),
     ('preço das criptomoedas', ',moeda cripto'),
+    # Market heatmap
+    ('como tá a bolsa hoje', ',screener'),
+    ('mapa do s&p', ',screener eua'),
+    ('screener da semana', ',screener semana'),
+    ('como foi o ibovespa no mês', ',screener mês'),
+    ('bolsa americana no ano', ',screener eua ano'),
     # Sticker
     ('transformar em sticker', _STIC),
     ('fazer figurinha', _STIC),
