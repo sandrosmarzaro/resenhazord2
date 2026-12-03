@@ -38,8 +38,10 @@ class HeatmapRenderer:
     _SECTOR_STRIPS_TO_LABEL: ClassVar[int] = 3
     # Ticker sizes: with the change below it, then alone.
     _PAIR_SIZES: ClassVar[range] = range(12, 61)
-    _TICKER_SIZES: ClassVar[range] = range(9, 61)
+    _TICKER_SIZES: ClassVar[range] = range(9, 13)
     _CHANGE_SCALE: ClassVar[float] = 0.8
+    # A label keeps this share of the tile's short side clear, and at least the padding.
+    _LABEL_MARGIN: ClassVar[float] = 0.05
     _LABEL_PADDING: ClassVar[int] = 1
     # Below any real change: the header writes every rise and fall in the scale's end colours.
     _HEADER_SATURATION: ClassVar[float] = 1e-9
@@ -115,7 +117,8 @@ class HeatmapRenderer:
         self._draw.rectangle((left, top, right, bottom), fill=color)
         center = (rect.x + rect.width / 2, rect.y + rect.height / 2)
         change = signed_percent(tile.change)
-        fit = TextFit(self._draw, rect.inset(self._LABEL_PADDING))
+        margin = max(int(min(rect.width, rect.height) * self._LABEL_MARGIN), self._LABEL_PADDING)
+        fit = TextFit(self._draw, rect.inset(margin))
         lines = fit.largest(
             lambda size: (
                 TextLine(center, tile.ticker, self._bold(size), 'md'),
