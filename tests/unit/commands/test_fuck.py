@@ -3,7 +3,6 @@ import pytest
 
 from bot.domain.commands.fuck import FuckCommand
 from bot.domain.models.message import TextContent, VideoBufferContent
-from bot.domain.services.mp4_remux import Mp4Remux
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 
@@ -35,10 +34,9 @@ class TestRun:
     VIDEO_URL = 'https://media.redgifs.com/Clip-mobile.mp4'
 
     @pytest.fixture
-    def search_route(self, respx_mock, mocker):
+    def search_route(self, respx_mock, fake_remux):
         respx_mock.get(self.AUTH_URL).mock(return_value=httpx.Response(200, json={'token': 't'}))
         respx_mock.get(self.VIDEO_URL).mock(return_value=httpx.Response(200, content=b'm4v'))
-        mocker.patch.object(Mp4Remux, 'remux', return_value=b'isom')
         item = {'type': 1, 'tags': ['Sex'], 'niches': [], 'urls': {'sd': self.VIDEO_URL}}
         return respx_mock.get(url__startswith=self.SEARCH_URL).mock(
             return_value=httpx.Response(200, json={'gifs': [item], 'pages': 1})

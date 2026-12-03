@@ -8,7 +8,6 @@ from bot.domain.models.message import (
     VideoBufferContent,
     VideoContent,
 )
-from bot.domain.services.mp4_remux import Mp4Remux
 from tests.factories.command_data import GroupCommandDataFactory
 
 
@@ -45,10 +44,9 @@ class TestCategory:
     VIDEO_URL = 'https://media.redgifs.com/Clip-mobile.mp4'
 
     @pytest.fixture
-    def redgifs(self, respx_mock, mocker):
+    def redgifs(self, respx_mock, fake_remux):
         respx_mock.get(self.AUTH_URL).mock(return_value=httpx.Response(200, json={'token': 't'}))
         respx_mock.get(self.VIDEO_URL).mock(return_value=httpx.Response(200, content=b'm4v'))
-        mocker.patch.object(Mp4Remux, 'remux', return_value=b'isom')
 
         def search_returns(kind: int):
             item = {

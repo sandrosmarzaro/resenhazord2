@@ -254,3 +254,14 @@ def pillow_threads(mocker):
 
     mocker.patch.object(Image, 'open', side_effect=recording_open)
     return on_main_thread
+
+
+@pytest.fixture
+def fake_remux(mocker):
+    from bot.domain.services.mp4_remux import Mp4Remux
+
+    # ffmpeg's part: the remuxed mp4 lands at the target path.
+    def remux(_source: Path, target: Path) -> None:
+        target.write_bytes(b'isom')
+
+    return mocker.patch.object(Mp4Remux, 'remux', side_effect=remux)

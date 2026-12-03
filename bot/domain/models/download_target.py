@@ -11,7 +11,7 @@ from bot.domain.commands.base import Platform
 
 @dataclass(frozen=True)
 class DownloadTarget:
-    """Where a yt-dlp download lands and how large it may be (#437).
+    """Where a video download (yt-dlp, RedGifs) lands and how large it may be (#437).
 
     Inline, it lands in a temp directory and comes back as bytes. With a spool, the reply
     carries it by reference: it lands in the spool and comes back as its path, so the core
@@ -36,7 +36,7 @@ class DownloadTarget:
 
     @contextmanager
     def file(self) -> Iterator[Path]:
-        # A fresh name for yt-dlp's output. Leftovers in the spool expire with its sweep.
+        # A fresh name for the download. Leftovers in the spool expire with its sweep.
         if self.spool is None:
             with tempfile.TemporaryDirectory() as directory:
                 yield Path(directory) / 'video'
