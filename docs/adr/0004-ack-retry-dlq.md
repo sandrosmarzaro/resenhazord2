@@ -283,7 +283,8 @@ problem ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
   When someone else holds that name in the temp directory, each run spools in a fresh
   `mkdtemp` directory and logs `media_spool_default_untrusted`. The sweep covers only the
   current run's directory, so a crash's leftovers in an earlier fallback stay until the
-  operator clears the name or the container is recreated.
+  operator removes that `resenhazord-media-*` directory or the container is recreated.
+  Clearing the default name only stops new fallbacks.
 - **RedGifs to the spool.** `,porno` and `,fuck` stream the RedGifs video over HTTP into
   the same target file (`HttpClient.download`). Bytes are counted as they arrive, because
   Content-Length can be missing or wrong, and the file is removed as soon as it passes
