@@ -280,6 +280,10 @@ problem ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
   core makes and sweeps the spool with links off too. The sweep removes only regular
   files named by a media id plus dot extensions (`<id>.f137.mp4.part`), and the default
   spool is one fixed private directory, so a restart's sweep reclaims what a crash left.
+  When someone else holds that name in the temp directory, each run spools in a fresh
+  `mkdtemp` directory and logs `media_spool_default_untrusted`. The sweep covers only the
+  current run's directory, so a crash's leftovers in an earlier fallback stay until the
+  operator clears the name or the container is recreated.
 - **RedGifs to the spool.** `,porno` and `,fuck` stream the RedGifs video over HTTP into
   the same target file (`HttpClient.download`). Bytes are counted as they arrive, because
   Content-Length can be missing or wrong, and the file is removed as soon as it passes

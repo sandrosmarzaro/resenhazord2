@@ -306,7 +306,8 @@ reply took. It removes only regular files named by a media id plus dot extension
 system temp directory, the same on every start, so a restart's sweep reclaims what a crash
 left behind. The temp directory is shared, so the core uses that name only when it is a
 real directory the bot owns with mode 0700. A symlink or anyone else's entry there gets a
-fresh `mkdtemp` directory for that run and a `media_spool_default_untrusted` warning.
+fresh `mkdtemp` directory for that run and a `media_spool_default_untrusted` warning. No
+later run sweeps that fallback directory.
 
 With `MEDIA_BASE_URL` and `MEDIA_URL_SECRET` set on the core, reply media of 1 MiB or more
 goes by reference instead. The core spools it (`MediaLinks`) and the reply carries a
