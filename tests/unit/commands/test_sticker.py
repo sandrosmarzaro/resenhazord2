@@ -51,6 +51,8 @@ class TestMatches:
             (', stic https://www.instagram.com/reel/abc/', True),
             (', stic circle https://x.com/fulano/status/123', True),
             (', stic mute https://youtube.com/shorts/abc | Pack | Autor', True),
+            (', stic 7s https://x.com/fulano/status/123', True),
+            (', stic circle 3s mute https://x.com/fulano/status/123 | Pack | Autor', True),
             ('stic', False),
             ('hello', False),
         ],
@@ -105,7 +107,7 @@ class TestStickerCreation:
         assert len(messages) == 1
         assert messages[0].content.data == b'sticker-data'
         mock_whatsapp.download_media.assert_called_once_with(MESSAGE_ID, 'direct')
-        mock_create.assert_called_once_with(b'image-data', 'full', 0)
+        mock_create.assert_called_once_with(b'image-data', 'full', 0, 10)
 
     @pytest.mark.anyio
     async def test_creates_sticker_from_quoted_sticker(self, command, mock_whatsapp, mocker):
@@ -126,7 +128,7 @@ class TestStickerCreation:
         assert len(messages) == 1
         assert messages[0].content.data == b'new-sticker'
         mock_whatsapp.download_media.assert_called_once_with(MESSAGE_ID, 'quoted')
-        mock_create.assert_called_once_with(b'sticker-data', 'full', 0)
+        mock_create.assert_called_once_with(b'sticker-data', 'full', 0, 10)
 
     @pytest.mark.anyio
     async def test_creates_sticker_from_quoted_video(self, command, mock_whatsapp, mocker):
@@ -145,7 +147,7 @@ class TestStickerCreation:
         await command.run(data)
 
         mock_whatsapp.download_media.assert_called_once_with(MESSAGE_ID, 'quoted')
-        mock_create.assert_called_once_with(b'video-data', 'full', 0)
+        mock_create.assert_called_once_with(b'video-data', 'full', 0, 10)
 
     @pytest.mark.anyio
     async def test_sticker_type_option(self, command, mock_whatsapp, mocker):
@@ -163,7 +165,7 @@ class TestStickerCreation:
 
         await command.run(data)
 
-        mock_create.assert_called_once_with(b'image-data', 'crop', 0)
+        mock_create.assert_called_once_with(b'image-data', 'crop', 0, 10)
 
     @pytest.mark.anyio
     @pytest.mark.parametrize('sticker_type', ['crop', 'full', 'circle', 'rounded'])
@@ -182,7 +184,7 @@ class TestStickerCreation:
 
         await command.run(data)
 
-        mock_create.assert_called_once_with(b'data', sticker_type, 0)
+        mock_create.assert_called_once_with(b'data', sticker_type, 0, 10)
 
     @pytest.mark.anyio
     async def test_returns_sticker_content(self, command, mock_whatsapp, mocker):
@@ -223,7 +225,7 @@ class TestStickerCreation:
 
         assert len(messages) == 1
         mock_whatsapp.download_media.assert_not_called()
-        mock_create.assert_called_once_with(b'proactive-image', 'full', 0)
+        mock_create.assert_called_once_with(b'proactive-image', 'full', 0, 10)
 
 
 class TestPackAuthor:
@@ -331,7 +333,7 @@ class TestQualityReduction:
 
         messages = await command.run(data)
 
-        mock_create.assert_called_once_with(b'img', 'full', 30)
+        mock_create.assert_called_once_with(b'img', 'full', 30, 10)
         assert messages[0].content.pack == 'Anime'
         assert messages[0].content.author == 'Sandro'
 
@@ -375,7 +377,7 @@ class TestAudio:
     async def test_a_video_sticker_keeps_the_soundtrack(self, command, from_video):
         messages = await command.run(self._data())
 
-        from_video.assert_awaited_once_with(self.VIDEO)
+        from_video.assert_awaited_once_with(self.VIDEO, 10)
         assert messages[0].content.audio == b'opus'
 
     @pytest.mark.anyio
@@ -492,7 +494,7 @@ class TestLink:
     async def test_makes_the_sticker_from_the_link_video(self, command, yt_dlp, create):
         messages = await command.run(GroupCommandDataFactory.build(text=f',stic {LINK}'))
 
-        create.assert_awaited_once_with(FakeYtDlp.CLIP, 'full', 0)
+        create.assert_awaited_once_with(FakeYtDlp.CLIP, 'full', 0, 10)
         assert messages[0].content.data == b'webp'
 
     @pytest.mark.anyio
@@ -555,13 +557,13 @@ class TestLink:
         await command.run(data)
 
         yt_dlp.exec.assert_not_called()
-        create.assert_awaited_once_with(b'own-image', 'full', 0)
+        create.assert_awaited_once_with(b'own-image', 'full', 0, 10)
 
     @pytest.mark.anyio
     async def test_applies_the_sticker_type(self, command, yt_dlp, create):
         await command.run(GroupCommandDataFactory.build(text=f',stic circle {LINK}'))
 
-        create.assert_awaited_once_with(FakeYtDlp.CLIP, 'circle', 0)
+        create.assert_awaited_once_with(FakeYtDlp.CLIP, 'circle', 0, 10)
 
     @pytest.mark.anyio
     async def test_the_link_is_not_the_pack_name(self, command, yt_dlp):
@@ -584,7 +586,7 @@ class TestLink:
     async def test_keeps_the_soundtrack(self, command, yt_dlp, from_video):
         messages = await command.run(GroupCommandDataFactory.build(text=f',stic {LINK}'))
 
-        from_video.assert_awaited_once_with(FakeYtDlp.CLIP)
+        from_video.assert_awaited_once_with(FakeYtDlp.CLIP, 10)
         assert messages[0].content.audio == b'opus'
 
     @pytest.mark.anyio
@@ -616,7 +618,75 @@ class TestLink:
 
         await command.run(data)
 
-        create.assert_awaited_once_with(b'photo', 'full', 0)
+        create.assert_awaited_once_with(b'photo', 'full', 0, 10)
+
+
+class TestDuration:
+    VIDEO = TestAudio.VIDEO
+
+    @pytest.fixture
+    def yt_dlp(self, mocker):
+        return FakeYtDlp(mocker)
+
+    @pytest.fixture(autouse=True)
+    def create(self, mocker):
+        return mocker.patch.object(StickerCreator, 'create', return_value=b'webp')
+
+    @pytest.fixture(autouse=True)
+    def from_video(self, mocker):
+        return mocker.patch.object(StickerAudio, 'from_video', return_value=b'opus')
+
+    @pytest.mark.anyio
+    async def test_downloads_only_the_asked_seconds(self, command, yt_dlp):
+        await command.run(GroupCommandDataFactory.build(text=f',stic 7s {LINK}'))
+
+        args = yt_dlp.clip_args()
+        assert args[args.index('--download-sections') + 1] == '*0-7'
+
+    @pytest.mark.anyio
+    async def test_cuts_the_link_sticker_and_its_audio(self, command, yt_dlp, create, from_video):
+        await command.run(GroupCommandDataFactory.build(text=f',stic 7s {LINK}'))
+
+        create.assert_awaited_once_with(FakeYtDlp.CLIP, 'full', 0, 7)
+        from_video.assert_awaited_once_with(FakeYtDlp.CLIP, 7)
+
+    @pytest.mark.anyio
+    async def test_cuts_an_attached_video_and_its_audio(self, command, create, from_video):
+        data = GroupCommandDataFactory.build(
+            text=',stic 5s', media_type='video', media_source='quoted', media_buffer=self.VIDEO
+        )
+
+        await command.run(data)
+
+        create.assert_awaited_once_with(self.VIDEO, 'full', 0, 5)
+        from_video.assert_awaited_once_with(self.VIDEO, 5)
+
+    @pytest.mark.anyio
+    async def test_goes_with_the_other_options(self, command, yt_dlp, create):
+        data = GroupCommandDataFactory.build(text=f',stic circle 3s mute {LINK} | Pack | Autor')
+
+        messages = await command.run(data)
+
+        create.assert_awaited_once_with(FakeYtDlp.CLIP, 'circle', 0, 3)
+        content = messages[0].content
+        assert (content.pack, content.author, content.audio) == ('Pack', 'Autor', None)
+
+    @pytest.mark.anyio
+    async def test_is_not_the_quality(self, command, yt_dlp, create):
+        await command.run(GroupCommandDataFactory.build(text=f',stic 50 10s {LINK}'))
+
+        create.assert_awaited_once_with(FakeYtDlp.CLIP, 'full', 50, 10)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('token', ['0s', '11s', '7.5s'])
+    async def test_an_invalid_length_is_the_pack_name(self, command, yt_dlp, token):
+        messages = await command.run(GroupCommandDataFactory.build(text=f',stic {token} {LINK}'))
+
+        args = yt_dlp.clip_args()
+        assert (args[args.index('--download-sections') + 1], messages[0].content.pack) == (
+            '*0-10',
+            token,
+        )
 
 
 class TestExclusive:

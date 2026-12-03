@@ -99,6 +99,10 @@ AGENT_EXAMPLES = [
         'faz figurinha desse link https://x.com/fulano/status/123',
         ',stic https://x.com/fulano/status/123',
     ),
+    (
+        'faz figurinha dos primeiros 5 segundos desse link https://x.com/fulano/status/123',
+        ',stic 5s https://x.com/fulano/status/123',
+    ),
     # Greetings
     ('oi', ',oi'),
     ('me mande um oi', ',oi'),

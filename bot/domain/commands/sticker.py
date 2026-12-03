@@ -28,6 +28,9 @@ class StickerCommand(Command):
     MEDIA_TYPES = frozenset(('image', 'video', 'sticker'))
     STICKER_TYPES: ClassVar[list[str]] = ['crop', 'full', 'circle', 'rounded']
     QUALITY_PATTERN = r'-?\d{1,2}%?'
+    MAX_SECONDS: ClassVar[int] = VideoStickerEncoder.MAX_VIDEO_DURATION
+    # 1s up to the cap, spelled out so 0s, 11s or 7.5s stay part of the pack name.
+    DURATION_PATTERN: ClassVar[str] = f'(?:{"|".join(map(str, range(MAX_SECONDS, 0, -1)))})s'
     MUTE = 'mute'
     LINK: ClassVar[re.Pattern[str]] = re.compile(r'https?://[^\s|]+')
     # The link, and the pipe that may follow it before pack | autor.
@@ -45,6 +48,7 @@ class StickerCommand(Command):
             options=[
                 OptionDef(name='type', values=self.STICKER_TYPES),
                 OptionDef(name='quality', pattern=self.QUALITY_PATTERN),
+                OptionDef(name='duration', pattern=self.DURATION_PATTERN),
             ],
             flags=[self.MUTE],
             args=ArgType.OPTIONAL,
@@ -56,7 +60,8 @@ class StickerCommand(Command):
     def menu_description(self) -> str:
         return (
             'Transforme sua imagem anexada ou o vídeo de um link em sticker.'
-            ' Vídeo vira sticker com áudio, use mute pra vir sem som.'
+            ' Vídeo vira sticker com áudio, use mute pra vir sem som e 5s pra usar só'
+            f' os primeiros 5 segundos (até {self.MAX_SECONDS}s).'
         )
 
     def is_exclusive(self, data: CommandData) -> bool:
@@ -75,6 +80,7 @@ class StickerCommand(Command):
 
         sticker_type = parsed.options.get('type', 'full')
         quality_reduction = self._parse_quality_reduction(parsed.options.get('quality'))
+        seconds = parsed.number('duration') or self.MAX_SECONDS
         pack, author = self._parse_pack_author(self.LINK_ARG.sub('', parsed.rest))
         pack = pack or StickerCreator.DEFAULT_PACK
         author = author or StickerCreator.DEFAULT_AUTHOR
@@ -85,13 +91,14 @@ class StickerCommand(Command):
             media_type=data.media_type,
             sticker_type=sticker_type,
             quality_reduction=quality_reduction,
+            seconds=seconds,
             pack=pack,
             author=author,
         )
 
-        buffer = await self._source(data, link)
-        sticker = await StickerCreator.create(buffer, sticker_type, quality_reduction)
-        audio = None if self.MUTE in parsed.flags else await self._audio(data, buffer)
+        buffer = await self._source(data, link, seconds)
+        sticker = await StickerCreator.create(buffer, sticker_type, quality_reduction, seconds)
+        audio = None if self.MUTE in parsed.flags else await self._audio(data, buffer, seconds)
         return [Reply.to(data).sticker(sticker, pack=pack, author=author, audio=audio)]
 
     def _has_sticker_media(self, data: CommandData) -> bool:
@@ -104,22 +111,22 @@ class StickerCommand(Command):
         match = self.LINK.search(parsed.rest) or self.LINK.search(data.quoted_text or '')
         return match.group(0) if match else None
 
-    async def _source(self, data: CommandData, link: str | None) -> bytes:
+    async def _source(self, data: CommandData, link: str | None, seconds: int) -> bytes:
         if link is None:
             return await self._get_media(data)
         # A sticker plays at most its first seconds, so only those are downloaded.
-        media = await self._downloader.download(link, VideoStickerEncoder.MAX_VIDEO_DURATION)
+        media = await self._downloader.download(link, seconds)
         return media.video or media.photos[0]
 
     @staticmethod
-    async def _audio(data: CommandData, buffer: bytes) -> bytes | None:
+    async def _audio(data: CommandData, buffer: bytes, seconds: int) -> bytes | None:
         # A quoted audio sticker brings its audio along; a video brings its soundtrack.
         if data.media_audio:
             return data.media_audio
         if not MediaFormat.is_video(buffer):
             return None
         try:
-            return await StickerAudio.from_video(buffer)
+            return await StickerAudio.from_video(buffer, seconds)
         except StickerAudioError:
             # The sticker is still worth sending without its sound.
             logger.warning('sticker_audio_failed', jid=data.jid, exc_info=True)
