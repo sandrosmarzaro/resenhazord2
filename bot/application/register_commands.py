@@ -62,6 +62,7 @@ from bot.domain.commands.quran import QuranCommand
 from bot.domain.commands.reels import ReelsCommand
 from bot.domain.commands.rule34 import Rule34Command
 from bot.domain.commands.score import ScoreCommand
+from bot.domain.commands.screener import ScreenerCommand
 from bot.domain.commands.short import ShortCommand
 from bot.domain.commands.sticker import StickerCommand
 from bot.domain.commands.torah import TorahCommand
@@ -173,6 +174,7 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(PokemonCommand())
     registry.register(PokemonTCGCommand())
     registry.register(ScoreCommand())
+    registry.register(ScreenerCommand())
     registry.register(PornoCommand())
     registry.register(PuppyCommand())
     registry.register(Rule34Command())
