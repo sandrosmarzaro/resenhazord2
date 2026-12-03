@@ -23,22 +23,15 @@ from tests.fixtures.short_ladder import short_ladder
 # What the nodes declared before the exchanges existed (ADR 0004): the topology must
 # redeclare each queue with exactly these arguments, or the broker answers
 # PRECONDITION_FAILED.
-LEGACY_RETRY_ARGUMENTS = {
-    'x-message-ttl': 30_000,
-    'x-dead-letter-exchange': '',
-    'x-dead-letter-routing-key': 'commands',
-}
 LEGACY_QUEUES = {
-    'commands': None,
     'replies': None,
     'wa_actions': None,
     'wa_rpc': None,
     'group_events': None,
     'commands.dlq': None,
-    'commands.retry': LEGACY_RETRY_ARGUMENTS,
 }
 BINDINGS = [
-    ('resenhazord.commands', 'command.whatsapp', 'commands'),
+    ('resenhazord.commands', 'command.whatsapp', 'commands.quorum'),
     ('resenhazord.commands', 'wa.action.send_message', 'wa_actions'),
     ('resenhazord.commands', 'wa.rpc.group_metadata', 'wa_rpc'),
     ('resenhazord.events', 'reply.whatsapp', 'replies'),
@@ -56,7 +49,7 @@ class TestTopology:
         await broker.connect(rabbitmq_url)
         async with await aio_pika.connect(rabbitmq_url) as connection:
             channel = await connection.channel()
-            legacy = await channel.declare_queue(queue, durable=True)
+            legacy = await channel.get_queue(queue)
             await legacy.purge()
 
             await broker.publish(exchange, routing_key, b'roteado')
@@ -320,11 +313,18 @@ class TestRetryLadder:
         await broker.close()
 
     @pytest.mark.anyio
-    async def test_a_rejected_command_waits_its_step_then_comes_back(self, broker):
+    # By queue name, as the gateway publishes today, and by the routing key it moves to.
+    @pytest.mark.parametrize(
+        ('exchange', 'routing_key'),
+        [(DEFAULT_EXCHANGE, COMMANDS_QUEUE), (COMMANDS_EXCHANGE, 'command.whatsapp')],
+    )
+    async def test_a_rejected_command_waits_its_step_then_comes_back(
+        self, broker, exchange, routing_key
+    ):
         handler = _RejectingHandler(rejections=1)
         await broker.consume(COMMANDS_QUEUE, handler)
 
-        await broker.publish(DEFAULT_EXCHANGE, COMMANDS_QUEUE, b'flaky')
+        await broker.publish(exchange, routing_key, b'flaky')
         async with asyncio.timeout(10):
             await handler.accepted.wait()
 
