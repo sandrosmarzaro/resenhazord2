@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import (
     ArgType,
@@ -9,6 +11,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.jid import strip_jid
 from bot.domain.models.command_data import CommandData
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import BotMessage
 from bot.domain.services.redgifs import RedGifs
 
@@ -16,8 +19,10 @@ from bot.domain.services.redgifs import RedGifs
 class FuckCommand(Command):
     TAG = 'Sex'
 
-    def __init__(self) -> None:
+    def __init__(self, *, spool: Path | None = None) -> None:
         super().__init__()
+        # Set when WhatsApp replies carry media by reference (#437), lifting the size cap.
+        self._spool = spool
         self._redgifs = RedGifs()
 
     @property
@@ -44,7 +49,8 @@ class FuckCommand(Command):
         mentioned_phone = strip_jid(mentioned)
 
         media = await self._redgifs.random_media(self.TAG, video_only=True)
-        video = await RedGifs.download(media.url)
+        target = DownloadTarget.for_reply(self._spool, data.platform)
+        video = await RedGifs.download(media.url, target)
 
         return [
             Reply.to(data).video_buffer(

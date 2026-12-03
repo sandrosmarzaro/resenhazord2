@@ -3,8 +3,11 @@ import pytest
 from bot.application import register_commands
 from bot.application.command_registry import CommandRegistry
 from bot.application.register_commands import build_agent_graph, register_all_commands
+from bot.data.redgifs_media import RedGifsMedia
 from bot.domain.commands.base import Platform
 from bot.domain.commands.bug_report import BugReportCommand
+from bot.domain.models.download_target import DownloadTarget
+from bot.domain.services.redgifs import RedGifs
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.infrastructure.token_budget import TokenBudgetPolicy
 from bot.settings import Settings
@@ -140,3 +143,18 @@ class TestMediaSpoolWiring:
 
         video_args = yt_dlp.call_args_list[1][0]
         assert video_args[video_args.index('--max-filesize') + 1] == '100M'
+
+    @pytest.mark.parametrize(('name', 'text'), [('porno', ',porno pes'), ('fuck', ',fuck @1')])
+    @pytest.mark.anyio
+    async def test_redgifs_videos_land_in_the_spool(self, factories, mocker, tmp_path, name, text):
+        register_all_commands(Settings(), media_spool=tmp_path)
+        command = CommandRegistry.instance().get_by_name(name)
+        media = RedGifsMedia(url='https://media.redgifs.com/Clip-mobile.mp4', is_video=True)
+        mocker.patch.object(RedGifs, 'random_media', return_value=media)
+        download = mocker.patch.object(RedGifs, 'download', return_value=tmp_path / 'video')
+        data = GroupCommandDataFactory.build(text=text, platform=Platform.WHATSAPP)
+
+        await command.run(data)
+
+        target = DownloadTarget(DownloadTarget.REFERENCE_MAX_BYTES, tmp_path)
+        download.assert_called_once_with(media.url, target)

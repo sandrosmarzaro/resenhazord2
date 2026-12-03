@@ -162,7 +162,6 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(GroupStatusCommand())
     registry.register(HoroscopeCommand())
     registry.register(JackpotCommand())
-    registry.register(FuckCommand())
     registry.register(LeagueOfLegendsCommand())
     registry.register(MoonCommand())
     registry.register(MagicTheGatheringCommand())
@@ -175,7 +174,6 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(PokemonTCGCommand())
     registry.register(ScoreCommand())
     registry.register(ScreenerCommand())
-    registry.register(PornoCommand())
     registry.register(PuppyCommand())
     registry.register(Rule34Command())
     registry.register(TorahCommand())
@@ -198,6 +196,8 @@ def _register_configured_commands(
     registry.register(DownloadCommand(settings.ytdlp_cookies, spool=media_spool))
     registry.register(ReelsCommand(settings.ytdlp_cookies, spool=media_spool))
     registry.register(ShortCommand(settings.ytdlp_cookies, spool=media_spool))
+    registry.register(PornoCommand(spool=media_spool))
+    registry.register(FuckCommand(spool=media_spool))
     registry.register(StickerCommand(cookies_path=settings.ytdlp_cookies))
     registry.register(
         DriveCommand(

@@ -2,6 +2,7 @@ import html
 import random
 import re
 import unicodedata
+from pathlib import Path
 from typing import ClassVar
 
 import structlog
@@ -22,6 +23,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import BotMessage
 from bot.domain.services.minors_filter import MinorsFilter
 from bot.domain.services.redgifs import RedGifs
@@ -51,8 +53,10 @@ class PornoCommand(Command):
     NOT_SEARCHABLE: ClassVar[re.Pattern[str]] = re.compile(r'[^a-z0-9]+')
     INVISIBLE_CATEGORY = 'Cf'
 
-    def __init__(self) -> None:
+    def __init__(self, *, spool: Path | None = None) -> None:
         super().__init__()
+        # Set when WhatsApp replies carry media by reference (#437), lifting the size cap.
+        self._spool = spool
         self._redgifs = RedGifs()
 
     @property
@@ -91,7 +95,8 @@ class PornoCommand(Command):
             return [Reply.to(data).text('Essa busca não rola 🚫')]
         media = await self._redgifs.random_media(PORN_CATEGORIES.get(term, term))
         if media.is_video:
-            video = await RedGifs.download(media.url)
+            target = DownloadTarget.for_reply(self._spool, data.platform)
+            video = await RedGifs.download(media.url, target)
             return [Reply.to(data).video_buffer(video, 'Aqui está seu vídeo 🤤')]
         return [Reply.to(data).image(media.url, 'Aqui está sua imagem 🤤')]
 

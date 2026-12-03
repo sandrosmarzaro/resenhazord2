@@ -56,7 +56,7 @@ class ReplyCeiling:
     def _over_whatsapp_limit(message: BotMessage) -> bool:
         content = message.content
         limit = WHATSAPP_MEDIA_LIMITS.get(content.type)
-        # A spooled download has no buffer: yt-dlp kept it under the limit on disk.
+        # A spooled download has no buffer: its download kept it under the limit on disk.
         if limit is None or not content.has_buffer:
             return False
         # has_buffer guarantees .buffer exists but the union can't be narrowed on it.
