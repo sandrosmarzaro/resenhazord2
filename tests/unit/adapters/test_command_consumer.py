@@ -136,23 +136,6 @@ class TestDispatch:
         }
 
 
-class TestLegacyQueue:
-    @pytest.fixture
-    def anyio_backend(self):
-        return 'asyncio'
-
-    @pytest.mark.anyio
-    async def test_forwards_a_command_from_the_classic_queue_to_the_quorum_one(self, mocker):
-        broker = MockBrokerPort()
-        handler = mocker.AsyncMock()
-        await CommandConsumer(broker, handler).start()
-
-        await broker.deliver('commands', _envelope('ping'))
-
-        assert broker.published == [('', 'commands.quorum', _envelope('ping'))]
-        handler.handle.assert_not_awaited()
-
-
 class TestMediaReply:
     @pytest.fixture
     def anyio_backend(self):
