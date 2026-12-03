@@ -23,6 +23,8 @@ class TelegramUpdateHandler:
     GROUP_CHAT_TYPES: ClassVar[frozenset[str]] = frozenset({ChatType.GROUP, ChatType.SUPERGROUP})
     UNKNOWN_COMMAND_MESSAGE: ClassVar[str] = 'Comando nao reconhecido.'
     GROUP_ONLY_MESSAGE: ClassVar[str] = 'Esse comando so funciona em grupos.'
+    # The cloud Bot API's fixed upload limit: sendVideo answers 400 above 50 MB.
+    UPLOAD_MAX_BYTES: ClassVar[int] = 50 * 1000 * 1000
 
     def __init__(
         self,
@@ -151,6 +153,7 @@ class TelegramUpdateHandler:
             push_name=user.full_name,
             platform=Platform.TELEGRAM,
             is_admin=is_admin,
+            reply_media_max_bytes=cls.UPLOAD_MAX_BYTES,
         )
 
     @staticmethod

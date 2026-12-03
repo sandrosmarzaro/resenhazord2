@@ -63,6 +63,8 @@ _CALLS = [
     _call(',porno pes'),
     _call(',puppy'),
     _call(',rule 34'),
+    _call(',screener'),
+    _call(',screener eua'),
     _call(',torá'),
     _call(',ygo'),
     _call(',ygo booster'),

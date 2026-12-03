@@ -78,9 +78,9 @@ through the app's own engine before any platform starts.
 4. Gateway's `CommandPublisher` publishes the command to the `commands.quorum` queue
    (RabbitMQ); the bot's `CommandConsumer` consumes it and runs
    `CommandHandler.handle(data)`.
-5. The bot publishes the resulting `BotMessage`s as `reply.whatsapp`, which lands in the
-   `replies` queue; the gateway's `ReplyConsumer` deserializes them and pushes them to
-   Baileys. WhatsApp side-effects mid-command ride `wa_actions` (fire-and-forget writes,
+5. The bot publishes the resulting `BotMessage`s to the `replies.quorum` queue; the
+   gateway's `ReplyConsumer` deserializes them and pushes them to Baileys. WhatsApp
+   side-effects mid-command ride `wa_actions` (fire-and-forget writes,
    `wa.action.<method>`) and `wa_rpc` (on_whatsapp, group_metadata, `wa.rpc.<method>`). See [prd-event-driven-gateway.md](./prd-event-driven-gateway.md).
 
 ### Broker topology
@@ -91,7 +91,7 @@ keeps them equal). Two durable topic exchanges are bound to the existing queues:
 
 | Exchange | Binding | Queue |
 |---|---|---|
-| `resenhazord.commands` | `command.#` | `commands` |
+| `resenhazord.commands` | `command.#` | `commands.quorum` |
 | `resenhazord.commands` | `wa.action.#` | `wa_actions` |
 | `resenhazord.commands` | `wa.rpc.#` | `wa_rpc` |
 | `resenhazord.events` | `reply.whatsapp` | `replies` |
@@ -107,24 +107,27 @@ Its dead letters go to `resenhazord.dlx`, a headers exchange that routes by deat
 | `expired` (a step ends) | `commands.quorum` |
 | `delivery_limit` (a poison command) | `commands.dlq` |
 
-The gateway publishes straight to `commands.quorum`. The core still drains the classic
-`commands` into it, for a gateway from before the migrate step and for the old 30 s
-`commands.retry`, which dead-letters into `commands`. Both stay declared until the
-contract step in ADR 0004.
+The gateway publishes straight to `commands.quorum`. The classic `commands` and
+`commands.retry` are no longer declared, and the owner deletes them once both nodes run
+the contract release (ADR 0004).
 
-Replies still land in the classic `replies`. Both nodes also declare `replies.quorum`, a
-quorum queue with a delivery limit of 3, and the gateway consumes both. The core moves its
-replies there in a later release (ADR 0004, "Amended 2026-12-02: replies"). A reply the
-gateway fails to send, or one over 24 MiB, is dead-lettered to `replies.dlq`: by the
-quorum queue's own arguments, and by the `replies-dead-letter` policy on the classic one.
+The core publishes replies by name to `replies.quorum`, a quorum queue with a delivery
+limit of 3, so a reply that kills the gateway before its ack is dead-lettered after three
+returns instead of looping. The gateway still consumes the classic `replies` too, for a
+core from before the migrate step, until the contract step in ADR 0004 ("Amended
+2026-12-02: replies") removes it. The `reply.whatsapp` binding stays on the classic queue
+until then. A reply the gateway fails to send, or one over 24 MiB, is dead-lettered to
+`replies.dlq`: by the quorum queue's own arguments, and by the `replies-dead-letter`
+policy on the classic one.
 The gateway takes one message at a time from each queue, and starts consuming only once
 the WhatsApp connection opens.
 
-Replies, WhatsApp actions and RPCs from the core and group events from the gateway are
-published by routing key to the exchanges above. Commands still go through the default
-exchange to `commands.quorum` until the `command.#` binding moves off the classic queue
-([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC replies, the DLQ and
-the drain stay on the default exchange by queue name.
+WhatsApp actions and RPCs from the core and group events from the gateway are published
+by routing key to the exchanges above. Commands and replies still go through the default
+exchange to their quorum queues: commands until the classic `commands` is deleted, replies
+until `reply.whatsapp` moves off the classic `replies`
+([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC replies and the DLQ
+stay on the default exchange by queue name.
 
 ### Discord
 
@@ -279,16 +282,41 @@ access media via `self._get_media(data)` which returns the proactive buffer
 
 Reply media rides base64-inline in the reply JSON too, so a reply is capped at 24 MiB
 encoded. The core swaps a larger reply for a short notice (`ReplyCeiling`), and the
-gateway parks one from an older core in `replies.dlq` before parsing it. yt-dlp downloads
-at most 16 MiB for the same reason ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
+gateway parks one from an older core in `replies.dlq` before parsing it. On WhatsApp
+without media links, yt-dlp and the RedGifs download behind `,porno` and `,fuck` fetch at
+most 16 MiB for the same reason
+([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
+
+Each platform's adapter sets the download cap of those commands on `CommandData`
+(`reply_media_max_bytes`), and `DownloadTarget.for_reply` lands the download in the media
+spool under it ([#462](https://github.com/sandrosmarzaro/resenhazord2/issues/462)):
+
+| Platform | Cap | How the video leaves the spool |
+|---|---|---|
+| WhatsApp, media links on | 100 MiB | by reference, fetched by the gateway |
+| WhatsApp, media links off | 16 MiB | inline in the reply, read into memory |
+| Discord | the limit Discord reports for the interaction (the guild's, 10 MiB in a DM) | `discord.File` over the spooled path |
+| Telegram | 50 MB, the cloud Bot API's fixed upload limit | `InputFile` over the open file, streamed by httpx |
+
+Discord and Telegram remove the spool entry as soon as the file is open, so the disk frees
+it once the upload ends, sent or failed. A download over the cap gets "Vídeo muito grande
+pra baixar 📦". The spool exists with links off too, and `MediaSpool` sweeps whatever no
+reply took. It removes only regular files named by a media id plus dot extensions
+(`<id>.f137.mp4.part`), so other files and directories in `MEDIA_SPOOL_DIR` stay. Without that setting the spool is `resenhazord-media` (0700) in the
+system temp directory, the same on every start, so a restart's sweep reclaims what a crash
+left behind. The temp directory is shared, so the core uses that name only when it is a
+real directory the bot owns with mode 0700. A symlink or anyone else's entry there gets a
+fresh `mkdtemp` directory for that run and a `media_spool_default_untrusted` warning. No
+later run sweeps that fallback directory.
 
 With `MEDIA_BASE_URL` and `MEDIA_URL_SECRET` set on the core, reply media of 1 MiB or more
 goes by reference instead. The core spools it (`MediaLinks`) and the reply carries a
 signed `url` in place of `buffer_b64`. The gateway's `MediaFetcher` streams it from
 `GET /media/{id}` on the core's private IP into a temp file for Baileys, so its memory
-stays flat, and `,dl`, `,short` and `,reels` on WhatsApp may download up to 100 MiB.
-Those downloads are written by yt-dlp into the spool and linked from there, so the core
-never loads them either. See the ADR 0004 amendment "reply media by reference".
+stays flat, and `,dl`, `,short`, `,reels`, `,porno` and `,fuck` on WhatsApp may download
+up to 100 MiB. Those downloads land in the spool and are linked from there, so the core
+never loads them either. yt-dlp writes its file there itself. A RedGifs video streams
+there over HTTP under the cap, and `Mp4Remux` rewrites it with ffmpeg from file to file. See the ADR 0004 amendment "reply media by reference".
 
 ## Reply Builder
 

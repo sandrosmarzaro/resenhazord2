@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Any, ClassVar
 
 from bot.adapters.http.schemas import CommandPayload
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
@@ -15,7 +16,7 @@ class CommandEnvelope:
     _MESSAGE_ID_BYTES: ClassVar[int] = 9
 
     @staticmethod
-    def to_command_data(data: dict[str, Any]) -> CommandData:
+    def to_command_data(data: dict[str, Any], *, by_reference: bool = False) -> CommandData:
         parsed = CommandPayload.model_validate(data)
         buffer = data.get('media_buffer_b64')
         audio = data.get('media_audio_b64')
@@ -38,6 +39,8 @@ class CommandEnvelope:
             message_id=parsed.message_id,
             push_name=parsed.push_name,
             platform=Platform.WHATSAPP,
+            # By reference, a reply's video goes from the spool up to WhatsApp's own limit.
+            reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES if by_reference else None,
         )
 
     @classmethod

@@ -2,6 +2,16 @@
 
 <!-- version list -->
 
+## v2.23.0 (2026-12-03)
+
+### Feat
+
+- **media**: cap reply media at each platform's own limit and send it from the spool (#463)
+- **commands**: ,screener sends the market heatmap of the B3 and the S&P 500 (#461)
+- **broker**: contract the classic commands queues (#460)
+- **commands**: stream ,porno RedGifs videos into the reply spool (#459)
+- **broker**: publish whatsapp replies to the quorum replies queue (#458)
+
 ## v2.22.0 (2026-12-02)
 
 ### Feat

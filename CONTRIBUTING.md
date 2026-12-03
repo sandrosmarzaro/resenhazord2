@@ -68,6 +68,14 @@ Python and gateway jobs only for the side your change touches. When a change dep
 open pull request, branch from that branch and open yours with it as the base. GitHub moves it to
 `develop` once the parent merges, as described under Stacked PRs in the git flow document.
 
+Outside services add their own checks. Codecov reports patch coverage, Aikido scans for
+vulnerabilities and leaked secrets, and SonarQube Cloud analyses release and hotfix pull requests
+into `main`. CodeRabbit reviews every pull request into `develop` or into another feature branch,
+following [.coderabbit.yaml](.coderabbit.yaml) and the rules in CLAUDE.md, `.claude/rules/` and
+[docs/response-conventions.md](docs/response-conventions.md). Its comments are advisory and never
+block a merge. Pull requests into `main` get no automatic review, since a release only carries work
+already reviewed, so a hotfix asks for one with a `@coderabbitai review` comment.
+
 A maintainer reviews the pull request and merges it once CI is green.
 
 ## AI-assisted contributions

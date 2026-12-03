@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import hashlib
 import hmac
 import os
@@ -27,7 +26,6 @@ class MediaLinks:
     # Long enough for a reply that waits out a WhatsApp reconnect in the queue; a later
     # redelivery finds the link expired and the gateway answers with a text.
     TTL_SECONDS: ClassVar[int] = 600
-    SWEEP_SECONDS: ClassVar[int] = 60
     ID_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'[0-9a-f]{32}')
 
     base_url: str
@@ -53,15 +51,6 @@ class MediaLinks:
             raise MediaLinkError(refusal)
         return path
 
-    def sweep(self) -> None:
-        # By age, not on download: a reply deferred by a reconnect fetches its media again.
-        oldest = self.clock() - self.TTL_SECONDS
-        for path in self.spool.glob('*'):
-            # yt-dlp renames and removes its own files here while it downloads.
-            with contextlib.suppress(FileNotFoundError):
-                if path.stat().st_mtime < oldest:
-                    path.unlink(missing_ok=True)
-
     @staticmethod
     def _store(media: bytes | Path, path: Path, published: float) -> None:
         if isinstance(media, Path):
@@ -69,7 +58,7 @@ class MediaLinks:
             media.rename(path)
         else:
             path.write_bytes(media)
-        # The sweep ages it from its link, not from when yt-dlp last wrote it.
+        # The spool's sweep ages it from its link, not from when yt-dlp last wrote it.
         os.utime(path, (published, published))
 
     def _refusal(self, media_id: str, expires: int, signature: str) -> str | None:

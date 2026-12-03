@@ -20,9 +20,7 @@ from bot.data.broker_topology import (
     COMMANDS_QUEUE,
     DEAD_LETTER_QUEUE,
     DEFAULT_EXCHANGE,
-    EVENTS_EXCHANGE,
-    LEGACY_COMMANDS_QUEUE,
-    REPLY_ROUTING_KEY,
+    REPLIES_QUORUM_QUEUE,
 )
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
@@ -43,8 +41,10 @@ _tracer = trace.get_tracer(__name__)
 
 class CommandConsumer:
     COMMANDS_QUEUE = COMMANDS_QUEUE
-    LEGACY_COMMANDS_QUEUE = LEGACY_COMMANDS_QUEUE
     DLQ_QUEUE = DEAD_LETTER_QUEUE
+    # By name for the quorum queue's delivery limit (ADR 0004): reply.whatsapp is still
+    # bound to the classic replies until the contract step.
+    REPLIES_QUEUE = REPLIES_QUORUM_QUEUE
     MAX_ATTEMPTS: ClassVar[int] = RetryRouter.MAX_ATTEMPTS
     DOWNLOAD_MAX_ATTEMPTS: ClassVar[int] = RetryRouter.DOWNLOAD_MAX_ATTEMPTS
     MS_PER_SECOND: ClassVar[int] = 1000
@@ -67,13 +67,8 @@ class CommandConsumer:
     async def start(self) -> None:
         # The broker declared the replies, retry ladder and DLQ queues at connect (ADR 0017).
         # A rejected command waits in the ladder step for its attempt, then dead-letters
-        # back to the quorum queue; the DLQ is terminal (ADR 0004). The classic commands
-        # queue is drained into the quorum one, so every command runs under the ladder.
-        await self._broker.consume(self.LEGACY_COMMANDS_QUEUE, self._forward)
+        # back to the quorum queue; the DLQ is terminal (ADR 0004).
         await self._broker.consume(self.COMMANDS_QUEUE, self._handle)
-
-    async def _forward(self, delivery: Delivery) -> None:
-        await self._broker.publish(DEFAULT_EXCHANGE, self.COMMANDS_QUEUE, delivery.body)
 
     async def _handle(self, delivery: Delivery) -> None:
         # A fresh Sentry isolation scope per message: set_tag mutates the scope object,
@@ -90,7 +85,9 @@ class CommandConsumer:
             track_in_flight(-1)
 
     async def _process(self, envelope: dict[str, Any], attempt: int, lane: AsyncExitStack) -> None:
-        command_data = CommandEnvelope.to_command_data(envelope['data'])
+        command_data = CommandEnvelope.to_command_data(
+            envelope['data'], by_reference=self._media_links is not None
+        )
 
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(
@@ -190,7 +187,7 @@ class CommandConsumer:
     async def _publish_reply(self, envelope: dict[str, Any], messages: list[BotMessage]) -> None:
         reply, body = await ReplyCeiling.encode(envelope['id'], messages, self._media_links)
         await self._broker.publish(
-            EVENTS_EXCHANGE, REPLY_ROUTING_KEY, body, correlation_id=envelope['id']
+            DEFAULT_EXCHANGE, self.REPLIES_QUEUE, body, correlation_id=envelope['id']
         )
         for payload in reply['messages']:
             content = payload['content']

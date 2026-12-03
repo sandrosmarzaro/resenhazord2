@@ -94,6 +94,7 @@ class DiscordAgentRouter:
             sender_jid=str(message.author.id),
             is_group=False,
             platform=Platform.DISCORD,
+            reply_media_max_bytes=DiscordAgentRouter._upload_limit(message),
         )
 
     @staticmethod
@@ -104,4 +105,11 @@ class DiscordAgentRouter:
             sender_jid=str(message.author.id),
             is_group=True,
             platform=Platform.DISCORD,
+            reply_media_max_bytes=DiscordAgentRouter._upload_limit(message),
         )
+
+    @staticmethod
+    def _upload_limit(message: discord.Message) -> int:
+        # A DM has no guild, so Discord's default limit applies there.
+        guild = message.guild
+        return guild.filesize_limit if guild else discord.utils.DEFAULT_FILE_SIZE_LIMIT_BYTES

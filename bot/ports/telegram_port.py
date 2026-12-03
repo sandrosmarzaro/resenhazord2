@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import Protocol
 
 
@@ -22,6 +23,8 @@ class TelegramOutbound:
     buffer: bytes | None = None
     url: str | None = None
     filename: str | None = None
+    # A video in the reply spool, uploaded from disk and removed with the upload (#462).
+    path: Path | None = None
 
 
 class TelegramPort(Protocol):

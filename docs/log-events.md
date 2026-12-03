@@ -43,6 +43,7 @@ count, group or alert on. The other events explain one.
 | `reply_too_large` | warning | `bytes`, `limit` | an encoded reply was over the 24 MiB the gateway can hold. The chat got a short notice instead |
 | `media_link_refused` | warning | `reason` | `GET /media/{id}` refused a link: `unknown id`, `bad signature`, `expired` or `gone` |
 | `media_links_disabled` | error | `reason` | `MEDIA_BASE_URL` is set but the secret is too short, so media stays inline |
+| `media_spool_default_untrusted` | warning | `path` | the default spool name in the temp directory was a symlink or not the bot's own private directory, so this run spools in a fresh `mkdtemp` directory |
 | `video_thumbnail_failed` | warning | `error` | the core couldn't draw or fetch a video's thumbnail. The video went out without one |
 | `command_duplicate_skipped`, `command_redelivery_skipped` | info | none | at-least-once delivery handed over a command already running or already answered |
 | `agent_routing` | info | `text` | a message went to the natural-language agent |
@@ -62,7 +63,7 @@ The gateway logs to Loki as `service_name="whatsapp"`, with camelCase fields.
 | `reply_received` | info | `correlationId`, `bytes` | a reply came off the broker, with its size on the wire |
 | `reply_media_unavailable` | warning | `error` | the core refused or lost a media link. The chat got a text instead |
 | `consume_deferred` | warning | `queue`, `correlationId`, `error` | the WhatsApp socket closed under a send. The reply waits unsettled and goes back to the queue on the reconnect |
-| `consume_handler_error` | error | `queue`, `correlationId`, `error` | a message failed and went to its queue's dead-letter route (`replies.dlq` for replies). `correlationId` is the core's envelope id, unset for an older core and for `wa_actions` |
+| `consume_handler_error` | error | `queue`, `correlationId`, `error` | a message failed and went to its queue's dead-letter route (`replies.dlq` for replies). `correlationId` is the core's envelope id, unset for an older core and for `wa_actions`. A reply's `queue` is `replies.quorum`, or `replies` from a core before the migrate step |
 
 ## Queries
 

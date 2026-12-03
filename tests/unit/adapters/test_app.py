@@ -1,7 +1,5 @@
 import asyncio
-import stat
 
-import anyio
 import pytest
 from fastapi import FastAPI
 from structlog.testing import capture_logs
@@ -10,8 +8,6 @@ from bot.adapters.http import app
 from bot.domain.commands.base import Platform
 from bot.infrastructure.broker import BrokerConnectionError
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError, PlatformStatus
-
-PRIVATE_DIRECTORY = 0o700
 
 
 @pytest.fixture
@@ -222,8 +218,9 @@ class TestConnectDiscord:
 
 class TestLifespan:
     @pytest.fixture(autouse=True)
-    def startup(self, mocker):
+    def startup(self, mocker, tmp_path):
         mocker.patch.object(app, 'register_all_commands')
+        mocker.patch.object(app.settings, 'media_spool_dir', str(tmp_path))
         mocker.patch.object(app.SchemaMigrator, 'upgrade')
         mocker.patch.object(app.Database, 'engine')
         mocker.patch.object(app.MongoDBConnection, 'close')
@@ -296,52 +293,48 @@ class TestLifespan:
         assert received == [(app.register_all_commands.return_value, None)]
 
     @pytest.mark.anyio
-    async def test_serves_and_sweeps_media_links_once_configured(self, mocker, tmp_path):
+    async def test_serves_media_links_once_configured(self, mocker):
         mocker.patch.object(app.settings, 'media_base_url', 'http://10.0.0.2:8000')
         mocker.patch.object(app.settings, 'media_url_secret', 's' * 32)
-        mocker.patch.object(app.settings, 'media_spool_dir', str(tmp_path))
-        swept = asyncio.Event()
-        mocker.patch.object(app.MediaLinks, 'sweep', side_effect=swept.set)
         fastapi_app = FastAPI()
 
-        async with app.lifespan(fastapi_app), asyncio.timeout(5):
-            await swept.wait()
-
+        async with app.lifespan(fastapi_app):
             assert fastapi_app.state.media_links.base_url == 'http://10.0.0.2:8000'
 
     @pytest.mark.anyio
-    async def test_hands_the_media_spool_to_the_commands(self, mocker, tmp_path):
-        mocker.patch.object(app.settings, 'media_base_url', 'http://10.0.0.2:8000')
-        mocker.patch.object(app.settings, 'media_url_secret', 's' * 32)
-        mocker.patch.object(app.settings, 'media_spool_dir', str(tmp_path))
-        mocker.patch.object(app.MediaLinks, 'sweep')
+    async def test_sweeps_the_spool_without_media_links(self, mocker):
+        swept = asyncio.Event()
+        mocker.patch.object(app.MediaSpool, 'sweep', side_effect=swept.set)
 
+        async with app.lifespan(FastAPI()), asyncio.timeout(5):
+            await swept.wait()
+
+    @pytest.mark.anyio
+    async def test_hands_the_spool_to_the_commands_without_media_links(self, tmp_path):
         async with app.lifespan(FastAPI()):
             pass
 
         app.register_all_commands.assert_called_once_with(media_spool=tmp_path)
 
     @pytest.mark.anyio
-    async def test_registers_the_commands_without_a_spool_while_unconfigured(self):
-        async with app.lifespan(FastAPI()):
-            pass
-
-        app.register_all_commands.assert_called_once_with(media_spool=None)
-
-    @pytest.mark.anyio
-    async def test_spools_media_in_a_private_directory_by_default(self, mocker):
+    async def test_links_media_from_the_spool_the_commands_download_to(self, mocker, tmp_path):
         mocker.patch.object(app.settings, 'media_base_url', 'http://10.0.0.2:8000')
         mocker.patch.object(app.settings, 'media_url_secret', 's' * 32)
-        mocker.patch.object(app.settings, 'media_spool_dir', '')
-        mocker.patch.object(app.MediaLinks, 'sweep')
         fastapi_app = FastAPI()
 
         async with app.lifespan(fastapi_app):
-            spool = fastapi_app.state.media_links.spool
+            assert fastapi_app.state.media_links.spool == tmp_path
 
-        mode = (await anyio.Path(spool).stat()).st_mode
-        await anyio.Path(spool).rmdir()
-        assert stat.S_IMODE(mode) == PRIVATE_DIRECTORY
+    @pytest.mark.anyio
+    async def test_spools_media_in_the_private_default_directory(self, mocker, tmp_path):
+        mocker.patch.object(app.settings, 'media_spool_dir', '')
+        default = mocker.patch.object(app.MediaSpool, 'private_default')
+        default.return_value = app.MediaSpool(tmp_path / 'default')
+
+        async with app.lifespan(FastAPI()):
+            pass
+
+        app.register_all_commands.assert_called_once_with(media_spool=tmp_path / 'default')
 
     @pytest.mark.anyio
     async def test_keeps_media_inline_while_unconfigured(self):

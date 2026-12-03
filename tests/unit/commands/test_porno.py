@@ -1,6 +1,10 @@
+import shutil
+from pathlib import Path
+
 import httpx
 import pytest
 
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.porno import PornoCommand
 from bot.domain.models.message import (
     ImageContent,
@@ -8,8 +12,12 @@ from bot.domain.models.message import (
     VideoBufferContent,
     VideoContent,
 )
-from bot.domain.services.mp4_remux import Mp4Remux
 from tests.factories.command_data import GroupCommandDataFactory
+
+FFMPEG = 'bot.domain.services.mp4_remux.asyncio.create_subprocess_exec'
+AUTH_URL = 'https://api.redgifs.com/v2/auth/temporary'
+SEARCH_URL = 'https://api.redgifs.com/v2/gifs/search'
+VIDEO_URL = 'https://media.redgifs.com/Clip-mobile.mp4'
 
 
 @pytest.fixture
@@ -39,30 +47,22 @@ class TestMatches:
         assert command.matches(text) is expected
 
 
+@pytest.fixture
+def redgifs(respx_mock):
+    respx_mock.get(AUTH_URL).mock(return_value=httpx.Response(200, json={'token': 't'}))
+    respx_mock.get(VIDEO_URL).mock(return_value=httpx.Response(200, content=b'm4v'))
+
+    def search_returns(kind: int):
+        item = {'type': kind, 'tags': ['Feet'], 'niches': [], 'urls': {'sd': VIDEO_URL}}
+        return respx_mock.get(url__startswith=SEARCH_URL).mock(
+            return_value=httpx.Response(200, json={'gifs': [item], 'pages': 1})
+        )
+
+    return search_returns
+
+
+@pytest.mark.usefixtures('fake_remux')
 class TestCategory:
-    AUTH_URL = 'https://api.redgifs.com/v2/auth/temporary'
-    SEARCH_URL = 'https://api.redgifs.com/v2/gifs/search'
-    VIDEO_URL = 'https://media.redgifs.com/Clip-mobile.mp4'
-
-    @pytest.fixture
-    def redgifs(self, respx_mock, mocker):
-        respx_mock.get(self.AUTH_URL).mock(return_value=httpx.Response(200, json={'token': 't'}))
-        respx_mock.get(self.VIDEO_URL).mock(return_value=httpx.Response(200, content=b'm4v'))
-        mocker.patch.object(Mp4Remux, 'remux', return_value=b'isom')
-
-        def search_returns(kind: int):
-            item = {
-                'type': kind,
-                'tags': ['Feet'],
-                'niches': [],
-                'urls': {'sd': self.VIDEO_URL},
-            }
-            return respx_mock.get(url__startswith=self.SEARCH_URL).mock(
-                return_value=httpx.Response(200, json={'gifs': [item], 'pages': 1})
-            )
-
-        return search_returns
-
     @pytest.mark.anyio
     async def test_sends_the_remuxed_video_of_the_category(self, command, redgifs):
         redgifs(1)
@@ -157,6 +157,49 @@ class TestCategory:
 
         assert messages[0].content.text == 'Essa busca não rola 🚫'
         assert search.call_count == 0
+
+
+class TestByReference:
+    @pytest.fixture
+    def command(self, tmp_path):
+        return PornoCommand(spool=tmp_path)
+
+    @pytest.fixture
+    def ffmpeg(self, mocker):
+        # Copies the file as a remux would, without its bytes passing through Python.
+        def run(*args, **_kwargs):
+            shutil.copyfile(args[args.index('-i') + 1], args[-1])
+            process = mocker.AsyncMock(returncode=0)
+            process.communicate.return_value = (b'', b'')
+            return process
+
+        return mocker.patch(FFMPEG, side_effect=run)
+
+    @staticmethod
+    def _data(cap: int | None):
+        return GroupCommandDataFactory.build(text=', porno pes', reply_media_max_bytes=cap)
+
+    @pytest.mark.anyio
+    async def test_leaves_the_video_in_the_spool_unread(
+        self, command, redgifs, ffmpeg, mocker, tmp_path
+    ):
+        redgifs(1)
+        read = mocker.spy(Path, 'read_bytes')
+
+        [message] = await command.run(self._data(WHATSAPP_VIDEO_MAX_BYTES))
+
+        read.assert_not_called()
+        assert message.content.path.parent == tmp_path
+
+    @pytest.mark.anyio
+    async def test_sends_the_video_inline_when_the_platform_sets_no_cap(
+        self, command, redgifs, ffmpeg
+    ):
+        redgifs(1)
+
+        [message] = await command.run(self._data(None))
+
+        assert message.content.data == b'm4v'
 
 
 class TestRealPorn:

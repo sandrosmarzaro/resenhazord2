@@ -2373,7 +2373,7 @@ wheels = [
 
 [[package]]
 name = "resenhazord2-core"
-version = "2.22.0"
+version = "2.23.0"
 source = { editable = "." }
 dependencies = [
     { name = "aio-pika" },
@@ -2444,7 +2444,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.30.0" },
     { name = "beanie", specifier = ">=1.27.0" },
     { name = "beautifulsoup4", specifier = ">=4.14.3" },
-    { name = "discord-py", specifier = ">=2.4.0" },
+    { name = "discord-py", specifier = ">=2.6.0" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.163.2" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "httpx-retries", specifier = ">=0.4.0" },
@@ -2464,7 +2464,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.7.0" },
     { name = "pymongo", specifier = ">=4.13.0" },
     { name = "pynacl", specifier = ">=1.6.2" },
-    { name = "python-telegram-bot", specifier = ">=21.0" },
+    { name = "python-telegram-bot", specifier = ">=21.5" },
     { name = "redis", specifier = ">=5.2.0" },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=2.19.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.0" },

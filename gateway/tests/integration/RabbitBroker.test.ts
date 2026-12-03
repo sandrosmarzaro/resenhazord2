@@ -16,21 +16,15 @@ import { GroupCommandData } from '../fixtures/index.js';
 // redeclare each queue with exactly these arguments, or the broker answers
 // PRECONDITION_FAILED.
 const LEGACY_QUEUES: Record<string, Record<string, number | string>> = {
-  commands: {},
   replies: {},
   wa_actions: {},
   wa_rpc: {},
   group_events: {},
   'commands.dlq': {},
-  'commands.retry': {
-    'x-message-ttl': 30_000,
-    'x-dead-letter-exchange': '',
-    'x-dead-letter-routing-key': 'commands',
-  },
 };
 
 const BINDINGS = [
-  ['resenhazord.commands', 'command.whatsapp', 'commands'],
+  ['resenhazord.commands', 'command.whatsapp', 'commands.quorum'],
   ['resenhazord.commands', 'wa.action.send_message', 'wa_actions'],
   ['resenhazord.commands', 'wa.rpc.group_metadata', 'wa_rpc'],
   ['resenhazord.events', 'reply.whatsapp', 'replies'],
@@ -286,12 +280,16 @@ describe('RabbitBroker retry ladder', () => {
     return { ...defaultTopology, queues };
   }
 
-  it('brings a rejected command back to the commands queue after its step', async () => {
+  // By queue name, as the gateway publishes today, and by the routing key it moves to.
+  it.each([
+    ['', 'commands.quorum'],
+    ['resenhazord.commands', 'command.whatsapp'],
+  ])('brings a command published to %s %s back after its step', async (exchange, routingKey) => {
     const broker = new RabbitBroker(shortLadder());
     await broker.connect(url);
     const core = await rejectingCore(url, 1);
 
-    await publishTo(url, '', 'commands.quorum');
+    await publishTo(url, exchange, routingKey);
     const runs = await core.accepted;
 
     await core.close();
@@ -451,7 +449,6 @@ async function readyCount(url: string, queue: string): Promise<number> {
 async function getOne(url: string, queue: string): Promise<string> {
   const connection = await connect(url);
   const channel = await connection.createChannel();
-  await channel.assertQueue(queue, { durable: true });
   const message = await channel.get(queue, { noAck: true });
   await connection.close();
   if (message === false) throw new Error('expected a message');
