@@ -282,16 +282,18 @@ access media via `self._get_media(data)` which returns the proactive buffer
 
 Reply media rides base64-inline in the reply JSON too, so a reply is capped at 24 MiB
 encoded. The core swaps a larger reply for a short notice (`ReplyCeiling`), and the
-gateway parks one from an older core in `replies.dlq` before parsing it. yt-dlp downloads
-at most 16 MiB for the same reason ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
+gateway parks one from an older core in `replies.dlq` before parsing it. yt-dlp and the
+RedGifs download behind `,porno` and `,fuck` fetch at most 16 MiB for the same reason
+([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
 
 With `MEDIA_BASE_URL` and `MEDIA_URL_SECRET` set on the core, reply media of 1 MiB or more
 goes by reference instead. The core spools it (`MediaLinks`) and the reply carries a
 signed `url` in place of `buffer_b64`. The gateway's `MediaFetcher` streams it from
 `GET /media/{id}` on the core's private IP into a temp file for Baileys, so its memory
-stays flat, and `,dl`, `,short` and `,reels` on WhatsApp may download up to 100 MiB.
-Those downloads are written by yt-dlp into the spool and linked from there, so the core
-never loads them either. See the ADR 0004 amendment "reply media by reference".
+stays flat, and `,dl`, `,short`, `,reels`, `,porno` and `,fuck` on WhatsApp may download
+up to 100 MiB. Those downloads land in the spool and are linked from there, so the core
+never loads them either. yt-dlp writes its file there itself. A RedGifs video streams
+there over HTTP under the cap, and `Mp4Remux` rewrites it with ffmpeg from file to file. See the ADR 0004 amendment "reply media by reference".
 
 ## Reply Builder
 

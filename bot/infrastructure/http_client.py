@@ -1,7 +1,14 @@
 """HTTPX client singleton with retry logic — replaces AxiosClient."""
 
+from pathlib import Path
+
+import anyio
 import httpx
 lazy from httpx_retries import Retry, RetryTransport  # type: ignore[syntax]
+
+
+class ResponseTooLargeError(Exception):
+    """Raised when a streamed download passes its size cap."""
 
 
 class HttpClient:
@@ -35,6 +42,29 @@ class HttpClient:
         response = await cls.client().get(url, **kwargs)
         response.raise_for_status()
         return response.content
+
+    @classmethod
+    async def download(cls, url: str, file: Path, max_bytes: int, **kwargs) -> None:
+        try:
+            await cls._stream_to(file, url, max_bytes, **kwargs)
+        except Exception:
+            # A partial or over-cap file never stays behind.
+            await anyio.Path(file).unlink(missing_ok=True)
+            raise
+
+    @classmethod
+    async def _stream_to(cls, file: Path, url: str, max_bytes: int, **kwargs) -> None:
+        # Counted as it streams, so the body never sits in memory and a missing or
+        # wrong Content-Length can't slip a larger file past the cap.
+        async with cls.client().stream('GET', url, **kwargs) as response:
+            response.raise_for_status()
+            written = 0
+            async with await anyio.open_file(file, 'wb') as output:
+                async for chunk in response.aiter_bytes():
+                    written += len(chunk)
+                    if written > max_bytes:
+                        raise ResponseTooLargeError(max_bytes)
+                    await output.write(chunk)
 
     @classmethod
     async def close(cls) -> None:

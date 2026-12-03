@@ -1,14 +1,17 @@
 import random
 from http import HTTPStatus
+from pathlib import Path
 from typing import Any
 
 import httpx
 
+from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
 from bot.data.redgifs_media import RedGifsMedia
-from bot.domain.exceptions import ExternalServiceError, MediaNotFoundError
+from bot.domain.exceptions import DownloadError, ExternalServiceError, MediaNotFoundError
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.services.minors_filter import MinorsFilter
 from bot.domain.services.mp4_remux import Mp4Remux
-from bot.infrastructure.http_client import HttpClient
+from bot.infrastructure.http_client import HttpClient, ResponseTooLargeError
 
 
 class RedGifs:
@@ -24,6 +27,8 @@ class RedGifs:
     MAX_PAGE = 10
     VIDEO_TYPE = 1
     VIDEOS_ONLY = 'g'
+    DOWNLOAD_SUFFIX = '.download'
+    VIDEO_SUFFIX = '.mp4'
 
     def __init__(self) -> None:
         self._token: str | None = None
@@ -41,10 +46,28 @@ class RedGifs:
         return RedGifsMedia(url=item['urls']['sd'], is_video=item['type'] == self.VIDEO_TYPE)
 
     @classmethod
-    async def download(cls, video_url: str) -> bytes:
-        # WhatsApp rejects RedGifs' mp4 as is, so it goes as a remuxed buffer, not a URL.
-        video = await HttpClient.get_buffer(video_url, timeout=cls.REQUEST_TIMEOUT_SECONDS)
-        return await Mp4Remux.remux(video)
+    async def download(cls, video_url: str, target: DownloadTarget | None = None) -> bytes | Path:
+        # WhatsApp rejects RedGifs' mp4 as is, so it goes remuxed, not as a URL. Both
+        # files stay on disk: by reference, only the remuxed one's path comes back.
+        target = target or DownloadTarget.for_reply()
+        with target.file() as name:
+            source = name.with_suffix(cls.DOWNLOAD_SUFFIX)
+            video = name.with_suffix(cls.VIDEO_SUFFIX)
+            await cls._fetch(video_url, source, target.max_bytes)
+            try:
+                await Mp4Remux.remux(source, video)
+            finally:
+                source.unlink()
+            return target.keep(video)
+
+    @classmethod
+    async def _fetch(cls, video_url: str, file: Path, max_bytes: int) -> None:
+        try:
+            await HttpClient.download(
+                video_url, file, max_bytes, timeout=cls.REQUEST_TIMEOUT_SECONDS
+            )
+        except ResponseTooLargeError as error:
+            raise DownloadError(FILE_TOO_LARGE_MESSAGE, detail=str(error)) from error
 
     async def _random_page(self, params: dict[str, Any]) -> list[dict[str, Any]]:
         # A page past the tag's last one is a 500, so the first page says how many there are.

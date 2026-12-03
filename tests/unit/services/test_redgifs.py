@@ -3,8 +3,15 @@ import random
 import httpx
 import pytest
 
+from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
 from bot.data.redgifs_media import RedGifsMedia
-from bot.domain.exceptions import ExternalServiceError, MediaNotFoundError
+from bot.domain.exceptions import (
+    DownloadError,
+    ExternalServiceError,
+    MediaNotFoundError,
+    VideoRemuxError,
+)
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.services.mp4_remux import Mp4Remux
 from bot.domain.services.redgifs import RedGifs
 
@@ -189,14 +196,62 @@ class TestMinors:
 
 
 class TestDownload:
-    @pytest.mark.anyio
-    async def test_remuxes_the_downloaded_video(self, respx_mock, mocker):
-        respx_mock.get('https://media.redgifs.com/Clip-mobile.mp4').mock(
+    VIDEO_URL = 'https://media.redgifs.com/Clip-mobile.mp4'
+
+    @pytest.fixture
+    def video_route(self, respx_mock):
+        return respx_mock.get(self.VIDEO_URL).mock(
             return_value=httpx.Response(200, content=b'm4v-mp4')
         )
-        remux = mocker.patch.object(Mp4Remux, 'remux', return_value=b'isom-mp4')
 
-        video = await RedGifs.download('https://media.redgifs.com/Clip-mobile.mp4')
+    @pytest.mark.anyio
+    async def test_returns_the_remuxed_video_inline(self, video_route, fake_remux):
+        video = await RedGifs.download(self.VIDEO_URL)
 
-        assert video == b'isom-mp4'
-        remux.assert_called_once_with(b'm4v-mp4')
+        assert video == b'isom'
+
+    @pytest.mark.anyio
+    async def test_remuxes_the_downloaded_file(self, video_route, mocker):
+        downloaded: list[bytes] = []
+
+        async def remux(source, target):
+            downloaded.append(source.read_bytes())
+            target.write_bytes(b'isom')
+
+        mocker.patch.object(Mp4Remux, 'remux', side_effect=remux)
+
+        await RedGifs.download(self.VIDEO_URL)
+
+        assert downloaded == [b'm4v-mp4']
+
+    @pytest.mark.anyio
+    async def test_leaves_only_the_remuxed_video_in_the_spool(
+        self, video_route, fake_remux, tmp_path
+    ):
+        target = DownloadTarget(DownloadTarget.REFERENCE_MAX_BYTES, tmp_path)
+
+        video = await RedGifs.download(self.VIDEO_URL, target)
+
+        assert list(tmp_path.iterdir()) == [video]
+
+    @pytest.mark.anyio
+    async def test_removes_the_download_when_the_remux_fails(self, video_route, mocker, tmp_path):
+        mocker.patch.object(Mp4Remux, 'remux', side_effect=VideoRemuxError('Invalid data'))
+        target = DownloadTarget(DownloadTarget.REFERENCE_MAX_BYTES, tmp_path)
+
+        with pytest.raises(VideoRemuxError):
+            await RedGifs.download(self.VIDEO_URL, target)
+
+        assert list(tmp_path.iterdir()) == []
+
+    @pytest.mark.anyio
+    async def test_refuses_a_video_over_the_cap(self, video_route, fake_remux, tmp_path):
+        target = DownloadTarget(len(b'm4v-mp4') - 1, tmp_path)
+
+        with pytest.raises(DownloadError) as error:
+            await RedGifs.download(self.VIDEO_URL, target)
+
+        assert (error.value.user_message, list(tmp_path.iterdir())) == (
+            FILE_TOO_LARGE_MESSAGE,
+            [],
+        )

@@ -246,15 +246,22 @@ problem ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
   A sweep in the app lifespan removes files past the TTL every minute. Files are not
   removed on their first download: a reply deferred by a WhatsApp reconnect fetches its
   media again.
-- **Download caps.** `,dl`, `,short` and `,reels` take a 100 MiB yt-dlp cap on WhatsApp
-  when links are on (`Settings.media_by_reference`). Discord, Telegram and `,stic` clips
-  send inline and keep 16 MiB. The cap is a per-call argument (`DownloadTarget`).
+- **Download caps.** `,dl`, `,short`, `,reels`, `,porno` and `,fuck` take a 100 MiB
+  download cap on WhatsApp when links are on (`Settings.media_by_reference`). Discord,
+  Telegram and `,stic` clips send inline and keep 16 MiB. The cap is a per-call argument
+  (`DownloadTarget`).
 - **Downloads straight to the spool.** On that by-reference path yt-dlp writes the file
   into the spool itself (`-o`), checked against the cap with a `stat` and removed when
   over it. The reply carries the path (`VideoFileContent`) and `MediaLinks` renames the
   file under its link, so the core never loads the video. Inline downloads go to a temp
   directory that is removed once the bytes are read. yt-dlp's part and fragment files in
   the spool expire with the same sweep.
+- **RedGifs to the spool.** `,porno` and `,fuck` stream the RedGifs video over HTTP into
+  the same target file (`HttpClient.download`). Bytes are counted as they arrive, because
+  Content-Length can be missing or wrong, and the file is removed as soon as it passes
+  the cap. `Mp4Remux` then has ffmpeg copy the streams from that file into a fresh mp4
+  beside it, and the downloaded file is removed. Only the remuxed file goes by
+  reference, so neither the download nor the remux passes through the core's memory.
 - **Gateway.** A `_buffer` content with a `url` is fetched by `MediaFetcher` into a temp
   file, under a 120 s timeout and a 100 MiB limit, and handed to Baileys as a file, which
   it streams while it encrypts. Baileys' own URL fetch has no timeout or size limit, so a

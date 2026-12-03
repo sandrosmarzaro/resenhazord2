@@ -2,7 +2,7 @@ import httpx
 import pytest
 import respx
 
-from bot.infrastructure.http_client import HttpClient
+from bot.infrastructure.http_client import HttpClient, ResponseTooLargeError
 
 
 @pytest.fixture(autouse=True)
@@ -54,3 +54,49 @@ class TestTimeouts:
         timeout = HttpClient.client().timeout
 
         assert timeout.connect < timeout.read
+
+
+class TestDownload:
+    URL = 'https://media.example.com/video.mp4'
+
+    @staticmethod
+    def _chunks(sent: list[bytes], count: int):
+        # No Content-Length: the body arrives in chunks of unknown total size.
+        async def stream():
+            for _ in range(count):
+                sent.append(b'video')
+                yield b'video'
+
+        return stream()
+
+    @pytest.mark.anyio
+    async def test_writes_the_body_to_the_file(self, respx_mock, tmp_path):
+        respx_mock.get(self.URL).mock(return_value=httpx.Response(200, content=b'video-bytes'))
+        file = tmp_path / 'video'
+
+        await HttpClient.download(self.URL, file, max_bytes=1024)
+
+        assert file.read_bytes() == b'video-bytes'
+
+    @pytest.mark.anyio
+    async def test_stops_and_removes_the_file_once_past_the_cap(self, respx_mock, tmp_path):
+        sent: list[bytes] = []
+        respx_mock.get(self.URL).mock(
+            return_value=httpx.Response(200, content=self._chunks(sent, count=10))
+        )
+        file = tmp_path / 'video'
+
+        with pytest.raises(ResponseTooLargeError):
+            await HttpClient.download(self.URL, file, max_bytes=len(b'video') * 2)
+
+        assert (len(sent), file.exists()) == (3, False)
+
+    @pytest.mark.anyio
+    async def test_leaves_no_file_when_the_server_fails(self, respx_mock, tmp_path):
+        respx_mock.get(self.URL).mock(return_value=httpx.Response(404))
+        file = tmp_path / 'video'
+
+        with pytest.raises(httpx.HTTPStatusError):
+            await HttpClient.download(self.URL, file, max_bytes=1024)
+
+        assert not file.exists()
