@@ -1,7 +1,6 @@
 """FastAPI app factory — assembles routers and lifespan."""
 
 import asyncio
-import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
@@ -74,9 +73,9 @@ async def _stop_whatsapp(broker: RabbitBroker, birthdays: asyncio.Task[None]) ->
 
 def _media_spool() -> MediaSpool:
     # Discord and Telegram upload from it whether or not WhatsApp links to it.
-    return MediaSpool(
-        Path(settings.media_spool_dir or tempfile.mkdtemp(prefix='resenhazord-media-'))
-    )
+    if settings.media_spool_dir:
+        return MediaSpool(Path(settings.media_spool_dir))
+    return MediaSpool.private_default()
 
 
 def _media_links(spool: Path) -> MediaLinks | None:

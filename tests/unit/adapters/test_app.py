@@ -1,7 +1,5 @@
 import asyncio
-import stat
 
-import anyio
 import pytest
 from fastapi import FastAPI
 from structlog.testing import capture_logs
@@ -10,8 +8,6 @@ from bot.adapters.http import app
 from bot.domain.commands.base import Platform
 from bot.infrastructure.broker import BrokerConnectionError
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError, PlatformStatus
-
-PRIVATE_DIRECTORY = 0o700
 
 
 @pytest.fixture
@@ -330,15 +326,15 @@ class TestLifespan:
             assert fastapi_app.state.media_links.spool == tmp_path
 
     @pytest.mark.anyio
-    async def test_spools_media_in_a_private_directory_by_default(self, mocker):
+    async def test_spools_media_in_the_private_default_directory(self, mocker, tmp_path):
         mocker.patch.object(app.settings, 'media_spool_dir', '')
+        default = mocker.patch.object(app.MediaSpool, 'private_default')
+        default.return_value = app.MediaSpool(tmp_path / 'default')
 
         async with app.lifespan(FastAPI()):
-            spool = app.register_all_commands.call_args.kwargs['media_spool']
+            pass
 
-        mode = (await anyio.Path(spool).stat()).st_mode
-        await anyio.Path(spool).rmdir()
-        assert stat.S_IMODE(mode) == PRIVATE_DIRECTORY
+        app.register_all_commands.assert_called_once_with(media_spool=tmp_path / 'default')
 
     @pytest.mark.anyio
     async def test_keeps_media_inline_while_unconfigured(self):

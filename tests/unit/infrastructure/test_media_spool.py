@@ -1,4 +1,6 @@
 import os
+import stat
+import tempfile
 import uuid
 
 from bot.infrastructure.media_links import MediaLinks
@@ -6,6 +8,7 @@ from bot.infrastructure.media_spool import MediaSpool
 
 NOW = 1_800_000_000.0
 STALE = NOW - MediaLinks.TTL_SECONDS - 1
+PRIVATE_DIRECTORY = 0o700
 
 
 def _spool(tmp_path) -> MediaSpool:
@@ -60,3 +63,20 @@ class TestSweep:
 
         assert not leftover.exists()
 
+
+class TestPrivateDefault:
+    def test_makes_a_private_directory_in_the_temp_directory(self, mocker, tmp_path):
+        mocker.patch.object(tempfile, 'tempdir', str(tmp_path))
+
+        spool = MediaSpool.private_default()
+
+        mode = stat.S_IMODE(spool.path.stat().st_mode)
+        assert (spool.path.parent, mode) == (tmp_path, PRIVATE_DIRECTORY)
+
+    def test_finds_what_a_crash_left_after_a_restart(self, mocker, tmp_path):
+        mocker.patch.object(tempfile, 'tempdir', str(tmp_path))
+        left = _spooled(MediaSpool.private_default().path)
+
+        restarted = MediaSpool.private_default()
+
+        assert list(restarted.path.iterdir()) == [left]
