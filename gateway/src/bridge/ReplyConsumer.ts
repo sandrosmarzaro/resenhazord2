@@ -35,9 +35,9 @@ export default class ReplyConsumer {
   ) {}
 
   async start(): Promise<void> {
-    for (const queue of ReplyConsumer.QUEUES) {
-      await this.broker.consume(queue, (body) => this.handle(body));
-    }
+    await Promise.all(
+      ReplyConsumer.QUEUES.map((queue) => this.broker.consume(queue, (body) => this.handle(body))),
+    );
   }
 
   private async handle(body: Buffer): Promise<void> {
