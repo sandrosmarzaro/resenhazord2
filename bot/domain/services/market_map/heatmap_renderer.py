@@ -12,6 +12,7 @@ from bot.domain.models.market_map import MarketSnapshot, MarketTile, Rect
 from bot.domain.services.football_field.field_config import FontConfig, load_font
 from bot.domain.services.market_map.change_color import ChangeColor
 from bot.domain.services.market_map.squarified import Squarified
+from bot.domain.services.market_map.text_fit import Lines, TextFit, TextLine
 from bot.domain.text import signed_percent
 
 
@@ -30,19 +31,16 @@ class HeatmapRenderer:
     _EXTREMES_SIZE: ClassVar[int] = 32
     _TITLE_Y: ClassVar[int] = 22
     _EXTREMES_Y: ClassVar[int] = 84
-    _SECTOR_SIZE: ClassVar[int] = 16
+    _SECTOR_SIZES: ClassVar[range] = range(11, 17)
     _SECTOR_STRIP: ClassVar[int] = 22
     _SECTOR_INDENT: ClassVar[int] = 4
     # A sector shorter than this many strips keeps its height for the tiles.
     _SECTOR_STRIPS_TO_LABEL: ClassVar[int] = 3
-    _MIN_LABEL_SIZE: ClassVar[int] = 16
-    _MAX_LABEL_SIZE: ClassVar[int] = 60
-    # The ticker and the change below it take about 2.6 lines of the ticker's size.
-    _LABEL_LINES: ClassVar[float] = 2.6
-    _LABEL_FILL: ClassVar[float] = 0.9
+    # Ticker sizes: with the change below it, then alone.
+    _PAIR_SIZES: ClassVar[range] = range(12, 61)
+    _TICKER_SIZES: ClassVar[range] = range(9, 61)
     _CHANGE_SCALE: ClassVar[float] = 0.8
-    # Text widths grow with the font size, so one measure at this size gives every size.
-    _MEASURE_SIZE: ClassVar[int] = 100
+    _LABEL_PADDING: ClassVar[int] = 1
     # Below any real change: the header writes every rise and fall in the scale's end colours.
     _HEADER_SATURATION: ClassVar[float] = 1e-9
 
@@ -90,17 +88,24 @@ class HeatmapRenderer:
             self._draw.text(origin, text, font=font, fill=color, anchor=anchor)
 
     def _sector(self, tiles: list[MarketTile], rect: Rect) -> None:
-        name = tiles[0].sector.upper()
-        font = self._font(self._FONTS.bold_paths, self._SECTOR_SIZE)
-        tall = rect.height > self._SECTOR_STRIPS_TO_LABEL * self._SECTOR_STRIP
-        if tall and self._draw.textlength(name, font) < rect.width - self._SECTOR_INDENT:
-            origin = (rect.x + self._SECTOR_INDENT, rect.y + self._SECTOR_STRIP / 2)
-            self._draw.text(origin, name, font=font, fill=self._SECTOR_TEXT, anchor='lm')
+        if rect.height > self._SECTOR_STRIPS_TO_LABEL * self._SECTOR_STRIP:
+            self._sector_name(tiles[0].sector.upper(), rect)
             strip = self._SECTOR_STRIP
             rect = Rect(rect.x, rect.y + strip, rect.width, rect.height - strip)
         layout = Squarified.layout([tile.weight for tile in tiles], rect)
         for tile, area in zip(tiles, layout, strict=True):
             self._tile(tile, area.inset(self._TILE_GAP))
+
+    def _sector_name(self, name: str, rect: Rect) -> None:
+        indent = self._SECTOR_INDENT
+        box = Rect(rect.x + indent, rect.y, rect.width - 2 * indent, self._SECTOR_STRIP)
+        origin = (box.x, rect.y + self._SECTOR_STRIP / 2)
+        fit = TextFit(self._draw, box)
+        smallest = self._SECTOR_SIZES[0]
+        lines = fit.largest(
+            lambda size: (TextLine(origin, name, self._bold(size), 'lm'),), self._SECTOR_SIZES
+        ) or fit.cut(TextLine(origin, name, self._bold(smallest), 'lm'))
+        self._write(lines, self._SECTOR_TEXT)
 
     def _tile(self, tile: MarketTile, rect: Rect) -> None:
         color = ChangeColor.of(tile.change, self._snapshot.period.saturation)
@@ -108,28 +113,30 @@ class HeatmapRenderer:
         right = max(round(rect.x + rect.width) - 1, left)
         bottom = max(round(rect.y + rect.height) - 1, top)
         self._draw.rectangle((left, top, right, bottom), fill=color)
-        change = signed_percent(tile.change)
-        bold = self._font(self._FONTS.bold_paths, self._MEASURE_SIZE)
-        regular = self._font(self._FONTS.paths, self._MEASURE_SIZE)
-        ems = (
-            max(
-                self._draw.textlength(tile.ticker, bold),
-                self._draw.textlength(change, regular) * self._CHANGE_SCALE,
-            )
-            / self._MEASURE_SIZE
-        )
-        size = min(
-            rect.width * self._LABEL_FILL / ems,
-            rect.height / self._LABEL_LINES,
-            self._MAX_LABEL_SIZE,
-        )
-        if size < self._MIN_LABEL_SIZE:
-            return
         center = (rect.x + rect.width / 2, rect.y + rect.height / 2)
-        ticker_font = self._font(self._FONTS.bold_paths, int(size))
-        change_font = self._font(self._FONTS.paths, int(size * self._CHANGE_SCALE))
-        self._draw.text(center, tile.ticker, font=ticker_font, fill=self._TEXT, anchor='md')
-        self._draw.text(center, change, font=change_font, fill=self._TEXT, anchor='ma')
+        change = signed_percent(tile.change)
+        fit = TextFit(self._draw, rect.inset(self._LABEL_PADDING))
+        lines = fit.largest(
+            lambda size: (
+                TextLine(center, tile.ticker, self._bold(size), 'md'),
+                TextLine(center, change, self._regular(int(size * self._CHANGE_SCALE)), 'ma'),
+            ),
+            self._PAIR_SIZES,
+        ) or fit.largest(
+            lambda size: (TextLine(center, tile.ticker, self._bold(size), 'mm'),),
+            self._TICKER_SIZES,
+        )
+        self._write(lines, self._TEXT)
+
+    def _write(self, lines: Lines, color: Rgb) -> None:
+        for line in lines:
+            self._draw.text(line.origin, line.text, font=line.font, fill=color, anchor=line.anchor)
+
+    def _bold(self, size: int) -> ImageFont.FreeTypeFont:
+        return self._font(self._FONTS.bold_paths, size)
+
+    def _regular(self, size: int) -> ImageFont.FreeTypeFont:
+        return self._font(self._FONTS.paths, size)
 
     @staticmethod
     @cache
