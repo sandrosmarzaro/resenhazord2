@@ -167,9 +167,10 @@ class TestSendSpooledVideo:
         self, adapter, spooled, respx_mock, opened
     ):
         respx_mock.post(SEND_VIDEO_URL).mock(return_value=httpx.Response(400, json=TOO_LARGE))
+        outbound = self._outbound(spooled)
 
         with pytest.raises(BadRequest):
-            await adapter.send(self._outbound(spooled))
+            await adapter.send(outbound)
 
         assert (spooled.exists(), opened.spy_return.closed) == (False, True)
 
