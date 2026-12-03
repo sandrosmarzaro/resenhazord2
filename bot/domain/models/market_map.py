@@ -37,3 +37,11 @@ class MarketScan:
     live: bool
     session: date
     quotes: frozendict[str, Quote]
+
+
+@dataclass(frozen=True)
+class B3Paper:
+    ticker: str
+    company: str
+    sector: str
+    weight: float
