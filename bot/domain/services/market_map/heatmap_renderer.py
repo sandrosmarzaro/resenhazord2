@@ -19,7 +19,7 @@ from bot.domain.text import signed_percent
 class HeatmapRenderer:
     WIDTH: ClassVar[int] = 1080
     HEIGHT: ClassVar[int] = 1920
-    HEADER_HEIGHT: ClassVar[int] = 140
+    _HEADER_HEIGHT: ClassVar[int] = 140
     _MARGIN: ClassVar[int] = 12
     _SECTOR_GAP: ClassVar[int] = 2
     _TILE_GAP: ClassVar[int] = 1
@@ -60,9 +60,9 @@ class HeatmapRenderer:
             sectors[tile.sector].append(tile)
         frame = Rect(
             cls._MARGIN,
-            cls.HEADER_HEIGHT,
+            cls._HEADER_HEIGHT,
             cls.WIDTH - 2 * cls._MARGIN,
-            cls.HEIGHT - cls.HEADER_HEIGHT - cls._MARGIN,
+            cls.HEIGHT - cls._HEADER_HEIGHT - cls._MARGIN,
         )
         weights = [sum(tile.weight for tile in tiles) for tiles in sectors.values()]
         for tiles, rect in zip(sectors.values(), Squarified.layout(weights, frame), strict=True):
