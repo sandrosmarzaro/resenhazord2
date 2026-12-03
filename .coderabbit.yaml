@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Only keys that differ from CodeRabbit's defaults, plus the ones #455 pins on purpose.
+language: en-US
+reviews:
+  auto_approvals:
+    enabled: false
+  sequence_diagrams: false
+  poem: false
+  auto_review:
+    # develop is the default branch and always reviewed. main is left out: its PRs are
+    # releases of already reviewed work, and a hotfix gets a manual `@coderabbitai review`.
+    base_branches:
+      - ^(feat|fix|refactor|docs|chore|ci|test|perf|style|build|revert)/
+  # Lockfiles and generated files are skipped by CodeRabbit's default filters.
+  path_filters:
+    - "!CHANGELOG.md"
+  path_instructions:
+    - path: tests/**
+      instructions: Review against .claude/rules/testing.md.
+    - path: gateway/tests/**
+      instructions: Review against .claude/rules/testing.md.
+  # Each of these duplicates a gate in pre-commit or CI (ruff, eslint, gitleaks, Sonar, Aikido).
+  tools:
+    ruff:
+      enabled: false
+    flake8:
+      enabled: false
+    pylint:
+      enabled: false
+    eslint:
+      enabled: false
+    biome:
+      enabled: false
+    oxc:
+      enabled: false
+    gitleaks:
+      enabled: false
+    trufflehog:
+      enabled: false
+    semgrep:
+      enabled: false
+    opengrep:
+      enabled: false
+knowledge_base:
+  code_guidelines:
+    # CLAUDE.md and .claude/rules/**/*.md are in CodeRabbit's default patterns.
+    filePatterns:
+      - docs/response-conventions.md

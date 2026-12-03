@@ -78,9 +78,9 @@ through the app's own engine before any platform starts.
 4. Gateway's `CommandPublisher` publishes the command to the `commands.quorum` queue
    (RabbitMQ); the bot's `CommandConsumer` consumes it and runs
    `CommandHandler.handle(data)`.
-5. The bot publishes the resulting `BotMessage`s as `reply.whatsapp`, which lands in the
-   `replies` queue; the gateway's `ReplyConsumer` deserializes them and pushes them to
-   Baileys. WhatsApp side-effects mid-command ride `wa_actions` (fire-and-forget writes,
+5. The bot publishes the resulting `BotMessage`s to the `replies.quorum` queue; the
+   gateway's `ReplyConsumer` deserializes them and pushes them to Baileys. WhatsApp
+   side-effects mid-command ride `wa_actions` (fire-and-forget writes,
    `wa.action.<method>`) and `wa_rpc` (on_whatsapp, group_metadata, `wa.rpc.<method>`). See [prd-event-driven-gateway.md](./prd-event-driven-gateway.md).
 
 ### Broker topology
@@ -111,17 +111,21 @@ The gateway publishes straight to `commands.quorum`. The classic `commands` and
 `commands.retry` are no longer declared, and the owner deletes them once both nodes run
 the contract release (ADR 0004).
 
-Replies still land in the classic `replies`. Both nodes also declare `replies.quorum`, a
-quorum queue with a delivery limit of 3, and the gateway consumes both. The core moves its
-replies there in a later release (ADR 0004, "Amended 2026-12-02: replies"). A reply the
-gateway fails to send, or one over 24 MiB, is dead-lettered to `replies.dlq`: by the
-quorum queue's own arguments, and by the `replies-dead-letter` policy on the classic one.
+The core publishes replies by name to `replies.quorum`, a quorum queue with a delivery
+limit of 3, so a reply that kills the gateway before its ack is dead-lettered after three
+returns instead of looping. The gateway still consumes the classic `replies` too, for a
+core from before the migrate step, until the contract step in ADR 0004 ("Amended
+2026-12-02: replies") removes it. The `reply.whatsapp` binding stays on the classic queue
+until then. A reply the gateway fails to send, or one over 24 MiB, is dead-lettered to
+`replies.dlq`: by the quorum queue's own arguments, and by the `replies-dead-letter`
+policy on the classic one.
 The gateway takes one message at a time from each queue, and starts consuming only once
 the WhatsApp connection opens.
 
-Replies, WhatsApp actions and RPCs from the core and group events from the gateway are
-published by routing key to the exchanges above. Commands still go through the default
-exchange to `commands.quorum` until the classic `commands` queue is deleted
+WhatsApp actions and RPCs from the core and group events from the gateway are published
+by routing key to the exchanges above. Commands and replies still go through the default
+exchange to their quorum queues: commands until the classic `commands` is deleted, replies
+until `reply.whatsapp` moves off the classic `replies`
 ([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC replies and the DLQ
 stay on the default exchange by queue name.
 

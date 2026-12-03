@@ -76,7 +76,10 @@ Queue contracts ship expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)
 
 RPC replies stay on the default exchange to the caller's `reply_to`. So do the core's own
 publishes by queue name: `RetryRouter` parking a command in `commands.dlq` and
-`dlq:replay`.
+`dlq:replay`. Replies moved back to the default exchange, to
+`replies.quorum`, for its delivery limit, and return to `reply.whatsapp` once that key is
+bound to the quorum queue ([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-02:
+replies").
 
 The `,dl` exclusive lane (`asyncio.Lock` in `CommandConsumer`) is unchanged. A routing
 key could send `,dl` to its own queue later, but the gateway would have to know which

@@ -19,8 +19,8 @@ from bot.application.command_handler import CommandHandler
 from bot.data.broker_topology import (
     COMMANDS_QUEUE,
     DEAD_LETTER_QUEUE,
-    EVENTS_EXCHANGE,
-    REPLY_ROUTING_KEY,
+    DEFAULT_EXCHANGE,
+    REPLIES_QUORUM_QUEUE,
 )
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
@@ -42,6 +42,9 @@ _tracer = trace.get_tracer(__name__)
 class CommandConsumer:
     COMMANDS_QUEUE = COMMANDS_QUEUE
     DLQ_QUEUE = DEAD_LETTER_QUEUE
+    # By name for the quorum queue's delivery limit (ADR 0004): reply.whatsapp is still
+    # bound to the classic replies until the contract step.
+    REPLIES_QUEUE = REPLIES_QUORUM_QUEUE
     MAX_ATTEMPTS: ClassVar[int] = RetryRouter.MAX_ATTEMPTS
     DOWNLOAD_MAX_ATTEMPTS: ClassVar[int] = RetryRouter.DOWNLOAD_MAX_ATTEMPTS
     MS_PER_SECOND: ClassVar[int] = 1000
@@ -182,7 +185,7 @@ class CommandConsumer:
     async def _publish_reply(self, envelope: dict[str, Any], messages: list[BotMessage]) -> None:
         reply, body = await ReplyCeiling.encode(envelope['id'], messages, self._media_links)
         await self._broker.publish(
-            EVENTS_EXCHANGE, REPLY_ROUTING_KEY, body, correlation_id=envelope['id']
+            DEFAULT_EXCHANGE, self.REPLIES_QUEUE, body, correlation_id=envelope['id']
         )
         for payload in reply['messages']:
             content = payload['content']
