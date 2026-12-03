@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from io import BytesIO
 from typing import Any, ClassVar
 
@@ -51,15 +53,28 @@ class TelegramBotAdapter:
 
     async def _send_media(self, outbound: TelegramOutbound) -> str:
         method = getattr(self._bot, f'send_{outbound.kind.value}')
-        kwargs: dict[str, Any] = {
-            'chat_id': outbound.chat_id,
-            self._MEDIA_KWARG[outbound.kind]: self._resolve_media(outbound),
-        }
-        if outbound.text and outbound.kind != TelegramKind.STICKER:
-            kwargs['caption'] = outbound.text
-            kwargs['parse_mode'] = ParseMode.HTML
-        message = await method(**kwargs)
+        with self._media(outbound) as media:
+            kwargs: dict[str, Any] = {
+                'chat_id': outbound.chat_id,
+                self._MEDIA_KWARG[outbound.kind]: media,
+            }
+            if outbound.text and outbound.kind != TelegramKind.STICKER:
+                kwargs['caption'] = outbound.text
+                kwargs['parse_mode'] = ParseMode.HTML
+            message = await method(**kwargs)
         return str(message.message_id)
+
+    @classmethod
+    @contextmanager
+    def _media(cls, outbound: TelegramOutbound) -> Iterator[str | InputFile | bytes]:
+        if outbound.path is None:
+            yield cls._resolve_media(outbound)
+            return
+        # httpx streams the open handle, so the core never holds the video (#462). The
+        # spool entry goes at once: the handle keeps it readable until the upload ends.
+        with outbound.path.open('rb') as file:
+            outbound.path.unlink()
+            yield InputFile(file, filename=outbound.filename, read_file_handle=False)
 
     @staticmethod
     def _resolve_media(outbound: TelegramOutbound) -> str | InputFile | bytes:

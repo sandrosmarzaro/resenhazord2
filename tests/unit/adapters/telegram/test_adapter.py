@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import pytest
 from telegram import Bot, InputFile
 from telegram.constants import ChatAction, ParseMode
+from telegram.error import BadRequest
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
@@ -93,6 +96,55 @@ class TestSend:
     async def test_missing_url_and_buffer_raises(self, adapter):
         with pytest.raises(ValueError, match='missing both url and buffer'):
             await adapter.send(TelegramOutbound(kind=TelegramKind.PHOTO, chat_id=1))
+
+
+class TestSendSpooledVideo:
+    @pytest.fixture
+    def spooled(self, tmp_path):
+        path = tmp_path / 'video'
+        path.write_bytes(b'spooled-video')
+        return path
+
+    @staticmethod
+    def _outbound(path: Path) -> TelegramOutbound:
+        return TelegramOutbound(kind=TelegramKind.VIDEO, chat_id=1, filename='video.mp4', path=path)
+
+    @pytest.mark.anyio
+    async def test_streams_the_video_from_the_spool_without_reading_it(
+        self, adapter, bot, spooled, mocker
+    ):
+        uploaded = []
+
+        async def upload(**kwargs):
+            uploaded.append(kwargs['video'].input_file_content.read())
+            return mocker.MagicMock(message_id=7)
+
+        bot.send_video.side_effect = upload
+        read = mocker.spy(Path, 'read_bytes')
+
+        await adapter.send(self._outbound(spooled))
+
+        read.assert_not_called()
+        assert uploaded == [b'spooled-video']
+
+    @pytest.mark.anyio
+    async def test_removes_the_video_and_closes_it_once_sent(self, adapter, bot, spooled):
+        await adapter.send(self._outbound(spooled))
+
+        video = bot.send_video.await_args.kwargs['video']
+        assert (spooled.exists(), video.input_file_content.closed) == (False, True)
+
+    @pytest.mark.anyio
+    async def test_removes_the_video_and_closes_it_when_the_upload_fails(
+        self, adapter, bot, spooled
+    ):
+        bot.send_video.side_effect = BadRequest('Request Entity Too Large')
+
+        with pytest.raises(BadRequest):
+            await adapter.send(self._outbound(spooled))
+
+        video = bot.send_video.await_args.kwargs['video']
+        assert (spooled.exists(), video.input_file_content.closed) == (False, True)
 
 
 class TestSendTyping:

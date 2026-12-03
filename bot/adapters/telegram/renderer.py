@@ -9,7 +9,11 @@ from bot.domain.models.contents.image_content import ImageBufferContent, ImageCo
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoContent
+from bot.domain.models.contents.video_content import (
+    VideoBufferContent,
+    VideoContent,
+    VideoFileContent,
+)
 from bot.domain.models.message import BotMessage, MessageContent
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 
@@ -28,6 +32,7 @@ class TelegramResponseRenderer:
             ImageBufferContent: '_render_image_buffer',
             VideoContent: '_render_video',
             VideoBufferContent: '_render_video_buffer',
+            VideoFileContent: '_render_video_file',
             AudioContent: '_render_audio',
             AudioBufferContent: '_render_audio_buffer',
             StickerContent: '_render_sticker',
@@ -76,6 +81,13 @@ class TelegramResponseRenderer:
         kind = TelegramKind.ANIMATION if content.gif_playback else TelegramKind.VIDEO
         media = TelegramOutbound(
             kind=kind, chat_id=chat_id, buffer=content.data, filename='video.mp4'
+        )
+        return self._with_caption(media, content.caption)
+
+    def _render_video_file(self, content: VideoFileContent, chat_id: int) -> list[TelegramOutbound]:
+        kind = TelegramKind.ANIMATION if content.gif_playback else TelegramKind.VIDEO
+        media = TelegramOutbound(
+            kind=kind, chat_id=chat_id, filename='video.mp4', path=content.path
         )
         return self._with_caption(media, content.caption)
 
