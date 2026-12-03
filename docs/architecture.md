@@ -301,8 +301,8 @@ spool under it ([#462](https://github.com/sandrosmarzaro/resenhazord2/issues/462
 Discord and Telegram remove the spool entry as soon as the file is open, so the disk frees
 it once the upload ends, sent or failed. A download over the cap gets "Vídeo muito grande
 pra baixar 📦". The spool exists with links off too, and `MediaSpool` sweeps whatever no
-reply took. It removes only files whose names start with a media id, so other files in
-`MEDIA_SPOOL_DIR` stay. Without that setting the spool is `resenhazord-media` (0700) in the
+reply took. It removes only regular files named by a media id plus dot extensions
+(`<id>.f137.mp4.part`), so other files and directories in `MEDIA_SPOOL_DIR` stay. Without that setting the spool is `resenhazord-media` (0700) in the
 system temp directory, the same on every start, so a restart's sweep reclaims what a crash
 left behind. The temp directory is shared, so the core uses that name only when it is a
 real directory the bot owns with mode 0700. A symlink or anyone else's entry there gets a

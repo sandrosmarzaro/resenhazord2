@@ -277,9 +277,9 @@ problem ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
   path. Discord gets a `discord.File` over the path and Telegram an `InputFile` over the
   open file, which aiohttp and httpx stream in chunks. The spool entry is removed as soon
   as the file is open, so the disk frees it once the upload ends, sent or failed. The
-  core makes and sweeps the spool with links off too. The sweep removes only files whose
-  names start with a media id, and the default spool is one fixed private directory, so
-  a restart's sweep reclaims what a crash left.
+  core makes and sweeps the spool with links off too. The sweep removes only regular
+  files named by a media id plus dot extensions (`<id>.f137.mp4.part`), and the default
+  spool is one fixed private directory, so a restart's sweep reclaims what a crash left.
 - **RedGifs to the spool.** `,porno` and `,fuck` stream the RedGifs video over HTTP into
   the same target file (`HttpClient.download`). Bytes are counted as they arrive, because
   Content-Length can be missing or wrong, and the file is removed as soon as it passes
