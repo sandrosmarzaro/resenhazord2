@@ -282,9 +282,26 @@ access media via `self._get_media(data)` which returns the proactive buffer
 
 Reply media rides base64-inline in the reply JSON too, so a reply is capped at 24 MiB
 encoded. The core swaps a larger reply for a short notice (`ReplyCeiling`), and the
-gateway parks one from an older core in `replies.dlq` before parsing it. yt-dlp and the
-RedGifs download behind `,porno` and `,fuck` fetch at most 16 MiB for the same reason
+gateway parks one from an older core in `replies.dlq` before parsing it. On WhatsApp
+without media links, yt-dlp and the RedGifs download behind `,porno` and `,fuck` fetch at
+most 16 MiB for the same reason
 ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).
+
+Each platform's adapter sets the download cap of those commands on `CommandData`
+(`reply_media_max_bytes`), and `DownloadTarget.for_reply` lands the download in the media
+spool under it ([#462](https://github.com/sandrosmarzaro/resenhazord2/issues/462)):
+
+| Platform | Cap | How the video leaves the spool |
+|---|---|---|
+| WhatsApp, media links on | 100 MiB | by reference, fetched by the gateway |
+| WhatsApp, media links off | 16 MiB | inline in the reply, read into memory |
+| Discord | the limit Discord reports for the interaction (the guild's, 10 MiB in a DM) | `discord.File` over the spooled path |
+| Telegram | 50 MB, the cloud Bot API's fixed upload limit | `InputFile` over the open file, streamed by httpx |
+
+Discord and Telegram remove the spool entry as soon as the file is open, so the disk frees
+it once the upload ends, sent or failed. A download over the cap gets "Vídeo muito grande
+pra baixar 📦". The spool exists with links off too, and `MediaSpool` sweeps whatever no
+reply took.
 
 With `MEDIA_BASE_URL` and `MEDIA_URL_SECRET` set on the core, reply media of 1 MiB or more
 goes by reference instead. The core spools it (`MediaLinks`) and the reply carries a
