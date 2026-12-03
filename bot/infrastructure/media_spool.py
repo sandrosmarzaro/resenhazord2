@@ -1,4 +1,6 @@
 import contextlib
+import os
+import stat
 import tempfile
 import time
 from collections.abc import Callable
@@ -6,7 +8,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar, Self
 
+import structlog
+
 from bot.infrastructure.media_links import MediaLinks
+
+logger = structlog.get_logger()
 
 
 @dataclass(frozen=True)
@@ -28,10 +34,14 @@ class MediaSpool:
     def private_default(cls) -> Self:
         # The same directory on every start, so the sweep reclaims what a crash left.
         path = Path(tempfile.gettempdir()) / cls.DEFAULT_DIRECTORY
-        path.mkdir(mode=cls.PRIVATE_MODE, exist_ok=True)
-        # Raises on a directory another user made there first.
-        path.chmod(cls.PRIVATE_MODE)
-        return cls(path)
+        with contextlib.suppress(FileExistsError):
+            path.mkdir(mode=cls.PRIVATE_MODE)
+        if cls._is_own_private_directory(path):
+            return cls(path)
+        # The temp directory is shared, and the sweep must never follow someone else's
+        # entry, so a name taken there gets a fresh directory for this run instead.
+        logger.warning('media_spool_default_untrusted', path=str(path))
+        return cls(Path(tempfile.mkdtemp(prefix=f'{cls.DEFAULT_DIRECTORY}-')))
 
     def sweep(self) -> None:
         # By age, not on download: a reply deferred by a reconnect fetches its media again.
@@ -45,3 +55,13 @@ class MediaSpool:
             with contextlib.suppress(FileNotFoundError):
                 if path.stat().st_mtime < oldest:
                     path.unlink(missing_ok=True)
+
+    @classmethod
+    def _is_own_private_directory(cls, path: Path) -> bool:
+        # lstat, so a symlink is never taken for the directory it points to.
+        status = path.lstat()
+        return (
+            stat.S_ISDIR(status.st_mode)
+            and status.st_uid == os.getuid()
+            and stat.S_IMODE(status.st_mode) == cls.PRIVATE_MODE
+        )

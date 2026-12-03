@@ -3,12 +3,16 @@ import stat
 import tempfile
 import uuid
 
+import pytest
+from structlog.testing import capture_logs
+
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
 
 NOW = 1_800_000_000.0
 STALE = NOW - MediaLinks.TTL_SECONDS - 1
 PRIVATE_DIRECTORY = 0o700
+LOOSE_DIRECTORY = 0o755
 
 
 def _spool(tmp_path) -> MediaSpool:
@@ -80,3 +84,30 @@ class TestPrivateDefault:
         restarted = MediaSpool.private_default()
 
         assert list(restarted.path.iterdir()) == [left]
+
+    @pytest.mark.parametrize(
+        'claim',
+        [
+            lambda path, _mocker: path.symlink_to(path.parent, target_is_directory=True),
+            lambda path, _mocker: path.write_bytes(b'not a directory'),
+            lambda path, _mocker: path.mkdir(mode=LOOSE_DIRECTORY),
+            lambda path, mocker: (
+                path.mkdir(mode=PRIVATE_DIRECTORY),
+                mocker.patch.object(os, 'getuid', return_value=os.getuid() + 1),
+            ),
+        ],
+        ids=['symlink', 'file', 'loose-mode', 'other-owner'],
+    )
+    def test_falls_back_to_a_fresh_directory_when_the_name_is_taken(self, mocker, tmp_path, claim):
+        mocker.patch.object(tempfile, 'tempdir', str(tmp_path))
+        taken = tmp_path / MediaSpool.DEFAULT_DIRECTORY
+        claim(taken, mocker)
+
+        with capture_logs() as logs:
+            spool = MediaSpool.private_default()
+
+        assert (spool.path.parent, spool.path == taken, logs[0]['event']) == (
+            tmp_path,
+            False,
+            'media_spool_default_untrusted',
+        )

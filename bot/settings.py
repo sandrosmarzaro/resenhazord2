@@ -56,7 +56,8 @@ class Settings(BaseSettings):
     media_url_secret: str = ''
     # Where reply media is downloaded, links on or off: Discord and Telegram upload from
     # it too. Empty: resenhazord-media (0700) in the system temp directory, the same on
-    # every start so the sweep reclaims what a crash left.
+    # every start so the sweep reclaims what a crash left. A symlink or a directory that
+    # is not the bot's own and private there gets a fresh directory for that run.
     media_spool_dir: str = ''
 
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
