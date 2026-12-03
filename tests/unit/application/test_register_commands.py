@@ -4,6 +4,7 @@ from bot.application import register_commands
 from bot.application.command_registry import CommandRegistry
 from bot.application.register_commands import build_agent_graph, register_all_commands
 from bot.data.redgifs_media import RedGifsMedia
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Platform
 from bot.domain.commands.bug_report import BugReportCommand
 from bot.domain.models.download_target import DownloadTarget
@@ -129,13 +130,13 @@ class TestBugReportWiring:
 
 class TestMediaSpoolWiring:
     @pytest.mark.anyio
-    async def test_download_commands_take_the_whatsapp_cap_with_a_spool(
+    async def test_download_commands_take_the_platform_cap_with_a_spool(
         self, factories, mock_ytdlp, tmp_path
     ):
         register_all_commands(Settings(), media_spool=tmp_path)
         command = CommandRegistry.instance().get_by_name('dl')
         data = GroupCommandDataFactory.build(
-            text=',dl https://x.com/i/status/1', platform=Platform.WHATSAPP
+            text=',dl https://x.com/i/status/1', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
         )
         yt_dlp = mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
 
@@ -152,9 +153,11 @@ class TestMediaSpoolWiring:
         media = RedGifsMedia(url='https://media.redgifs.com/Clip-mobile.mp4', is_video=True)
         mocker.patch.object(RedGifs, 'random_media', return_value=media)
         download = mocker.patch.object(RedGifs, 'download', return_value=tmp_path / 'video')
-        data = GroupCommandDataFactory.build(text=text, platform=Platform.WHATSAPP)
+        data = GroupCommandDataFactory.build(
+            text=text, reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
+        )
 
         await command.run(data)
 
-        target = DownloadTarget(DownloadTarget.REFERENCE_MAX_BYTES, tmp_path)
+        target = DownloadTarget(WHATSAPP_VIDEO_MAX_BYTES, tmp_path)
         download.assert_called_once_with(media.url, target)

@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bot.domain.commands.base import Platform
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.short import ShortCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.message import TextContent, VideoBufferContent
@@ -202,9 +202,11 @@ class TestRun:
         assert download_args[download_args.index('--max-filesize') + 1] == '16M'
 
     @pytest.mark.anyio
-    async def test_raises_the_cap_once_whatsapp_media_goes_by_reference(self, tmp_path, yt_dlp):
+    async def test_takes_the_cap_the_platform_set(self, tmp_path, yt_dlp):
         command = ShortCommand(spool=tmp_path)
-        data = GroupCommandDataFactory.build(text=',short gato', platform=Platform.WHATSAPP)
+        data = GroupCommandDataFactory.build(
+            text=',short gato', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
+        )
 
         await command.run(data)
 
@@ -329,7 +331,9 @@ class TestByReference:
     @pytest.mark.anyio
     async def test_leaves_the_short_in_the_spool(self, yt_dlp, tmp_path):
         command = ShortCommand(spool=tmp_path)
-        data = GroupCommandDataFactory.build(text=',short gato', platform=Platform.WHATSAPP)
+        data = GroupCommandDataFactory.build(
+            text=',short gato', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
+        )
 
         [message] = await command.run(data)
 

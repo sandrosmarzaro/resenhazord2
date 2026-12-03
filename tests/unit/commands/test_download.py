@@ -4,6 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Platform
 from bot.domain.commands.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
@@ -11,6 +12,8 @@ from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import ImageBufferContent, VideoBufferContent
 from bot.domain.services.ytdlp import YtDlpService
 from tests.factories.command_data import GroupCommandDataFactory
+
+DISCORD_GUILD_CAP = 25 * DownloadTarget.MIB
 
 
 @pytest.fixture
@@ -122,12 +125,10 @@ class TestRun:
         assert messages[0].content.caption == 'Vídeo'
 
     @pytest.mark.anyio
-    async def test_raises_the_cap_to_whatsapps_once_media_goes_by_reference(
-        self, tmp_path, mock_ytdlp
-    ):
+    async def test_takes_the_cap_the_platform_set(self, tmp_path, mock_ytdlp):
         command = DownloadCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(
-            text=',dl https://x.com/i/status/123', platform=Platform.WHATSAPP
+            text=',dl https://x.com/i/status/123', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
         )
         mock_exec = mock_ytdlp(
             calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
@@ -138,13 +139,17 @@ class TestRun:
         video_args = mock_exec.call_args_list[1][0]
         assert video_args[video_args.index('--max-filesize') + 1] == '100M'
 
+    @pytest.mark.parametrize(
+        ('platform', 'cap'),
+        [(Platform.WHATSAPP, WHATSAPP_VIDEO_MAX_BYTES), (Platform.DISCORD, DISCORD_GUILD_CAP)],
+    )
     @pytest.mark.anyio
-    async def test_leaves_the_video_in_the_spool_unread_when_it_goes_by_reference(
-        self, tmp_path, mock_ytdlp, mocker
+    async def test_leaves_the_video_in_the_spool_unread(
+        self, tmp_path, mock_ytdlp, mocker, platform, cap
     ):
         command = DownloadCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(
-            text=',dl https://x.com/i/status/123', platform=Platform.WHATSAPP
+            text=',dl https://x.com/i/status/123', platform=platform, reply_media_max_bytes=cap
         )
         mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
         read = mocker.spy(Path, 'read_bytes')
@@ -155,11 +160,9 @@ class TestRun:
         assert message.content.path.parent == tmp_path
 
     @pytest.mark.anyio
-    async def test_keeps_the_inline_cap_on_a_platform_that_sends_inline(self, tmp_path, mock_ytdlp):
+    async def test_keeps_the_inline_cap_when_the_platform_sets_none(self, tmp_path, mock_ytdlp):
         command = DownloadCommand(spool=tmp_path)
-        data = GroupCommandDataFactory.build(
-            text=',dl https://x.com/i/status/123', platform=Platform.DISCORD
-        )
+        data = GroupCommandDataFactory.build(text=',dl https://x.com/i/status/123')
         mock_exec = mock_ytdlp(
             calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
         )
@@ -246,8 +249,10 @@ class TestByReference:
     def command(self, tmp_path):
         return DownloadCommand(spool=tmp_path)
 
-    def _data(self, text: str = ',dl https://x.com/a/status/1'):
-        return GroupCommandDataFactory.build(text=text, platform=Platform.WHATSAPP)
+    def _data(
+        self, text: str = ',dl https://x.com/a/status/1', cap: int = WHATSAPP_VIDEO_MAX_BYTES
+    ):
+        return GroupCommandDataFactory.build(text=text, reply_media_max_bytes=cap)
 
     @pytest.mark.parametrize(
         ('video', 'gif_playback'),
@@ -279,12 +284,9 @@ class TestByReference:
         assert (message.content.path.parent, message.content.path.suffix) == (tmp_path, '.mp4')
 
     @pytest.mark.anyio
-    async def test_removes_a_file_over_the_cap_from_the_spool(
-        self, command, mock_ytdlp, mocker, tmp_path
-    ):
+    async def test_removes_a_file_over_the_cap_from_the_spool(self, command, mock_ytdlp, tmp_path):
         mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
-        mocker.patch.object(DownloadTarget, 'REFERENCE_MAX_BYTES', len(b'video-data') - 1)
-        data = self._data()
+        data = self._data(cap=len(b'video-data') - 1)
 
         with pytest.raises(DownloadError):
             await command.run(data)

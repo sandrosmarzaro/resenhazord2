@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from bot.domain.commands.base import Platform
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.fuck import FuckCommand
 from bot.domain.models.message import TextContent, VideoBufferContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
@@ -97,10 +97,12 @@ class TestRun:
         assert '@5511888880001' in caption
 
     @pytest.mark.anyio
-    async def test_leaves_the_video_in_the_spool_with_media_links_on(self, search_route, tmp_path):
+    async def test_leaves_the_video_in_the_spool_with_a_platform_cap(self, search_route, tmp_path):
         command = FuckCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(
-            text=', fuck @123', mentioned_jids=['123@s.whatsapp.net'], platform=Platform.WHATSAPP
+            text=', fuck @123',
+            mentioned_jids=['123@s.whatsapp.net'],
+            reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES,
         )
 
         [message] = await command.run(data)

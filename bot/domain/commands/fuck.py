@@ -21,7 +21,7 @@ class FuckCommand(Command):
 
     def __init__(self, *, spool: Path | None = None) -> None:
         super().__init__()
-        # Set when WhatsApp replies carry media by reference (#437), lifting the size cap.
+        # Where downloads land when the platform takes reply media from disk (#437, #462).
         self._spool = spool
         self._redgifs = RedGifs()
 
@@ -49,7 +49,7 @@ class FuckCommand(Command):
         mentioned_phone = strip_jid(mentioned)
 
         media = await self._redgifs.random_media(self.TAG, video_only=True)
-        target = DownloadTarget.for_reply(self._spool, data.platform)
+        target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
         video = await RedGifs.download(media.url, target)
 
         return [

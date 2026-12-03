@@ -1,15 +1,21 @@
-from bot.domain.commands.base import Platform
 from bot.domain.models.download_target import DownloadTarget
+
+PLATFORM_CAP = 25 * DownloadTarget.MIB
 
 
 class TestForReply:
-    def test_takes_whatsapps_cap_and_the_spool_on_whatsapp(self, tmp_path):
-        target = DownloadTarget.for_reply(tmp_path, Platform.WHATSAPP)
+    def test_takes_the_platforms_cap_and_the_spool(self, tmp_path):
+        target = DownloadTarget.for_reply(tmp_path, PLATFORM_CAP)
 
-        assert target == DownloadTarget(DownloadTarget.REFERENCE_MAX_BYTES, tmp_path)
+        assert target == DownloadTarget(PLATFORM_CAP, tmp_path)
 
     def test_sends_inline_without_a_spool(self):
-        target = DownloadTarget.for_reply(None, Platform.WHATSAPP)
+        target = DownloadTarget.for_reply(None, PLATFORM_CAP)
+
+        assert target == DownloadTarget(DownloadTarget.INLINE_MAX_BYTES)
+
+    def test_sends_inline_when_the_platform_sets_no_cap(self, tmp_path):
+        target = DownloadTarget.for_reply(tmp_path, None)
 
         assert target == DownloadTarget(DownloadTarget.INLINE_MAX_BYTES)
 
@@ -33,7 +39,7 @@ class TestInline:
 
 class TestSpooled:
     def test_keeps_the_file_in_the_spool(self, tmp_path):
-        target = DownloadTarget.for_reply(tmp_path, Platform.WHATSAPP)
+        target = DownloadTarget.for_reply(tmp_path, PLATFORM_CAP)
 
         with target.file() as file:
             file.write_bytes(b'video')
@@ -42,7 +48,7 @@ class TestSpooled:
         assert (kept, kept.parent, kept.exists()) == (file, tmp_path, True)
 
     def test_makes_the_spool_when_it_is_missing(self, tmp_path):
-        target = DownloadTarget.for_reply(tmp_path / 'spool', Platform.WHATSAPP)
+        target = DownloadTarget.for_reply(tmp_path / 'spool', PLATFORM_CAP)
 
         with target.file() as file:
             pass

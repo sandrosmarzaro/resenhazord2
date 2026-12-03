@@ -55,7 +55,7 @@ class PornoCommand(Command):
 
     def __init__(self, *, spool: Path | None = None) -> None:
         super().__init__()
-        # Set when WhatsApp replies carry media by reference (#437), lifting the size cap.
+        # Where downloads land when the platform takes reply media from disk (#437, #462).
         self._spool = spool
         self._redgifs = RedGifs()
 
@@ -95,7 +95,7 @@ class PornoCommand(Command):
             return [Reply.to(data).text('Essa busca não rola 🚫')]
         media = await self._redgifs.random_media(PORN_CATEGORIES.get(term, term))
         if media.is_video:
-            target = DownloadTarget.for_reply(self._spool, data.platform)
+            target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
             video = await RedGifs.download(media.url, target)
             return [Reply.to(data).video_buffer(video, 'Aqui está seu vídeo 🤤')]
         return [Reply.to(data).image(media.url, 'Aqui está sua imagem 🤤')]

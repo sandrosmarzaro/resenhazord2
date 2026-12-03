@@ -25,6 +25,9 @@ class CommandData:
     push_name: str | None = None
     platform: str | None = None
     is_admin: bool | None = None
+    # Set by the adapter whose platform takes reply media from the spool: WhatsApp by
+    # reference, Discord and Telegram by upload. None keeps the media inline (#462).
+    reply_media_max_bytes: int | None = None
 
     @property
     def has_media(self) -> bool:
