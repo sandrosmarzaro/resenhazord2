@@ -67,12 +67,10 @@ class MarketSnapshots:
             if quote.change is None or not quote.market_cap:
                 missing.append(quote.ticker)
                 continue
-            # TradingView gives every share class the whole company's market cap, so an
-            # equal cap marks the same company and counts once.
             sector = TRADINGVIEW_SECTORS.get(quote.sector, quote.sector)
-            company = str(quote.market_cap)
-            tile = MarketTile(quote.ticker, company, sector, quote.market_cap, quote.change)
+            tile = MarketTile(quote.ticker, quote.company, sector, quote.market_cap, quote.change)
             listings.append((tile, quote.traded))
+        # Each class's cap is the whole company priced at that class, so one counts.
         return cls._merge(listings, max), tuple(sorted(missing))
 
     @staticmethod

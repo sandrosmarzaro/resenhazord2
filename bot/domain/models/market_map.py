@@ -27,6 +27,7 @@ class Rect:
 @dataclass(frozen=True)
 class Quote:
     ticker: str
+    company: str
     sector: str
     change: float | None
     market_cap: float | None

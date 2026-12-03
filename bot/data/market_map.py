@@ -17,6 +17,7 @@ TRADINGVIEW_COLUMNS: tuple[str, ...] = (
     'Value.Traded',
     'current_session',
     'time',
+    'description',
 )
 # current_session of the index row while the exchange trades.
 TRADINGVIEW_LIVE_SESSION = 'market'

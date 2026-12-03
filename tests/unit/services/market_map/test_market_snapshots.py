@@ -22,7 +22,7 @@ def _scan(*quotes: Quote) -> MarketScan:
 
 
 def _quote(ticker: str, change: float | None, traded: float = 1.0, **fields) -> Quote:
-    defaults = {'sector': 'Finance', 'market_cap': 1e9}
+    defaults = {'company': ticker, 'sector': 'Finance', 'market_cap': 1e9}
     return Quote(ticker, change=change, traded=traded, **(defaults | fields))
 
 
@@ -118,7 +118,7 @@ class TestSp500:
 
         snapshot = await MarketSnapshots.take(SP500, DAY)
 
-        assert snapshot.tiles == (MarketTile('JPM', str(8e11), 'Finanças', 8e11, 0.7),)
+        assert snapshot.tiles == (MarketTile('JPM', 'JPM', 'Finanças', 8e11, 0.7),)
 
     @pytest.mark.anyio
     async def test_keeps_an_unknown_sector_in_english(self, scanner):
@@ -130,14 +130,47 @@ class TestSp500:
 
     @pytest.mark.anyio
     async def test_counts_a_company_once_across_its_share_classes(self, scanner):
+        # Live caps on 2026-12-03: each class's cap follows its own price.
         scanner.return_value = _scan(
-            _quote('GOOGL', 1.2, traded=9e9, market_cap=3.5e12),
-            _quote('GOOG', 1.1, traded=5e9, market_cap=3.5e12),
+            _quote(
+                'GOOGL',
+                company='Alphabet Inc.',
+                change=-0.22,
+                traded=9e9,
+                market_cap=3539332419998.07,
+            ),
+            _quote(
+                'GOOG',
+                company='Alphabet Inc.',
+                change=-0.33,
+                traded=5e9,
+                market_cap=3536664231123.51,
+            ),
+            _quote(
+                'FOXA', company='Fox Corporation', change=0.4, traded=3e8, market_cap=36573981587.08
+            ),
+            _quote(
+                'FOX', company='Fox Corporation', change=0.5, traded=1e8, market_cap=36476445964.34
+            ),
+            _quote(
+                'NWSA',
+                company='News Corporation',
+                change=0.1,
+                traded=2e8,
+                market_cap=14331724967.63,
+            ),
+            _quote(
+                'NWS', company='News Corporation', change=0.2, traded=1e8, market_cap=14406234807.91
+            ),
         )
 
         snapshot = await MarketSnapshots.take(SP500, DAY)
 
-        assert [(tile.ticker, tile.weight) for tile in snapshot.tiles] == [('GOOGL', 3.5e12)]
+        assert sorted((tile.ticker, tile.weight, tile.change) for tile in snapshot.tiles) == [
+            ('FOXA', 36573981587.08, 0.4),
+            ('GOOGL', 3539332419998.07, -0.22),
+            ('NWSA', 14406234807.91, 0.1),
+        ]
 
     @pytest.mark.anyio
     async def test_lists_the_papers_without_a_change_or_a_cap(self, scanner):

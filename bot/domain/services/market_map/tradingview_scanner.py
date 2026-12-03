@@ -1,5 +1,6 @@
+import re
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -18,6 +19,9 @@ from bot.infrastructure.http_client import HttpClient
 
 
 class TradingViewScanner:
+    # "Alphabet Inc. Class A" and "Alphabet Inc. Class C" are one company.
+    _SHARE_CLASS: ClassVar[re.Pattern[str]] = re.compile(r'\s+Class\s+\w+$')
+
     @classmethod
     async def scan(cls, market: Market, period: Period) -> MarketScan:
         columns = [*TRADINGVIEW_COLUMNS, period.column]
@@ -51,10 +55,11 @@ class TradingViewScanner:
             quotes=frozendict({row['name']: cls._quote(row, period) for row in rows.values()}),
         )
 
-    @staticmethod
-    def _quote(row: dict[str, Any], period: Period) -> Quote:
+    @classmethod
+    def _quote(cls, row: dict[str, Any], period: Period) -> Quote:
         return Quote(
             ticker=row['name'],
+            company=cls._SHARE_CLASS.sub('', row['description']),
             sector=row['sector'],
             change=row[period.column],
             market_cap=row['market_cap_basic'],
