@@ -2444,7 +2444,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.30.0" },
     { name = "beanie", specifier = ">=1.27.0" },
     { name = "beautifulsoup4", specifier = ">=4.14.3" },
-    { name = "discord-py", specifier = ">=2.4.0" },
+    { name = "discord-py", specifier = ">=2.6.0" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.163.2" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "httpx-retries", specifier = ">=0.4.0" },
