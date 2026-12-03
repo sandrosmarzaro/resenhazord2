@@ -211,7 +211,7 @@ exchange routes by death reason alone, so a reply would land in `commands.dlq`, 
    gateway consumes `replies` and `replies.quorum`. The core still publishes
    `reply.whatsapp`, which the existing binding routes to the classic `replies`. Either
    node can deploy first, since no producer has moved.
-2. **Migrate (2026-12-03, #PR).** It needs a gateway from step 1 on the edge. The core
+2. **Migrate (2026-12-03, #458).** It needs a gateway from step 1 on the edge. The core
    publishes replies by queue name to `replies.quorum` on the default exchange, as the
    gateway did for commands in #444. The delivery limit applies from here. The gateway is
    unchanged: it already consumes both queues, so an old core's replies still arrive
