@@ -144,14 +144,15 @@ class TestMediaSpoolWiring:
         video_args = yt_dlp.call_args_list[1][0]
         assert video_args[video_args.index('--max-filesize') + 1] == '100M'
 
+    @pytest.mark.parametrize(('name', 'text'), [('porno', ',porno pes'), ('fuck', ',fuck @1')])
     @pytest.mark.anyio
-    async def test_redgifs_videos_land_in_the_spool(self, factories, mocker, tmp_path):
+    async def test_redgifs_videos_land_in_the_spool(self, factories, mocker, tmp_path, name, text):
         register_all_commands(Settings(), media_spool=tmp_path)
-        command = CommandRegistry.instance().get_by_name('porno')
+        command = CommandRegistry.instance().get_by_name(name)
         media = RedGifsMedia(url='https://media.redgifs.com/Clip-mobile.mp4', is_video=True)
         mocker.patch.object(RedGifs, 'random_media', return_value=media)
         download = mocker.patch.object(RedGifs, 'download', return_value=tmp_path / 'video')
-        data = GroupCommandDataFactory.build(text=',porno pes', platform=Platform.WHATSAPP)
+        data = GroupCommandDataFactory.build(text=text, platform=Platform.WHATSAPP)
 
         await command.run(data)
 
