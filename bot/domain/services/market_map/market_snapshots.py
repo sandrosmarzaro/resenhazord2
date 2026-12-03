@@ -5,10 +5,14 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import replace
 
+import structlog
+
 from bot.data.market_map import TRADINGVIEW_SECTORS, Market, Period
 from bot.domain.models.market_map import B3Paper, MarketScan, MarketSnapshot, MarketTile
 from bot.domain.services.market_map.b3_portfolio import B3Portfolio
 from bot.domain.services.market_map.tradingview_scanner import TradingViewScanner
+
+logger = structlog.get_logger()
 
 type Listing = tuple[MarketTile, float]
 
@@ -24,6 +28,11 @@ class MarketSnapshots:
         else:
             scan = await TradingViewScanner.scan(market, period)
             tiles, missing = cls._cap_weighted(scan)
+        # The caption names them too, but the log is what the nightly contract run reads.
+        if missing:
+            logger.warning(
+                'upstream_failed', upstream='tradingview', market=market.name, missing=list(missing)
+            )
         return MarketSnapshot(
             market=market,
             period=period,

@@ -1,6 +1,7 @@
 from datetime import date
 
 import pytest
+from structlog.testing import capture_logs
 
 from bot.data.market_map import DAY, IBOVESPA, SP500
 from bot.domain.models.market_map import B3Paper, MarketScan, MarketTile, Quote
@@ -77,6 +78,37 @@ class TestIbovespa:
         snapshot = await MarketSnapshots.take(IBOVESPA, DAY)
 
         assert snapshot.missing == ('CPLE3', 'SANB11')
+
+    @pytest.mark.anyio
+    async def test_reports_a_paper_left_off_the_map(self, scanner, portfolio):
+        scanner.return_value = _scan(_quote('VALE3', 2.5))
+        portfolio.return_value = (
+            B3Paper('VALE3', 'VALE', 'Materiais Básicos', 9.8),
+            B3Paper('CPLE3', 'COPEL', 'Utilidade Pública', 1.1),
+        )
+
+        with capture_logs() as logs:
+            await MarketSnapshots.take(IBOVESPA, DAY)
+
+        assert logs == [
+            {
+                'event': 'upstream_failed',
+                'log_level': 'warning',
+                'upstream': 'tradingview',
+                'market': 'Ibovespa',
+                'missing': ['CPLE3'],
+            }
+        ]
+
+    @pytest.mark.anyio
+    async def test_reports_nothing_when_every_paper_fits(self, scanner, portfolio):
+        scanner.return_value = _scan(_quote('VALE3', 2.5))
+        portfolio.return_value = (B3Paper('VALE3', 'VALE', 'Materiais Básicos', 9.8),)
+
+        with capture_logs() as logs:
+            await MarketSnapshots.take(IBOVESPA, DAY)
+
+        assert logs == []
 
 
 class TestSp500:
