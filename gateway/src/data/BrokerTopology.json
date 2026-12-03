@@ -2,7 +2,6 @@
   "exchanges": ["resenhazord.commands", "resenhazord.events", "resenhazord.retry"],
   "deadLetterExchange": "resenhazord.dlx",
   "queues": {
-    "commands": {},
     "commands.quorum": {
       "x-queue-type": "quorum",
       "x-delivery-limit": 3,
@@ -20,11 +19,6 @@
     "wa_rpc": {},
     "group_events": {},
     "commands.dlq": {},
-    "commands.retry": {
-      "x-message-ttl": 30000,
-      "x-dead-letter-exchange": "",
-      "x-dead-letter-routing-key": "commands"
-    },
     "commands.retry.5s": {
       "x-message-ttl": 5000,
       "x-dead-letter-exchange": "resenhazord.dlx",
@@ -45,7 +39,7 @@
     {
       "exchange": "resenhazord.commands",
       "pattern": "command.#",
-      "queue": "commands"
+      "queue": "commands.quorum"
     },
     {
       "exchange": "resenhazord.commands",
@@ -70,6 +64,11 @@
     {
       "exchange": "resenhazord.retry",
       "pattern": "commands.quorum",
+      "queue": "commands.retry.5s"
+    },
+    {
+      "exchange": "resenhazord.retry",
+      "pattern": "command.#",
       "queue": "commands.retry.5s"
     },
     {

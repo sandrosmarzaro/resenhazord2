@@ -20,7 +20,6 @@ from bot.data.broker_topology import (
     COMMANDS_QUEUE,
     DEAD_LETTER_QUEUE,
     DEFAULT_EXCHANGE,
-    LEGACY_COMMANDS_QUEUE,
     REPLIES_QUORUM_QUEUE,
 )
 from bot.domain.builders.reply import Reply
@@ -42,7 +41,6 @@ _tracer = trace.get_tracer(__name__)
 
 class CommandConsumer:
     COMMANDS_QUEUE = COMMANDS_QUEUE
-    LEGACY_COMMANDS_QUEUE = LEGACY_COMMANDS_QUEUE
     DLQ_QUEUE = DEAD_LETTER_QUEUE
     # By name for the quorum queue's delivery limit (ADR 0004): reply.whatsapp is still
     # bound to the classic replies until the contract step.
@@ -69,13 +67,8 @@ class CommandConsumer:
     async def start(self) -> None:
         # The broker declared the replies, retry ladder and DLQ queues at connect (ADR 0017).
         # A rejected command waits in the ladder step for its attempt, then dead-letters
-        # back to the quorum queue; the DLQ is terminal (ADR 0004). The classic commands
-        # queue is drained into the quorum one, so every command runs under the ladder.
-        await self._broker.consume(self.LEGACY_COMMANDS_QUEUE, self._forward)
+        # back to the quorum queue; the DLQ is terminal (ADR 0004).
         await self._broker.consume(self.COMMANDS_QUEUE, self._handle)
-
-    async def _forward(self, delivery: Delivery) -> None:
-        await self._broker.publish(DEFAULT_EXCHANGE, self.COMMANDS_QUEUE, delivery.body)
 
     async def _handle(self, delivery: Delivery) -> None:
         # A fresh Sentry isolation scope per message: set_tag mutates the scope object,

@@ -90,8 +90,9 @@ this topology from the data files of [ADR 0017](./0017-broker-exchanges-and-rout
 `x-` headers:
 
 - `rejected` goes to `resenhazord.retry`, a topic exchange that picks the step by routing
-  key: `commands.quorum` (a command's first run) to the 5 s step, `retry.30s` to the 30 s
-  step, `retry.2m` to the 2 min step and `retry.dead` to `commands.dlq`.
+  key: `commands.quorum` or `command.#` (a command's first run) to the 5 s step,
+  `retry.30s` to the 30 s step, `retry.2m` to the 2 min step and `retry.dead` to
+  `commands.dlq`.
 - `expired` goes back to `commands.quorum`, which is how a step ends.
 - `delivery_limit` goes to `commands.dlq`.
 - Any other reason is dropped. A full queue's oldest command dies with `maxlen` and is
@@ -143,18 +144,29 @@ A classic queue cannot be redeclared as quorum (`PRECONDITION_FAILED`), so
    the ladder without the drain hop. A core from step 1 already consumes the quorum queue
    and still drains `commands`, so either node can deploy first: an old gateway's
    commands go through the drain, a new gateway's go straight in.
-3. **Contract (the release after).** It needs a gateway from step 2 on the edge, because
+3. **Contract (done, 2026-12-03).** It needs a gateway from step 2 on the edge, because
    a gateway that still publishes to `commands` would lose its commands once the queue is
-   gone. Once `rabbitmqctl list_queues name messages` shows `commands` and
-   `commands.retry` empty, the nodes stop declaring them, the core stops draining
-   `commands`, and the owner runs `rabbitmqctl delete_queue commands` and
-   `rabbitmqctl delete_queue commands.retry`. The `commands-bounded` policy and the
-   `Commands backlog` alert narrow to `commands.quorum`. The `command.#` binding of
-   ADR 0017 moves to `commands.quorum` then, and `resenhazord.retry` needs a binding for
-   that key to the 5 s step, because a command published through that exchange arrives
-   with `command.whatsapp` instead of `commands.quorum`. The gateway switches to
-   `command.whatsapp` only in the release after, once `commands` is deleted
-   ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md) explains why).
+   gone. Both nodes ran step 2 and `rabbitmqctl list_queues name messages` showed
+   `commands` and `commands.retry` empty, so the nodes stop declaring them and the core
+   stops draining `commands`. The `command.#` binding of ADR 0017 moves to
+   `commands.quorum`, and `resenhazord.retry` binds `command.#` to the 5 s step, because a
+   command published through the commands exchange dead-letters with `command.whatsapp`
+   instead of `commands.quorum`. The `commands-bounded` policy and the `Commands backlog`
+   alert narrow to `commands.quorum`. Either node can deploy first. Old and new gateways
+   publish commands to `commands.quorum` by name, so the new binding carries nothing yet,
+   and an old core already consumes that queue. An older node still declares the classic
+   queues and `command.# → commands` when it connects, which only recreates what the
+   broker already holds, and nothing publishes to them.
+4. **Delete the classic queues (owner, after the contract release).** Once both nodes run
+   the contract release, the owner checks with `rabbitmqctl list_queues name messages`
+   that `commands` and `commands.retry` are still empty, then runs
+   `rabbitmqctl delete_queue commands` and `rabbitmqctl delete_queue commands.retry`.
+   Deleting a queue removes its bindings, so `command.#` then reaches `commands.quorum`
+   alone. Before that release runs on both nodes, an older node would declare them again
+   on its next connect.
+5. **Routing key (the release after).** The gateway switches to `command.whatsapp` once
+   `commands` is deleted ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md)
+   explains why).
 
 ## Amended 2026-12-02: replies
 
