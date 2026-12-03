@@ -1,4 +1,5 @@
 import os
+import uuid
 
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
@@ -11,32 +12,51 @@ def _spool(tmp_path) -> MediaSpool:
     return MediaSpool(tmp_path, clock=lambda: NOW)
 
 
+def _spooled(tmp_path, suffix: str = '', mtime: float = STALE):
+    path = tmp_path / f'{uuid.uuid4().hex}{suffix}'
+    path.write_bytes(b'video')
+    os.utime(path, (mtime, mtime))
+    return path
+
+
 class TestSweep:
     def test_removes_files_past_the_link_ttl(self, tmp_path):
-        stale = tmp_path / 'video'
-        stale.write_bytes(b'video')
-        os.utime(stale, (STALE, STALE))
+        stale = _spooled(tmp_path)
 
         _spool(tmp_path).sweep()
 
         assert not stale.exists()
 
+    def test_removes_download_leftovers_past_the_link_ttl(self, tmp_path):
+        leftover = _spooled(tmp_path, '.f137.mp4.part')
+
+        _spool(tmp_path).sweep()
+
+        assert not leftover.exists()
+
     def test_keeps_files_within_the_link_ttl(self, tmp_path):
-        fresh = tmp_path / 'video'
-        fresh.write_bytes(b'video')
-        os.utime(fresh, (NOW, NOW))
+        fresh = _spooled(tmp_path, mtime=NOW)
 
         _spool(tmp_path).sweep()
 
         assert fresh.exists()
 
+    def test_leaves_files_the_spool_did_not_make(self, tmp_path):
+        # MEDIA_SPOOL_DIR is the operator's choice and may hold other files.
+        other = tmp_path / 'notes.txt'
+        other.write_bytes(b'notes')
+        os.utime(other, (STALE, STALE))
+
+        _spool(tmp_path).sweep()
+
+        assert other.exists()
+
     def test_skips_a_file_that_goes_while_it_sweeps(self, tmp_path):
         # yt-dlp renames and removes its own files in the spool as it downloads.
-        (tmp_path / 'fragment.part').symlink_to(tmp_path / 'gone')
-        leftover = tmp_path / 'leftover.part'
-        leftover.write_bytes(b'video')
-        os.utime(leftover, (STALE, STALE))
+        (tmp_path / f'{uuid.uuid4().hex}.part').symlink_to(tmp_path / 'gone')
+        leftover = _spooled(tmp_path, '.part')
 
         _spool(tmp_path).sweep()
 
         assert not leftover.exists()
+

@@ -25,6 +25,10 @@ class MediaSpool:
         # By age, not on download: a reply deferred by a reconnect fetches its media again.
         oldest = self.clock() - MediaLinks.TTL_SECONDS
         for path in self.path.glob('*'):
+            # Every file the spool makes starts with a media id, and MEDIA_SPOOL_DIR may
+            # hold others.
+            if not MediaLinks.ID_PATTERN.match(path.name):
+                continue
             # yt-dlp renames and removes its own files here while it downloads.
             with contextlib.suppress(FileNotFoundError):
                 if path.stat().st_mtime < oldest:
