@@ -9,6 +9,7 @@ from bot.domain.models.market_map import MarketSnapshot, MarketTile
 from bot.domain.services.market_map.change_color import ChangeColor
 from bot.domain.services.market_map.heatmap_renderer import HeatmapRenderer
 
+PHONE_SCREEN = (1080, 1920)
 SECTOR_COUNT = 20
 SP500_SIZE = 500
 CHANGE_SPREAD = 11
@@ -70,10 +71,10 @@ def _labels_of_a_tile_under_a_big_one(share: float) -> int:
 
 
 class TestRender:
-    def test_draws_a_portrait_image_for_a_phone(self):
+    def test_draws_a_portrait_image_the_size_of_a_phone_screen(self):
         image = _image(_snapshot(_tile('PETR4', 12.4, 2.1)))
 
-        assert image.size == (HeatmapRenderer.WIDTH, HeatmapRenderer.HEIGHT)
+        assert image.size == PHONE_SCREEN
 
     def test_paints_a_tile_with_its_change(self):
         image = _image(_snapshot(_tile('PETR4', 12.4, 2.1)))

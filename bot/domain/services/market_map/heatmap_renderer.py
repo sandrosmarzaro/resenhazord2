@@ -18,7 +18,7 @@ from bot.domain.text import signed_percent
 
 class HeatmapRenderer:
     WIDTH: ClassVar[int] = 1080
-    HEIGHT: ClassVar[int] = 1350
+    HEIGHT: ClassVar[int] = 1920
     HEADER_HEIGHT: ClassVar[int] = 140
     _MARGIN: ClassVar[int] = 12
     _SECTOR_GAP: ClassVar[int] = 2
@@ -68,7 +68,8 @@ class HeatmapRenderer:
         for tiles, rect in zip(sectors.values(), Squarified.layout(weights, frame), strict=True):
             renderer._sector(tiles, rect.inset(cls._SECTOR_GAP))
         output = io.BytesIO()
-        renderer._canvas.save(output, format='PNG', optimize=True)
+        # optimize shaves 2% off a 1080x1920 map and costs six times the encode.
+        renderer._canvas.save(output, format='PNG')
         return output.getvalue()
 
     def _header(self) -> None:
