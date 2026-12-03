@@ -8,7 +8,11 @@ import httpx
 import structlog
 
 from bot.domain.exceptions import VideoThumbnailError
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoContent
+from bot.domain.models.contents.video_content import (
+    VideoBufferContent,
+    VideoContent,
+    VideoFileContent,
+)
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.http_client import HttpClient
 
@@ -45,7 +49,7 @@ class VideoThumbnail:
     @classmethod
     async def attach(cls, message: BotMessage) -> None:
         content = message.content
-        if not isinstance(content, VideoBufferContent | VideoContent):
+        if not isinstance(content, VideoBufferContent | VideoFileContent | VideoContent):
             return
         try:
             content.jpeg_thumbnail = await cls._draw(content)
@@ -53,7 +57,11 @@ class VideoThumbnail:
             logger.warning('video_thumbnail_failed', error=str(error))
 
     @classmethod
-    async def _draw(cls, content: VideoBufferContent | VideoContent) -> bytes | None:
+    async def _draw(
+        cls, content: VideoBufferContent | VideoFileContent | VideoContent
+    ) -> bytes | None:
+        if isinstance(content, VideoFileContent):
+            return await cls._frame_of(content.path)
         if isinstance(content, VideoBufferContent):
             return await cls._frame(content.data)
         # A URL video has no bytes here, and downloading it all for one frame costs far
@@ -76,23 +84,27 @@ class VideoThumbnail:
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'input'
             source.write_bytes(media)
-            process = await asyncio.create_subprocess_exec(
-                'ffmpeg',
-                '-v',
-                'error',
-                *cls._INPUT_ARGS,
-                '-i',
-                str(source),
-                *cls._FRAME_ARGS,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            try:
-                with anyio.fail_after(cls._TIMEOUT_SECONDS):
-                    output, error = await process.communicate()
-            except TimeoutError as timeout:
-                process.kill()
-                raise VideoThumbnailError(cls._TIMED_OUT) from timeout
+            return await cls._frame_of(source)
+
+    @classmethod
+    async def _frame_of(cls, source: Path) -> bytes:
+        process = await asyncio.create_subprocess_exec(
+            'ffmpeg',
+            '-v',
+            'error',
+            *cls._INPUT_ARGS,
+            '-i',
+            str(source),
+            *cls._FRAME_ARGS,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            with anyio.fail_after(cls._TIMEOUT_SECONDS):
+                output, error = await process.communicate()
+        except TimeoutError as timeout:
+            process.kill()
+            raise VideoThumbnailError(cls._TIMED_OUT) from timeout
         if process.returncode != 0:
             raise VideoThumbnailError(error.decode().strip())
         return output

@@ -68,6 +68,7 @@ class VideoFileContent:
     mentions: list[str] | None = None
     # The gateway sends it as the buffer it fetches from the link.
     type: str = 'video_buffer'
+    jpeg_thumbnail: bytes | None = None
 
     @property
     def has_buffer(self) -> bool:
@@ -81,4 +82,6 @@ class VideoFileContent:
             d['caption'] = self.caption
         if self.mentions:
             d['mentions'] = self.mentions
+        if self.jpeg_thumbnail:
+            d['jpeg_thumbnail'] = base64.b64encode(self.jpeg_thumbnail).decode()
         return d
