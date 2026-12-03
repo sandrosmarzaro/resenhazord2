@@ -13,8 +13,9 @@ class Squarified:
     @classmethod
     def layout(cls, weights: Sequence[float], frame: Rect) -> list[Rect]:
         total = sum(weights)
-        if not total:
-            return []
+        # A sector squeezed to a sliver still owes one rect per tile, each too small to see.
+        if not (total and frame.area):
+            return [frame] * len(weights)
         order = sorted(range(len(weights)), key=lambda i: weights[i], reverse=True)
         areas = [weights[i] * frame.area / total for i in order]
         placed: list[Rect] = []

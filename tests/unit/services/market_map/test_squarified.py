@@ -54,6 +54,11 @@ class TestLayout:
     def test_returns_nothing_without_weight(self):
         assert Squarified.layout([], Rect(0, 0, 4, 4)) == []
 
+    def test_squeezes_every_weight_into_a_frame_without_area(self):
+        frame = Rect(5, 5, 0, 4)
+
+        assert Squarified.layout([2.0, 1.0], frame) == [frame, frame]
+
 
 class TestRectInset:
     def test_shrinks_every_side(self):
