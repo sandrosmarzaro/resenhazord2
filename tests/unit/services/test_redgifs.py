@@ -256,3 +256,19 @@ class TestDownload:
             FILE_TOO_LARGE_MESSAGE,
             [],
         )
+
+    @pytest.mark.anyio
+    async def test_refuses_a_remux_that_comes_out_over_the_cap(self, video_route, mocker, tmp_path):
+        async def remux(_source, target):
+            target.write_bytes(b'm4v-mp4-and-more')
+
+        mocker.patch.object(Mp4Remux, 'remux', side_effect=remux)
+        target = DownloadTarget(len(b'm4v-mp4'), tmp_path)
+
+        with pytest.raises(DownloadError) as error:
+            await RedGifs.download(self.VIDEO_URL, target)
+
+        assert (error.value.user_message, list(tmp_path.iterdir())) == (
+            FILE_TOO_LARGE_MESSAGE,
+            [],
+        )

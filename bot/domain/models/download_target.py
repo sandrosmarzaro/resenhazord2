@@ -6,6 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self
 
+from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
+from bot.domain.exceptions import DownloadError
+
 
 @dataclass(frozen=True)
 class DownloadTarget:
@@ -42,4 +45,10 @@ class DownloadTarget:
         yield self.spool / uuid.uuid4().hex
 
     def keep(self, file: Path) -> bytes | Path:
+        # A remux, a merge or a stream of unknown size can come out over a cap the download
+        # itself kept, and the platform would refuse the upload.
+        size = file.stat().st_size
+        if size > self.max_bytes:
+            file.unlink()
+            raise DownloadError(FILE_TOO_LARGE_MESSAGE, detail=f'{size} > {self.max_bytes} bytes')
         return file if self.spool else file.read_bytes()

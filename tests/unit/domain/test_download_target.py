@@ -1,3 +1,7 @@
+import pytest
+
+from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
+from bot.domain.exceptions import DownloadError
 from bot.domain.models.download_target import DownloadTarget
 
 PLATFORM_CAP = 25 * DownloadTarget.MIB
@@ -54,3 +58,16 @@ class TestSpooled:
             pass
 
         assert file.parent.is_dir()
+
+
+class TestOverTheCap:
+    @pytest.mark.parametrize('spool', [True, False], ids=['spooled', 'inline'])
+    def test_removes_a_file_over_the_cap_as_too_large(self, tmp_path, spool):
+        target = DownloadTarget(len(b'video') - 1, tmp_path if spool else None)
+
+        with target.file() as file:
+            file.write_bytes(b'video')
+            with pytest.raises(DownloadError) as error:
+                target.keep(file)
+
+        assert (error.value.user_message, file.exists()) == (FILE_TOO_LARGE_MESSAGE, False)

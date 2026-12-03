@@ -24,6 +24,9 @@ class MediaDownloader:
     ) -> DownloadedMedia:
         try:
             return await self._fetch(url, seconds, target)
+        except DownloadError:
+            # The target raises it for a file over the cap, with its own message.
+            raise
         except RuntimeError as error:
             raise DownloadError(self._match_error(str(error)), detail=str(error)) from error
         except Exception as error:
