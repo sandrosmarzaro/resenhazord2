@@ -635,13 +635,21 @@ class TestAdminStamping:
 
 
 class TestReplyMediaCap:
-    def test_caps_reply_media_at_the_limit_discord_reports_for_the_interaction(self, mocker):
-        interaction = make_interaction(mocker)
+    @pytest.mark.anyio
+    async def test_caps_reply_media_at_the_limit_discord_reports_for_the_interaction(
+        self, handler, port, mocker
+    ):
+        interaction = make_interaction(mocker, command_name='dl')
         interaction.filesize_limit = 25 * 1024 * 1024
+        strategy = make_strategy(mocker, [BotMessage(jid='111', content=TextContent(text='ok'))])
+        mocker.patch(
+            'bot.adapters.discord.handler.CommandRegistry.instance',
+            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
+        )
 
-        data = DiscordInteractionHandler._build_command_data(interaction, ',dl')
+        await handler.handle(port, interaction)
 
-        assert data.reply_media_max_bytes == interaction.filesize_limit
+        assert strategy.run.await_args.args[0].reply_media_max_bytes == interaction.filesize_limit
 
 
 class TestScopeGating:
