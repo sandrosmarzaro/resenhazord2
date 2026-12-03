@@ -246,3 +246,18 @@ class TestGroupData:
         assert data.is_group is True
         assert data.platform == 'discord'
         assert str(msg.channel.id) == data.jid
+
+
+class TestReplyMediaCap:
+    def test_caps_a_guild_reply_at_the_guilds_upload_limit(self, message):
+        msg = message('hello', guild_id=123)
+        msg.guild.filesize_limit = 50 * 1024 * 1024
+
+        data = DiscordAgentRouter._group_data(msg)
+
+        assert data.reply_media_max_bytes == msg.guild.filesize_limit
+
+    def test_caps_a_dm_reply_at_discords_default_upload_limit(self, message):
+        data = DiscordAgentRouter._dm_data(message('hello'))
+
+        assert data.reply_media_max_bytes == discord.utils.DEFAULT_FILE_SIZE_LIMIT_BYTES

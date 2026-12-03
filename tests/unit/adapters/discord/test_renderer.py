@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import aiohttp
 import pytest
 
@@ -7,7 +9,11 @@ from bot.domain.models.contents.image_content import ImageBufferContent, ImageCo
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoContent
+from bot.domain.models.contents.video_content import (
+    VideoBufferContent,
+    VideoContent,
+    VideoFileContent,
+)
 from bot.domain.models.message import BotMessage
 
 
@@ -134,6 +140,35 @@ class TestRenderVideoBuffer:
         reply = renderer.render(msg)
 
         assert reply.text is None
+
+
+class TestRenderVideoFile:
+    @pytest.fixture
+    def spooled(self, tmp_path):
+        path = tmp_path / 'video'
+        path.write_bytes(b'spooled-video')
+        return path
+
+    def test_uploads_the_spooled_file_without_reading_it(self, renderer, spooled, mocker):
+        read = mocker.spy(Path, 'read_bytes')
+
+        reply = renderer.render(make_message(VideoFileContent(spooled, caption='Caption')))
+
+        read.assert_not_called()
+        assert (reply.text, reply.file.filename, reply.file.fp.name) == (
+            'Caption',
+            'video.mp4',
+            str(spooled),
+        )
+        reply.file.close()
+
+    def test_removes_the_file_from_the_spool_while_the_upload_still_reads_it(
+        self, renderer, spooled
+    ):
+        reply = renderer.render(make_message(VideoFileContent(spooled)))
+
+        assert (spooled.exists(), reply.file.fp.read()) == (False, b'spooled-video')
+        reply.file.close()
 
 
 class TestRenderAudio:

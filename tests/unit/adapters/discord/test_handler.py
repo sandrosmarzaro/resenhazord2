@@ -634,6 +634,16 @@ class TestAdminStamping:
         assert data.is_admin is None
 
 
+class TestReplyMediaCap:
+    def test_caps_reply_media_at_the_limit_discord_reports_for_the_interaction(self, mocker):
+        interaction = make_interaction(mocker)
+        interaction.filesize_limit = 25 * 1024 * 1024
+
+        data = DiscordInteractionHandler._build_command_data(interaction, ',dl')
+
+        assert data.reply_media_max_bytes == interaction.filesize_limit
+
+
 class TestScopeGating:
     DEV_ONLY = 'Esse comando é apenas para desenvolvedores. 🛠️'
     DISABLED = 'Esse comando está desativado. 🚫'
