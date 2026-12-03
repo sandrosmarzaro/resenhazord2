@@ -91,7 +91,7 @@ keeps them equal). Two durable topic exchanges are bound to the existing queues:
 
 | Exchange | Binding | Queue |
 |---|---|---|
-| `resenhazord.commands` | `command.#` | `commands` |
+| `resenhazord.commands` | `command.#` | `commands.quorum` |
 | `resenhazord.commands` | `wa.action.#` | `wa_actions` |
 | `resenhazord.commands` | `wa.rpc.#` | `wa_rpc` |
 | `resenhazord.events` | `reply.whatsapp` | `replies` |
@@ -107,10 +107,9 @@ Its dead letters go to `resenhazord.dlx`, a headers exchange that routes by deat
 | `expired` (a step ends) | `commands.quorum` |
 | `delivery_limit` (a poison command) | `commands.dlq` |
 
-The gateway publishes straight to `commands.quorum`. The core still drains the classic
-`commands` into it, for a gateway from before the migrate step and for the old 30 s
-`commands.retry`, which dead-letters into `commands`. Both stay declared until the
-contract step in ADR 0004.
+The gateway publishes straight to `commands.quorum`. The classic `commands` and
+`commands.retry` are no longer declared, and the owner deletes them once both nodes run
+the contract release (ADR 0004).
 
 Replies still land in the classic `replies`. Both nodes also declare `replies.quorum`, a
 quorum queue with a delivery limit of 3, and the gateway consumes both. The core moves its
@@ -122,9 +121,9 @@ the WhatsApp connection opens.
 
 Replies, WhatsApp actions and RPCs from the core and group events from the gateway are
 published by routing key to the exchanges above. Commands still go through the default
-exchange to `commands.quorum` until the `command.#` binding moves off the classic queue
-([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC replies, the DLQ and
-the drain stay on the default exchange by queue name.
+exchange to `commands.quorum` until the classic `commands` queue is deleted
+([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC replies and the DLQ
+stay on the default exchange by queue name.
 
 ### Discord
 

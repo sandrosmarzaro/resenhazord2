@@ -339,10 +339,9 @@ Useful metrics: **per-queue** (label `queue`) `rabbitmq_queue_messages_ready` (b
 `rabbitmq_queue_messages_unacked`; **global** (broker-wide, no per-queue publish/deliver
 counters exist) `rabbitmq_global_messages_received_total` (published in),
 `rabbitmq_global_messages_delivered_total` (out to consumers),
-`rabbitmq_global_messages_redelivered_total`. Our queues: `commands.quorum`, `commands`
-(classic, drained into `commands.quorum`), `commands.retry.5s`, `commands.retry.30s`,
-`commands.retry.2m`, `commands.retry` (the old 30 s queue, empty once drained),
-`commands.dlq`, `replies`, `group_events`, `wa_actions`, `wa_rpc`. A poison command shows up in
+`rabbitmq_global_messages_redelivered_total`. Our queues: `commands.quorum`,
+`commands.retry.5s`, `commands.retry.30s`, `commands.retry.2m`, `commands.dlq`, `replies`,
+`group_events`, `wa_actions`, `wa_rpc`. A poison command shows up in
 `rabbitmq_global_messages_dead_lettered_delivery_limit_total`.
 
 ### Queue depth (ready) by queue

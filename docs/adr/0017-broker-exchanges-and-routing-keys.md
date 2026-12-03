@@ -17,7 +17,7 @@ keep their names and arguments and are bound to them.
 
 | Exchange | Routing key | Binding | Queue | Producer → consumer |
 |---|---|---|---|---|
-| `resenhazord.commands` | `command.whatsapp` | `command.#` | `commands` | edge → core |
+| `resenhazord.commands` | `command.whatsapp` | `command.#` | `commands.quorum` | edge → core |
 | `resenhazord.commands` | `wa.action.<method>` | `wa.action.#` | `wa_actions` | core → edge |
 | `resenhazord.commands` | `wa.rpc.<method>` | `wa.rpc.#` | `wa_rpc` | core → edge |
 | `resenhazord.events` | `reply.whatsapp` | `reply.whatsapp` | `replies` | core → edge |
@@ -64,18 +64,19 @@ Queue contracts ship expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)
    Commands stay on the default exchange to `commands.quorum`. `command.#` is still bound
    to the classic `commands`, so `command.whatsapp` would send every command back through
    the core's drain into the quorum queue.
-3. **Contract.** Retry and dead-lettering moved off the default exchange with the quorum
-   queue and the retry ladder: `resenhazord.dlx` and `resenhazord.retry` are described in
-   the [ADR 0004](./0004-ack-retry-dlq.md) amendment of 2026-11-27, which also lists the
-   steps left to drop the classic `commands` and `commands.retry`. That step moves the
-   `command.#` binding to `commands.quorum`. The gateway publishes `command.whatsapp` only
-   in the release after it, once the owner has deleted `commands`. While an older node
-   still declares `command.# → commands`, both bindings exist, and an old core would run a
-   `command.whatsapp` twice: once from the quorum queue, once through its drain.
+3. **Contract (2026-12-03).** Retry and dead-lettering moved off the default exchange
+   with the quorum queue and the retry ladder: `resenhazord.dlx` and `resenhazord.retry`
+   are described in the [ADR 0004](./0004-ack-retry-dlq.md) amendment of 2026-11-27,
+   which also lists the steps that drop the classic `commands` and `commands.retry`. The
+   `command.#` binding moved to `commands.quorum` in that contract release. The gateway
+   publishes `command.whatsapp` only in the release after it, once the owner has deleted
+   `commands`. While an older node still declares `command.# → commands`, both bindings
+   exist, and an old core would run a `command.whatsapp` twice: once from the quorum
+   queue, once through its drain.
 
 RPC replies stay on the default exchange to the caller's `reply_to`. So do the core's own
-publishes by queue name: `RetryRouter` parking a command in `commands.dlq`, the drain of
-the classic `commands`, and `dlq:replay`.
+publishes by queue name: `RetryRouter` parking a command in `commands.dlq` and
+`dlq:replay`.
 
 The `,dl` exclusive lane (`asyncio.Lock` in `CommandConsumer`) is unchanged. A routing
 key could send `,dl` to its own queue later, but the gateway would have to know which
