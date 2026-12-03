@@ -1,5 +1,6 @@
 import contextlib
 import os
+import re
 import stat
 import tempfile
 import time
@@ -26,6 +27,9 @@ class MediaSpool:
     SWEEP_SECONDS: ClassVar[int] = 60
     DEFAULT_DIRECTORY: ClassVar[str] = 'resenhazord-media'
     PRIVATE_MODE: ClassVar[int] = 0o700
+    # A media id, as a download or a link names it, then the extensions yt-dlp, ffmpeg
+    # and the RedGifs download add: .mp4, .f137.mp4.part, .mp4.part-Frag3, .download.
+    OWN_NAME: ClassVar[re.Pattern[str]] = re.compile(r'[0-9a-f]{32}(\.[A-Za-z0-9-]+)*')
 
     path: Path
     clock: Callable[[], float] = field(default=time.time)
@@ -47,13 +51,13 @@ class MediaSpool:
         # By age, not on download: a reply deferred by a reconnect fetches its media again.
         oldest = self.clock() - MediaLinks.TTL_SECONDS
         for path in self.path.glob('*'):
-            # Every file the spool makes starts with a media id, and MEDIA_SPOOL_DIR may
-            # hold others.
-            if not MediaLinks.ID_PATTERN.match(path.name):
+            # MEDIA_SPOOL_DIR may hold others' files, so only the spool's own names go.
+            if not self.OWN_NAME.fullmatch(path.name):
                 continue
             # yt-dlp renames and removes its own files here while it downloads.
             with contextlib.suppress(FileNotFoundError):
-                if path.stat().st_mtime < oldest:
+                status = path.lstat()
+                if stat.S_ISREG(status.st_mode) and status.st_mtime < oldest:
                     path.unlink(missing_ok=True)
 
     @classmethod

@@ -35,7 +35,7 @@ class TestSweep:
         assert not stale.exists()
 
     def test_removes_download_leftovers_past_the_link_ttl(self, tmp_path):
-        leftover = _spooled(tmp_path, '.f137.mp4.part')
+        leftover = _spooled(tmp_path, '.f137.mp4.part-Frag3')
 
         _spool(tmp_path).sweep()
 
@@ -48,15 +48,30 @@ class TestSweep:
 
         assert fresh.exists()
 
-    def test_leaves_files_the_spool_did_not_make(self, tmp_path):
+    @pytest.mark.parametrize(
+        'name',
+        ['notes.txt', f'{"0" * 32}-backup.sql', f'{"0" * 32}.tar gz'],
+        ids=['other', 'id-prefix', 'odd-suffix'],
+    )
+    def test_leaves_files_the_spool_did_not_make(self, tmp_path, name):
         # MEDIA_SPOOL_DIR is the operator's choice and may hold other files.
-        other = tmp_path / 'notes.txt'
+        other = tmp_path / name
         other.write_bytes(b'notes')
         os.utime(other, (STALE, STALE))
 
         _spool(tmp_path).sweep()
 
         assert other.exists()
+
+    def test_leaves_a_directory_and_sweeps_on(self, tmp_path):
+        directory = tmp_path / uuid.uuid4().hex
+        directory.mkdir()
+        os.utime(directory, (STALE, STALE))
+        stale = _spooled(tmp_path)
+
+        _spool(tmp_path).sweep()
+
+        assert (directory.is_dir(), stale.exists()) == (True, False)
 
     def test_skips_a_file_that_goes_while_it_sweeps(self, tmp_path):
         # yt-dlp renames and removes its own files in the spool as it downloads.
