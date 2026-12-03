@@ -157,8 +157,8 @@ class RabbitBroker:
     @classmethod
     def _attempt(cls, message: aio_pika.abc.AbstractIncomingMessage, queue: str) -> int:
         # x-death keeps one entry per (queue, reason) with a count, so this queue's
-        # rejections are the attempts already run. A republished body (the legacy drain,
-        # a DLQ replay) carries no headers and starts over.
+        # rejections are the attempts already run. A republished body (a DLQ replay)
+        # carries no headers and starts over.
         deaths = message.headers.get('x-death')
         if not isinstance(deaths, list):
             return 1

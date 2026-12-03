@@ -20,19 +20,8 @@ REPLY_ROUTING_KEY = 'reply.whatsapp'
 # broker parks it in the replies DLQ, where a reply the gateway fails to send goes too.
 REPLIES_QUORUM_QUEUE = 'replies.quorum'
 REPLIES_DEAD_LETTER_QUEUE = 'replies.dlq'
-# The classic queues the nodes declared before the quorum queue. Their names and
-# arguments stay as they were: the live policies match them by name, and a redeclare
-# with other arguments fails with PRECONDITION_FAILED. The core drains the old commands
-# queue into the quorum one until no node publishes to it.
-LEGACY_COMMANDS_QUEUE = 'commands'
-LEGACY_RETRY_QUEUE = 'commands.retry'
-RETRY_QUEUE_ARGUMENTS: frozendict[str, int | str] = frozendict(
-    {
-        'x-message-ttl': 30_000,
-        'x-dead-letter-exchange': '',
-        'x-dead-letter-routing-key': LEGACY_COMMANDS_QUEUE,
-    }
-)
+# Takes every command routing key, such as command.whatsapp (ADR 0017).
+COMMAND_ROUTING_PATTERN = 'command.#'
 # The retry ladder (ADR 0004). A rejected command dead-letters with the routing key it
 # arrived with, and each step dead-letters it back with the key of the next step, so the
 # key counts the attempts: the first rejection waits 5 s, the second 30 s, the third 2 m,
@@ -76,7 +65,6 @@ REPLIES_QUORUM_QUEUE_ARGUMENTS: frozendict[str, int | str] = frozendict(
 )
 DURABLE_QUEUES: frozendict[str, frozendict[str, int | str]] = frozendict(
     {
-        LEGACY_COMMANDS_QUEUE: frozendict(),
         COMMANDS_QUEUE: COMMANDS_QUEUE_ARGUMENTS,
         REPLIES_QUEUE: frozendict(),
         REPLIES_QUORUM_QUEUE: REPLIES_QUORUM_QUEUE_ARGUMENTS,
@@ -85,7 +73,6 @@ DURABLE_QUEUES: frozendict[str, frozendict[str, int | str]] = frozendict(
         'wa_rpc': frozendict(),
         'group_events': frozendict(),
         DEAD_LETTER_QUEUE: frozendict(),
-        LEGACY_RETRY_QUEUE: RETRY_QUEUE_ARGUMENTS,
         RETRY_LADDER[0]: _retry_step(5_000, LADDER_TO_30S),
         RETRY_LADDER[1]: _retry_step(30_000, LADDER_TO_2M),
         RETRY_LADDER[2]: _retry_step(120_000, LADDER_TO_DLQ),
@@ -94,13 +81,16 @@ DURABLE_QUEUES: frozendict[str, frozendict[str, int | str]] = frozendict(
 
 # (exchange, binding pattern, queue)
 BINDINGS = (
-    (COMMANDS_EXCHANGE, 'command.#', LEGACY_COMMANDS_QUEUE),
+    (COMMANDS_EXCHANGE, COMMAND_ROUTING_PATTERN, COMMANDS_QUEUE),
     (COMMANDS_EXCHANGE, 'wa.action.#', 'wa_actions'),
     (COMMANDS_EXCHANGE, 'wa.rpc.#', 'wa_rpc'),
     (EVENTS_EXCHANGE, REPLY_ROUTING_KEY, REPLIES_QUEUE),
     (EVENTS_EXCHANGE, 'group.#', 'group_events'),
-    # A command enters the quorum queue by its name through the default exchange.
+    # A rejected command dead-letters with the key it was published with: the quorum
+    # queue's name through the default exchange, or command.<platform> through the
+    # commands exchange. Either starts the ladder.
     (RETRY_EXCHANGE, COMMANDS_QUEUE, RETRY_LADDER[0]),
+    (RETRY_EXCHANGE, COMMAND_ROUTING_PATTERN, RETRY_LADDER[0]),
     (RETRY_EXCHANGE, LADDER_TO_30S, RETRY_LADDER[1]),
     (RETRY_EXCHANGE, LADDER_TO_2M, RETRY_LADDER[2]),
     (RETRY_EXCHANGE, LADDER_TO_DLQ, DEAD_LETTER_QUEUE),

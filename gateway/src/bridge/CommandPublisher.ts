@@ -12,8 +12,8 @@ interface ConversationMentionShape {
 }
 
 export default class CommandPublisher {
-  // The default exchange routes by queue name. command.whatsapp waits until the command.#
-  // binding leaves the classic commands queue (ADR 0017).
+  // The default exchange routes by queue name. command.whatsapp waits until the classic
+  // commands queue is deleted: an older node still binds command.# to it (ADR 0017).
   private static readonly EXCHANGE = '';
   // The quorum queue runs a command under the retry ladder (ADR 0004).
   private static readonly QUEUE = 'commands.quorum';
