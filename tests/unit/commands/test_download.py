@@ -284,9 +284,10 @@ class TestByReference:
     ):
         mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
         mocker.patch.object(DownloadTarget, 'REFERENCE_MAX_BYTES', len(b'video-data') - 1)
+        data = self._data()
 
         with pytest.raises(DownloadError):
-            await command.run(self._data())
+            await command.run(data)
 
         assert list(tmp_path.iterdir()) == []
 
