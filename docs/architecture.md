@@ -75,8 +75,9 @@ through the app's own engine before any platform starts.
 1. Baileys socket receives a message → `messages.upsert` event.
 2. The TS gateway filters against allowed group JIDs.
 3. If media is attached, gateway downloads it proactively (small media base64-inline).
-4. Gateway's `CommandPublisher` publishes the command to the `commands.quorum` queue
-   (RabbitMQ); the bot's `CommandConsumer` consumes it and runs
+4. Gateway's `CommandPublisher` publishes the command with routing key
+   `command.whatsapp` on the `resenhazord.commands` exchange (RabbitMQ), which routes it
+   to `commands.quorum`; the bot's `CommandConsumer` consumes it and runs
    `CommandHandler.handle(data)`.
 5. The bot publishes the resulting `BotMessage`s to the `replies.quorum` queue; the
    gateway's `ReplyConsumer` deserializes them and pushes them to Baileys. WhatsApp
@@ -107,10 +108,6 @@ Its dead letters go to `resenhazord.dlx`, a headers exchange that routes by deat
 | `expired` (a step ends) | `commands.quorum` |
 | `delivery_limit` (a poison command) | `commands.dlq` |
 
-The gateway publishes straight to `commands.quorum`. The classic `commands` and
-`commands.retry` are no longer declared, and the owner deletes them once both nodes run
-the contract release (ADR 0004).
-
 The core publishes replies by name to `replies.quorum`, a quorum queue with a delivery
 limit of 3, so a reply that kills the gateway before its ack is dead-lettered after three
 returns instead of looping. The gateway still consumes the classic `replies` too, for a
@@ -122,12 +119,11 @@ policy on the classic one.
 The gateway takes one message at a time from each queue, and starts consuming only once
 the WhatsApp connection opens.
 
-WhatsApp actions and RPCs from the core and group events from the gateway are published
-by routing key to the exchanges above. Commands and replies still go through the default
-exchange to their quorum queues: commands until the classic `commands` is deleted, replies
-until `reply.whatsapp` moves off the classic `replies`
-([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC replies and the DLQ
-stay on the default exchange by queue name.
+Commands from the gateway, WhatsApp actions and RPCs from the core and group events from
+the gateway are published by routing key to the exchanges above. Replies still go through
+the default exchange to `replies.quorum` until `reply.whatsapp` moves off the classic
+`replies` ([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC replies, the
+DLQ park and `dlq:replay` stay on the default exchange by queue name.
 
 ### Discord
 

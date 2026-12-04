@@ -56,14 +56,14 @@ Queue contracts ship expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)
 1. **Expand (done).** Both nodes declare the exchanges and bindings. Producers
    still publish through the default exchange by queue name. Nothing routes through the
    exchanges yet, so either node can deploy first.
-2. **Migrate (done, except commands).** `BrokerPort.publish` and `rpc_call` take an
+2. **Migrate (done).** `BrokerPort.publish` and `rpc_call` take an
    exchange and a routing key on both nodes. The core publishes `reply.whatsapp`,
    `wa.action.<method>` and `wa.rpc.<method>`, and the gateway publishes `group.<action>`.
    This is safe with an old consumer: the producer declared the exchange and the binding
    itself before its first publish, and the old consumer reads the same queue by name.
-   Commands stay on the default exchange to `commands.quorum`. `command.#` is still bound
-   to the classic `commands`, so `command.whatsapp` would send every command back through
-   the core's drain into the quorum queue.
+   Commands stayed on the default exchange to `commands.quorum` until step 4. `command.#`
+   was still bound to the classic `commands`, so `command.whatsapp` would have sent every
+   command back through the core's drain into the quorum queue.
 3. **Contract (2026-12-03).** Retry and dead-lettering moved off the default exchange
    with the quorum queue and the retry ladder: `resenhazord.dlx` and `resenhazord.retry`
    are described in the [ADR 0004](./0004-ack-retry-dlq.md) amendment of 2026-11-27,
@@ -73,10 +73,23 @@ Queue contracts ship expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)
    `commands`. While an older node still declares `command.# → commands`, both bindings
    exist, and an old core would run a `command.whatsapp` twice: once from the quorum
    queue, once through its drain.
+4. **Commands by routing key (2026-12-04, [#468](https://github.com/sandrosmarzaro/resenhazord2/pull/468)).**
+   v2.23.0 runs on both nodes and the owner deleted `commands` and `commands.retry`, so
+   no node declares a second binding for `command.#`. The gateway publishes
+   `command.whatsapp` on `resenhazord.commands`. Either node can deploy first. A new
+   gateway declares the binding to `commands.quorum` before its first publish, and the
+   v2.23.0 core already consumes that queue. An old gateway still publishes to
+   `commands.quorum` by name, which a new core reads the same way. The default exchange
+   and the topic binding each reach the one quorum queue, so no command lands twice. A
+   rejected command dead-letters with the key it arrived with, which `resenhazord.retry`
+   routes to the 5 s step for both `command.#` and `commands.quorum`.
 
 RPC replies stay on the default exchange to the caller's `reply_to`. So do the core's own
 publishes by queue name: `RetryRouter` parking a command in `commands.dlq` and
-`dlq:replay`. Replies moved back to the default exchange, to
+`dlq:replay`. A replayed command dead-letters with `commands.quorum` when it is rejected,
+so the `commands.quorum → commands.retry.5s` binding on `resenhazord.retry` stays for
+good. Without it the broker drops that command on its first rejection, as the broker
+integration tests show. Replies moved back to the default exchange, to
 `replies.quorum`, for its delivery limit, and return to `reply.whatsapp` once that key is
 bound to the quorum queue ([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-02:
 replies").
