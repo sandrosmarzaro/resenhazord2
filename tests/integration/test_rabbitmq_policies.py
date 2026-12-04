@@ -1,4 +1,3 @@
-import asyncio
 import json
 from pathlib import Path
 
@@ -10,12 +9,12 @@ from bot.data.broker_topology import (
     COMMANDS_QUEUE,
     COMMANDS_QUEUE_ARGUMENTS,
     REPLIES_DEAD_LETTER_QUEUE,
-    REPLIES_QUEUE,
 )
 
 POLICIES_SCRIPT = Path(__file__).parents[2] / 'observability' / 'rabbitmq' / 'policies.sh'
 COMMANDS_MAX_LENGTH = 100
 WEEK_MS = 7 * 24 * 60 * 60 * 1000
+RETIRED_POLICY = 'replies-dead-letter'
 
 
 @pytest.fixture(scope='module')
@@ -71,23 +70,15 @@ class TestDeadLetterQueue:
 
 
 class TestRepliesQueue:
-    @pytest.mark.anyio
-    async def test_a_rejected_reply_goes_to_the_replies_dlq(self, channel):
-        replies = await channel.declare_queue(REPLIES_QUEUE, durable=True)
-        parked = await channel.declare_queue(REPLIES_DEAD_LETTER_QUEUE, durable=True)
-        arrived = asyncio.Event()
-        dead_letters: list[bytes] = []
+    def test_clears_the_dead_letter_policy_of_the_classic_replies_queue(self, container):
+        definition = '{"dead-letter-exchange":""}'
+        container.exec(['rabbitmqctl', '-q', 'set_policy', RETIRED_POLICY, '^replies$', definition])
 
-        async def collect(message: aio_pika.abc.AbstractIncomingMessage) -> None:
-            dead_letters.append(message.body)
-            arrived.set()
+        result = container.exec(['sh', '-c', POLICIES_SCRIPT.read_text()])
 
-        await parked.consume(collect, no_ack=True)
-        await channel.default_exchange.publish(aio_pika.Message(b'poison'), routing_key='replies')
-        message = await replies.get(timeout=10)
+        assert (result.exit_code, RETIRED_POLICY in _policy_names(container)) == (0, False)
 
-        await message.reject(requeue=False)
 
-        async with asyncio.timeout(10):
-            await arrived.wait()
-        assert dead_letters == [b'poison']
+def _policy_names(container) -> set[str]:
+    command = ['rabbitmqctl', '-q', 'list_policies', '--formatter', 'json']
+    return {policy['name'] for policy in json.loads(container.exec(command).output)}
