@@ -244,7 +244,10 @@ exchange routes by death reason alone, so a reply would land in `commands.dlq`, 
    new cores publish to `replies.quorum` by name, and old and new gateways consume it. An
    older node still declares `replies` and `reply.whatsapp → replies` when it connects,
    which only recreates what the broker already holds, and nothing publishes to them.
-   `reply.whatsapp` stays unbound in this release.
+   `reply.whatsapp` stays unbound in this release. A core rolled back to a release before
+   v2.23.0 would publish `reply.whatsapp` into the classic queue, which a gateway from
+   this release no longer consumes, so its replies would wait there unsent. Roll the
+   gateway back with it.
 4. **Delete the classic queue (owner, after the contract release).** Once both nodes run
    the contract release, the owner checks with `rabbitmqctl list_queues name messages`
    that `replies` is still empty, then runs `rabbitmqctl delete_queue replies`. Deleting
