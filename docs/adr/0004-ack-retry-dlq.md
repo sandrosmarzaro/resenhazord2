@@ -90,7 +90,8 @@ this topology from the data files of [ADR 0017](./0017-broker-exchanges-and-rout
 `x-` headers:
 
 - `rejected` goes to `resenhazord.retry`, a topic exchange that picks the step by routing
-  key: `commands.quorum` or `command.#` (a command's first run) to the 5 s step,
+  key: `command.#` (a command's first run, as the gateway publishes it) or
+  `commands.quorum` (a command `dlq:replay` published by name) to the 5 s step,
   `retry.30s` to the 30 s step, `retry.2m` to the 2 min step and `retry.dead` to
   `commands.dlq`.
 - `expired` goes back to `commands.quorum`, which is how a step ends.
@@ -157,16 +158,20 @@ A classic queue cannot be redeclared as quorum (`PRECONDITION_FAILED`), so
    and an old core already consumes that queue. An older node still declares the classic
    queues and `command.# → commands` when it connects, which only recreates what the
    broker already holds, and nothing publishes to them.
-4. **Delete the classic queues (owner, after the contract release).** Once both nodes run
+4. **Delete the classic queues (done, owner).** Once both nodes run
    the contract release, the owner checks with `rabbitmqctl list_queues name messages`
    that `commands` and `commands.retry` are still empty, then runs
    `rabbitmqctl delete_queue commands` and `rabbitmqctl delete_queue commands.retry`.
    Deleting a queue removes its bindings, so `command.#` then reaches `commands.quorum`
    alone. Before that release runs on both nodes, an older node would declare them again
    on its next connect.
-5. **Routing key (the release after).** The gateway switches to `command.whatsapp` once
-   `commands` is deleted ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md)
-   explains why).
+5. **Routing key (done, 2026-12-04, [#468](https://github.com/sandrosmarzaro/resenhazord2/pull/468)).**
+   With `commands` deleted, the gateway publishes `command.whatsapp` on
+   `resenhazord.commands` ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md)
+   explains why it waited). A rejected command dead-letters with that key, and
+   `resenhazord.retry` sends `command.#` to the 5 s step. The `commands.quorum` binding to
+   the same step stays for good: `dlq:replay` publishes by name, and an old gateway does
+   too during the deploy window.
 
 ## Amended 2026-12-02: replies
 
