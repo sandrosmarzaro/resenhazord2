@@ -74,21 +74,25 @@ describe('RabbitBroker', () => {
   );
 
   it.each([
-    ['commands.quorum', 'commands.dlq'],
-    ['replies.quorum', 'replies.dlq'],
-  ])('dead-letters a message past the %s delivery limit to %s', async (queue, deadLetterQueue) => {
-    const broker = new RabbitBroker();
-    await broker.connect(url);
-    await purge(url, deadLetterQueue);
-    const crashes = await crashBeforeTheAck(url, queue);
+    ['', 'commands.quorum', 'commands.quorum', 'commands.dlq'],
+    ['resenhazord.commands', 'command.whatsapp', 'commands.quorum', 'commands.dlq'],
+    ['', 'replies.quorum', 'replies.quorum', 'replies.dlq'],
+  ])(
+    'dead-letters a message published to %s %s past the %s delivery limit to %s',
+    async (exchange, routingKey, queue, deadLetterQueue) => {
+      const broker = new RabbitBroker();
+      await broker.connect(url);
+      await purge(url, deadLetterQueue);
+      const crashes = await crashBeforeTheAck(url, queue);
 
-    await publishTo(url, '', queue);
-    const deadLetter = await waitForOne(url, deadLetterQueue);
+      await publishTo(url, exchange, routingKey);
+      const deadLetter = await waitForOne(url, deadLetterQueue);
 
-    await crashes.close();
-    await broker.close();
-    expect(deadLetter).toBe('roteado');
-  });
+      await crashes.close();
+      await broker.close();
+      expect(deadLetter).toBe('roteado');
+    },
+  );
 
   it('publishes a durable message a consumer receives', async () => {
     const broker = new RabbitBroker({
@@ -280,7 +284,7 @@ describe('RabbitBroker retry ladder', () => {
     return { ...defaultTopology, queues };
   }
 
-  // By queue name, as the gateway publishes today, and by the routing key it moves to.
+  // By the routing key the gateway publishes, and by queue name, as dlq:replay does.
   it.each([
     ['', 'commands.quorum'],
     ['resenhazord.commands', 'command.whatsapp'],
@@ -311,22 +315,32 @@ describe('RabbitBroker retry ladder', () => {
     await core.close();
     await broker.close();
     expect(runs).toHaveLength(2);
+    expect(core.routingKeys[0]).toBe('command.whatsapp');
   });
 
-  it('sends a command rejected past the last step to the DLQ', async () => {
-    const broker = new RabbitBroker(shortLadder());
-    await broker.connect(url);
-    await purge(url, 'commands.dlq');
-    const core = await rejectingCore(url, Infinity);
+  it.each([
+    ['resenhazord.commands', 'command.whatsapp'],
+    ['', 'commands.quorum'],
+  ])(
+    'sends a command published to %s %s and rejected past the last step to the DLQ',
+    async (exchange, routingKey) => {
+      const broker = new RabbitBroker(shortLadder());
+      await broker.connect(url);
+      await purge(url, 'commands.dlq');
+      const core = await rejectingCore(url, Infinity);
 
-    await publishTo(url, '', 'commands.quorum');
-    const deadLetter = await waitForOne(url, 'commands.dlq');
+      await publishTo(url, exchange, routingKey);
+      const deadLetter = await waitForOne(url, 'commands.dlq');
 
-    await core.close();
-    await broker.close();
-    expect(deadLetter).toBe('roteado');
-    expect(core.runs).toHaveLength(LADDER.length + 1);
-  });
+      await core.close();
+      await broker.close();
+      expect(deadLetter).toBe('roteado');
+      expect(core.runs).toHaveLength(LADDER.length + 1);
+      for (const [step, wait] of STEP_MS.entries()) {
+        expect(core.runs[step + 1] - core.runs[step]).toBeGreaterThanOrEqual(wait);
+      }
+    },
+  );
 });
 
 // Stands in for the core: rejects the first `rejections` deliveries without requeue, as
@@ -335,10 +349,12 @@ async function rejectingCore(url: string, rejections: number) {
   const connection = await connect(url);
   const channel = await connection.createChannel();
   const runs: number[] = [];
+  const routingKeys: string[] = [];
   const accepted = new Promise<number[]>((resolve) => {
     void channel.consume('commands.quorum', (message) => {
       if (!message) return;
       runs.push(performance.now());
+      routingKeys.push(message.fields.routingKey);
       if (runs.length <= rejections) {
         channel.nack(message, false, false);
         return;
@@ -352,7 +368,7 @@ async function rejectingCore(url: string, rejections: number) {
     await channel.close();
     await connection.close();
   };
-  return { runs, accepted, close };
+  return { runs, routingKeys, accepted, close };
 }
 
 async function rpcRequest(url: string, queue: string, payload: unknown): Promise<unknown> {

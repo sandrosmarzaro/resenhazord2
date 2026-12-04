@@ -12,11 +12,10 @@ interface ConversationMentionShape {
 }
 
 export default class CommandPublisher {
-  // The default exchange routes by queue name. command.whatsapp waits until the classic
-  // commands queue is deleted: an older node still binds command.# to it (ADR 0017).
-  private static readonly EXCHANGE = '';
-  // The quorum queue runs a command under the retry ladder (ADR 0004).
-  private static readonly QUEUE = 'commands.quorum';
+  // command.# binds the commands.quorum queue, which runs a command under the retry
+  // ladder; a rejected command dead-letters with this key into the ladder (ADR 0004, 0017).
+  private static readonly EXCHANGE = 'resenhazord.commands';
+  private static readonly ROUTING_KEY = 'command.whatsapp';
   // A real sticker's audio is ~0.5 MB (60s of opus); the cap keeps a forged one from
   // doubling the envelope's memory next to the 64 MiB media download.
   private static readonly MAX_STICKER_AUDIO_BYTES = 4 * 1024 * 1024;
@@ -45,7 +44,7 @@ export default class CommandPublisher {
     injectPublishTrace(envelope);
     await this.broker.publish(
       CommandPublisher.EXCHANGE,
-      CommandPublisher.QUEUE,
+      CommandPublisher.ROUTING_KEY,
       Buffer.from(JSON.stringify(envelope)),
     );
     return id;
