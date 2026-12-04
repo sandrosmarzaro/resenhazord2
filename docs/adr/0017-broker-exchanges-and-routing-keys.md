@@ -20,7 +20,7 @@ keep their names and arguments and are bound to them.
 | `resenhazord.commands` | `command.whatsapp` | `command.#` | `commands.quorum` | edge → core |
 | `resenhazord.commands` | `wa.action.<method>` | `wa.action.#` | `wa_actions` | core → edge |
 | `resenhazord.commands` | `wa.rpc.<method>` | `wa.rpc.#` | `wa_rpc` | core → edge |
-| `resenhazord.events` | `reply.whatsapp` | `reply.whatsapp` | `replies` | core → edge |
+| `resenhazord.events` | `reply.whatsapp` | `reply.whatsapp` | `replies.quorum` (from ADR 0004 step 5) | core → edge |
 | `resenhazord.events` | `group.<action>` | `group.#` | `group_events` | edge → core |
 
 `resenhazord.commands` carries work that exactly one queue takes. `resenhazord.events`
@@ -97,9 +97,12 @@ publishes by queue name: `RetryRouter` parking a command in `commands.dlq` and
 so the `commands.quorum → commands.retry.5s` binding on `resenhazord.retry` stays for
 good. Without it the broker drops that command on its first rejection, as the broker
 integration tests show. Replies moved back to the default exchange, to
-`replies.quorum`, for its delivery limit, and return to `reply.whatsapp` once that key is
-bound to the quorum queue ([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-02:
-replies").
+`replies.quorum`, for its delivery limit. The replies contract stopped declaring the classic
+`replies` and its `reply.whatsapp` binding and added no binding to `replies.quorum`. The
+broker keeps the durable binding, so the key still routes to the unconsumed classic queue
+until the owner deletes `replies`, and to no queue after that. One release later the key is
+bound to the quorum queue and replies return to `reply.whatsapp`
+([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-02: replies").
 
 The `,dl` exclusive lane (`asyncio.Lock` in `CommandConsumer`) is unchanged. A routing
 key could send `,dl` to its own queue later, but the gateway would have to know which

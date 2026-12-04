@@ -25,7 +25,6 @@ from tests.fixtures.short_ladder import short_ladder
 # redeclare each queue with exactly these arguments, or the broker answers
 # PRECONDITION_FAILED.
 LEGACY_QUEUES = {
-    'replies': None,
     'wa_actions': None,
     'wa_rpc': None,
     'group_events': None,
@@ -37,7 +36,6 @@ BINDINGS = [
     ('resenhazord.commands', 'command.whatsapp', 'commands.quorum'),
     ('resenhazord.commands', 'wa.action.send_message', 'wa_actions'),
     ('resenhazord.commands', 'wa.rpc.group_metadata', 'wa_rpc'),
-    ('resenhazord.events', 'reply.whatsapp', 'replies'),
     ('resenhazord.events', 'group.joined', 'group_events'),
 ]
 
@@ -61,6 +59,17 @@ class TestTopology:
         await broker.close()
 
         assert message.body == b'roteado'
+
+    @pytest.mark.anyio
+    async def test_no_longer_declares_the_classic_replies_queue(self, rabbitmq_url):
+        broker = RabbitBroker()
+        await broker.connect(rabbitmq_url)
+        await broker.close()
+
+        async with await aio_pika.connect(rabbitmq_url) as connection:
+            channel = await connection.channel()
+            with pytest.raises(aio_pika.exceptions.ChannelNotFoundEntity):
+                await channel.get_queue('replies')
 
     @pytest.mark.anyio
     async def test_redeclares_the_queues_an_old_node_declared(self):

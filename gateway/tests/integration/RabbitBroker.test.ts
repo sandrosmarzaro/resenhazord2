@@ -16,7 +16,6 @@ import { GroupCommandData } from '../fixtures/index.js';
 // redeclare each queue with exactly these arguments, or the broker answers
 // PRECONDITION_FAILED.
 const LEGACY_QUEUES: Record<string, Record<string, number | string>> = {
-  replies: {},
   wa_actions: {},
   wa_rpc: {},
   group_events: {},
@@ -27,7 +26,6 @@ const BINDINGS = [
   ['resenhazord.commands', 'command.whatsapp', 'commands.quorum'],
   ['resenhazord.commands', 'wa.action.send_message', 'wa_actions'],
   ['resenhazord.commands', 'wa.rpc.group_metadata', 'wa_rpc'],
-  ['resenhazord.events', 'reply.whatsapp', 'replies'],
   ['resenhazord.events', 'group.joined', 'group_events'],
 ];
 
@@ -56,6 +54,15 @@ describe('RabbitBroker', () => {
     await broker.close();
 
     await expect(declareLegacyQueues(url)).resolves.toBeUndefined();
+  });
+
+  it('no longer declares the classic replies queue', async () => {
+    const broker = new RabbitBroker();
+
+    await broker.connect(url);
+    await broker.close();
+
+    await expect(queueExists(url, 'replies')).resolves.toBe(false);
   });
 
   it.each(BINDINGS)(
@@ -452,6 +459,19 @@ async function purge(url: string, queue: string): Promise<void> {
   const channel = await connection.createChannel();
   await channel.purgeQueue(queue);
   await connection.close();
+}
+
+async function queueExists(url: string, queue: string): Promise<boolean> {
+  const connection = await connect(url);
+  const channel = await connection.createChannel();
+  // A passive declare of a missing queue closes the channel with NOT_FOUND.
+  channel.on('error', () => {});
+  const found = await channel.checkQueue(queue).then(
+    () => true,
+    () => false,
+  );
+  await connection.close();
+  return found;
 }
 
 async function readyCount(url: string, queue: string): Promise<number> {
