@@ -244,14 +244,19 @@ exchange routes by death reason alone, so a reply would land in `commands.dlq`, 
    new cores publish to `replies.quorum` by name, and old and new gateways consume it. An
    older node still declares `replies` and `reply.whatsapp → replies` when it connects,
    which only recreates what the broker already holds, and nothing publishes to them.
-   `reply.whatsapp` stays unbound in this release. A core rolled back to a release before
-   v2.23.0 would publish `reply.whatsapp` into the classic queue, which a gateway from
-   this release no longer consumes, so its replies would wait there unsent. Roll the
-   gateway back with it.
+   This release adds no `reply.whatsapp` binding to `replies.quorum`. The broker keeps
+   the durable `reply.whatsapp → replies` binding until step 4 deletes the queue, so
+   until then the key still routes to the unconsumed classic queue. A core rolled back to
+   a release before v2.23.0 would publish `reply.whatsapp` into the classic queue, which
+   a gateway from this release no longer consumes, so its replies would wait there
+   unsent. Roll the gateway back with it.
 4. **Delete the classic queue (owner, after the contract release).** Once both nodes run
    the contract release, the owner checks with `rabbitmqctl list_queues name messages`
    that `replies` is still empty, then runs `rabbitmqctl delete_queue replies`. Deleting
-   the queue removes its `reply.whatsapp` binding. Before that release runs on both
+   the queue removes its `reply.whatsapp` binding. If it holds a reply, the owner moves it
+   to `replies.quorum` first, for example with a dynamic shovel
+   (`src-delete-after: queue-length`), since no gateway from this release consumes
+   `replies` and the policy that dead-lettered it is gone. Before that release runs on both
    nodes, an older node would declare them again on its next connect.
 5. **Routing key again (the release after the deletion).** Bind `reply.whatsapp` to
    `replies.quorum` and publish by routing key. Moving the binding earlier would let an

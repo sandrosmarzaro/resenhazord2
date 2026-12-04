@@ -98,10 +98,11 @@ so the `commands.quorum → commands.retry.5s` binding on `resenhazord.retry` st
 good. Without it the broker drops that command on its first rejection, as the broker
 integration tests show. Replies moved back to the default exchange, to
 `replies.quorum`, for its delivery limit. The replies contract stopped declaring the classic
-`replies` and its `reply.whatsapp` binding, so that key routes nowhere until it is bound to
-the quorum queue, one release after the owner deletes `replies`. Replies return to
-`reply.whatsapp` then ([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-02:
-replies").
+`replies` and its `reply.whatsapp` binding and added no binding to `replies.quorum`. The
+broker keeps the durable binding, so the key still routes to the unconsumed classic queue
+until the owner deletes `replies`, and to no queue after that. One release later the key is
+bound to the quorum queue and replies return to `reply.whatsapp`
+([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-02: replies").
 
 The `,dl` exclusive lane (`asyncio.Lock` in `CommandConsumer`) is unchanged. A routing
 key could send `,dl` to its own queue later, but the gateway would have to know which
