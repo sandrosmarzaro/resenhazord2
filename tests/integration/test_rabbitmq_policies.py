@@ -15,6 +15,11 @@ POLICIES_SCRIPT = Path(__file__).parents[2] / 'observability' / 'rabbitmq' / 'po
 COMMANDS_MAX_LENGTH = 100
 WEEK_MS = 7 * 24 * 60 * 60 * 1000
 RETIRED_POLICY = 'replies-dead-letter'
+# A rabbitmqctl that fails list_policies and runs everything else.
+SHIM_DIR = '/tmp/failing-list-policies'
+FAILING_LIST_POLICIES = (
+    'case "$*" in *list_policies*) exit 1;; esac\nexec /opt/rabbitmq/sbin/rabbitmqctl "$@"'
+)
 
 
 @pytest.fixture(scope='module')
@@ -77,6 +82,17 @@ class TestRepliesQueue:
         result = container.exec(['sh', '-c', POLICIES_SCRIPT.read_text()])
 
         assert (result.exit_code, RETIRED_POLICY in _policy_names(container)) == (0, False)
+
+    def test_fails_when_it_cannot_list_the_policies(self, container):
+        install = (
+            'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/rabbitmqctl" && chmod +x "$1/rabbitmqctl"'
+        )
+        container.exec(['sh', '-c', install, 'sh', SHIM_DIR, FAILING_LIST_POLICIES])
+        script = f'PATH={SHIM_DIR}:$PATH\n{POLICIES_SCRIPT.read_text()}'
+
+        result = container.exec(['sh', '-c', script])
+
+        assert result.exit_code != 0
 
 
 def _policy_names(container) -> set[str]:
