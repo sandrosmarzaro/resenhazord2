@@ -13,15 +13,15 @@ DEAD_LETTER_EXCHANGE = 'resenhazord.dlx'
 
 COMMANDS_QUEUE = 'commands.quorum'
 DEAD_LETTER_QUEUE = 'commands.dlq'
-REPLIES_QUEUE = 'replies'
-REPLY_ROUTING_KEY = 'reply.whatsapp'
-# Replies move to a quorum queue for its delivery limit (#437), as commands did. A reply
+# Replies go through a quorum queue for its delivery limit (#437), as commands do. A reply
 # that kills the gateway before its ack comes back on every restart; past the limit the
 # broker parks it in the replies DLQ, where a reply the gateway fails to send goes too.
 REPLIES_QUORUM_QUEUE = 'replies.quorum'
 REPLIES_DEAD_LETTER_QUEUE = 'replies.dlq'
-# Takes every command routing key, such as command.whatsapp (ADR 0017).
+# Takes every command routing key (ADR 0017).
 COMMAND_ROUTING_PATTERN = 'command.#'
+# What the gateway publishes each WhatsApp command with.
+WHATSAPP_COMMAND_KEY = 'command.whatsapp'
 # The retry ladder (ADR 0004). A rejected command dead-letters with the routing key it
 # arrived with, and each step dead-letters it back with the key of the next step, so the
 # key counts the attempts: the first rejection waits 5 s, the second 30 s, the third 2 m,
@@ -66,7 +66,6 @@ REPLIES_QUORUM_QUEUE_ARGUMENTS: frozendict[str, int | str] = frozendict(
 DURABLE_QUEUES: frozendict[str, frozendict[str, int | str]] = frozendict(
     {
         COMMANDS_QUEUE: COMMANDS_QUEUE_ARGUMENTS,
-        REPLIES_QUEUE: frozendict(),
         REPLIES_QUORUM_QUEUE: REPLIES_QUORUM_QUEUE_ARGUMENTS,
         REPLIES_DEAD_LETTER_QUEUE: frozendict(),
         'wa_actions': frozendict(),
@@ -84,11 +83,10 @@ BINDINGS = (
     (COMMANDS_EXCHANGE, COMMAND_ROUTING_PATTERN, COMMANDS_QUEUE),
     (COMMANDS_EXCHANGE, 'wa.action.#', 'wa_actions'),
     (COMMANDS_EXCHANGE, 'wa.rpc.#', 'wa_rpc'),
-    (EVENTS_EXCHANGE, REPLY_ROUTING_KEY, REPLIES_QUEUE),
     (EVENTS_EXCHANGE, 'group.#', 'group_events'),
-    # A rejected command dead-letters with the key it was published with: the quorum
-    # queue's name through the default exchange, or command.<platform> through the
-    # commands exchange. Either starts the ladder.
+    # A rejected command dead-letters with the key it was published with: command.<platform>
+    # through the commands exchange, as the gateway publishes, or the quorum queue's name
+    # through the default exchange, as dlq:replay publishes for good. Either starts the ladder.
     (RETRY_EXCHANGE, COMMANDS_QUEUE, RETRY_LADDER[0]),
     (RETRY_EXCHANGE, COMMAND_ROUTING_PATTERN, RETRY_LADDER[0]),
     (RETRY_EXCHANGE, LADDER_TO_30S, RETRY_LADDER[1]),

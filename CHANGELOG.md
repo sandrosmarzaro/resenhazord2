@@ -2,6 +2,17 @@
 
 <!-- version list -->
 
+## v2.24.0 (2026-12-04)
+
+### Feat
+
+- **gateway**: publish commands by routing key (#468)
+- **commands**: ,screener graded labels, fitted sector names, 1080x1920 image (#467)
+
+### Refactor
+
+- **broker**: replies contract, stop declaring the classic replies queue (#469)
+
 ## v2.23.0 (2026-12-03)
 
 ### Feat

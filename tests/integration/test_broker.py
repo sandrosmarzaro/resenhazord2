@@ -14,6 +14,7 @@ from bot.data.broker_topology import (
     DEFAULT_EXCHANGE,
     REPLIES_DEAD_LETTER_QUEUE,
     REPLIES_QUORUM_QUEUE,
+    WHATSAPP_COMMAND_KEY,
 )
 from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
@@ -24,17 +25,17 @@ from tests.fixtures.short_ladder import short_ladder
 # redeclare each queue with exactly these arguments, or the broker answers
 # PRECONDITION_FAILED.
 LEGACY_QUEUES = {
-    'replies': None,
     'wa_actions': None,
     'wa_rpc': None,
     'group_events': None,
     'commands.dlq': None,
 }
+# How the gateway publishes a command, and how dlq:replay does. Both must reach the ladder.
+COMMAND_ROUTES = [(COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY), (DEFAULT_EXCHANGE, COMMANDS_QUEUE)]
 BINDINGS = [
     ('resenhazord.commands', 'command.whatsapp', 'commands.quorum'),
     ('resenhazord.commands', 'wa.action.send_message', 'wa_actions'),
     ('resenhazord.commands', 'wa.rpc.group_metadata', 'wa_rpc'),
-    ('resenhazord.events', 'reply.whatsapp', 'replies'),
     ('resenhazord.events', 'group.joined', 'group_events'),
 ]
 
@@ -58,6 +59,17 @@ class TestTopology:
         await broker.close()
 
         assert message.body == b'roteado'
+
+    @pytest.mark.anyio
+    async def test_no_longer_declares_the_classic_replies_queue(self, rabbitmq_url):
+        broker = RabbitBroker()
+        await broker.connect(rabbitmq_url)
+        await broker.close()
+
+        async with await aio_pika.connect(rabbitmq_url) as connection:
+            channel = await connection.channel()
+            with pytest.raises(aio_pika.exceptions.ChannelNotFoundEntity):
+                await channel.get_queue('replies')
 
     @pytest.mark.anyio
     async def test_redeclares_the_queues_an_old_node_declared(self):
@@ -215,14 +227,19 @@ def _record(captured: list[bytes], event: asyncio.Event):
 class TestDeliveryLimit:
     @pytest.mark.anyio
     @pytest.mark.parametrize(
-        ('queue', 'dead_letter_queue'),
+        ('route', 'queue', 'dead_letter_queue'),
         [
-            (COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
-            (REPLIES_QUORUM_QUEUE, REPLIES_DEAD_LETTER_QUEUE),
+            ((COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
+            ((DEFAULT_EXCHANGE, COMMANDS_QUEUE), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
+            (
+                (DEFAULT_EXCHANGE, REPLIES_QUORUM_QUEUE),
+                REPLIES_QUORUM_QUEUE,
+                REPLIES_DEAD_LETTER_QUEUE,
+            ),
         ],
     )
     async def test_a_message_past_the_delivery_limit_goes_to_its_dlq(
-        self, rabbitmq_url, queue, dead_letter_queue
+        self, rabbitmq_url, route, queue, dead_letter_queue
     ):
         dead = asyncio.Event()
         dead_letters: list[bytes] = []
@@ -234,7 +251,7 @@ class TestDeliveryLimit:
             channel = await connection.channel()
             poisoned = await channel.get_queue(queue)
             await poisoned.consume(_crash_before_the_ack)
-            await channel.default_exchange.publish(aio_pika.Message(b'poison'), routing_key=queue)
+            await broker.publish(*route, b'poison')
 
             async with asyncio.timeout(10):
                 await dead.wait()
@@ -313,11 +330,7 @@ class TestRetryLadder:
         await broker.close()
 
     @pytest.mark.anyio
-    # By queue name, as the gateway publishes today, and by the routing key it moves to.
-    @pytest.mark.parametrize(
-        ('exchange', 'routing_key'),
-        [(DEFAULT_EXCHANGE, COMMANDS_QUEUE), (COMMANDS_EXCHANGE, 'command.whatsapp')],
-    )
+    @pytest.mark.parametrize(('exchange', 'routing_key'), COMMAND_ROUTES)
     async def test_a_rejected_command_waits_its_step_then_comes_back(
         self, broker, exchange, routing_key
     ):
@@ -332,14 +345,15 @@ class TestRetryLadder:
         assert handler.waits()[0] >= STEP_SECONDS[0]
 
     @pytest.mark.anyio
-    async def test_each_rejection_waits_longer_until_the_dlq(self, broker):
+    @pytest.mark.parametrize(('exchange', 'routing_key'), COMMAND_ROUTES)
+    async def test_each_rejection_waits_longer_until_the_dlq(self, broker, exchange, routing_key):
         dead = asyncio.Event()
         dead_letters: list[bytes] = []
         await broker.consume(DEAD_LETTER_QUEUE, _record(dead_letters, dead))
         handler = _RejectingHandler(rejections=len(STEP_SECONDS) + 1)
         await broker.consume(COMMANDS_QUEUE, handler)
 
-        await broker.publish(DEFAULT_EXCHANGE, COMMANDS_QUEUE, b'down')
+        await broker.publish(exchange, routing_key, b'down')
         async with asyncio.timeout(10):
             await dead.wait()
 

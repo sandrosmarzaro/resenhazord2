@@ -42,8 +42,8 @@ _tracer = trace.get_tracer(__name__)
 class CommandConsumer:
     COMMANDS_QUEUE = COMMANDS_QUEUE
     DLQ_QUEUE = DEAD_LETTER_QUEUE
-    # By name for the quorum queue's delivery limit (ADR 0004): reply.whatsapp is still
-    # bound to the classic replies until the contract step.
+    # By name for the quorum queue's delivery limit (ADR 0004): reply.whatsapp is bound to
+    # it only in the release after the replies contract.
     REPLIES_QUEUE = REPLIES_QUORUM_QUEUE
     MAX_ATTEMPTS: ClassVar[int] = RetryRouter.MAX_ATTEMPTS
     DOWNLOAD_MAX_ATTEMPTS: ClassVar[int] = RetryRouter.DOWNLOAD_MAX_ATTEMPTS

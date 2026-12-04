@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 import structlog
 
 from bot.adapters.broker.command_consumer import CommandConsumer
-from bot.data.broker_topology import DEFAULT_EXCHANGE, REPLIES_QUORUM_QUEUE
+from bot.data.broker_topology import COMMANDS_EXCHANGE, REPLIES_QUORUM_QUEUE, WHATSAPP_COMMAND_KEY
 from bot.domain.commands.ban import BanCommand
 from bot.domain.models.command_data import CommandData
 from bot.infrastructure.broker import RabbitBroker
@@ -108,7 +108,7 @@ class BotUnderTest:
 
     async def publish(self, envelope: dict[str, Any]) -> None:
         await self._broker.publish(
-            DEFAULT_EXCHANGE, CommandConsumer.COMMANDS_QUEUE, json.dumps(envelope).encode()
+            COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY, json.dumps(envelope).encode()
         )
 
     async def reply_to(self, envelope: dict[str, Any]) -> dict[str, Any]:
