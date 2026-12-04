@@ -20,7 +20,7 @@ keep their names and arguments and are bound to them.
 | `resenhazord.commands` | `command.whatsapp` | `command.#` | `commands.quorum` | edge → core |
 | `resenhazord.commands` | `wa.action.<method>` | `wa.action.#` | `wa_actions` | core → edge |
 | `resenhazord.commands` | `wa.rpc.<method>` | `wa.rpc.#` | `wa_rpc` | core → edge |
-| `resenhazord.events` | `reply.whatsapp` | `reply.whatsapp` | `replies` | core → edge |
+| `resenhazord.events` | `reply.whatsapp` | `reply.whatsapp` | `replies.quorum` (from ADR 0004 step 5) | core → edge |
 | `resenhazord.events` | `group.<action>` | `group.#` | `group_events` | edge → core |
 
 `resenhazord.commands` carries work that exactly one queue takes. `resenhazord.events`
@@ -77,8 +77,10 @@ Queue contracts ship expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)
 RPC replies stay on the default exchange to the caller's `reply_to`. So do the core's own
 publishes by queue name: `RetryRouter` parking a command in `commands.dlq` and
 `dlq:replay`. Replies moved back to the default exchange, to
-`replies.quorum`, for its delivery limit, and return to `reply.whatsapp` once that key is
-bound to the quorum queue ([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-02:
+`replies.quorum`, for its delivery limit. The replies contract stopped declaring the classic
+`replies` and its `reply.whatsapp` binding, so that key routes nowhere until it is bound to
+the quorum queue, one release after the owner deletes `replies`. Replies return to
+`reply.whatsapp` then ([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-02:
 replies").
 
 The `,dl` exclusive lane (`asyncio.Lock` in `CommandConsumer`) is unchanged. A routing

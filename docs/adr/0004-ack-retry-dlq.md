@@ -175,7 +175,7 @@ limit while it was parsed, decoded and handed to Baileys
 ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)). The reply was
 redelivered on every restart, so the gateway died in a loop for about two hours each
 time. One loop ended only because a send failed and the gateway acked the failure,
-which dropped that reply. These guards apply to `replies` now:
+which dropped that reply. These guards apply to replies now:
 
 - **A ceiling on both sides.** The core encodes each reply and swaps one over 24 MiB for
   a short notice to the chat (`ReplyCeiling`, `reply_too_large`). The gateway rejects a
@@ -212,7 +212,7 @@ expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)), like `commands.quo
 | Queue | Type and arguments | Dead-letters to |
 |---|---|---|
 | `replies.quorum` | quorum, `x-delivery-limit: 3`, DLX `''`, key `replies.dlq` | `replies.dlq` |
-| `replies` (classic, until the contract) | no arguments; the `replies-dead-letter` policy adds the DLX | `replies.dlq` |
+| `replies` (classic, until step 4) | no arguments; the `replies-dead-letter` policy added the DLX until step 3 | `replies.dlq` |
 | `replies.dlq` | classic, bounded by `dlq-retention` | terminal |
 
 `replies.quorum` dead-letters through the default exchange, not `resenhazord.dlx`. That
@@ -230,13 +230,22 @@ exchange routes by death reason alone, so a reply would land in `commands.dlq`, 
    through `replies` and a new core's through `replies.quorum`, and either node can
    deploy first. The default exchange routes a reply only to the queue it names, so no
    reply lands in both queues and none is sent twice.
-3. **Contract (the release after this one is deployed).** It needs a core from step 2 on
-   the core node, because an older core still publishes `reply.whatsapp`. Once
-   `rabbitmqctl list_queues name messages` shows `replies` empty, the nodes stop
-   declaring `replies` and its `reply.whatsapp` binding, the gateway stops consuming it,
-   the `replies-dead-letter` policy goes, and the owner runs
-   `rabbitmqctl delete_queue replies` after both nodes run that release.
-4. **Routing key again (the release after the contract).** Bind `reply.whatsapp` to
+3. **Contract (done, 2026-12-04, #469).** It needs a core from step 2 on the core node,
+   because an older core still publishes `reply.whatsapp`. Both nodes ran v2.23.0 and
+   `replies` held 0 messages, so the nodes stop declaring `replies` and its
+   `reply.whatsapp` binding, and the gateway consumes only `replies.quorum`. The edge
+   deploy clears the `replies-dead-letter` policy, and only while the broker still holds
+   it, since `clear_policy` fails on a missing one. Either node can deploy first. Old and
+   new cores publish to `replies.quorum` by name, and old and new gateways consume it. An
+   older node still declares `replies` and `reply.whatsapp → replies` when it connects,
+   which only recreates what the broker already holds, and nothing publishes to them.
+   `reply.whatsapp` stays unbound in this release.
+4. **Delete the classic queue (owner, after the contract release).** Once both nodes run
+   the contract release, the owner checks with `rabbitmqctl list_queues name messages`
+   that `replies` is still empty, then runs `rabbitmqctl delete_queue replies`. Deleting
+   the queue removes its `reply.whatsapp` binding. Before that release runs on both
+   nodes, an older node would declare them again on its next connect.
+5. **Routing key again (the release after the deletion).** Bind `reply.whatsapp` to
    `replies.quorum` and publish by routing key. Moving the binding earlier would let an
    older node redeclare `reply.whatsapp → replies` beside it, and each reply would be
    sent twice ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md)).
