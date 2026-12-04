@@ -87,7 +87,8 @@ Queue contracts ship expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)
    list_bindings source_name routing_key destination_name` must show `command.#` bound
    to `commands.quorum` and `commands.retry.5s` only. A core rolled back to a release
    before v2.23.0 would declare `command.# → commands` again and run each command twice
-   through its drain. Roll back the gateway with it, then delete `commands` again once
+   through its drain. Finish rolling back the gateway before the core, since an older
+   gateway publishes by name and never reaches `commands`. Delete `commands` again once
    it is drained.
 
 RPC replies stay on the default exchange to the caller's `reply_to`. So do the core's own
