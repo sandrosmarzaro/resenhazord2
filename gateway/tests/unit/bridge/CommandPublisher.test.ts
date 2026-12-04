@@ -25,7 +25,7 @@ function publishedEnvelope(broker: BrokerPort): { id: string; data: Record<strin
 
 describe('CommandPublisher', () => {
   describe('without media', () => {
-    it('publishes a command envelope to the quorum commands queue', async () => {
+    it('publishes a command envelope by its WhatsApp routing key', async () => {
       const broker = makeBroker();
       const mediaHandler = {
         detectMedia: vi.fn().mockReturnValue(null),
@@ -36,7 +36,7 @@ describe('CommandPublisher', () => {
 
       expect(broker.publish).toHaveBeenCalledOnce();
       const [exchange, routingKey] = (broker.publish as ReturnType<typeof vi.fn>).mock.calls[0];
-      expect([exchange, routingKey]).toEqual(['', 'commands.quorum']);
+      expect([exchange, routingKey]).toEqual(['resenhazord.commands', 'command.whatsapp']);
       const envelope = publishedEnvelope(broker);
       expect(envelope.id).toBe(id);
       expect(envelope.data.text).toBe(',ping');
