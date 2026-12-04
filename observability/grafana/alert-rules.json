@@ -615,7 +615,7 @@
     "execErrState": "KeepLast",
     "annotations": {
       "summary": "The WhatsApp gateway stopped exporting metrics",
-      "description": "The gateway sent no RSS sample for about 10 minutes, so it is dead or stalled and WhatsApp is down. Check `docker logs whatsapp` on the edge for an OOM-kill loop and the `replies` queue for a large reply it keeps redelivering (#437)."
+      "description": "The gateway sent no RSS sample for about 10 minutes, so it is dead or stalled and WhatsApp is down. Check `docker logs whatsapp` on the edge for an OOM-kill loop and the `replies.quorum` queue for a large reply it keeps redelivering (#437)."
     },
     "notification_settings": { "receiver": "resenhazord2-email" },
     "data": [
