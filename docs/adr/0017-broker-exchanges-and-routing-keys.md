@@ -82,7 +82,13 @@ Queue contracts ship expand/contract ([ADR 0006](./0006-two-node-cicd-deploy.md)
    `commands.quorum` by name, which a new core reads the same way. The default exchange
    and the topic binding each reach the one quorum queue, so no command lands twice. A
    rejected command dead-letters with the key it arrived with, which `resenhazord.retry`
-   routes to the 5 s step for both `command.#` and `commands.quorum`.
+   routes to the 5 s step for both `command.#` and `commands.quorum`. The gateway does
+   not check that `command.#` has no other binding. Before deploying, `rabbitmqctl
+   list_bindings source_name routing_key destination_name` must show `command.#` bound
+   to `commands.quorum` and `commands.retry.5s` only. A core rolled back to a release
+   before v2.23.0 would declare `command.# → commands` again and run each command twice
+   through its drain. Roll back the gateway with it, then delete `commands` again once
+   it is drained.
 
 RPC replies stay on the default exchange to the caller's `reply_to`. So do the core's own
 publishes by queue name: `RetryRouter` parking a command in `commands.dlq` and
