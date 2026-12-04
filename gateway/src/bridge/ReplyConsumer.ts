@@ -18,9 +18,9 @@ interface ReplyEnvelope {
 }
 
 export default class ReplyConsumer {
-  // The classic queue the core publishes to today, and the quorum one it moves to once
-  // every gateway reads both (#437).
-  private static readonly QUEUES = ['replies', 'replies.quorum'];
+  // A quorum queue for its delivery limit: a reply that kills the gateway before its ack
+  // is parked after three deliveries instead of looping (#437).
+  private static readonly QUEUE = 'replies.quorum';
   private static readonly POSTED_REACTION = '✅';
   private static readonly MEDIA_GONE = 'Essa mídia expirou, manda o comando de novo 🔁';
   // A reply is held about four times over while it is parsed, decoded and sent, so a
@@ -35,9 +35,7 @@ export default class ReplyConsumer {
   ) {}
 
   async start(): Promise<void> {
-    await Promise.all(
-      ReplyConsumer.QUEUES.map((queue) => this.broker.consume(queue, (body) => this.handle(body))),
-    );
+    await this.broker.consume(ReplyConsumer.QUEUE, (body) => this.handle(body));
   }
 
   private async handle(body: Buffer): Promise<void> {

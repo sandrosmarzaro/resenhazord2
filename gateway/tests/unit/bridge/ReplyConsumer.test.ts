@@ -56,11 +56,12 @@ describe('ReplyConsumer', () => {
     vi.spyOn(TypingIndicator, 'stop').mockResolvedValue(undefined);
   });
 
-  it('consumes the classic and the quorum replies queues on start', async () => {
+  it('consumes only the quorum replies queue on start', async () => {
     const { broker } = await startConsumer();
 
-    expect(broker.consume).toHaveBeenCalledWith('replies', expect.any(Function));
-    expect(broker.consume).toHaveBeenCalledWith('replies.quorum', expect.any(Function));
+    expect(vi.mocked(broker.consume).mock.calls).toEqual([
+      ['replies.quorum', expect.any(Function)],
+    ]);
   });
 
   it('logs the size of the reply it received', async () => {
