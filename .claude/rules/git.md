@@ -43,7 +43,7 @@ This file covers commit-time mechanics.
 
 - Open with `gh pr create --assignee @me` so the owner is the PR's assignee.
 - When the PR resolves an issue, end the body with `Closes #N`.
-- When the branch was worked in a worktree (`.claude/worktrees/`), clean it up before
+- When a feature branch was worked in a worktree (`.claude/worktrees/`), clean it up before
   merging. A branch still checked out in a worktree can't be deleted, so the worktree
   is left behind. From the main checkout:
   1. `git log origin/<branch>..<branch>` is empty (every commit is pushed).
