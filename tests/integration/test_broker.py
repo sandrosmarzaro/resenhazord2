@@ -12,9 +12,11 @@ from bot.data.broker_topology import (
     COMMANDS_QUEUE_ARGUMENTS,
     DEAD_LETTER_QUEUE,
     DEFAULT_EXCHANGE,
+    EVENTS_EXCHANGE,
     REPLIES_DEAD_LETTER_QUEUE,
     REPLIES_QUORUM_QUEUE,
     WHATSAPP_COMMAND_KEY,
+    WHATSAPP_REPLY_KEY,
 )
 from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
@@ -37,6 +39,7 @@ BINDINGS = [
     ('resenhazord.commands', 'wa.action.send_message', 'wa_actions'),
     ('resenhazord.commands', 'wa.rpc.group_metadata', 'wa_rpc'),
     ('resenhazord.events', 'group.joined', 'group_events'),
+    ('resenhazord.events', 'reply.whatsapp', 'replies.quorum'),
 ]
 
 
@@ -233,6 +236,11 @@ class TestDeliveryLimit:
             ((DEFAULT_EXCHANGE, COMMANDS_QUEUE), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
             (
                 (DEFAULT_EXCHANGE, REPLIES_QUORUM_QUEUE),
+                REPLIES_QUORUM_QUEUE,
+                REPLIES_DEAD_LETTER_QUEUE,
+            ),
+            (
+                (EVENTS_EXCHANGE, WHATSAPP_REPLY_KEY),
                 REPLIES_QUORUM_QUEUE,
                 REPLIES_DEAD_LETTER_QUEUE,
             ),
