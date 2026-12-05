@@ -174,6 +174,15 @@ class TestRun:
         assert messages[0].content.caption == 'gato caindo na água 3000x · Redpilled Doomer'
 
     @pytest.mark.anyio
+    async def test_status_sends_the_short_to_the_chat_and_the_group_status(self, command, yt_dlp):
+        data = GroupCommandDataFactory.build(text=',short status gato caindo')
+
+        chat, status = await command.run(data)
+
+        assert (chat.group_status, status.group_status) == (False, True)
+        assert status.content.data == chat.content.data == b'video-bytes'
+
+    @pytest.mark.anyio
     async def test_searches_shorts_about_the_term(self, command, yt_dlp):
         data = GroupCommandDataFactory.build(text=',short gato caindo')
 

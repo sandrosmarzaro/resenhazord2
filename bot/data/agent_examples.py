@@ -191,6 +191,8 @@ AGENT_EXAMPLES = [
     ('posta bom dia no status do grupo', ',status bom dia'),
     ('manda um carro no status do grupo', ',carro status'),
     ('posta um animal no status', ',animal status'),
+    ('baixa esse vídeo e posta no status também', ',dl status'),
+    ('manda um short aqui e no status', ',short status'),
     ('gerenciar a lista de devs', ',dev'),
     ('abre uma issue desse erro no github', ',bug'),
     # Bot links
