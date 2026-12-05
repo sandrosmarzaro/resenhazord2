@@ -92,7 +92,7 @@ class TestDispatch:
         assert handler.handle.await_args.args[0].reply_media_max_bytes == cap
 
     @pytest.mark.anyio
-    async def test_publishes_reply_to_the_quorum_replies_queue(self, mocker):
+    async def test_publishes_reply_by_its_routing_key(self, mocker):
         broker = MockBrokerPort()
         message = BotMessage(jid='g@g.us', content=TextContent('pong'))
         handler = mocker.AsyncMock()
@@ -105,7 +105,7 @@ class TestDispatch:
         exchange, routing_key, body = broker.published[0]
         reply = json.loads(body)
         reply['messages'][0].pop('message_id')
-        assert (exchange, routing_key) == ('', 'replies.quorum')
+        assert (exchange, routing_key) == ('resenhazord.events', 'reply.whatsapp')
         assert reply == {'id': 'corr-1', 'messages': [message.to_dict()]}
 
     @pytest.mark.anyio
@@ -236,7 +236,7 @@ class TestRetry:
 
         await broker.deliver(COMMANDS, _envelope('ping'), attempt=CommandConsumer.MAX_ATTEMPTS)
 
-        assert _routing_keys(broker) == ['commands.dlq', 'replies.quorum']
+        assert _routing_keys(broker) == ['commands.dlq', 'reply.whatsapp']
         assert broker.rejected == []
 
     @pytest.mark.anyio
@@ -248,7 +248,7 @@ class TestRetry:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        assert _routing_keys(broker) == ['commands.dlq', 'replies.quorum']
+        assert _routing_keys(broker) == ['commands.dlq', 'reply.whatsapp']
         assert broker.rejected == []
 
     @pytest.mark.anyio
@@ -289,7 +289,7 @@ class TestRetry:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        assert _routing_keys(broker) == ['replies.quorum']
+        assert _routing_keys(broker) == ['reply.whatsapp']
 
 
 class TestErrors:
@@ -575,7 +575,7 @@ class TestRedelivery:
         await broker.deliver(COMMANDS, body)
 
         assert handler.handle.await_count == 1
-        assert _routing_keys(broker) == ['replies.quorum']
+        assert _routing_keys(broker) == ['reply.whatsapp']
 
     @pytest.mark.anyio
     async def test_scheduled_retry_still_runs(self, mocker, inbox):
@@ -678,7 +678,7 @@ class TestConcurrentDelivery:
         await self._deliver_while_running(broker, handler, body, body)
 
         assert handler.runs == 1
-        assert _routing_keys(broker) == ['replies.quorum']
+        assert _routing_keys(broker) == ['reply.whatsapp']
 
     @pytest.mark.anyio
     async def test_commands_without_message_id_both_run(self, inbox):
@@ -721,7 +721,7 @@ class TestConcurrentDelivery:
         await broker.deliver(COMMANDS, body)
 
         assert handler.runs == 1
-        assert _routing_keys(broker) == ['replies.quorum']
+        assert _routing_keys(broker) == ['reply.whatsapp']
 
     @pytest.mark.anyio
     async def test_message_runs_again_once_a_failed_run_let_it_go(self, inbox):
@@ -949,7 +949,7 @@ class TestQueueContract:
 
         exchange, routing_key, body = broker.published[0]
         reply = json.loads(body)
-        assert (exchange, routing_key) == ('', 'replies.quorum')
+        assert (exchange, routing_key) == ('resenhazord.events', 'reply.whatsapp')
         assert reply.pop('traceparent').split('-')[1] == _TRACE_ID
         for message in reply['messages']:
             assert _WHATSAPP_MESSAGE_ID.fullmatch(message.pop('message_id'))
@@ -997,7 +997,7 @@ class TestQueueContract:
             broker.published
         )
         assert (dlq_exchange, dlq_key, json.loads(dlq_body)) == ('', 'commands.dlq', envelope)
-        assert (reply_exchange, reply_key) == ('', 'replies.quorum')
+        assert (reply_exchange, reply_key) == ('resenhazord.events', 'reply.whatsapp')
         assert json.loads(reply_body)['messages'][0]['content']['text'] == 'still down'
 
     @pytest.mark.anyio
@@ -1010,7 +1010,7 @@ class TestQueueContract:
 
         await broker.deliver(COMMANDS, json.dumps(_full_envelope()).encode())
 
-        assert inbox.marked == [('g@g.us:MSG-1', ['replies.quorum'])]
+        assert inbox.marked == [('g@g.us:MSG-1', ['reply.whatsapp'])]
 
 
 class TestReplyIds:
@@ -1034,7 +1034,7 @@ class TestReplyIds:
         handler.handle.side_effect = error
         await CommandConsumer(broker, handler).start()
         await broker.deliver(COMMANDS, _envelope('ping'), attempt=attempt)
-        bodies = [json.loads(body) for _, key, body in broker.published if key == 'replies.quorum']
+        bodies = [json.loads(body) for _, key, body in broker.published if key == 'reply.whatsapp']
         return broker, [message for body in bodies for message in body['messages']]
 
     @pytest.mark.anyio
@@ -1110,7 +1110,7 @@ class TestReplyIds:
 
         await broker.deliver(COMMANDS, rejected, attempt=2)
 
-        [body] = [body for _, key, body in broker.published if key == 'replies.quorum']
+        [body] = [body for _, key, body in broker.published if key == 'reply.whatsapp']
         [reply] = json.loads(body)['messages']
         record = await store.find(Platform.WHATSAPP, 'g@g.us', reply['message_id'])
         assert record['attempt'] == 2
