@@ -1,6 +1,6 @@
 import time
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import ClassVar
 
@@ -90,6 +90,8 @@ class CommandConfig:
     platforms: list[Platform] = field(default_factory=lambda: [Platform.WHATSAPP])
     # Runs alone, from match until its reply is published, to bound peak memory.
     exclusive: bool = False
+    # The status flag posts the media to the group status and still sends it to the chat.
+    status_keeps_chat: bool = False
 
     # Every command whose media can go out without view-once can also go out as a
     # group status, so the one flag implies the other.
@@ -235,13 +237,29 @@ class Command(ABC):
     def _apply_flags(
         self, data: CommandData, parsed: ParsedCommand, messages: list[BotMessage]
     ) -> list[BotMessage]:
-        status = Flag.STATUS in parsed.flags
-        for msg in messages:
-            if Flag.DM in parsed.flags and data.participant:
-                msg.jid = data.participant
-            if (Flag.SHOW in parsed.flags or status) and isinstance(
-                msg.content, self._VIEW_ONCE_TYPES
-            ):
-                msg.content.view_once = False
-            msg.group_status = msg.group_status or status
-        return messages
+        if Flag.STATUS not in parsed.flags:
+            return [self._to_chat(data, parsed, message) for message in messages]
+        if not self.config.status_keeps_chat:
+            return [self._to_status(message) for message in messages]
+        # Only the media goes up: a text reply, such as a search that found nothing,
+        # belongs in the chat alone.
+        statuses = [
+            self._to_status(message)
+            for message in messages
+            if isinstance(message.content, self._VIEW_ONCE_TYPES)
+        ]
+        return [*(self._to_chat(data, parsed, message) for message in messages), *statuses]
+
+    def _to_chat(self, data: CommandData, parsed: ParsedCommand, message: BotMessage) -> BotMessage:
+        if Flag.DM in parsed.flags and data.participant:
+            message.jid = data.participant
+        if Flag.SHOW in parsed.flags and isinstance(message.content, self._VIEW_ONCE_TYPES):
+            message.content.view_once = False
+        return message
+
+    # A copy, so the chat copy keeps its own view-once. Both share the media itself.
+    def _to_status(self, message: BotMessage) -> BotMessage:
+        status = replace(message, content=replace(message.content), group_status=True)
+        if isinstance(status.content, self._VIEW_ONCE_TYPES):
+            status.content.view_once = False
+        return status
