@@ -49,7 +49,9 @@ This file covers commit-time mechanics.
   1. `git log origin/<branch>..<branch>` is empty (every commit is pushed).
   2. `git worktree remove <path>`. It also deletes ignored files, so copy out any you
      need first.
-  3. `gh pr merge <N> --squash --delete-branch`, then `git branch -D <branch>`.
+  3. `gh pr merge <N> --delete-branch` with the strategy from
+     [docs/git-flow.md](../../docs/git-flow.md) (`--squash`, or `--merge` for a stacked
+     parent), then `git branch -D <branch>`.
 
 ## File-scope guard
 
