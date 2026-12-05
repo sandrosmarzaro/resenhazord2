@@ -47,6 +47,19 @@ class VideoCommand(Command):
         return [Reply.to(data).video_buffer(b'mp4', 'legenda')]
 
 
+class QuoteCommand(Command):
+    @property
+    def config(self) -> CommandConfig:
+        return CommandConfig(name='frase', flags=[Flag.SHOW], platforms=[Platform.ALL])
+
+    @property
+    def menu_description(self) -> str:
+        return 'Frase.'
+
+    async def execute(self, data, parsed):
+        return [Reply.to(data).text('Bom dia')]
+
+
 @pytest.fixture
 def command():
     return PhotoCommand()
@@ -81,6 +94,12 @@ class TestInWhatsAppGroup:
         [message] = await command.run(GroupCommandDataFactory.build(text=',foto status'))
 
         assert message.content.view_once is False
+
+    @pytest.mark.anyio
+    async def test_posts_a_text_reply_to_the_status_as_it_is(self):
+        [message] = await QuoteCommand().run(GroupCommandDataFactory.build(text=',frase status'))
+
+        assert (message.content.text, message.group_status) == ('Bom dia', True)
 
     @pytest.mark.anyio
     async def test_leaves_the_reply_in_the_chat_without_the_flag(self, command):
