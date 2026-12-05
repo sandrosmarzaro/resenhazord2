@@ -250,18 +250,28 @@ exchange routes by death reason alone, so a reply would land in `commands.dlq`, 
    a release before v2.23.0 would publish `reply.whatsapp` into the classic queue, which
    a gateway from this release no longer consumes, so its replies would wait there
    unsent. Roll the gateway back with it.
-4. **Delete the classic queue (owner, after the contract release).** Once both nodes run
-   the contract release, the owner checks with `rabbitmqctl list_queues name messages`
+4. **Delete the classic queue (done, 2026-12-04, owner).** Once both nodes run the
+   contract release, the owner checks with `rabbitmqctl list_queues name messages`
    that `replies` is still empty, then runs `rabbitmqctl delete_queue replies`. Deleting
    the queue removes its `reply.whatsapp` binding. If it holds a reply, the owner moves it
    to `replies.quorum` first, for example with a dynamic shovel
    (`src-delete-after: queue-length`), since no gateway from this release consumes
    `replies` and the policy that dead-lettered it is gone. Before that release runs on both
-   nodes, an older node would declare them again on its next connect.
-5. **Routing key again (the release after the deletion).** Bind `reply.whatsapp` to
-   `replies.quorum` and publish by routing key. Moving the binding earlier would let an
-   older node redeclare `reply.whatsapp → replies` beside it, and each reply would be
-   sent twice ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md)).
+   nodes, an older node would declare them again on its next connect. Once v2.24.0 ran
+   on both nodes, `replies` held 0 messages and no consumer, and the deploy had cleared
+   `replies-dead-letter`.
+5. **Routing key again (done, 2026-12-04, #472).** Both nodes bind `reply.whatsapp` to
+   `replies.quorum` on `resenhazord.events`, and the core publishes replies by that key.
+   Moving the binding earlier would let an older node redeclare `reply.whatsapp →
+   replies` beside it, and each reply would be sent twice
+   ([ADR 0017](./0017-broker-exchanges-and-routing-keys.md)). Either node can deploy
+   first. The new core declares the binding at connect, before its first publish, and a
+   v2.24.0 gateway consumes `replies.quorum` by name. A v2.24.0 core still publishes by
+   name to the same queue. The default exchange and the binding are separate routes for
+   separate publishes, so no reply arrives twice. Rolling back to v2.24.0 is safe on both
+   nodes. A node older than v2.24.0 would declare `replies` and `reply.whatsapp →
+   replies` again, so each reply would land in both queues: remove that binding before
+   such a rollback.
 
 ## Amended 2026-12-02: reply media by reference
 
