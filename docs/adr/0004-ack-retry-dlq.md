@@ -269,9 +269,10 @@ exchange routes by death reason alone, so a reply would land in `commands.dlq`, 
    v2.24.0 gateway consumes `replies.quorum` by name. A v2.24.0 core still publishes by
    name to the same queue. The default exchange and the binding are separate routes for
    separate publishes, so no reply arrives twice. Rolling back to v2.24.0 is safe on both
-   nodes. A node older than v2.24.0 would declare `replies` and `reply.whatsapp →
-   replies` again, so each reply would land in both queues: remove that binding before
-   such a rollback.
+   nodes, and v2.24.0 is the floor. A node older than v2.24.0 declares `replies` and
+   `reply.whatsapp → replies` on every connect and reconnect, so removing that binding
+   first does not hold. With this core publishing by key, each reply would land in both
+   queues, and a v2.23.0 gateway, which consumes both, would send it twice.
 
 ## Amended 2026-12-02: reply media by reference
 
