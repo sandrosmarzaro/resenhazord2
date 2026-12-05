@@ -27,6 +27,7 @@ const BINDINGS = [
   ['resenhazord.commands', 'wa.action.send_message', 'wa_actions'],
   ['resenhazord.commands', 'wa.rpc.group_metadata', 'wa_rpc'],
   ['resenhazord.events', 'group.joined', 'group_events'],
+  ['resenhazord.events', 'reply.whatsapp', 'replies.quorum'],
 ];
 
 describe('RabbitBroker', () => {
@@ -84,6 +85,7 @@ describe('RabbitBroker', () => {
     ['', 'commands.quorum', 'commands.quorum', 'commands.dlq'],
     ['resenhazord.commands', 'command.whatsapp', 'commands.quorum', 'commands.dlq'],
     ['', 'replies.quorum', 'replies.quorum', 'replies.dlq'],
+    ['resenhazord.events', 'reply.whatsapp', 'replies.quorum', 'replies.dlq'],
   ])(
     'dead-letters a message published to %s %s past the %s delivery limit to %s',
     async (exchange, routingKey, queue, deadLetterQueue) => {

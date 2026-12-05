@@ -56,6 +56,11 @@
       "queue": "group_events"
     },
     {
+      "exchange": "resenhazord.events",
+      "pattern": "reply.whatsapp",
+      "queue": "replies.quorum"
+    },
+    {
       "exchange": "resenhazord.retry",
       "pattern": "commands.quorum",
       "queue": "commands.retry.5s"
