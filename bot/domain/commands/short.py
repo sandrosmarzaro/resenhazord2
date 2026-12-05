@@ -44,6 +44,7 @@ class ShortCommand(Command):
             platforms=[Platform.ALL],
             # Same memory bound as ,dl: the video rides the reply as base64.
             exclusive=True,
+            status_keeps_chat=True,
         )
 
     @property

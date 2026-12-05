@@ -64,6 +64,18 @@ class TestRun:
         assert messages[0].content.caption == 'Test Video Title'
 
     @pytest.mark.anyio
+    async def test_status_sends_the_video_to_the_chat_and_the_group_status(
+        self, command, mock_ytdlp
+    ):
+        data = GroupCommandDataFactory.build(text=',dl status https://tiktok.com/@user/video/123')
+        mock_ytdlp(calls=[(b'Test Video Title\n', b'', 0), (b'fake-video-data', b'', 0)])
+
+        chat, status = await command.run(data)
+
+        assert (chat.group_status, status.group_status) == (False, True)
+        assert status.content.data == chat.content.data == b'fake-video-data'
+
+    @pytest.mark.anyio
     async def test_video_data_is_buffer(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://tiktok.com/@user/video/123')
         mock_ytdlp(
