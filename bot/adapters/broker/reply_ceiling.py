@@ -44,8 +44,30 @@ class ReplyCeiling:
         reply, body = cls._encode(envelope_id, messages, urls)
         if len(body) <= cls.MAX_BYTES:
             return reply, body
+        chat_only = cls._chat_only(envelope_id, messages, urls)
+        if chat_only:
+            logger.warning('reply_status_dropped', limit=cls.MAX_BYTES)
+            return chat_only
         logger.warning('reply_too_large', bytes=len(body), limit=cls.MAX_BYTES)
         return cls._notice(envelope_id, messages)
+
+    # A status copy carries its chat copy's media inline a second time. The chat copy
+    # alone may fit, and it keeps the links already published.
+    @classmethod
+    def _chat_only(
+        cls, envelope_id: str, messages: list[BotMessage], urls: list[str | None]
+    ) -> tuple[dict[str, Any], bytes] | None:
+        kept = [
+            (message, url)
+            for message, url in zip(messages, urls, strict=True)
+            if not message.group_status
+        ]
+        if not kept or len(kept) == len(messages):
+            return None
+        reply, body = cls._encode(
+            envelope_id, [message for message, _ in kept], [url for _, url in kept]
+        )
+        return (reply, body) if len(body) <= cls.MAX_BYTES else None
 
     @classmethod
     def _notice(cls, envelope_id: str, messages: list[BotMessage]) -> tuple[dict[str, Any], bytes]:
