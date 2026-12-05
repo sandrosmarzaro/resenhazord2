@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import anyio
@@ -150,3 +151,12 @@ class TestSpooledDownload:
             'Gato',
             False,
         )
+
+    @pytest.mark.anyio
+    async def test_links_one_file_once_for_the_chat_and_the_status(self, links, download):
+        status = replace(download, content=replace(download.content), group_status=True)
+
+        reply, _ = await ReplyCeiling.encode('corr-1', [download, status], links)
+
+        chat_url, status_url = (message['content']['url'] for message in reply['messages'])
+        assert chat_url == status_url

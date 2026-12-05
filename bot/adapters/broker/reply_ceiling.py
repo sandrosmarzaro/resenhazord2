@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from pathlib import Path
 from typing import Any, ClassVar
 
 import structlog
@@ -37,7 +38,9 @@ class ReplyCeiling:
         if links and any(cls._over_whatsapp_limit(message) for message in messages):
             logger.warning('reply_too_large', limit='whatsapp')
             return cls._notice(envelope_id, messages)
-        urls = [await cls._link(message, links) for message in messages]
+        # A status copy shares its chat copy's spooled file, which the first link moves.
+        spooled: dict[Path, str] = {}
+        urls = [await cls._link(message, links, spooled) for message in messages]
         reply, body = cls._encode(envelope_id, messages, urls)
         if len(body) <= cls.MAX_BYTES:
             return reply, body
@@ -63,12 +66,16 @@ class ReplyCeiling:
         return len(content.buffer) > limit  # type: ignore[union-attr]
 
     @classmethod
-    async def _link(cls, message: BotMessage, links: MediaLinks | None) -> str | None:
+    async def _link(
+        cls, message: BotMessage, links: MediaLinks | None, spooled: dict[Path, str]
+    ) -> str | None:
         content = message.content
         if links is None or content.type not in WHATSAPP_MEDIA_LIMITS:
             return None
         if isinstance(content, VideoFileContent):
-            return await links.publish(content.path)
+            if content.path not in spooled:
+                spooled[content.path] = await links.publish(content.path)
+            return spooled[content.path]
         buffer = content.buffer  # type: ignore[union-attr]
         if len(buffer) < cls.REFERENCE_FROM_BYTES:
             return None
