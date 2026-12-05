@@ -43,11 +43,13 @@ This file covers commit-time mechanics.
 
 - Open with `gh pr create --assignee @me` so the owner is the PR's assignee.
 - When the PR resolves an issue, end the body with `Closes #N`.
-- When the branch was worked in a worktree (`.claude/worktrees/`), remove it with
-  `git worktree remove <path>` before merging, then merge by number from the main
-  checkout (`gh pr merge <N>`). A branch still checked out in a worktree can't be
-  deleted, so the worktree is left behind. Delete the local branch with
-  `git branch -D` only once `git log origin/<branch>..<branch>` is empty.
+- When the branch was worked in a worktree (`.claude/worktrees/`), clean it up before
+  merging. A branch still checked out in a worktree can't be deleted, so the worktree
+  is left behind. From the main checkout:
+  1. `git log origin/<branch>..<branch>` is empty (every commit is pushed).
+  2. `git worktree remove <path>`. It also deletes ignored files, so copy out any you
+     need first.
+  3. `gh pr merge <N> --squash --delete-branch`, then `git branch -D <branch>`.
 
 ## File-scope guard
 
