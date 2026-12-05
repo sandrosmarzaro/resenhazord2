@@ -32,6 +32,21 @@ Things ESLint, Prettier, and `tsc --noEmit` cannot catch. The Gateway runs on Bu
 - Bun, not Node.js. Prefer Bun builtins (`Bun.file`, `Bun.env`) over `fs`/
   `process.env` when they exist.
 
+## Design patterns: the language first
+
+The same idea as the [Python rules](./python.md#design-patterns-the-language-first),
+where TypeScript has the feature:
+
+- **Functions and closures** over one-method classes (Strategy, Command); a
+  `Record<Key, Handler>` over a factory class or a `switch` on a string.
+- **Discriminated unions** with an exhaustive `switch` (`never` in the default branch)
+  over Visitor or `instanceof` chains.
+- **Generators and `for...of`** over hand-written iterators.
+- **An instance built once at startup and passed in** over a static class holding state.
+  Existing static classes (`Resenhazord2`, the event classes) change only when touched for
+  another reason.
+- **Composition over `extends`**; `extends` only where a library requires it.
+
 ## Size limits
 
 See CLAUDE.md Code Philosophy for the canonical numbers (≤ 3 public methods / ≤ 7
