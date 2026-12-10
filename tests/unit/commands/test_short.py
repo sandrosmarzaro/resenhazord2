@@ -368,8 +368,12 @@ class TestUnavailableShort:
         with capture_logs() as logs, pytest.raises(DownloadError):
             await command.run(data)
 
-        skipped = [log['url'] for log in logs if log['event'] == 'short_skipped']
-        assert skipped == yt_dlp.downloaded()[:2]
+        # The url alone: yt-dlp's stderr can carry a signed media URL.
+        skipped = [log for log in logs if log['event'] == 'short_skipped']
+        assert skipped == [
+            {'event': 'short_skipped', 'log_level': 'warning', 'url': url}
+            for url in yt_dlp.downloaded()[:2]
+        ]
 
     @pytest.mark.anyio
     async def test_gives_up_after_three_unavailable_shorts(self, command, yt_dlp):
