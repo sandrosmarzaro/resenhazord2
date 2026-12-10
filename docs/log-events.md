@@ -45,6 +45,7 @@ count, group or alert on. The other events explain one.
 | `media_link_refused` | warning | `reason` | `GET /media/{id}` refused a link: `unknown id`, `bad signature`, `expired` or `gone` |
 | `media_links_disabled` | error | `reason` | `MEDIA_BASE_URL` is set but the secret is too short, so media stays inline |
 | `media_spool_default_untrusted` | warning | `path` | the default spool name in the temp directory was a symlink or not the bot's own private directory, so this run spools in a fresh `mkdtemp` directory |
+| `short_skipped` | warning | `url` | yt-dlp couldn't download one of the shorts `,short` drew, so it tried the next (three at most). YouTube refuses some shorts to a datacenter IP that plays the rest |
 | `video_thumbnail_failed` | warning | `error` | the core couldn't draw or fetch a video's thumbnail. The video went out without one |
 | `command_duplicate_skipped`, `command_redelivery_skipped` | info | none | at-least-once delivery handed over a command already running or already answered |
 | `agent_routing` | info | `text` | a message went to the natural-language agent |

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from structlog.testing import capture_logs
 
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.short import ShortCommand
@@ -61,6 +62,8 @@ FEED_SEQUENCE = {
     ],
 }
 FEED_URLS = {f'https://www.youtube.com/shorts/{video_id}' for video_id in FEED_IDS}
+# What yt-dlp printed on GitHub's runner for a feed short that plays everywhere else (#490).
+UNAVAILABLE = b"ERROR: [youtube] 21sbgEA5NAI: Video unavailable. This content isn't available."
 
 
 def _search_output(*entries: dict) -> bytes:
@@ -88,10 +91,15 @@ class FakeYtDlp:
         self.search = (_search_output(SHORT_ENTRY), b'', 0)
         self.download = (b'video-bytes', b'', 0)
         self.metadata = {'title': SHORT_ENTRY['title'], 'channel': SHORT_ENTRY['channel']}
+        # How many downloads YouTube refuses before one goes through.
+        self.refusals = 0
         self.exec = mocker.patch('asyncio.create_subprocess_exec', side_effect=self._run)
 
     def args(self, run: int) -> tuple:
         return self.exec.call_args_list[run][0]
+
+    def downloaded(self) -> list[str]:
+        return [call[0][-1] for call in self.exec.call_args_list if '--no-simulate' in call[0]]
 
     def _run(self, *args, **_kwargs):
         if '--flat-playlist' in args:
@@ -103,6 +111,8 @@ class FakeYtDlp:
         return process
 
     def _download(self, args: tuple) -> tuple[bytes, bytes, int]:
+        if '--no-simulate' in args and len(self.downloaded()) <= self.refusals:
+            return b'', UNAVAILABLE, 1
         video, stderr, returncode = self.download
         # --print alone only simulates; --no-simulate prints and downloads.
         printed = args[args.index('--print') + 1] % self.metadata if '--print' in args else ''
@@ -334,6 +344,49 @@ class TestErrors:
             await command.run(data)
 
         assert 'Video unavailable' in str(exc_info.value)
+
+
+class TestUnavailableShort:
+    @pytest.mark.anyio
+    async def test_sends_the_next_short_when_one_is_unavailable(
+        self, command, yt_dlp, feed_page, feed_sequence
+    ):
+        data = GroupCommandDataFactory.build(text=',short')
+        yt_dlp.refusals = 1
+
+        [message] = await command.run(data)
+
+        downloaded = yt_dlp.downloaded()
+        assert message.content.data == b'video-bytes'
+        assert len(set(downloaded)) == len(downloaded) == 2
+
+    @pytest.mark.anyio
+    async def test_logs_the_short_it_skipped(self, command, yt_dlp, feed_page, feed_sequence):
+        data = GroupCommandDataFactory.build(text=',short')
+        yt_dlp.refusals = len(FEED_URLS)
+
+        with capture_logs() as logs, pytest.raises(DownloadError):
+            await command.run(data)
+
+        # The url alone: yt-dlp's stderr can carry a signed media URL.
+        skipped = [log for log in logs if log['event'] == 'short_skipped']
+        assert skipped == [
+            {'event': 'short_skipped', 'log_level': 'warning', 'url': url}
+            for url in yt_dlp.downloaded()[:2]
+        ]
+
+    @pytest.mark.anyio
+    async def test_gives_up_after_three_unavailable_shorts(self, command, yt_dlp):
+        data = GroupCommandDataFactory.build(text=',short gato')
+        entries = [{**SHORT_ENTRY, 'url': f'https://www.youtube.com/watch?v={i}'} for i in range(5)]
+        yt_dlp.search = (_search_output(*entries), b'', 0)
+        yt_dlp.refusals = len(entries)
+
+        with pytest.raises(DownloadError):
+            await command.run(data)
+
+        downloaded = yt_dlp.downloaded()
+        assert len(set(downloaded)) == len(downloaded) == 3
 
 
 class TestByReference:
