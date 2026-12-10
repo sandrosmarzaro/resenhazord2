@@ -37,9 +37,10 @@ export default class ConnectionUpdateEvent {
       logger.debug({ event: 'connecting' });
     } else if (connection === 'open') {
       ConnectionWatchdog.disarm();
+      // First: a close that lands while the marker is written must find the socket open.
+      await Resenhazord2.startConsumers();
       await ConnectionState.markOpen();
       logger.info({ event: 'connection_opened' });
-      await Resenhazord2.startConsumers();
       Sentry.addBreadcrumb({
         category: 'whatsapp.connection',
         message: `Status: ${connection}`,

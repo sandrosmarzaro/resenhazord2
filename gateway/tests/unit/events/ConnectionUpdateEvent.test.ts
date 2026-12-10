@@ -99,6 +99,19 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     expect(markClosed).toHaveBeenCalledOnce();
   });
 
+  // A close that lands while the marker is written must find the socket already open.
+  it('starts the broker consumers before marking the connection open', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
+    const markOpen = vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
+    const startConsumers = vi.spyOn(Resenhazord2, 'startConsumers').mockResolvedValue();
+
+    await ConnectionUpdateEvent.run({ connection: 'open' });
+
+    expect(startConsumers.mock.invocationCallOrder[0]).toBeLessThan(
+      markOpen.mock.invocationCallOrder[0],
+    );
+  });
+
   it('clears the connection state on close so the healthcheck turns unhealthy', async () => {
     vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
     const markClosed = vi.spyOn(ConnectionState, 'markClosed').mockResolvedValue();
