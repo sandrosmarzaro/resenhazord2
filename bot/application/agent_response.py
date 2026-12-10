@@ -20,6 +20,7 @@ class AgentResponseTranslator:
     )
     LONG_FLAG_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'(\s)--(\w+)')
     LEADING_DASH_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'^,+-')
+    QUOTED_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'([\'"])((?:(?!\1).)*)\1', re.DOTALL)
 
     def __init__(self, registry: CommandRegistry) -> None:
         self._registry = registry
@@ -57,7 +58,7 @@ class AgentResponseTranslator:
         command_name = command_name.lstrip('-')
         flags = self._extract_flags(args_dict)
         options = self._extract_options(args_dict)
-        text_args = args_dict.get('args', '')
+        text_args = self._unquote(args_dict.get('args', ''))
 
         parts = [f',{command_name}']
         for name, value in options.items():
@@ -66,7 +67,12 @@ class AgentResponseTranslator:
         if text_args:
             parts.append(text_args)
 
-        return ' '.join(parts).strip('\'"')
+        return ' '.join(parts)
+
+    @classmethod
+    def _unquote(cls, text: str) -> str:
+        quoted = cls.QUOTED_PATTERN.fullmatch(text)
+        return quoted.group(2) if quoted else text
 
     @staticmethod
     def _extract_flags(args_dict: dict) -> list[str]:

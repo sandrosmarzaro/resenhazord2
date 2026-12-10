@@ -147,13 +147,28 @@ class TestComposeCommandText:
         assert '42' in result.text
 
     @pytest.mark.anyio
-    async def test_strips_surrounding_quotes(self, translator):
+    @pytest.mark.parametrize('quoted', ["'hello'", '\\"hello\\"'])
+    async def test_strips_quotes_around_the_args(self, translator, quoted):
         data = _data('@resenhazord teste')
 
-        result = translator.translate(data, 'test', '{"args": "\'hello\'""}')
+        result = translator.translate(data, 'test', f'{{"args": "{quoted}"}}')
 
-        assert not result.text.startswith('"')
-        assert not result.text.endswith('"')
+        assert result.text == ',test hello'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('quoted', 'expected'),
+        [
+            ('ele disse \\"oi\\"', 'ele disse "oi"'),
+            ('\\"oi\\" e \\"tchau\\"', '"oi" e "tchau"'),
+        ],
+    )
+    async def test_keeps_quotes_inside_the_args(self, translator, quoted, expected):
+        data = _data('@resenhazord teste')
+
+        result = translator.translate(data, 'test', f'{{"args": "{quoted}"}}')
+
+        assert result.text == f',test {expected}'
 
 
 class TestDmRedirectNoComma:
