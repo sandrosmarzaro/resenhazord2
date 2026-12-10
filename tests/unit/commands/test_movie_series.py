@@ -260,6 +260,35 @@ class TestRun:
         assert '8.7' in caption
 
     @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('imdb_id', 'omdb_body'),
+        [
+            (None, {}),
+            ('tt0133093', {'Response': 'False', 'Error': 'Incorrect IMDb ID.'}),
+        ],
+    )
+    async def test_empty_omdb_result_falls_back_to_tmdb_rating(
+        self, command, respx_mock, imdb_id, omdb_body
+    ):
+        data = GroupCommandDataFactory.build(text=', filme')
+        respx_mock.get(url__regex=r'.*themoviedb\.org/3/movie/popular.*').mock(
+            return_value=httpx.Response(200, json={'results': [self._movie_item()]})
+        )
+        respx_mock.get(url__startswith='https://api.themoviedb.org/3/genre/').mock(
+            return_value=httpx.Response(200, json={'genres': []})
+        )
+        respx_mock.get(url__regex=r'.*external_ids.*').mock(
+            return_value=httpx.Response(200, json={'imdb_id': imdb_id})
+        )
+        respx_mock.get(url__startswith='https://www.omdbapi.com/').mock(
+            return_value=httpx.Response(200, json=omdb_body)
+        )
+
+        messages = await command.run(data)
+
+        assert '⭐ 8.7' in messages[0].content.caption
+
+    @pytest.mark.anyio
     async def test_no_omdb_key_uses_tmdb_rating(self, command_no_omdb, respx_mock):
         data = GroupCommandDataFactory.build(text=', filme')
         respx_mock.get(url__regex=r'.*themoviedb\.org/3/movie/popular.*').mock(

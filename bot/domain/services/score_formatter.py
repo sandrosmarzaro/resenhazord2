@@ -1,7 +1,7 @@
 """Format live match data for display."""
 
 from collections.abc import Callable
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 from bot.data.football import BR_TIMEZONE
 from bot.data.football_league_priority import league_priority
@@ -26,23 +26,10 @@ def format_match_time(match_time: str, status: MatchStatus) -> str:
 
 
 def format_date_label(match_time: str) -> str:
-    try:
-        match_hour, match_minute = match_time.split(':')
-        now = _get_current_datetime()
-        match_dt = now.replace(
-            hour=int(match_hour), minute=int(match_minute), second=0, microsecond=0
-        )
-        today = _get_current_date()
-        match_date = match_dt.date()
-
-        if match_date == today:
-            return 'Hoje'
-        tomorrow = today + timedelta(days=1)
-        if match_date == tomorrow:
-            return 'Amanhã'
-        return match_date.strftime('%d/%m')
-    except ValueError, AttributeError:
+    kickoff = _next_kickoff(match_time)
+    if kickoff is None:
         return ''
+    return 'Hoje' if kickoff.date() == _get_current_datetime().date() else 'Amanhã'
 
 
 def format_live_row(match: TmLiveMatch) -> str:
@@ -101,23 +88,22 @@ def build_section(
 
 
 def is_within_upcoming_window(match_time: str, window_hours: int) -> bool:
-    if not match_time or ':' not in match_time:
+    kickoff = _next_kickoff(match_time)
+    if kickoff is None:
         return False
+    return (kickoff - _get_current_datetime()) <= timedelta(hours=window_hours)
+
+
+# The feed gives only HH:MM, so a time already past today is tomorrow's kickoff.
+def _next_kickoff(match_time: str) -> datetime | None:
+    now = _get_current_datetime()
     try:
         hour, minute = match_time.split(':')
-        hour_int, minute_int = int(hour), int(minute)
+        kickoff = now.replace(hour=int(hour), minute=int(minute), second=0)
     except ValueError:
-        return False
-    now = _get_current_datetime()
-    match_dt = now.replace(hour=hour_int, minute=minute_int, second=0)
-    if match_dt < now:
-        match_dt += timedelta(days=1)
-    return (match_dt - now) <= timedelta(hours=window_hours)
+        return None
+    return kickoff if kickoff >= now else kickoff + timedelta(days=1)
 
 
 def _get_current_datetime() -> datetime:
     return datetime.now(BR_TIMEZONE)
-
-
-def _get_current_date() -> date:
-    return datetime.now(BR_TIMEZONE).date()

@@ -47,9 +47,6 @@ class AnimalCommand(Command):
 
         try:
             animal_data = await self._fetch_with_rate_limit(wiki_title)
-            if not animal_data:
-                return []
-
             fact = await Translator.to_pt(self._extract_fact(animal_data['extract']))
             emoji = ANIMAL_EMOJIS[animal_type]
             name = self._format_name(animal_type)
@@ -68,24 +65,23 @@ class AnimalCommand(Command):
             logger.exception('upstream_failed', upstream='wikipedia/github')
             return [Reply.to(data).text('Ops, não achei nenhum bichinho agora! 🐾')]
 
-    async def _fetch_with_rate_limit(self, wiki_title: str) -> dict | None:
-        for _ in range(self.MAX_RETRIES + 1):
-            try:
-                response = await HttpClient.get(
-                    f'{self.API_BASE}/{wiki_title}',
-                    timeout=self.TIMEOUT,
-                    headers={'User-Agent': self.USER_AGENT},
-                )
-                response.raise_for_status()
-                return response.json()
-            except httpx.HTTPStatusError as exc:
-                if exc.response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
-                    retry_after = exc.response.headers.get('retry-after')
-                    wait_seconds = int(retry_after) if retry_after else self.RATE_LIMIT_DEFAULT_WAIT
-                    await anyio.sleep(wait_seconds)
-                    continue
-                raise
-        return None
+    async def _fetch_with_rate_limit(self, wiki_title: str) -> dict:
+        response = await self._fetch_summary(wiki_title)
+        for _ in range(self.MAX_RETRIES):
+            if response.status_code != HTTPStatus.TOO_MANY_REQUESTS:
+                break
+            retry_after = response.headers.get('retry-after')
+            await anyio.sleep(int(retry_after) if retry_after else self.RATE_LIMIT_DEFAULT_WAIT)
+            response = await self._fetch_summary(wiki_title)
+        response.raise_for_status()
+        return response.json()
+
+    async def _fetch_summary(self, wiki_title: str) -> httpx.Response:
+        return await HttpClient.get(
+            f'{self.API_BASE}/{wiki_title}',
+            timeout=self.TIMEOUT,
+            headers={'User-Agent': self.USER_AGENT},
+        )
 
     @staticmethod
     def _format_name(animal_type: str) -> str:
