@@ -24,7 +24,7 @@ class ImpossibleDateError(InvalidBirthdayError):
 
 class BirthdayCommand(Command):
     DATE: ClassVar[re.Pattern[str]] = re.compile(r'(\d{1,2})/(\d{1,2})')
-    MENTION_WITH_DATE: ClassVar[re.Pattern[str]] = re.compile(r'@(\d+)\s+(\d{1,2}/\d{1,2})')
+    MENTION_WITH_DATE: ClassVar[re.Pattern[str]] = re.compile(r'@(\d+)\s+(\d{1,2}/\d{1,2})(?!\S)')
     # A leap year accepts 29/02 when validating a date that has no year.
     LEAP_YEAR: ClassVar[int] = 2000
     USAGE: ClassVar[str] = 'Manda assim: *,niver 21/02* ou *,niver @fulano 01/12* 🤔'

@@ -107,6 +107,16 @@ class TestRegisterMentioned:
         book.register.assert_not_awaited()
         assert '32/12' in messages[0].content.text
 
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('date_text', ['01/123', '1/2/1990'])
+    async def test_rejects_a_mention_date_with_trailing_digits(self, command, book, date_text):
+        data = _group(f',niver @5511999990001 {date_text}', mentioned_jids=[ALICE])
+
+        messages = await command.run(data)
+
+        book.register.assert_not_awaited()
+        assert '@fulano 01/12' in messages[0].content.text
+
 
 class TestList:
     @pytest.mark.anyio
