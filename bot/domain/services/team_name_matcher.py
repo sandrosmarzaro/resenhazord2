@@ -5,6 +5,7 @@ from typing import ClassVar
 lazy import difflib  # type: ignore[syntax]
 
 from bot.data.football_team_prefixes import CLUB_PREFIXES
+from bot.domain.text import strip_accents
 
 
 class TeamNameMatcher:
@@ -46,7 +47,7 @@ class TeamNameMatcher:
 
     @classmethod
     def _tokens(cls, name: str) -> set[str]:
-        words = set(cls._WORD_RE.findall(name.lower()))
+        words = set(cls._WORD_RE.findall(strip_accents(name.lower())))
         return words - CLUB_PREFIXES or words
 
     @classmethod
