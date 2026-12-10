@@ -65,6 +65,20 @@ class TestErrors:
             await run()
 
     @pytest.mark.anyio
+    async def test_raises_the_callers_error_when_the_child_prints_invalid_utf8(self):
+        run = partial(
+            run_process,
+            'sh',
+            '-c',
+            r"printf '\377' >&2; exit 3",
+            timeout_seconds=TIMEOUT_SECONDS,
+            error=ChildFailedError,
+        )
+
+        with pytest.raises(ChildFailedError, match='sh failed: �'):
+            await run()
+
+    @pytest.mark.anyio
     async def test_kills_the_child_that_runs_past_the_timeout(self, spawned):
         processes, _ = spawned
         run = partial(run_process, 'sleep', '30', timeout_seconds=0.01, error=ChildFailedError)

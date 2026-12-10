@@ -25,6 +25,6 @@ async def run_process(
             with anyio.CancelScope(shield=True):
                 await process.wait()
     if process.returncode != 0:
-        msg = f'{program} failed: {errors.decode().strip()}'
+        msg = f'{program} failed: {errors.decode(errors="replace").strip()}'
         raise error(msg)
     return output, errors
