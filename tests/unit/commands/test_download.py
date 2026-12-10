@@ -137,6 +137,15 @@ class TestRun:
         assert messages[0].content.caption == 'Vídeo'
 
     @pytest.mark.anyio
+    async def test_failed_title_defaults_to_video(self, command, mock_ytdlp):
+        data = GroupCommandDataFactory.build(text=',dl https://example.com/v')
+        mock_ytdlp(calls=[(b'', b'ERROR: Unable to extract title', 1), (b'data', b'', 0)])
+
+        messages = await command.run(data)
+
+        assert messages[0].content.caption == 'Vídeo'
+
+    @pytest.mark.anyio
     async def test_takes_the_cap_the_platform_set(self, tmp_path, mock_ytdlp):
         command = DownloadCommand(spool=tmp_path)
         data = GroupCommandDataFactory.build(
@@ -609,7 +618,7 @@ class FakeYouTube:
         self._mocker = mocker
         self.video = _mp4(b'vide', b'soun')
         self.exec = mocker.patch(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec', side_effect=self._run
+            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=self._run
         )
 
     def download_args(self) -> tuple:
@@ -848,7 +857,7 @@ class TestErrors:
     async def test_subprocess_exception(self, command, mocker):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
         mocker.patch(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
             side_effect=FileNotFoundError('yt-dlp not found'),
         )
 

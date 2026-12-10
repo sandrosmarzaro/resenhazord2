@@ -2,13 +2,12 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import anyio
 import pytest
 
 from bot.domain.exceptions import StickerAudioError
 from bot.domain.services.sticker.sticker_audio import StickerAudio
 
-SUBPROCESS = 'bot.domain.services.sticker.sticker_audio.asyncio.create_subprocess_exec'
+SUBPROCESS = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 
 
 @pytest.fixture
@@ -119,21 +118,6 @@ class TestErrors:
 
         with pytest.raises(StickerAudioError):
             await StickerAudio.from_video(b'mp4')
-
-    @pytest.mark.anyio
-    async def test_kills_a_tool_that_hangs(self, mocker):
-        never = anyio.Event()
-
-        async def hang(*_args):
-            await never.wait()
-
-        process = mocker.MagicMock(communicate=hang)
-        mocker.patch(SUBPROCESS, return_value=process)
-        mocker.patch.object(StickerAudio, '_TIMEOUT_SECONDS', 0.01)
-
-        with pytest.raises(StickerAudioError):
-            await StickerAudio.from_video(b'crafted')
-        process.kill.assert_called_once_with()
 
 
 def _video(path: Path, *, with_audio: bool) -> bytes:

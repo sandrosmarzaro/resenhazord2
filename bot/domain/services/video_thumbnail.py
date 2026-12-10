@@ -1,9 +1,7 @@
-import asyncio
 import tempfile
 from pathlib import Path
 from typing import ClassVar
 
-import anyio
 import httpx
 import structlog
 
@@ -14,6 +12,7 @@ from bot.domain.models.contents.video_content import (
     VideoFileContent,
 )
 from bot.domain.models.message import BotMessage
+from bot.infrastructure.child_process import run_process
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -25,7 +24,6 @@ class VideoThumbnail:
     # 32 px wide, as Baileys draws its own: WhatsApp shows it blurred until the video loads.
     _WIDTH: ClassVar[int] = 32
     _TIMEOUT_SECONDS: ClassVar[float] = 15
-    _TIMED_OUT: ClassVar[str] = 'ffmpeg timed out'
     # Only the input file, as an mp4 or a jpeg: a crafted video can be a playlist that
     # makes ffmpeg fetch URLs or read local files.
     _INPUT_ARGS: ClassVar[tuple[str, ...]] = (
@@ -88,7 +86,7 @@ class VideoThumbnail:
 
     @classmethod
     async def _frame_of(cls, source: Path) -> bytes:
-        process = await asyncio.create_subprocess_exec(
+        output, _ = await run_process(
             'ffmpeg',
             '-v',
             'error',
@@ -96,15 +94,7 @@ class VideoThumbnail:
             '-i',
             str(source),
             *cls._FRAME_ARGS,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            timeout_seconds=cls._TIMEOUT_SECONDS,
+            error=VideoThumbnailError,
         )
-        try:
-            with anyio.fail_after(cls._TIMEOUT_SECONDS):
-                output, error = await process.communicate()
-        except TimeoutError as timeout:
-            process.kill()
-            raise VideoThumbnailError(cls._TIMED_OUT) from timeout
-        if process.returncode != 0:
-            raise VideoThumbnailError(error.decode().strip())
         return output
