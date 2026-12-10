@@ -5,7 +5,9 @@ from PIL import Image
 from bot.domain.services.card_grid_builder import build_card_grid
 
 
-def _make_card_image(width: int = 200, height: int = 300, color: str = 'red') -> bytes:
+def _make_card_image(
+    width: int = 200, height: int = 300, color: str | tuple[int, ...] = 'red'
+) -> bytes:
     img = Image.new('RGBA', (width, height), color)
     buf = io.BytesIO()
     img.save(buf, format='PNG')
@@ -57,3 +59,12 @@ class TestBuildCardGrid:
 
         img = Image.open(io.BytesIO(result))
         assert img.size == (900, 420)
+
+    def test_keeps_semi_transparent_pixels_unchanged(self):
+        translucent_red = (255, 0, 0, 128)
+        buffers = [_make_card_image(300, 420, translucent_red)]
+
+        result = build_card_grid(buffers, columns=1)
+
+        img = Image.open(io.BytesIO(result))
+        assert img.getpixel((0, 0)) == translucent_red
