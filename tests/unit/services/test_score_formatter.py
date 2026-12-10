@@ -28,3 +28,7 @@ class TestDateLabel:
     @pytest.mark.usefixtures('evening_in_brazil')
     def test_kickoff_later_tonight_is_today_in_brazil(self):
         assert format_date_label('21:30') == 'Hoje'
+
+    @pytest.mark.usefixtures('evening_in_brazil')
+    def test_kickoff_after_midnight_is_tomorrow(self):
+        assert format_date_label('00:30') == 'Amanhã'
