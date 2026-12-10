@@ -139,6 +139,21 @@ class TestCancel:
         assert processes[0].returncode == -signal.SIGKILL
 
     @pytest.mark.anyio
+    async def test_kills_the_child_when_cancelled_while_it_spawns(self, spawned):
+        # The child can start its own before the spawn returns, and CPython's cleanup
+        # of an interrupted spawn kills the child alone.
+        processes, _ = spawned
+        run = partial(
+            run_process, 'sleep', '30', timeout_seconds=TIMEOUT_SECONDS, error=ChildFailedError
+        )
+
+        async with anyio.create_task_group() as group:
+            group.start_soon(run)
+            group.cancel_scope.cancel()
+
+        assert [process.returncode for process in processes] == [-signal.SIGKILL]
+
+    @pytest.mark.anyio
     async def test_kills_what_the_child_started(self, fifo):
         run = partial(
             run_process,

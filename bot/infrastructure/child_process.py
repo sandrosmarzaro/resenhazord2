@@ -14,12 +14,15 @@ async def run_process(
     # removes (#480): kill it on timeout and on cancel alike, and reap it. Its own
     # session puts what it starts (yt-dlp's ffmpeg) in the group the kill reaches.
     program = args[0]
-    process = await asyncio.create_subprocess_exec(
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        start_new_session=True,
-    )
+    # Shielded: the child can start its own before the spawn returns, and CPython's
+    # cleanup of an interrupted spawn kills the child alone.
+    with anyio.CancelScope(shield=True):
+        process = await asyncio.create_subprocess_exec(
+            *args,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            start_new_session=True,
+        )
     try:
         with anyio.fail_after(timeout_seconds):
             output, errors = await process.communicate()
