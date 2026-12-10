@@ -168,6 +168,16 @@ class TestSingleCard:
         assert 'Battle.net' in messages[0].content.text
 
     @pytest.mark.anyio
+    async def test_returns_error_when_oauth_answer_has_no_lifetime(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', hs')
+        respx_mock.post(OAUTH_URL).mock(
+            return_value=httpx.Response(200, json={'access_token': 'mock-token'})
+        )
+        messages = await command.run(data)
+
+        assert 'Battle.net' in messages[0].content.text
+
+    @pytest.mark.anyio
     async def test_returns_text_when_card_has_no_image(self, command, oauth_route, cards_route):
         data = GroupCommandDataFactory.build(text=', hs')
         cards_route.mock(

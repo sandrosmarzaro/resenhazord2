@@ -168,10 +168,10 @@ class HearthstoneCommand(CardBoosterCommand):
             )
             response.raise_for_status()
             body = response.json()
+            token, lifetime = body['access_token'], body['expires_in']
         except Exception:
             logger.exception('upstream_failed', upstream='battle.net')
             return None
-        self._token = body['access_token']
-        lifetime = body['expires_in'] - self.TOKEN_EXPIRY_MARGIN_SECONDS
-        self._token_expires_at = requested_at + lifetime
+        self._token = token
+        self._token_expires_at = requested_at + lifetime - self.TOKEN_EXPIRY_MARGIN_SECONDS
         return self._token
