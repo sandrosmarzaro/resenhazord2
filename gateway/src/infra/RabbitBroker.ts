@@ -46,7 +46,8 @@ export default class RabbitBroker implements BrokerPort {
       this.channel = channel;
       this.consumeChannel = consumeChannel;
     } catch (error) {
-      await connection.close();
+      // The setup error is the one worth reporting, not a close that fails after it.
+      await closeConnection(connection).catch(() => {});
       throw error;
     }
     connection.on('close', () => {
@@ -84,10 +85,7 @@ export default class RabbitBroker implements BrokerPort {
     this.generation++;
     const connection = this.connection;
     this.forget();
-    if (!connection) return;
-    // A socket that dies mid-handshake never sends the CloseOk; the close event comes anyway.
-    const closed = new Promise<void>((resolve) => connection.once('close', () => resolve()));
-    await Promise.race([connection.close(), closed]);
+    if (connection) await closeConnection(connection);
   }
 
   private forget(): void {
@@ -163,4 +161,10 @@ export default class RabbitBroker implements BrokerPort {
     }
     return this.consumeChannel;
   }
+}
+
+// A socket that dies mid-handshake never sends the CloseOk; the close event comes anyway.
+async function closeConnection(connection: ChannelModel): Promise<void> {
+  const closed = new Promise<void>((resolve) => connection.once('close', () => resolve()));
+  await Promise.race([connection.close(), closed]);
 }
