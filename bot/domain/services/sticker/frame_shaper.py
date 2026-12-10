@@ -30,7 +30,7 @@ class FrameShaper:
         canvas = Image.new('RGBA', STICKER_SIZE, (0, 0, 0, 0))
         x = (STICKER_SIZE[0] - img.width) // 2
         y = (STICKER_SIZE[1] - img.height) // 2
-        canvas.paste(img, (x, y), img)
+        canvas.alpha_composite(img, (x, y))
         return canvas
 
     @classmethod

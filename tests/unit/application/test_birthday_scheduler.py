@@ -14,10 +14,13 @@ from bot.domain.services.birthday_calendar import BirthdayCalendar
 from bot.infrastructure.work import Work
 
 CHAT_JID = '120363044041082732@g.us'
+OTHER_CHAT_JID = '120363099999999999@g.us'
 ALICE = '5511999990001@s.whatsapp.net'
 BOB = '123456789012345@lid'
 TODAY = date(2026, 2, 21)
 LATE_EVENING = datetime(2026, 2, 21, 23, 0, tzinfo=BirthdayCalendar.TIMEZONE)
+JUST_BEFORE_MIDNIGHT = datetime(2026, 2, 21, 23, 59, 59, tzinfo=BirthdayCalendar.TIMEZONE)
+JUST_AFTER_MIDNIGHT = datetime(2026, 2, 22, 0, 0, 1, tzinfo=BirthdayCalendar.TIMEZONE)
 SECONDS_IN_AN_HOUR = 3600
 
 
@@ -104,6 +107,37 @@ class TestCelebrate:
 
         assert mock_whatsapp.send_message.await_count == 1
 
+    @pytest.mark.anyio
+    async def test_one_failed_chat_still_greets_the_next(
+        self, scheduler, birthday_calendar, mock_whatsapp
+    ):
+        birthday_calendar.on.return_value = {CHAT_JID: [ALICE], OTHER_CHAT_JID: [BOB]}
+        mock_whatsapp.send_message.side_effect = [RuntimeError('broker down'), {}]
+
+        await scheduler.celebrate(TODAY)
+
+        assert mock_whatsapp.send_message.await_args.args[0] == OTHER_CHAT_JID
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('redis', [FakeRedis(), None], ids=['redis', 'no_redis'])
+    async def test_a_failed_send_is_retried_the_same_day(
+        self, redis, mock_whatsapp, birthday_calendar, mocker
+    ):
+        scheduler = BirthdayScheduler(mock_whatsapp, redis, birthday_calendar)
+        mock_whatsapp.send_message.side_effect = [RuntimeError('broker down'), {}]
+
+        await scheduler.celebrate(TODAY)
+        await scheduler.celebrate(TODAY)
+
+        greeting = mocker.call(
+            CHAT_JID,
+            {
+                'text': '🎂 @5511999990001 @123456789012345\n\nfeliz aniversário cara',
+                'mentions': [ALICE, BOB],
+            },
+        )
+        assert mock_whatsapp.send_message.await_args_list == [greeting, greeting]
+
 
 class TestRun:
     @pytest.mark.anyio
@@ -124,6 +158,18 @@ class TestRun:
             await scheduler.run()
 
         sleep.assert_awaited_once_with(SECONDS_IN_AN_HOUR)
+
+    @pytest.mark.anyio
+    async def test_a_celebration_past_midnight_goes_straight_to_the_new_day(
+        self, mock_whatsapp, birthday_calendar, sleep, mocker
+    ):
+        clock = mocker.Mock(side_effect=[JUST_BEFORE_MIDNIGHT, JUST_AFTER_MIDNIGHT])
+        scheduler = BirthdayScheduler(mock_whatsapp, FakeRedis(), birthday_calendar, clock)
+
+        with pytest.raises(asyncio.CancelledError):
+            await scheduler.run()
+
+        sleep.assert_awaited_once_with(0)
 
     @pytest.mark.anyio
     async def test_each_celebration_is_its_own_fire_and_forget_trace(
