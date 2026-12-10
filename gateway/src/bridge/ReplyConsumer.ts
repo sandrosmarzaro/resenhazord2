@@ -121,13 +121,18 @@ export default class ReplyConsumer {
   }
 
   // The status lands outside the chat, so a reaction on the request is the only
-  // sign in the chat that it went up.
+  // sign in the chat that it went up. The status is out once sent, so a failed
+  // reaction must not fail the reply: its redelivery would post the status again.
   private async postGroupStatus(message: Message, request: WAMessage | undefined): Promise<void> {
     await this.whatsapp.sendGroupStatus(message.jid, message.content);
     if (!request) return;
-    await this.whatsapp.sendMessage(message.jid, {
-      react: { text: ReplyConsumer.POSTED_REACTION, key: request.key },
-    });
+    try {
+      await this.whatsapp.sendMessage(message.jid, {
+        react: { text: ReplyConsumer.POSTED_REACTION, key: request.key },
+      });
+    } catch (error) {
+      logger.warn({ event: 'status_reaction_failed', error: String(error) });
+    }
   }
 
   private static isSocketClosed(error: unknown): boolean {

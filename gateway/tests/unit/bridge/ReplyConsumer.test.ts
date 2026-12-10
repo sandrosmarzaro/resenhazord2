@@ -323,6 +323,17 @@ describe('ReplyConsumer', () => {
         react: { text: '✅', key: original.key },
       });
     });
+
+    it('keeps a posted status when the reaction fails, so it is never posted again', async () => {
+      const { whatsapp, inFlight, deliver } = await startConsumer();
+      inFlight.track('corr-1', 'g@g.us', { key: { id: 'ORIG_1' } } as WAMessage);
+      const closed = new Boom('Connection Closed', {
+        statusCode: DisconnectReason.connectionClosed,
+      });
+      vi.mocked(whatsapp.sendMessage).mockRejectedValue(closed);
+
+      await expect(deliver(statusReply)).resolves.toBeUndefined();
+    });
   });
 
   it('stops the typing indicator for a tracked command', async () => {
