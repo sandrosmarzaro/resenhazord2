@@ -112,6 +112,20 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     );
   });
 
+  // A close landing while the consumers register must not be undone by a late marker.
+  it('marks the connection open without waiting for the consumers to register', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
+    const markOpen = vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
+    const registered = Promise.withResolvers<void>();
+    vi.spyOn(Resenhazord2, 'startConsumers').mockReturnValue(registered.promise);
+
+    const opening = ConnectionUpdateEvent.run({ connection: 'open' });
+
+    await vi.waitFor(() => expect(markOpen).toHaveBeenCalledOnce());
+    registered.resolve();
+    await opening;
+  });
+
   it('clears the connection state on close so the healthcheck turns unhealthy', async () => {
     vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
     const markClosed = vi.spyOn(ConnectionState, 'markClosed').mockResolvedValue();
