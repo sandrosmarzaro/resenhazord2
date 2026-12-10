@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import httpx
+import structlog
 
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import (
@@ -22,10 +23,15 @@ from bot.domain.services.mp4 import Mp4
 from bot.domain.services.youtube_shorts import YouTubeShorts
 from bot.domain.services.ytdlp import YtDlpService
 
+logger = structlog.get_logger()
+
 
 class ShortCommand(Command):
     NO_RESULTS: ClassVar[str] = 'Não achei nenhum short sobre *{term}* 😕'
     DOWNLOAD_FAILED: ClassVar[str] = 'Não consegui baixar um short agora, tenta de novo! 😅'
+    # YouTube refuses some shorts to a datacenter IP that plays the rest (#490), so a
+    # failed one gives way to the next.
+    MAX_DOWNLOAD_ATTEMPTS: ClassVar[int] = 3
 
     def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
         super().__init__()
@@ -61,9 +67,19 @@ class ShortCommand(Command):
         shorts = await YouTubeShorts.search(term) if term else await YouTubeShorts.feed()
         if not shorts:
             return [Reply.to(data).text(self.NO_RESULTS.format(term=term))]
-        video, caption = await YtDlpService.download_merged(
-            random.choice(shorts),
-            self._cookies_path,
-            target=DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes),
+        video, caption = await self._download_first(
+            random.sample(shorts, min(len(shorts), self.MAX_DOWNLOAD_ATTEMPTS)),
+            DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes),
         )
         return [Reply.to(data).video_buffer(video, caption, gif_playback=Mp4.is_silent(video))]
+
+    async def _download_first(
+        self, urls: list[str], target: DownloadTarget
+    ) -> tuple[bytes | Path, str]:
+        *spares, last = urls
+        for url in spares:
+            try:
+                return await YtDlpService.download_merged(url, self._cookies_path, target=target)
+            except RuntimeError as error:
+                logger.warning('short_skipped', url=url, error=str(error))
+        return await YtDlpService.download_merged(last, self._cookies_path, target=target)
