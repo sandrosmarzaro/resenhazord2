@@ -23,6 +23,10 @@ class TestUpcomingWindow:
     def test_kickoff_tomorrow_afternoon_is_outside_the_window(self):
         assert is_within_upcoming_window('16:00', _UPCOMING_WINDOW_HOURS) is False
 
+    @pytest.mark.parametrize('match_time', ['', "45'", 'FT'])
+    def test_a_time_that_is_not_a_kickoff_is_outside_the_window(self, match_time):
+        assert is_within_upcoming_window(match_time, _UPCOMING_WINDOW_HOURS) is False
+
 
 class TestDateLabel:
     @pytest.mark.usefixtures('evening_in_brazil')
