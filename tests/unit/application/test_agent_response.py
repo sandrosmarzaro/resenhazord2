@@ -147,13 +147,16 @@ class TestComposeCommandText:
         assert '42' in result.text
 
     @pytest.mark.anyio
-    @pytest.mark.parametrize('quoted', ["'hello'", '\\"hello\\"'])
-    async def test_strips_quotes_around_the_args(self, translator, quoted):
+    @pytest.mark.parametrize(
+        ('quoted', 'expected'),
+        [("'hello'", 'hello'), ('\\"hello\\"', 'hello'), ("'copo d'água'", "copo d'água")],
+    )
+    async def test_strips_quotes_around_the_args(self, translator, quoted, expected):
         data = _data('@resenhazord teste')
 
         result = translator.translate(data, 'test', f'{{"args": "{quoted}"}}')
 
-        assert result.text == ',test hello'
+        assert result.text == f',test {expected}'
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -161,6 +164,7 @@ class TestComposeCommandText:
         [
             ('ele disse \\"oi\\"', 'ele disse "oi"'),
             ('\\"oi\\" e \\"tchau\\"', '"oi" e "tchau"'),
+            ("'oi' e 'tchau'", "'oi' e 'tchau'"),
         ],
     )
     async def test_keeps_quotes_inside_the_args(self, translator, quoted, expected):

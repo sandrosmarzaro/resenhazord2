@@ -20,7 +20,10 @@ class AgentResponseTranslator:
     )
     LONG_FLAG_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'(\s)--(\w+)')
     LEADING_DASH_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'^,+-')
-    QUOTED_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'([\'"])((?:(?!\1).)*)\1', re.DOTALL)
+    # A quote between two letters is an apostrophe (copo d'água), not a closing quote.
+    QUOTED_PATTERN: ClassVar[re.Pattern[str]] = re.compile(
+        r'([\'"])((?:(?!\1).|(?<=\w)\1(?=\w))*)\1', re.DOTALL
+    )
 
     def __init__(self, registry: CommandRegistry) -> None:
         self._registry = registry
