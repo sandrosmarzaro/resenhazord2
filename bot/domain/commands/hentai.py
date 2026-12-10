@@ -100,7 +100,7 @@ class HentaiCommand(Command):
 
         shown_tags = g.tags[: cls.MAX_TAGS_SHOWN]
         extra = len(g.tags) - cls.MAX_TAGS_SHOWN
-        extra_suffix = f' (+{extra} more)' if extra > 0 else ''
+        extra_suffix = f' (+{extra} outras)' if extra > 0 else ''
         tags_str = ', '.join(shown_tags) + extra_suffix if shown_tags else '—'
 
         return '\n'.join(

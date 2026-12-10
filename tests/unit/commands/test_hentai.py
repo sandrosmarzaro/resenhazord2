@@ -633,7 +633,7 @@ class TestCaption:
         )
         caption = HentaiCommand._build_caption(gallery)
 
-        assert '(+5 more)' in caption
+        assert '(+5 outras)' in caption
         assert 'tag9' in caption
         assert 'tag10' not in caption
 

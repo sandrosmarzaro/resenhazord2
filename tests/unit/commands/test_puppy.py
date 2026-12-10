@@ -46,7 +46,7 @@ class TestExtractBreed:
 
     def test_returns_dog_when_no_match(self):
         url = 'https://example.com/random.jpg'
-        assert PuppyCommand._extract_breed(url) == 'Dog'
+        assert PuppyCommand._extract_breed(url) == 'Cachorro'
 
 
 class TestRun:
@@ -84,7 +84,7 @@ class TestRun:
         assert len(messages) == 1
         assert isinstance(messages[0].content, ImageBufferContent)
         assert messages[0].content.caption is not None
-        assert 'Cat' in messages[0].content.caption
+        assert messages[0].content.caption == '🐱 Gato'
 
     @pytest.mark.anyio
     async def test_random_choice_when_no_option(self, command, respx_mock, mocker):
