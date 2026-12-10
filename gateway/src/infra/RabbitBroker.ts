@@ -11,11 +11,10 @@ import type BrokerPort from '../ports/BrokerPort.js';
 import type { MessageHandler, RpcHandler } from '../ports/BrokerPort.js';
 import DeliveryDeferredError from '../ports/DeliveryDeferredError.js';
 import type { BrokerTopology } from '../types/brokerTopology.js';
+import { declareTopology } from './declareTopology.js';
 import logger from './Logger.js';
 
 export default class RabbitBroker implements BrokerPort {
-  // all-with-x: a plain headers match skips every header that starts with x-.
-  private static readonly DEATH_MATCH = 'all-with-x';
   // One message at a time per consumer: a reply is held in memory several times over
   // while it is sent, and the broker would otherwise push the whole backlog at once (#437).
   private static readonly PREFETCH = 1;
@@ -41,7 +40,7 @@ export default class RabbitBroker implements BrokerPort {
       const channel = await connection.createConfirmChannel();
       const consumeChannel = await connection.createChannel();
       await consumeChannel.prefetch(RabbitBroker.PREFETCH);
-      await this.declareTopology(channel);
+      await declareTopology(channel, this.topology);
       if (generation !== this.generation) throw new Error('Broker closed while connecting');
       this.connection = connection;
       this.channel = channel;
@@ -95,34 +94,6 @@ export default class RabbitBroker implements BrokerPort {
     this.connection = null;
     this.channel = null;
     this.consumeChannel = null;
-  }
-
-  // The core declares the same topology (ADR 0017), so whichever node starts first, a
-  // publish never targets an exchange or queue that doesn't exist yet. Every declare is
-  // idempotent; connect runs again on each WhatsApp reconnect.
-  // Declares within a group don't depend on each other; each group needs the one before.
-  private async declareTopology(channel: Channel): Promise<void> {
-    const { exchanges, queues, bindings, deadLetterExchange, deadLetterRoutes } = this.topology;
-    await Promise.all(
-      exchanges.map((exchange) => channel.assertExchange(exchange, 'topic', { durable: true })),
-    );
-    await Promise.all(
-      Object.entries(queues).map(([queue, args]) =>
-        channel.assertQueue(queue, { durable: true, arguments: args }),
-      ),
-    );
-    await Promise.all(
-      bindings.map(({ exchange, pattern, queue }) => channel.bindQueue(queue, exchange, pattern)),
-    );
-    await channel.assertExchange(deadLetterExchange, 'headers', { durable: true });
-    await Promise.all(
-      Object.entries(deadLetterRoutes).map(([reason, destination]) => {
-        const death = { 'x-match': RabbitBroker.DEATH_MATCH, 'x-last-death-reason': reason };
-        return exchanges.includes(destination)
-          ? channel.bindExchange(destination, deadLetterExchange, '', death)
-          : channel.bindQueue(destination, deadLetterExchange, '', death);
-      }),
-    );
   }
 
   // A failed message is rejected without requeue, so the queue's dead-letter route takes
