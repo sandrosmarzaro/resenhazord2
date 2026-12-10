@@ -192,6 +192,49 @@ class TestRpc:
 
         assert json.loads(reply) == {'echo': ['x@s']}
 
+    @pytest.mark.anyio
+    async def test_rpc_call_deletes_its_callback_queue_after_the_reply(
+        self, rabbitmq_url, rabbitmq_container
+    ):
+        responder = RabbitBroker()
+        await responder.connect(rabbitmq_url)
+        await responder.rpc_respond('wa_rpc', _echo)
+        client = RabbitBroker()
+        await client.connect(rabbitmq_url)
+        before = _queues(rabbitmq_container)
+
+        async with asyncio.timeout(10):
+            await client.rpc_call(COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', b'{}')
+        after = _queues(rabbitmq_container)
+        await client.close()
+        await responder.close()
+
+        assert after == before
+
+    @pytest.mark.anyio
+    async def test_rpc_call_deletes_its_callback_queue_when_the_publish_fails(
+        self, rabbitmq_url, rabbitmq_container
+    ):
+        client = RabbitBroker()
+        await client.connect(rabbitmq_url)
+        before = _queues(rabbitmq_container)
+
+        with pytest.raises(aio_pika.exceptions.AMQPError):
+            await client.rpc_call('missing.exchange', 'wa.rpc.on_whatsapp', b'{}')
+        after = _queues(rabbitmq_container)
+        await client.close()
+
+        assert after == before
+
+
+async def _echo(body: bytes) -> bytes:
+    return body
+
+
+def _queues(container: RabbitMqContainer) -> set[str]:
+    command = ['rabbitmqctl', 'list_queues', '--quiet', '--no-table-headers', 'name']
+    return set(container.exec(command).output.decode().split())
+
 
 class TestRetryQueue:
     @pytest.mark.anyio

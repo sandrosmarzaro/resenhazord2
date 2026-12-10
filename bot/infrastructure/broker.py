@@ -73,8 +73,9 @@ class RabbitBroker:
 
     async def rpc_call(self, exchange: str, routing_key: str, body: bytes) -> bytes:
         # The caller owns the deadline via `asyncio.timeout(...)`; on cancellation the
-        # finally still tears down the temporary callback queue's consumer.
-        callback_queue = await self._active(self._consume_channel).declare_queue(exclusive=True)
+        # finally still cancels the consumer, and auto_delete then drops the callback queue.
+        channel = self._active(self._consume_channel)
+        callback_queue = await channel.declare_queue(exclusive=True, auto_delete=True)
         correlation_id = str(uuid.uuid4())
         future: asyncio.Future[bytes] = asyncio.get_event_loop().create_future()
         consumer_tag = await callback_queue.consume(self._rpc_response(correlation_id, future))
@@ -84,8 +85,8 @@ class RabbitBroker:
             correlation_id=correlation_id,
             reply_to=callback_queue.name,
         )
-        await self._publish(exchange, routing_key, request)
         try:
+            await self._publish(exchange, routing_key, request)
             return await future
         finally:
             await callback_queue.cancel(consumer_tag)
