@@ -52,12 +52,7 @@ class TelegramResponseRenderer:
         return outbounds
 
     def _render_text(self, content: TextContent, chat_id: int) -> list[TelegramOutbound]:
-        return [
-            TelegramOutbound(
-                kind=TelegramKind.TEXT, chat_id=chat_id, text=WhatsAppHtmlFormatter.to_html(chunk)
-            )
-            for chunk in self._split(content.text, self.MAX_TEXT_LENGTH)
-        ]
+        return self._text_chunks(content.text, chat_id)
 
     def _render_image(self, content: ImageContent, chat_id: int) -> list[TelegramOutbound]:
         media = TelegramOutbound(kind=TelegramKind.PHOTO, chat_id=chat_id, url=content.url)
@@ -141,12 +136,16 @@ class TelegramResponseRenderer:
             return [media]
         if len(caption) <= cls.MAX_CAPTION_LENGTH:
             return [replace(media, text=WhatsAppHtmlFormatter.to_html(caption))]
-        overflow = TelegramOutbound(
-            kind=TelegramKind.TEXT,
-            chat_id=media.chat_id,
-            text=WhatsAppHtmlFormatter.to_html(caption),
-        )
-        return [media, overflow]
+        return [media, *cls._text_chunks(caption, media.chat_id)]
+
+    @classmethod
+    def _text_chunks(cls, text: str, chat_id: int) -> list[TelegramOutbound]:
+        return [
+            TelegramOutbound(
+                kind=TelegramKind.TEXT, chat_id=chat_id, text=WhatsAppHtmlFormatter.to_html(chunk)
+            )
+            for chunk in cls._split(text, cls.MAX_TEXT_LENGTH)
+        ]
 
     @staticmethod
     def _split(text: str, limit: int) -> list[str]:
