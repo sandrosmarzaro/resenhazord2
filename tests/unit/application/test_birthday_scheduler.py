@@ -121,7 +121,7 @@ class TestCelebrate:
     @pytest.mark.anyio
     @pytest.mark.parametrize('redis', [FakeRedis(), None], ids=['redis', 'no_redis'])
     async def test_a_failed_send_is_retried_the_same_day(
-        self, redis, mock_whatsapp, birthday_calendar
+        self, redis, mock_whatsapp, birthday_calendar, mocker
     ):
         scheduler = BirthdayScheduler(mock_whatsapp, redis, birthday_calendar)
         mock_whatsapp.send_message.side_effect = [RuntimeError('broker down'), {}]
@@ -129,7 +129,14 @@ class TestCelebrate:
         await scheduler.celebrate(TODAY)
         await scheduler.celebrate(TODAY)
 
-        assert mock_whatsapp.send_message.await_count == 2
+        greeting = mocker.call(
+            CHAT_JID,
+            {
+                'text': '🎂 @5511999990001 @123456789012345\n\nfeliz aniversário cara',
+                'mentions': [ALICE, BOB],
+            },
+        )
+        assert mock_whatsapp.send_message.await_args_list == [greeting, greeting]
 
 
 class TestRun:
