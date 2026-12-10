@@ -221,6 +221,18 @@ class TestRegion:
         assert '4935 · 🐍 *Cobra* (grupo 9)' in text
 
     @pytest.mark.anyio
+    async def test_prefers_the_first_published_card(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', bicho sp')
+        html = self.PUBLISHED_CARD.format(
+            card_id='resultado-sp-08', day='hoje'
+        ) + self.PUBLISHED_CARD.format(card_id='anterior-sp-08', day='ontem')
+        respx_mock.get(self.SP_URL).mock(return_value=httpx.Response(200, text=html))
+
+        messages = await command.run(data)
+
+        assert '(ontem)' not in messages[0].content.text
+
+    @pytest.mark.anyio
     async def test_marks_a_draw_from_yesterday(self, command, respx_mock):
         data = GroupCommandDataFactory.build(text=', bicho sp')
         html = self.PENDING_CARD + self.PUBLISHED_CARD.format(card_id='anterior-sp-08', day='ontem')
