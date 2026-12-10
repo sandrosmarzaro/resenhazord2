@@ -157,7 +157,6 @@ export default class ConnectionUpdateEvent {
         await Resenhazord2.cleanup?.();
 
         await Resenhazord2.connectToWhatsApp();
-        await Resenhazord2.handlerEvents();
       } catch (error) {
         Sentry.captureException(error, { extra: { attempt: this.reconnectAttempts } });
         logger.error({ event: 'reconnect_failed', error: (error as Error).message });

@@ -25,6 +25,9 @@ import { Sentry } from '../infra/Sentry.js';
 import logger from '../infra/Logger.js';
 
 export default class Resenhazord2 {
+  // Long enough not to hammer a broker that is restarting.
+  private static readonly BROKER_RETRY_MS = 5_000;
+
   static auth_state: MongoDBAuthResult | null = null;
   private static socket: WASocket | null = null;
   static adapter: WhatsAppPort | null = null;
@@ -32,8 +35,12 @@ export default class Resenhazord2 {
   static readonly groupEventPublisher = new GroupEventPublisher(this.broker);
   static readonly inFlightCommands = new InFlightCommands();
   static brokerForwarder: BrokerForwarder | null = null;
-  // Per broker connection: cleanup closes it, and with it the consumers.
+  // Bumped by cleanup and by each broker reconnect, so work still in flight for an older
+  // broker connection can neither mark nor retry the current one (#475).
+  private static generation = 0;
+  private static socketOpen = false;
   private static consumersStarted = false;
+  private static brokerRetry: ReturnType<typeof setTimeout> | undefined;
   static isConnecting = false;
 
   static async connectToWhatsApp(): Promise<void> {
@@ -47,7 +54,9 @@ export default class Resenhazord2 {
       this.auth_state = await CreateAuthState.getAuthState();
       this.socket = await CreateSocket.getSocket(this.auth_state.state);
       this.adapter = new BaileysAdapter(this.socket);
-      await this.connectBroker();
+      // Before any await: an open emitted with no listener yet would be lost.
+      this.handlerEvents(this.socket);
+      await this.connectBroker(this.generation);
       logger.info({ event: 'socket_created' });
     } catch (error) {
       Sentry.captureException(error);
@@ -58,33 +67,68 @@ export default class Resenhazord2 {
     }
   }
 
-  private static async connectBroker(): Promise<void> {
+  private static async connectBroker(generation: number): Promise<void> {
+    // A cleanup overtook the retry that got here.
+    if (generation !== this.generation) return;
     try {
-      await this.broker.connect(process.env.RABBITMQ_URL ?? 'amqp://guest:guest@localhost:5672/');
-      const publisher = new CommandPublisher(
-        this.broker,
-        new MediaHandler(this.adapter!),
-        stickerAudioStore,
+      await this.broker.connect(
+        process.env.RABBITMQ_URL ?? 'amqp://guest:guest@localhost:5672/',
+        () => this.retryBroker(generation),
       );
-      this.brokerForwarder = new BrokerForwarder(publisher, this.inFlightCommands);
     } catch (error) {
       logger.warn({ event: 'broker_unavailable', error: String(error) });
+      this.retryBroker(generation);
+      return;
     }
+    const publisher = new CommandPublisher(
+      this.broker,
+      new MediaHandler(this.adapter!),
+      stickerAudioStore,
+    );
+    this.brokerForwarder = new BrokerForwarder(publisher, this.inFlightCommands);
+    await this.consume();
   }
 
   // Replies, actions and RPCs all go out through WhatsApp, so they wait for an open
   // socket: one taken before it opens fails to send and is dead-lettered (#437).
   static async startConsumers(): Promise<void> {
-    if (this.consumersStarted) return;
+    this.socketOpen = true;
+    await this.consume();
+  }
+
+  // Once per broker connection, as soon as both it and the socket are up, in either order.
+  private static async consume(): Promise<void> {
+    if (!this.socketOpen || !this.brokerForwarder || this.consumersStarted) return;
+    this.consumersStarted = true;
+    const generation = this.generation;
     const adapter = this.adapter!;
     try {
       await new ReplyConsumer(this.broker, adapter, this.inFlightCommands).start();
       await new WaActionConsumer(this.broker, adapter).start();
       await new WaRpcConsumer(this.broker, adapter).start();
-      this.consumersStarted = true;
     } catch (error) {
       logger.warn({ event: 'broker_unavailable', error: String(error) });
+      this.retryBroker(generation);
     }
+  }
+
+  // On a fresh connection: the one that failed a registration may hold a dead channel.
+  private static retryBroker(generation: number): void {
+    if (generation !== this.generation) return;
+    clearTimeout(this.brokerRetry);
+    this.brokerRetry = setTimeout(
+      async () => this.connectBroker(await this.closeBroker()),
+      Resenhazord2.BROKER_RETRY_MS,
+    );
+  }
+
+  private static async closeBroker(): Promise<number> {
+    clearTimeout(this.brokerRetry);
+    const generation = ++this.generation;
+    this.brokerForwarder = null;
+    this.consumersStarted = false;
+    await this.broker.close();
+    return generation;
   }
 
   static async onConnectionUpdate(update: BaileysEventMap['connection.update']): Promise<void> {
@@ -114,19 +158,13 @@ export default class Resenhazord2 {
     await GroupParticipantsUpdateEvent.run(data);
   }
 
-  static async handlerEvents(): Promise<void> {
-    if (!this.socket) {
-      logger.error({ event: 'handler_setup_failed', reason: 'socket_is_null' });
-      return;
-    }
-    this.socket.ev.removeAllListeners('connection.update');
-
-    await this.socket.ev.on('connection.update', this.onConnectionUpdate);
-    await this.socket.ev.on('messages.upsert', this.onMessagesUpsert);
-    await this.socket.ev.on('groups.upsert', this.onGroupsUpsert);
-    await this.socket.ev.on('group-participants.update', this.onGroupParticipantsUpdate);
-    await this.socket.ev.on('creds.update', this.auth_state!.saveCreds);
-    await this.socket.ev.on('call', CallEvent.run);
+  private static handlerEvents(socket: WASocket): void {
+    socket.ev.on('connection.update', this.onConnectionUpdate);
+    socket.ev.on('messages.upsert', this.onMessagesUpsert);
+    socket.ev.on('groups.upsert', this.onGroupsUpsert);
+    socket.ev.on('group-participants.update', this.onGroupParticipantsUpdate);
+    socket.ev.on('creds.update', this.auth_state!.saveCreds);
+    socket.ev.on('call', CallEvent.run);
   }
 
   static async cleanup(): Promise<void> {
@@ -144,9 +182,8 @@ export default class Resenhazord2 {
       this.adapter = null;
     }
     CommandFactory.reset();
-    this.brokerForwarder = null;
-    this.consumersStarted = false;
-    await this.broker.close();
+    this.socketOpen = false;
+    await this.closeBroker();
     this.isConnecting = false;
   }
 }
