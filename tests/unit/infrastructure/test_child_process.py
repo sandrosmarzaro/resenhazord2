@@ -10,6 +10,7 @@ import pytest
 from bot.infrastructure.child_process import run_process
 
 TIMEOUT_SECONDS = 30
+PID_BYTES = 32
 
 
 class ChildFailedError(Exception):
@@ -158,7 +159,15 @@ class TestCancel:
 
 
 async def _pidfd_named_on(fifo: Path) -> int:
-    return os.pidfd_open(int(await anyio.Path(fifo).read_text()))
+    # Opened for writing too, so the open does not wait for the shell and the wait for
+    # its pid stays bounded and cancellable.
+    descriptor = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
+    try:
+        with anyio.fail_after(TIMEOUT_SECONDS / 10):
+            await anyio.wait_readable(descriptor)
+        return os.pidfd_open(int(os.read(descriptor, PID_BYTES)))
+    finally:
+        os.close(descriptor)
 
 
 async def _exited(pidfd: int) -> None:
