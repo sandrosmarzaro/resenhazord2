@@ -105,9 +105,11 @@ describe('Resenhazord2', () => {
   describe('startConsumers()', () => {
     let connect: MockInstance<typeof Resenhazord2.broker.connect>;
     let consume: MockInstance<typeof Resenhazord2.broker.consume>;
+    const brokerUrl = 'amqp://guest:guest@rabbitmq:5672/';
 
     beforeEach(async () => {
       vi.useFakeTimers();
+      vi.stubEnv('RABBITMQ_URL', brokerUrl);
       await Resenhazord2.cleanup();
       stubSocket();
       connect = vi.spyOn(Resenhazord2.broker, 'connect').mockResolvedValue();
@@ -123,6 +125,7 @@ describe('Resenhazord2', () => {
     afterEach(async () => {
       await Resenhazord2.cleanup();
       vi.useRealTimers();
+      vi.unstubAllEnvs();
       vi.restoreAllMocks();
     });
 
@@ -232,7 +235,7 @@ describe('Resenhazord2', () => {
       await Resenhazord2.cleanup();
       await vi.runOnlyPendingTimersAsync();
 
-      expect(connect).toHaveBeenCalledOnce();
+      expect(connect).toHaveBeenCalledExactlyOnceWith(brokerUrl, expect.any(Function));
     });
 
     it('does not retry a registration that failed after a cleanup', async () => {
@@ -246,7 +249,7 @@ describe('Resenhazord2', () => {
 
       await vi.runOnlyPendingTimersAsync();
 
-      expect(connect).toHaveBeenCalledOnce();
+      expect(connect).toHaveBeenCalledExactlyOnceWith(brokerUrl, expect.any(Function));
     });
 
     it('drops a retry that a cleanup overtook while it closed the broker', async () => {
@@ -260,7 +263,7 @@ describe('Resenhazord2', () => {
       closed.resolve();
       await cleaning;
 
-      expect(connect).toHaveBeenCalledOnce();
+      expect(connect).toHaveBeenCalledExactlyOnceWith(brokerUrl, expect.any(Function));
     });
   });
 });
