@@ -3,6 +3,7 @@ import MessageUpsertEvent from '../../../src/events/MessageUpsertEvent.js';
 import CommandHandler from '../../../src/handlers/CommandHandler.js';
 import Resenhazord2 from '../../../src/models/Resenhazord2.js';
 import logger from '../../../src/infra/Logger.js';
+import { Sentry } from '../../../src/infra/Sentry.js';
 import { stickerAudioStore } from '../../../src/cache/index.js';
 import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPort.js';
 import { WAMessageFactory } from '../../fixtures/factories/WAMessageFactory.js';
@@ -34,6 +35,20 @@ describe('MessageUpsertEvent', () => {
       await MessageUpsertEvent.run({ type: 'append', messages: [first, second] });
 
       expect(handleCommand.mock.calls).toEqual([[first], [second]]);
+    });
+
+    it('reports a failed command and still handles the rest of the batch', async () => {
+      const error = new Error('send failed');
+      handleCommand.mockRejectedValueOnce(error);
+      const second = WAMessageFactory.build();
+
+      await MessageUpsertEvent.run({
+        type: 'append',
+        messages: [WAMessageFactory.build(), second],
+      });
+
+      expect(handleCommand).toHaveBeenLastCalledWith(second);
+      expect(Sentry.captureException).toHaveBeenCalledWith(error);
     });
   });
 
