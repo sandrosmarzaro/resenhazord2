@@ -70,6 +70,20 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     expect(markOpen).toHaveBeenCalledOnce();
   });
 
+  // Until the cleanup, a broker that comes back would hand replies to a dead socket.
+  it('stops the broker consumers from starting once the connection closes', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
+    const socketClosed = vi.spyOn(Resenhazord2, 'socketClosed');
+    const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
+
+    await ConnectionUpdateEvent.run({
+      connection: 'close',
+      lastDisconnect: { error, date: new Date() },
+    });
+
+    expect(socketClosed).toHaveBeenCalledOnce();
+  });
+
   it('clears the connection state on close so the healthcheck turns unhealthy', async () => {
     vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
     const markClosed = vi.spyOn(ConnectionState, 'markClosed').mockResolvedValue();

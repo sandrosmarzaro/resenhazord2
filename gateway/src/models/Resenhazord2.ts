@@ -96,6 +96,11 @@ export default class Resenhazord2 {
     await this.consume();
   }
 
+  // Until the cleanup that follows, a broker that comes back must not hand it replies.
+  static socketClosed(): void {
+    this.socketOpen = false;
+  }
+
   // Once per broker connection, as soon as both it and the socket are up, in either order.
   private static async consume(): Promise<void> {
     if (!this.socketOpen || !this.brokerForwarder || this.consumersStarted) return;

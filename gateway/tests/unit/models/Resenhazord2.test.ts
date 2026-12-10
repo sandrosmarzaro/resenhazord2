@@ -161,6 +161,17 @@ describe('Resenhazord2', () => {
       );
     });
 
+    it('holds the consumers of a broker that comes back after the connection closed', async () => {
+      connect.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+      await Resenhazord2.connectToWhatsApp();
+      await Resenhazord2.startConsumers();
+      Resenhazord2.socketClosed();
+
+      await vi.runOnlyPendingTimersAsync();
+
+      expect(consume).not.toHaveBeenCalled();
+    });
+
     it('registers again on a new connection after a failed registration', async () => {
       consume.mockRejectedValueOnce(new Error('Channel closed'));
       await Resenhazord2.connectToWhatsApp();
