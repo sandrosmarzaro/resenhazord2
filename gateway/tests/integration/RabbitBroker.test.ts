@@ -229,6 +229,26 @@ describe('RabbitBroker', () => {
     expect(reply).toEqual({ echo: 42 });
   });
 
+  // Its channels and consumers die with it, so the owner has to connect again (#475).
+  it('reports a connection the broker drops', async () => {
+    const lost = vi.fn();
+    const broker = new RabbitBroker();
+    await broker.connect(url, lost);
+
+    await container.exec(['rabbitmqctl', 'close_all_connections', 'restart']);
+
+    await vi.waitFor(() => expect(lost).toHaveBeenCalledOnce(), { timeout: 10_000 });
+  }, 15_000);
+
+  it('drops a connection that a close overtook', async () => {
+    const broker = new RabbitBroker();
+    const connecting = broker.connect(url);
+
+    await broker.close();
+
+    await expect(connecting).rejects.toThrow('Broker closed while connecting');
+  });
+
   it('skips the ack when the channel closes while a consumer runs', async () => {
     const broker = new RabbitBroker();
     const publisher = new RabbitBroker();

@@ -1,9 +1,9 @@
 import {
   connect as amqpConnect,
   type Channel,
+  type ChannelModel,
   type ConfirmChannel,
   type ConsumeMessage,
-  type RecoveringChannelModel,
 } from 'amqplib';
 
 import defaultTopology from '../data/BrokerTopology.json' with { type: 'json' };
@@ -20,18 +20,41 @@ export default class RabbitBroker implements BrokerPort {
   // while it is sent, and the broker would otherwise push the whole backlog at once (#437).
   private static readonly PREFETCH = 1;
 
-  private connection: RecoveringChannelModel | null = null;
+  private connection: ChannelModel | null = null;
   private channel: ConfirmChannel | null = null;
   private consumeChannel: Channel | null = null;
+  // Bumped by every connect and close, so a connect that a close overtook drops its own.
+  private generation = 0;
 
   constructor(private readonly topology: BrokerTopology = defaultTopology) {}
 
-  async connect(url: string): Promise<void> {
-    this.connection = await amqpConnect(url, { recovery: true });
-    this.channel = await this.connection.createConfirmChannel();
-    this.consumeChannel = await this.connection.createChannel();
-    await this.consumeChannel.prefetch(RabbitBroker.PREFETCH);
-    await this.declareTopology(this.channel);
+  // amqplib recovery reopens only the connection, never its channels or consumers, so a
+  // dropped connection goes to onLost and the owner connects again (#475).
+  async connect(url: string, onLost: () => void = () => {}): Promise<void> {
+    const generation = ++this.generation;
+    const connection = await amqpConnect(url);
+    // Unhandled, the error a broker restart emits would crash the gateway.
+    connection.on('error', (error) => {
+      logger.warn({ event: 'broker_connection_error', error: String(error) });
+    });
+    try {
+      const channel = await connection.createConfirmChannel();
+      const consumeChannel = await connection.createChannel();
+      await consumeChannel.prefetch(RabbitBroker.PREFETCH);
+      await this.declareTopology(channel);
+      if (generation !== this.generation) throw new Error('Broker closed while connecting');
+      this.connection = connection;
+      this.channel = channel;
+      this.consumeChannel = consumeChannel;
+    } catch (error) {
+      await connection.close();
+      throw error;
+    }
+    connection.on('close', () => {
+      if (this.connection !== connection) return;
+      this.forget();
+      onLost();
+    });
   }
 
   async publish(exchange: string, routingKey: string, body: Buffer): Promise<void> {
@@ -57,13 +80,18 @@ export default class RabbitBroker implements BrokerPort {
     });
   }
 
+  // Forgotten first, so the close this causes isn't reported as lost.
   async close(): Promise<void> {
-    if (this.connection) {
-      await this.connection.close();
-      this.connection = null;
-      this.channel = null;
-      this.consumeChannel = null;
-    }
+    this.generation++;
+    const connection = this.connection;
+    this.forget();
+    await connection?.close();
+  }
+
+  private forget(): void {
+    this.connection = null;
+    this.channel = null;
+    this.consumeChannel = null;
   }
 
   // The core declares the same topology (ADR 0017), so whichever node starts first, a
