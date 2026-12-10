@@ -63,6 +63,7 @@ The gateway logs to Loki as `service_name="whatsapp"`, with camelCase fields.
 |---|---|---|---|
 | `reply_received` | info | `correlationId`, `bytes` | a reply came off the broker, with its size on the wire |
 | `reply_media_unavailable` | warning | `error` | the core refused or lost a media link. The chat got a text instead |
+| `status_reaction_failed` | warning | `error` | a group status went up but the ✅ reaction on the request failed. The reply still counts as sent, so the failed reaction alone doesn't post the status again |
 | `consume_deferred` | warning | `queue`, `correlationId`, `error` | the WhatsApp socket closed under a send. The reply waits unsettled and goes back to the queue on the reconnect |
 | `consume_handler_error` | error | `queue`, `correlationId`, `error` | a message failed and went to its queue's dead-letter route (`replies.dlq` for replies). `correlationId` is the core's envelope id, unset for an older core and for `wa_actions`. A reply's `queue` is `replies.quorum` |
 
