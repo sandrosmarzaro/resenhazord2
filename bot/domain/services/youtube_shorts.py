@@ -1,14 +1,15 @@
-import asyncio
 import json
 import re
 from typing import Any, ClassVar
 
+from bot.infrastructure.child_process import run_process
 from bot.infrastructure.http_client import HttpClient
 
 
 class YouTubeShorts:
     SEARCH_SIZE: ClassVar[int] = 50
     MAX_DURATION_SECONDS: ClassVar[int] = 60
+    SEARCH_TIMEOUT_SECONDS: ClassVar[float] = 60
     # A flat search result carries no width or height, so the tag is what steers it
     # toward Shorts and the duration is the only thing checked.
     SHORTS_TAG: ClassVar[str] = '#shorts'
@@ -25,19 +26,14 @@ class YouTubeShorts:
 
     @classmethod
     async def search(cls, term: str) -> list[str]:
-        process = await asyncio.create_subprocess_exec(
+        stdout, _ = await run_process(
             'yt-dlp',
             '--flat-playlist',
             '--dump-json',
             f'ytsearch{cls.SEARCH_SIZE}:{term} {cls.SHORTS_TAG}',
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            timeout_seconds=cls.SEARCH_TIMEOUT_SECONDS,
+            error=RuntimeError,
         )
-        stdout, stderr = await process.communicate()
-        if process.returncode != 0:
-            msg = f'yt-dlp failed: {stderr.decode().strip()}'
-            raise RuntimeError(msg)
-
         entries = [json.loads(line) for line in stdout.decode().splitlines()]
         return [entry['url'] for entry in entries if cls._is_short(entry)]
 

@@ -1,4 +1,4 @@
-import asyncio
+import contextlib
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -6,6 +6,7 @@ import anyio
 
 from bot.data.youtube_domains import YOUTUBE_DOMAINS
 from bot.domain.models.download_target import DownloadTarget
+from bot.infrastructure.child_process import run_process
 from bot.infrastructure.http_client import HttpClient
 
 
@@ -17,6 +18,9 @@ class YtDlpService:
     # Signed-in YouTube needs its player's n challenge solved; the image ships Node.
     JS_RUNTIME = 'node'
     IMAGE_HOST_SUFFIX = '.fbcdn.net'
+    METADATA_TIMEOUT_SECONDS = 60
+    # A 100 MiB download and its merge on the core node.
+    DOWNLOAD_TIMEOUT_SECONDS = 600
 
     @staticmethod
     def _max_filesize(max_bytes: int) -> str:
@@ -37,18 +41,20 @@ class YtDlpService:
             return await cls.download_merged(url, cookies_path, seconds, target=target)
         cookies = cls._cookie_args(cookies_path)
 
-        title_proc = await asyncio.create_subprocess_exec(
-            'yt-dlp',
-            *cookies,
-            '--playlist-items',
-            '1',
-            '--print',
-            'title',
-            url,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        title_stdout, _ = await title_proc.communicate()
+        title_stdout = b''
+        # A photo post fails here too, and its photos come after the video run fails.
+        with contextlib.suppress(RuntimeError):
+            title_stdout, _ = await run_process(
+                'yt-dlp',
+                *cookies,
+                '--playlist-items',
+                '1',
+                '--print',
+                'title',
+                url,
+                timeout_seconds=cls.METADATA_TIMEOUT_SECONDS,
+                error=RuntimeError,
+            )
         title = title_stdout.decode().strip() or 'Vídeo'
         if cls._is_youtube(url):
             video, _ = await cls.download_merged(url, cookies_path, target=target)
@@ -118,19 +124,18 @@ class YtDlpService:
             )
             return target.keep(video), caption
 
-    @staticmethod
-    async def _run_to_file(arguments: list[str], file: Path) -> str:
-        process = await asyncio.create_subprocess_exec(
+    @classmethod
+    async def _run_to_file(cls, arguments: list[str], file: Path) -> str:
+        stdout, stderr = await run_process(
             'yt-dlp',
             *arguments,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            timeout_seconds=cls.DOWNLOAD_TIMEOUT_SECONDS,
+            error=RuntimeError,
         )
-        stdout, stderr = await process.communicate()
         video = anyio.Path(file)
         # An over-cap file aborts with exit 0 and writes nothing.
         size = (await video.stat()).st_size if await video.exists() else 0
-        if process.returncode != 0 or not size:
+        if not size:
             msg = f'yt-dlp failed: {stderr.decode().strip()}'
             raise RuntimeError(msg)
         # A cut overshoots -fs a little, a merge's streams are capped one by one, and a
@@ -161,7 +166,7 @@ class YtDlpService:
         cookies = cls._cookie_args(cookies_path)
 
         # Photo posts have no formats; the full-size photo is the best thumbnail.
-        proc = await asyncio.create_subprocess_exec(
+        stdout, _ = await run_process(
             'yt-dlp',
             *cookies,
             '--ignore-no-formats-error',
@@ -172,15 +177,9 @@ class YtDlpService:
             '--print',
             'thumbnail',
             url,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            timeout_seconds=cls.METADATA_TIMEOUT_SECONDS,
+            error=RuntimeError,
         )
-        stdout, stderr = await proc.communicate()
-
-        if proc.returncode != 0:
-            msg = f'yt-dlp failed: {stderr.decode().strip()}'
-            raise RuntimeError(msg)
-
         title, *_, image_url = stdout.decode().splitlines()
         image = urlparse(image_url)
         if image.scheme != 'https' or not (image.hostname or '').endswith(cls.IMAGE_HOST_SUFFIX):
