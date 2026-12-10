@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import os
 import signal
 from collections.abc import Callable
@@ -23,14 +24,22 @@ async def run_process(
         with anyio.fail_after(timeout_seconds):
             output, errors = await process.communicate()
     except TimeoutError as timed_out:
+        await _kill_group(process)
         msg = f'{program} timed out'
         raise error(msg) from timed_out
-    finally:
-        if process.returncode is None:
-            os.killpg(process.pid, signal.SIGKILL)
-            with anyio.CancelScope(shield=True):
-                await process.wait()
+    except BaseException:
+        await _kill_group(process)
+        raise
     if process.returncode != 0:
         msg = f'{program} failed: {errors.decode(errors="replace").strip()}'
         raise error(msg)
     return output, errors
+
+
+async def _kill_group(process: asyncio.subprocess.Process) -> None:
+    # The child may have exited already while what it started holds the pipes open,
+    # and the group is gone once all of them have.
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGKILL)
+    with anyio.CancelScope(shield=True):
+        await process.wait()

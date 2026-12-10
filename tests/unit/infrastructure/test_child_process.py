@@ -2,6 +2,7 @@ import asyncio
 import os
 import signal
 from functools import partial
+from pathlib import Path
 
 import anyio
 import pytest
@@ -34,6 +35,15 @@ def spawned(mocker):
 
     mocker.patch('bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=spy)
     return processes, started
+
+
+@pytest.fixture
+def fifo(tmp_path):
+    # yt-dlp runs ffmpeg as its own child. The script names its child's pid on this
+    # fifo, which blocks until the test reads it.
+    path = tmp_path / 'grandchild'
+    os.mkfifo(path)
+    return path
 
 
 class TestRun:
@@ -88,6 +98,29 @@ class TestErrors:
             await run()
         assert processes[0].returncode == -signal.SIGKILL
 
+    @pytest.mark.anyio
+    async def test_kills_what_the_child_left_running_past_the_timeout(self, fifo):
+        # The child exits at once, but what it started holds the output pipes open.
+        run = partial(
+            run_process,
+            'sh',
+            '-c',
+            'sleep 30 & echo $! > "$0"',
+            str(fifo),
+            timeout_seconds=1,
+            error=ChildFailedError,
+        )
+
+        async def times_out() -> None:
+            with pytest.raises(ChildFailedError, match='sh timed out'):
+                await run()
+
+        async with anyio.create_task_group() as group:
+            group.start_soon(times_out)
+            grandchild = await _pidfd_named_on(fifo)
+
+        await _exited(grandchild)
+
 
 class TestCancel:
     @pytest.mark.anyio
@@ -105,11 +138,7 @@ class TestCancel:
         assert processes[0].returncode == -signal.SIGKILL
 
     @pytest.mark.anyio
-    async def test_kills_what_the_child_started(self, tmp_path):
-        # yt-dlp runs ffmpeg as its own child. The script names its child's pid on a
-        # fifo, which blocks until the test reads it.
-        fifo = tmp_path / 'grandchild'
-        os.mkfifo(fifo)
+    async def test_kills_what_the_child_started(self, fifo):
         run = partial(
             run_process,
             'sh',
@@ -122,12 +151,20 @@ class TestCancel:
 
         async with anyio.create_task_group() as group:
             group.start_soon(run)
-            grandchild = os.pidfd_open(int(await anyio.Path(fifo).read_text()))
+            grandchild = await _pidfd_named_on(fifo)
             group.cancel_scope.cancel()
 
-        try:
-            # A pidfd turns readable once its process exits.
-            with anyio.fail_after(TIMEOUT_SECONDS / 10):
-                await anyio.wait_readable(grandchild)
-        finally:
-            os.close(grandchild)
+        await _exited(grandchild)
+
+
+async def _pidfd_named_on(fifo: Path) -> int:
+    return os.pidfd_open(int(await anyio.Path(fifo).read_text()))
+
+
+async def _exited(pidfd: int) -> None:
+    try:
+        # A pidfd turns readable once its process exits.
+        with anyio.fail_after(TIMEOUT_SECONDS / 10):
+            await anyio.wait_readable(pidfd)
+    finally:
+        os.close(pidfd)
