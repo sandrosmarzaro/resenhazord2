@@ -26,6 +26,17 @@ describe('MessageUpsertEvent', () => {
     vi.restoreAllMocks();
   });
 
+  describe('commands', () => {
+    it('handles every message of a batched upsert', async () => {
+      const first = WAMessageFactory.build();
+      const second = WAMessageFactory.build();
+
+      await MessageUpsertEvent.run({ type: 'append', messages: [first, second] });
+
+      expect(handleCommand.mock.calls).toEqual([[first], [second]]);
+    });
+  });
+
   describe('read receipts', () => {
     it('marks every incoming message as read', async () => {
       const group = WAMessageFactory.transient({ isGroup: true }).build();
