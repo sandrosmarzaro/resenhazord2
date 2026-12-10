@@ -1,10 +1,11 @@
+import re
 from datetime import UTC, datetime, timedelta
 
 import httpx
 import structlog
 lazy from bs4 import BeautifulSoup  # type: ignore[syntax]
 
-from bot.data.bicho import ANIMAL_EMOJIS, ARG_TO_DRAW_ID, DRAWS, PRIZE_EMOJIS
+from bot.data.bicho import ANIMAL_EMOJIS, ARG_TO_DRAW_ID, DRAWS, PRIZE_EMOJIS, REGION_PAGES
 from bot.data.browser_headers import BROWSER_HEADERS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import (
@@ -28,6 +29,8 @@ class LotteryCommand(Command):
     YESTERDAY_URL = (
         'https://www.eojogodobicho.com/resultados/{region}/resultados-do-bicho-{date}.html'
     )
+    REGION_URL = 'https://www.eojogodobicho.com/resultado-jogo-bicho-{page}.html'
+    REGION_TITLE_RE = re.compile(r'Resultado (?:d[oa] )?(?P<label>.+?) de (?:hoje|ontem)')
     DEFAULT_REGION = 'rio'
     MIN_COLUMNS = 3
 
@@ -48,26 +51,12 @@ class LotteryCommand(Command):
         return 'Exibe os resultados do Jogo do Bicho do dia.'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
+        region = parsed.options.get('regiao', self.DEFAULT_REGION)
+        arg = parsed.rest.lower().strip()
         try:
-            region = parsed.options.get('regiao', self.DEFAULT_REGION)
-            draws = await self._fetch_draws(self.BICHO_URL)
-            arg = parsed.rest.lower().strip()
-
-            if arg:
-                draw_id = ARG_TO_DRAW_ID.get(arg)
-                draw = next((d for d in draws if d['id'] == draw_id), None)
-                if not draw:
-                    return [Reply.to(data).text('Nenhum sorteio publicado ainda hoje. 🎲')]
-                if not draw['published']:
-                    return [
-                        Reply.to(data).text(f'Sorteio {draw["label"]} ainda não foi publicado. ⏳')
-                    ]
-                return [self._format_draw(data, draw)]
-            published = [d for d in draws if d['published']]
-            if published:
-                return [self._format_draw(data, published[-1])]
-
-            return await self._fallback_yesterday(data, region)
+            if region != self.DEFAULT_REGION:
+                return [await self._region_draw(data, region, arg)]
+            return await self._rio_draw(data, arg)
         except Exception:
             logger.exception('upstream_failed', upstream='eojogodobicho')
             return [
@@ -76,10 +65,44 @@ class LotteryCommand(Command):
                 )
             ]
 
-    async def _fallback_yesterday(self, data: CommandData, region: str = 'rio') -> list[BotMessage]:
+    async def _rio_draw(self, data: CommandData, arg: str) -> list[BotMessage]:
+        draws = await self._fetch_draws(self.BICHO_URL)
+        if arg:
+            draw_id = ARG_TO_DRAW_ID.get(arg)
+            draw = next((d for d in draws if d['id'] == draw_id), None)
+            if not draw:
+                return [Reply.to(data).text('Nenhum sorteio publicado ainda hoje. 🎲')]
+            if not draw['published']:
+                return [Reply.to(data).text(f'Sorteio {draw["label"]} ainda não foi publicado. ⏳')]
+            return [self._format_draw(data, draw)]
+        published = [d for d in draws if d['published']]
+        if published:
+            return [self._format_draw(data, published[-1])]
+        return await self._fallback_yesterday(data)
+
+    # Each state page lists its own draws, latest first, today's before yesterday's.
+    async def _region_draw(self, data: CommandData, region: str, arg: str) -> BotMessage:
+        if arg:
+            return Reply.to(data).text('Esses horários são só do Rio. Manda sem o horário! 🎲')
+        url = self.REGION_URL.format(page=REGION_PAGES[region])
+        response = await HttpClient.get(url, headers=BROWSER_HEADERS)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, 'html.parser')
+        cards = soup.find_all(class_='dnp-result-card')
+        card = next((c for c in cards if c.find(class_='status-publicado')), None)
+        if not card:
+            return Reply.to(data).text('Nenhum sorteio publicado ainda hoje. 🎲')
+        title = card.find('h3').get_text(strip=True)  # type: ignore[union-attr]
+        draw = {
+            'label': self.REGION_TITLE_RE.sub(r'\g<label>', title),
+            'prizes': self._parse_prizes(card),
+        }
+        return self._format_draw(data, draw, yesterday=str(card['id']).startswith('anterior-'))
+
+    async def _fallback_yesterday(self, data: CommandData) -> list[BotMessage]:
         yesterday = datetime.now(tz=UTC) - timedelta(days=1)
         date_str = yesterday.strftime('%d-%m-%Y')
-        url = self.YESTERDAY_URL.format(region=region, date=date_str)
+        url = self.YESTERDAY_URL.format(region=self.DEFAULT_REGION, date=date_str)
         try:
             draws = await self._fetch_draws(url)
             published = [d for d in draws if d['published']]
