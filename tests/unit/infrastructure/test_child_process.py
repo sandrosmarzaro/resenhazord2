@@ -1,4 +1,5 @@
 import asyncio
+import os
 import signal
 from functools import partial
 
@@ -102,3 +103,31 @@ class TestCancel:
             group.cancel_scope.cancel()
 
         assert processes[0].returncode == -signal.SIGKILL
+
+    @pytest.mark.anyio
+    async def test_kills_what_the_child_started(self, tmp_path):
+        # yt-dlp runs ffmpeg as its own child. The script names its child's pid on a
+        # fifo, which blocks until the test reads it.
+        fifo = tmp_path / 'grandchild'
+        os.mkfifo(fifo)
+        run = partial(
+            run_process,
+            'sh',
+            '-c',
+            'sleep 30 & echo $! > "$0"; wait',
+            str(fifo),
+            timeout_seconds=TIMEOUT_SECONDS,
+            error=ChildFailedError,
+        )
+
+        async with anyio.create_task_group() as group:
+            group.start_soon(run)
+            grandchild = os.pidfd_open(int(await anyio.Path(fifo).read_text()))
+            group.cancel_scope.cancel()
+
+        try:
+            # A pidfd turns readable once its process exits.
+            with anyio.fail_after(TIMEOUT_SECONDS / 10):
+                await anyio.wait_readable(grandchild)
+        finally:
+            os.close(grandchild)
