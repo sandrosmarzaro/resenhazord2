@@ -384,6 +384,22 @@ describe('ReplyConsumer', () => {
     expect(TypingIndicator.stop).toHaveBeenCalledWith('g@g.us');
   });
 
+  it('stops typing for a command the registry dropped while its reply was sending', async () => {
+    const { whatsapp, inFlight, deliver } = await startConsumer();
+    inFlight.track('corr-1', 'g@g.us', { key: { id: 'ORIG_1' } } as WAMessage);
+    vi.mocked(whatsapp.sendMessage).mockImplementation(async () => {
+      for (let i = 0; i < 1000; i++) inFlight.track(`other-${i}`, 'x@g.us', {} as WAMessage);
+      return undefined;
+    });
+
+    await deliver({
+      id: 'corr-1',
+      messages: [{ jid: 'g@g.us', content: { type: 'text', text: 'pong' } }],
+    });
+
+    expect(TypingIndicator.stop).toHaveBeenCalledExactlyOnceWith('g@g.us');
+  });
+
   it('stops typing on an empty terminal reply via the registry', async () => {
     const { whatsapp, inFlight, deliver } = await startConsumer();
     inFlight.track('corr-1', 'g@g.us', { key: { id: 'ORIG_1' } } as WAMessage);

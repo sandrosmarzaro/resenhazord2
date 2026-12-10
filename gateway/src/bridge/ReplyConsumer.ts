@@ -66,13 +66,13 @@ export default class ReplyConsumer {
     // commands), so the typing indicator always stops. It also holds the original
     // message, which Baileys needs to quote the reply. The command is resolved only once
     // the reply is out, so a deferred reply still quotes and stops typing on redelivery.
-    const quoted = this.inFlight.find(envelope.id)?.quoted;
+    const command = this.inFlight.find(envelope.id);
     for (const raw of envelope.messages) {
-      await this.deliverOne(raw, quoted);
+      await this.deliverOne(raw, command?.quoted);
       progress.sent += 1;
     }
 
-    const command = this.inFlight.resolve(envelope.id);
+    this.inFlight.resolve(envelope.id);
     if (command) await TypingIndicator.stop(command.jid);
   }
 
