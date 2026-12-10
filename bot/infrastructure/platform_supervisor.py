@@ -48,8 +48,15 @@ class PlatformSupervisor:
         for task in self._tasks:
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
+        failures: list[Exception] = []
         for shutdown in self._shutdowns:
-            await shutdown()
+            try:
+                await shutdown()
+            except Exception as error:  # noqa: BLE001
+                failures.append(error)
+        if failures:
+            message = 'platform shutdown failed'
+            raise ExceptionGroup(message, failures)
 
     async def _supervise(self, name: Platform, connect: Connect) -> None:
         backoff = self.INITIAL_BACKOFF_SECONDS

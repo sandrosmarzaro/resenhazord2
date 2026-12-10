@@ -48,6 +48,7 @@ export default class MediaFetcher {
       },
     );
     if (!response.ok || !response.body) {
+      await response.body?.cancel();
       throw new MediaFetchError(`Media fetch answered ${response.status}`);
     }
     const declared = Number(response.headers.get('content-length'));
