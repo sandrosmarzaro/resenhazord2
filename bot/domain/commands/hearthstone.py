@@ -22,6 +22,8 @@ class HearthstoneCommand(CardBoosterCommand):
     TOKEN_URL = 'https://oauth.battle.net/token'
     BOLD_RE = re.compile(r'</?b>')
     ITALIC_RE = re.compile(r'</?i>')
+    # Renew a little early so a card request never carries a token about to expire.
+    TOKEN_EXPIRY_MARGIN_SECONDS = 60
 
     def __init__(self, *, bnet_id: str = '', bnet_secret: str = '') -> None:
         super().__init__()
@@ -156,6 +158,7 @@ class HearthstoneCommand(CardBoosterCommand):
         if not self._bnet_id or not self._bnet_secret:
             return None
 
+        requested_at = monotonic()
         try:
             response = await HttpClient.post(
                 self.TOKEN_URL,
@@ -169,5 +172,6 @@ class HearthstoneCommand(CardBoosterCommand):
             logger.exception('upstream_failed', upstream='battle.net')
             return None
         self._token = body['access_token']
-        self._token_expires_at = monotonic() + body['expires_in']
+        lifetime = body['expires_in'] - self.TOKEN_EXPIRY_MARGIN_SECONDS
+        self._token_expires_at = requested_at + lifetime
         return self._token

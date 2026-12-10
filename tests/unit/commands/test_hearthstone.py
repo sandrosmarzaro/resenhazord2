@@ -320,11 +320,11 @@ class TestAccessToken:
         assert cards_route.calls.last.request.headers['Authorization'] == 'Bearer first'
 
     @pytest.mark.anyio
-    async def test_fetches_new_token_after_expiry(
+    async def test_fetches_new_token_a_minute_before_expiry(
         self, command, two_tokens_route, cards_route, mocker
     ):
         data = GroupCommandDataFactory.build(text=', hs')
-        mocker.patch('bot.domain.commands.hearthstone.monotonic', side_effect=[0, 86400, 86400])
+        mocker.patch('bot.domain.commands.hearthstone.monotonic', side_effect=[0, 86340, 86340])
         cards_route.mock(side_effect=[*self.card_responses(), *self.card_responses()])
 
         await command.run(data)
