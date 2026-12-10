@@ -178,27 +178,15 @@ describe('Resenhazord2', () => {
       expect(consume).not.toHaveBeenCalled();
     });
 
-    // A registration still in flight would otherwise land on the dead socket.
-    it('closes the broker when the connection closes', async () => {
+    // A reply already sent but not yet acked would come back and go out twice; the
+    // cleanup that follows the close closes the broker instead.
+    it('keeps the broker open when the connection closes', async () => {
       await Resenhazord2.connectToWhatsApp();
       await Resenhazord2.startConsumers();
 
       Resenhazord2.socketClosed();
 
-      expect(Resenhazord2.broker.close).toHaveBeenCalledWith();
-    });
-
-    it('logs a broker that fails to close after the connection closed', async () => {
-      vi.spyOn(Resenhazord2.broker, 'close').mockRejectedValueOnce(new Error('Channel ended'));
-
-      Resenhazord2.socketClosed();
-
-      await vi.waitFor(() =>
-        expect(logger.warn).toHaveBeenCalledWith({
-          event: 'broker_close_failed',
-          error: 'Error: Channel ended',
-        }),
-      );
+      expect(Resenhazord2.broker.close).not.toHaveBeenCalled();
     });
 
     it('registers again on a new connection after a failed registration', async () => {
