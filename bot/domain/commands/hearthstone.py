@@ -1,5 +1,7 @@
 import random
 import re
+from http import HTTPStatus
+from time import monotonic
 
 import anyio
 import structlog
@@ -21,12 +23,12 @@ class HearthstoneCommand(CardBoosterCommand):
     BOLD_RE = re.compile(r'</?b>')
     ITALIC_RE = re.compile(r'</?i>')
 
-    _cached_token: str | None = None
-
     def __init__(self, *, bnet_id: str = '', bnet_secret: str = '') -> None:
         super().__init__()
         self._bnet_id = bnet_id
         self._bnet_secret = bnet_secret
+        self._token: str | None = None
+        self._token_expires_at = 0.0
 
     @property
     def config(self) -> CommandConfig:
@@ -56,16 +58,10 @@ class HearthstoneCommand(CardBoosterCommand):
 
         headers = {'Authorization': f'Bearer {token}'}
 
-        first = await HttpClient.get(self.API_URL, headers=headers, params={'pageSize': 1})
-        first.raise_for_status()
-        page_count = first.json()['pageCount']
+        page_count = (await self._get_cards(headers, {'pageSize': 1}))['pageCount']
 
         page = random.randint(1, page_count)
-        response = await HttpClient.get(
-            self.API_URL, headers=headers, params={'page': page, 'pageSize': 1}
-        )
-        response.raise_for_status()
-        card = response.json()['cards'][0]
+        card = (await self._get_cards(headers, {'page': page, 'pageSize': 1}))['cards'][0]
 
         caption = self._build_caption(card)
 
@@ -82,19 +78,13 @@ class HearthstoneCommand(CardBoosterCommand):
             raise ExternalServiceError(msg)
 
         headers = {'Authorization': f'Bearer {token}'}
-        first = await HttpClient.get(self.API_URL, headers=headers, params={'pageSize': 1})
-        first.raise_for_status()
-        page_count = first.json()['pageCount']
+        page_count = (await self._get_cards(headers, {'pageSize': 1}))['pageCount']
 
         pages = [random.randint(1, page_count) for _ in range(self.BOOSTER_CONFIG.count)]
         results: list[CardItem | None] = [None] * len(pages)
 
         async def _fetch(index: int, page: int) -> None:
-            response = await HttpClient.get(
-                self.API_URL, headers=headers, params={'page': page, 'pageSize': 1}
-            )
-            response.raise_for_status()
-            card = response.json()['cards'][0]
+            card = (await self._get_cards(headers, {'page': page, 'pageSize': 1}))['cards'][0]
             image_url = self._safe_text(card.get('image', ''))
             label = self._build_booster_label(card)
             results[index] = CardItem(image_url=image_url, label=label)
@@ -152,9 +142,16 @@ class HearthstoneCommand(CardBoosterCommand):
 
         return '\n'.join(lines)
 
+    async def _get_cards(self, headers: dict[str, str], params: dict[str, int]) -> dict:
+        response = await HttpClient.get(self.API_URL, headers=headers, params=params)
+        if response.status_code == HTTPStatus.UNAUTHORIZED:
+            self._token = None
+        response.raise_for_status()
+        return response.json()
+
     async def _get_access_token(self) -> str | None:
-        if HearthstoneCommand._cached_token:
-            return HearthstoneCommand._cached_token
+        if self._token and monotonic() < self._token_expires_at:
+            return self._token
 
         if not self._bnet_id or not self._bnet_secret:
             return None
@@ -167,9 +164,10 @@ class HearthstoneCommand(CardBoosterCommand):
                 auth=(self._bnet_id, self._bnet_secret),
             )
             response.raise_for_status()
-            HearthstoneCommand._cached_token = response.json()['access_token']
+            body = response.json()
         except Exception:
             logger.exception('upstream_failed', upstream='battle.net')
             return None
-        else:
-            return HearthstoneCommand._cached_token
+        self._token = body['access_token']
+        self._token_expires_at = monotonic() + body['expires_in']
+        return self._token
