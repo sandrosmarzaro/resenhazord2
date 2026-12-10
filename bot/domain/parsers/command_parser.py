@@ -70,9 +70,9 @@ class CommandParser:
             options[opt[0]] = opt[1]
             return index + 1
 
-        positional = self._try_positional_option(tokens, index, options)
-        if positional:
-            options[token] = positional
+        named = self._try_named_option(tokens, index, options)
+        if named:
+            options[named[0]] = named[1]
             return index + 2
 
         flag = self._try_match_flag(token, flags)
@@ -83,24 +83,21 @@ class CommandParser:
         rest_parts.append(token)
         return index + 1
 
-    def _try_positional_option(
+    # "type crop": a declared option name followed by one of its values.
+    def _try_named_option(
         self,
         tokens: list[str],
         index: int,
         options: dict[str, str],
-    ) -> str | None:
+    ) -> tuple[str, str] | None:
         if index + 1 >= len(tokens):
             return None
-        value = self._try_match_option_as_value(tokens[index + 1])
-        if value is None or value in options:
-            return None
-        return value
-
-    def _try_match_option_as_value(self, token: str) -> str | None:
         for opt in self._config.options:
-            for value in opt.values:
-                if re.fullmatch(CommandParserRegex.escape(value), token, re.IGNORECASE):
-                    return value
+            if opt.name in options or opt.name.casefold() != tokens[index].casefold():
+                continue
+            value = self._match_option_value(opt, tokens[index + 1])
+            if value is not None:
+                return opt.name, value
         return None
 
     def _try_match_option(self, token: str, matched: dict[str, str]) -> tuple[str, str] | None:
