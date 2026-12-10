@@ -266,6 +266,22 @@ class TestRenderAsync:
         assert reply.file is None
         assert 'https://example.com/audio.mp3' in reply.text
 
+    @pytest.mark.anyio
+    async def test_audio_download_timeout_falls_back_to_text(self, renderer, mocker):
+        mock_session = mocker.AsyncMock()
+        mock_session.get = mocker.MagicMock(side_effect=TimeoutError)
+        mock_session.__aenter__ = mocker.AsyncMock(return_value=mock_session)
+        mock_session.__aexit__ = mocker.AsyncMock(return_value=False)
+        mocker.patch(
+            'bot.adapters.discord.renderer.aiohttp.ClientSession',
+            return_value=mock_session,
+        )
+        msg = make_message(AudioContent(url='https://example.com/audio.mp3'))
+
+        reply = await renderer.render_async(msg)
+
+        assert reply.text == '🎵 https://example.com/audio.mp3'
+
     def test_audio_content_isinstance_check(self, renderer):
         content = AudioContent(url='https://example.com/audio.mp3', mimetype='audio/mpeg')
         assert isinstance(content, AudioContent)

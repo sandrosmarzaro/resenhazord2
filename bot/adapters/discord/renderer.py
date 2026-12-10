@@ -127,7 +127,7 @@ class DiscordResponseRenderer:
                     file = discord.File(io.BytesIO(data), filename=filename)
                     return DiscordReply(file=file)
                 logger.warning('discord_audio_http_error', url=content.url, status=resp.status)
-        except aiohttp.ClientError:
+        except aiohttp.ClientError, TimeoutError:
             logger.warning('discord_audio_download_failed', url=content.url, exc_info=True)
         return DiscordReply(text=f'🎵 {content.url}')
 
