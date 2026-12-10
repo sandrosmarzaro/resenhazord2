@@ -68,7 +68,10 @@ class LotteryCommand(Command):
     async def _rio_draw(self, data: CommandData, arg: str) -> list[BotMessage]:
         draws = await self._fetch_draws(self.BICHO_URL)
         if arg:
-            draw = next(d for d in draws if d['id'] == ARG_TO_DRAW_ID[arg])
+            # The registry still runs ,bicho for an argument its pattern rejects.
+            draw = next((d for d in draws if d['id'] == ARG_TO_DRAW_ID.get(arg)), None)
+            if not draw:
+                return [Reply.to(data).text('Nenhum sorteio publicado ainda hoje. 🎲')]
             if not draw['published']:
                 return [Reply.to(data).text(f'Sorteio {draw["label"]} ainda não foi publicado. ⏳')]
             return [self._format_draw(data, draw)]

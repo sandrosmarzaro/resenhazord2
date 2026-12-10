@@ -91,6 +91,14 @@ class TestRun:
         assert 'ainda não foi publicado' in text
 
     @pytest.mark.anyio
+    async def test_unknown_draw_returns_no_draw_message(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', bicho xablau')
+        respx_mock.get(self.URL).mock(return_value=httpx.Response(200, text=self.SAMPLE_HTML))
+        messages = await command.run(data)
+
+        assert messages[0].content.text == 'Nenhum sorteio publicado ainda hoje. 🎲'
+
+    @pytest.mark.anyio
     async def test_error_returns_error_message(self, command, respx_mock):
         data = GroupCommandDataFactory.build(text=', bicho')
         respx_mock.get(self.URL).mock(side_effect=Exception('Network error'))
