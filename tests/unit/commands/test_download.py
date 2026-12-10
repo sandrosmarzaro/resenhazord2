@@ -573,6 +573,23 @@ class TestXPhotoPost:
         assert exc_info.value.user_message == 'Esse tweet não tem vídeo 📸'
 
     @pytest.mark.anyio
+    async def test_photo_api_answering_html_keeps_the_no_video_reply(
+        self, command, mock_ytdlp, respx_mock
+    ):
+        mock_ytdlp(
+            calls=[(b'\n', b'', 0), (b'', self.NO_VIDEO.encode(), 1)],
+        )
+        respx_mock.get(self.API_URL).mock(
+            return_value=httpx.Response(HTTPStatus.OK, text='<html>blocked</html>')
+        )
+        data = self._data()
+
+        with pytest.raises(DownloadError) as exc_info:
+            await command.run(data)
+
+        assert exc_info.value.user_message == 'Esse tweet não tem vídeo 📸'
+
+    @pytest.mark.anyio
     async def test_refuses_a_photo_over_the_buffer_limit(self, command, photo_tweet, mocker):
         photo_tweet()
         mocker.patch.object(YtDlpService, 'MAX_BUFFER', len(b'photo-0') - 1)

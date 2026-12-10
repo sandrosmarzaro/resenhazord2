@@ -47,11 +47,12 @@ class XPhotoService:
                 headers={'User-Agent': cls.USER_AGENT},
             )
             response.raise_for_status()
-        except httpx.HTTPError as error:
+            body = response.json()
+        except (httpx.HTTPError, ValueError) as error:
             # A third-party API: when it is down the user still gets the no-video reply.
             logger.warning('upstream_failed', upstream='fxtwitter', error=str(error))
             return {}
-        return response.json().get('tweet') or {}
+        return body.get('tweet') or {}
 
     @classmethod
     def _is_x_photo(cls, photo_url: str) -> bool:
