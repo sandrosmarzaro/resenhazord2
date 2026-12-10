@@ -80,6 +80,7 @@ class ShortCommand(Command):
         for url in spares:
             try:
                 return await YtDlpService.download_merged(url, self._cookies_path, target=target)
-            except RuntimeError as error:
-                logger.warning('short_skipped', url=url, error=str(error))
+            except RuntimeError:
+                # Not the error: yt-dlp's stderr can carry a signed media URL.
+                logger.warning('short_skipped', url=url)
         return await YtDlpService.download_merged(last, self._cookies_path, target=target)
