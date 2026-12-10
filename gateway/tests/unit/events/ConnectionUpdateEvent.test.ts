@@ -84,6 +84,21 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     expect(socketClosed).toHaveBeenCalledOnce();
   });
 
+  // A broker that never answers the close must not hold back the WhatsApp reconnect.
+  it('handles the close without waiting for the broker to close', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
+    vi.spyOn(Resenhazord2.broker, 'close').mockReturnValue(new Promise(() => {}));
+    const markClosed = vi.spyOn(ConnectionState, 'markClosed').mockResolvedValue();
+    const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
+
+    await ConnectionUpdateEvent.run({
+      connection: 'close',
+      lastDisconnect: { error, date: new Date() },
+    });
+
+    expect(markClosed).toHaveBeenCalledOnce();
+  });
+
   it('clears the connection state on close so the healthcheck turns unhealthy', async () => {
     vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
     const markClosed = vi.spyOn(ConnectionState, 'markClosed').mockResolvedValue();

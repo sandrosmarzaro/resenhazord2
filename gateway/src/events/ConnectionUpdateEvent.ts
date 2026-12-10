@@ -57,7 +57,7 @@ export default class ConnectionUpdateEvent {
       ConnectionUpdateEvent.reconnectTimer = null;
     }
 
-    await Resenhazord2.socketClosed();
+    Resenhazord2.socketClosed();
     await ConnectionState.markClosed();
 
     const error = lastDisconnect?.error;

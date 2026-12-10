@@ -171,7 +171,7 @@ describe('Resenhazord2', () => {
       connect.mockRejectedValueOnce(new Error('ECONNREFUSED'));
       await Resenhazord2.connectToWhatsApp();
       await Resenhazord2.startConsumers();
-      await Resenhazord2.socketClosed();
+      Resenhazord2.socketClosed();
 
       await vi.runOnlyPendingTimersAsync();
 
@@ -183,9 +183,22 @@ describe('Resenhazord2', () => {
       await Resenhazord2.connectToWhatsApp();
       await Resenhazord2.startConsumers();
 
-      await Resenhazord2.socketClosed();
+      Resenhazord2.socketClosed();
 
       expect(Resenhazord2.broker.close).toHaveBeenCalledWith();
+    });
+
+    it('logs a broker that fails to close after the connection closed', async () => {
+      vi.spyOn(Resenhazord2.broker, 'close').mockRejectedValueOnce(new Error('Channel ended'));
+
+      Resenhazord2.socketClosed();
+
+      await vi.waitFor(() =>
+        expect(logger.warn).toHaveBeenCalledWith({
+          event: 'broker_close_failed',
+          error: 'Error: Channel ended',
+        }),
+      );
     });
 
     it('registers again on a new connection after a failed registration', async () => {
