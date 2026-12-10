@@ -128,7 +128,8 @@ class MovieSeriesCommand(Command):
     ) -> dict[str, str]:
         if 'tmdb' not in parsed.flags and self._omdb_api_key:
             with contextlib.suppress(Exception):
-                return await self._fetch_omdb_ratings(media_type, item['id'])
+                if omdb_ratings := await self._fetch_omdb_ratings(media_type, item['id']):
+                    return omdb_ratings
         if tmdb_avg := item.get('vote_average'):
             return {'tmdb': str(tmdb_avg)}
         return {}

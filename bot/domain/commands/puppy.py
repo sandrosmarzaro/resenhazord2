@@ -39,7 +39,7 @@ class PuppyCommand(Command):
     def _extract_breed(image_url: str) -> str:
         match = re.search(r'breeds/([^/]+)/', image_url)
         if not match:
-            return 'Dog'
+            return 'Cachorro'
         return ' '.join(word.capitalize() for word in match.group(1).split('-'))
 
     async def _fetch_dog(self, data: CommandData) -> list[BotMessage]:
@@ -55,7 +55,7 @@ class PuppyCommand(Command):
         response.raise_for_status()
         image_url = response.json()['url']
         buffer = await HttpClient.get_buffer(image_url, headers={'Accept': '*/*'})
-        return [Reply.to(data).image_buffer(buffer, '🐱 Cat')]
+        return [Reply.to(data).image_buffer(buffer, '🐱 Gato')]
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:

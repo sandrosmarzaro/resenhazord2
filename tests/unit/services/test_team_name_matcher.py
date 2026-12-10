@@ -13,6 +13,10 @@ class TestBest:
     def test_returns_none_without_candidates(self):
         assert TeamNameMatcher.best('Flamengo', []) is None
 
+    @pytest.mark.parametrize(('name', 'candidate'), [('Grêmio', 'Gremio'), ('Gremio', 'Grêmio')])
+    def test_ignores_accents(self, name, candidate):
+        assert TeamNameMatcher.best(name, ['Palmeiras', candidate]) == candidate
+
 
 class TestPair:
     @pytest.mark.parametrize(

@@ -186,6 +186,21 @@ class TestAssets:
         assert '🥇 0,50 oz XAU = R$ 8.928,70' in text
 
     @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('amount', 'line'),
+        [
+            ('0,001', '₿ 0,001 BTC = R$ 302,94'),
+            ('0,0015', '₿ 0,0015 BTC = R$ 454,41'),
+        ],
+    )
+    async def test_keeps_the_significant_digits_of_an_amount_under_a_cent(
+        self, command, rates, amount, line
+    ):
+        text = await _reply(command, f',moeda {amount} bitcoin')
+
+        assert _quote_lines(text) == [line]
+
+    @pytest.mark.anyio
     async def test_splits_the_reply_into_fiat_crypto_metals_and_robux(self, command, rates):
         text = await _reply(command, ',moeda')
 
