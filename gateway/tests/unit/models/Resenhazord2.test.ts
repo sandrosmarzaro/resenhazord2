@@ -171,11 +171,21 @@ describe('Resenhazord2', () => {
       connect.mockRejectedValueOnce(new Error('ECONNREFUSED'));
       await Resenhazord2.connectToWhatsApp();
       await Resenhazord2.startConsumers();
-      Resenhazord2.socketClosed();
+      await Resenhazord2.socketClosed();
 
       await vi.runOnlyPendingTimersAsync();
 
       expect(consume).not.toHaveBeenCalled();
+    });
+
+    // A registration still in flight would otherwise land on the dead socket.
+    it('closes the broker when the connection closes', async () => {
+      await Resenhazord2.connectToWhatsApp();
+      await Resenhazord2.startConsumers();
+
+      await Resenhazord2.socketClosed();
+
+      expect(Resenhazord2.broker.close).toHaveBeenCalledWith();
     });
 
     it('registers again on a new connection after a failed registration', async () => {

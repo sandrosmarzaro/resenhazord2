@@ -96,9 +96,12 @@ export default class Resenhazord2 {
     await this.consume();
   }
 
-  // Until the cleanup that follows, a broker that comes back must not hand it replies.
-  static socketClosed(): void {
+  // Its consumers go with it: one still registering, or a delayed open, would otherwise
+  // hand replies to the dead socket until the cleanup that follows, or forever once it
+  // is unpaired. Unsent replies go back to their queue.
+  static async socketClosed(): Promise<void> {
     this.socketOpen = false;
+    await this.closeBroker();
   }
 
   // Once per broker connection, as soon as both it and the socket are up, in either order.
