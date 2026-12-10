@@ -58,7 +58,7 @@ class AgentResponseTranslator:
         command_name = command_name.lstrip('-')
         flags = self._extract_flags(args_dict)
         options = self._extract_options(args_dict)
-        text_args = self._unquote(args_dict.get('args', ''))
+        text_args = self._unquote(args_dict.get('args') or '')
 
         parts = [f',{command_name}']
         for name, value in options.items():

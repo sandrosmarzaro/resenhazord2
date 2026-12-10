@@ -170,6 +170,14 @@ class TestComposeCommandText:
 
         assert result.text == f',test {expected}'
 
+    @pytest.mark.anyio
+    async def test_null_args_compose_the_bare_command(self, translator):
+        data = _data('@resenhazord teste')
+
+        result = translator.translate(data, 'test', '{"args": null}')
+
+        assert result.text == ',test'
+
 
 class TestDmRedirectNoComma:
     @pytest.mark.anyio
