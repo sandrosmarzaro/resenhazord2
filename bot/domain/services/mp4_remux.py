@@ -1,10 +1,8 @@
-import asyncio
 from pathlib import Path
 from typing import ClassVar
 
-import anyio
-
 from bot.domain.exceptions import VideoRemuxError
+from bot.infrastructure.child_process import run_process
 
 
 class Mp4Remux:
@@ -12,7 +10,6 @@ class Mp4Remux:
     # (RedGifs: M4V brand, no edit list on a B-frame track, edts after mdia). Copying
     # the streams into a fresh ffmpeg mp4 fixes it without re-encoding.
     _TIMEOUT_SECONDS: ClassVar[float] = 60
-    _TIMED_OUT: ClassVar[str] = 'ffmpeg timed out'
     _INPUT_ARGS: ClassVar[tuple[str, ...]] = (
         '-protocol_whitelist',
         'file',
@@ -25,7 +22,7 @@ class Mp4Remux:
     async def remux(cls, source: Path, target: Path) -> None:
         # Files both ways, never bytes: faststart seeks back to move the index to the
         # front, and a 100 MiB video stays on disk (#437).
-        process = await asyncio.create_subprocess_exec(
+        await run_process(
             'ffmpeg',
             '-v',
             'error',
@@ -34,14 +31,6 @@ class Mp4Remux:
             str(source),
             *cls._REMUX_ARGS,
             str(target),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            timeout_seconds=cls._TIMEOUT_SECONDS,
+            error=VideoRemuxError,
         )
-        try:
-            with anyio.fail_after(cls._TIMEOUT_SECONDS):
-                _, error = await process.communicate()
-        except TimeoutError as timeout:
-            process.kill()
-            raise VideoRemuxError(cls._TIMED_OUT) from timeout
-        if process.returncode != 0:
-            raise VideoRemuxError(error.decode().strip())

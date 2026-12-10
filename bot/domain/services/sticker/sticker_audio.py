@@ -1,19 +1,16 @@
-import asyncio
 import tempfile
 from pathlib import Path
 from typing import ClassVar
 
-import anyio
-
 from bot.domain.exceptions import StickerAudioError
 from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
+from bot.infrastructure.child_process import run_process
 
 
 class StickerAudio:
     # A video's soundtrack, cut like its sticker, as the ogg/opus WhatsApp's own audio
     # stickers carry.
     _TIMEOUT_SECONDS: ClassVar[float] = 60
-    _TIMED_OUT: ClassVar[str] = 'ffmpeg timed out'
     _PROBE_ARGS: ClassVar[tuple[str, ...]] = (
         '-select_streams',
         'a:0',
@@ -67,20 +64,12 @@ class StickerAudio:
 
     @classmethod
     async def _run(cls, *args: str) -> bytes:
-        process = await asyncio.create_subprocess_exec(
+        output, _ = await run_process(
             args[0],
             '-v',
             'error',
             *args[1:],
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            timeout_seconds=cls._TIMEOUT_SECONDS,
+            error=StickerAudioError,
         )
-        try:
-            with anyio.fail_after(cls._TIMEOUT_SECONDS):
-                output, error = await process.communicate()
-        except TimeoutError as timeout:
-            process.kill()
-            raise StickerAudioError(cls._TIMED_OUT) from timeout
-        if process.returncode != 0:
-            raise StickerAudioError(error.decode().strip())
         return output

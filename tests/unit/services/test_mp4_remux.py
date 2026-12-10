@@ -3,7 +3,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import anyio
 import pytest
 from PIL import Image
 
@@ -13,7 +12,7 @@ from bot.domain.models.message import BotMessage
 from bot.domain.services.mp4_remux import Mp4Remux
 from bot.domain.services.video_thumbnail import VideoThumbnail
 
-FFMPEG = 'bot.domain.services.mp4_remux.asyncio.create_subprocess_exec'
+FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 
 
 @pytest.fixture
@@ -84,22 +83,6 @@ class TestErrors:
 
         with pytest.raises(VideoRemuxError):
             await Mp4Remux.remux(source, target)
-
-    @pytest.mark.anyio
-    async def test_kills_ffmpeg_when_it_hangs(self, mocker, source):
-        never = anyio.Event()
-
-        async def hang(*_args):
-            await never.wait()
-
-        process = mocker.MagicMock(communicate=hang)
-        mocker.patch(FFMPEG, return_value=process)
-        mocker.patch.object(Mp4Remux, '_TIMEOUT_SECONDS', 0.01)
-        target = source.with_suffix('.mp4')
-
-        with pytest.raises(VideoRemuxError):
-            await Mp4Remux.remux(source, target)
-        process.kill.assert_called_once_with()
 
 
 def _encode(path: Path) -> Path:

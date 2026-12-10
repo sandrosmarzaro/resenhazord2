@@ -14,7 +14,7 @@ from bot.domain.models.message import (
 )
 from tests.factories.command_data import GroupCommandDataFactory
 
-FFMPEG = 'bot.domain.services.mp4_remux.asyncio.create_subprocess_exec'
+FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 AUTH_URL = 'https://api.redgifs.com/v2/auth/temporary'
 SEARCH_URL = 'https://api.redgifs.com/v2/gifs/search'
 VIDEO_URL = 'https://media.redgifs.com/Clip-mobile.mp4'

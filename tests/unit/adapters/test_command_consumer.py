@@ -182,7 +182,7 @@ class TestMediaReply:
         process = mocker.AsyncMock(returncode=0)
         process.communicate.return_value = (b'jpeg', b'')
         mocker.patch(
-            'bot.domain.services.video_thumbnail.asyncio.create_subprocess_exec',
+            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
             return_value=process,
         )
         handler = mocker.AsyncMock()
