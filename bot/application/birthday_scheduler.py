@@ -56,21 +56,34 @@ class BirthdayScheduler:
     async def _greet(self, chat_jid: str, user_jids: list[str], today: date) -> None:
         if not await self._claim(chat_jid, today):
             return
-        text = await self._calendar.message_for(chat_jid) or DEFAULT_BIRTHDAY_MESSAGE
-        mentions = ' '.join(f'@{strip_jid(jid)}' for jid in user_jids)
-        greeting = BIRTHDAY_GREETING.format(mentions=mentions, text=text)
-        await self._whatsapp.send_message(chat_jid, {'text': greeting, 'mentions': user_jids})
+        try:
+            text = await self._calendar.message_for(chat_jid) or DEFAULT_BIRTHDAY_MESSAGE
+            mentions = ' '.join(f'@{strip_jid(jid)}' for jid in user_jids)
+            greeting = BIRTHDAY_GREETING.format(mentions=mentions, text=text)
+            await self._whatsapp.send_message(chat_jid, {'text': greeting, 'mentions': user_jids})
+        except Exception:
+            # An unsent greeting gives the claim back, so a restart the same day retries it.
+            await self._release(chat_jid, today)
+            raise
 
     async def _claim(self, chat_jid: str, today: date) -> bool:
         if self._redis is None:
             return True
-        key = f'{self._KEY_PREFIX}:{chat_jid}:{today.isoformat()}'
+        key = self._key(chat_jid, today)
         try:
             return bool(await self._redis.set(key, 1, nx=True, ex=self.SENT_RETENTION_SECONDS))
         except RedisError as error:
             # A duplicate greeting beats a missed birthday: fail open.
             logger.warning('birthday_claim_unavailable', error=str(error))
             return True
+
+    async def _release(self, chat_jid: str, today: date) -> None:
+        if self._redis is None:
+            return
+        await self._redis.delete(self._key(chat_jid, today))
+
+    def _key(self, chat_jid: str, today: date) -> str:
+        return f'{self._KEY_PREFIX}:{chat_jid}:{today.isoformat()}'
 
     def _seconds_until_midnight(self) -> float:
         now = self._clock()
