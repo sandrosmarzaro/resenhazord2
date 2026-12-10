@@ -117,6 +117,20 @@ class TestRegisterMentioned:
         book.register.assert_not_awaited()
         assert '@fulano 01/12' in messages[0].content.text
 
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        'text',
+        [
+            ',niver @5511999990001 01/12 @5511999990001 1/2/1990',
+            ',niver @5511999990001 1/2/1990 @5511999990001 01/12',
+        ],
+    )
+    async def test_rejects_a_malformed_date_for_a_repeated_mention(self, command, book, text):
+        messages = await command.run(_group(text, mentioned_jids=[ALICE]))
+
+        book.register.assert_not_awaited()
+        assert '@fulano 01/12' in messages[0].content.text
+
 
 class TestList:
     @pytest.mark.anyio

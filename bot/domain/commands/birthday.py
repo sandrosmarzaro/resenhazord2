@@ -24,7 +24,7 @@ class ImpossibleDateError(InvalidBirthdayError):
 
 class BirthdayCommand(Command):
     DATE: ClassVar[re.Pattern[str]] = re.compile(r'(\d{1,2})/(\d{1,2})')
-    MENTION_WITH_DATE: ClassVar[re.Pattern[str]] = re.compile(r'@(\d+)\s+(\d{1,2}/\d{1,2})(?!\S)')
+    MENTION_WITH_DATE: ClassVar[re.Pattern[str]] = re.compile(r'@(\d+)\s+(\S+)')
     # A leap year accepts 29/02 when validating a date that has no year.
     LEAP_YEAR: ClassVar[int] = 2000
     USAGE: ClassVar[str] = 'Manda assim: *,niver 21/02* ou *,niver @fulano 01/12* 🤔'
@@ -78,16 +78,18 @@ class BirthdayCommand(Command):
 
     def _parse(self, data: CommandData, rest: str) -> list[Birthday]:
         if not data.mentioned_jids:
-            if not self.DATE.fullmatch(rest):
-                raise InvalidBirthdayError(self.USAGE)
             return [self._birthday(data.sender_jid, rest)]
-        dates = dict(self.MENTION_WITH_DATE.findall(rest))
+        pairs = self.MENTION_WITH_DATE.findall(rest)
         by_number = {strip_jid(normalize_jid(jid)): jid for jid in data.mentioned_jids}
-        if dates.keys() != by_number.keys():
+        if {number for number, _ in pairs} != by_number.keys():
             raise InvalidBirthdayError(self.USAGE)
-        return [self._birthday(by_number[number], text) for number, text in dates.items()]
+        # Every pair is checked, so a repeated mention can't hide a bad date.
+        birthdays = {number: self._birthday(by_number[number], text) for number, text in pairs}
+        return list(birthdays.values())
 
     def _birthday(self, user_jid: str, text: str) -> Birthday:
+        if not self.DATE.fullmatch(text):
+            raise InvalidBirthdayError(self.USAGE)
         day, month = (int(part) for part in text.split('/'))
         try:
             date(self.LEAP_YEAR, month, day)
