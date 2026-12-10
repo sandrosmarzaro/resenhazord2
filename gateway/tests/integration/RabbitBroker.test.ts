@@ -257,6 +257,18 @@ describe('RabbitBroker', () => {
     );
   });
 
+  // The CloseOk never comes, and a close waiting for it would block the next connect.
+  it('closes a connection cut during the close handshake', async () => {
+    const proxy = await startProxy(url);
+    const broker = new RabbitBroker();
+    await broker.connect(proxy.url);
+
+    const closing = broker.close();
+    proxy.cut();
+
+    await expect(closing).resolves.toBeUndefined();
+  });
+
   it('drops a connection that a close overtook', async () => {
     const broker = new RabbitBroker();
     const connecting = broker.connect(url);

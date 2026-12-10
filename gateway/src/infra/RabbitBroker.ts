@@ -85,7 +85,10 @@ export default class RabbitBroker implements BrokerPort {
     this.generation++;
     const connection = this.connection;
     this.forget();
-    await connection?.close();
+    if (!connection) return;
+    // A socket that dies mid-handshake never sends the CloseOk; the close event comes anyway.
+    const closed = new Promise<void>((resolve) => connection.once('close', () => resolve()));
+    await Promise.race([connection.close(), closed]);
   }
 
   private forget(): void {
