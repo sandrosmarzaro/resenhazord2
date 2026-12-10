@@ -72,7 +72,13 @@ describe('Resenhazord2', () => {
 
       await Resenhazord2.connectToWhatsApp();
 
-      expect(on.mock.invocationCallOrder[0]).toBeLessThan(connect.mock.invocationCallOrder[0]);
+      const listening = on.mock.calls.findIndex(
+        ([event, handler]) =>
+          event === 'connection.update' && handler === Resenhazord2.onConnectionUpdate,
+      );
+      expect(on.mock.invocationCallOrder[listening]).toBeLessThan(
+        connect.mock.invocationCallOrder[0],
+      );
     });
 
     it('opens the command path once the broker connects', async () => {
