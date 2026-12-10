@@ -23,7 +23,7 @@ def build_card_grid(
 
         x = (i % columns) * cell_width + (cell_width - card.width) // 2
         y = (i // columns) * cell_height + (cell_height - card.height) // 2
-        grid.paste(card, (x, y), card)
+        grid.alpha_composite(card, (x, y))
 
     output = io.BytesIO()
     grid.save(output, format='PNG')

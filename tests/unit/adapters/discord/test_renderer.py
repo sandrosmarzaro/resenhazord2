@@ -1,7 +1,10 @@
+import asyncio
 from pathlib import Path
 
 import aiohttp
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
@@ -379,3 +382,35 @@ class TestRawEmptyCaption:
         reply = renderer.render(msg)
 
         assert reply.text == 'https://example.com/v.mp4'
+
+
+class TestRenderAudioTimeout:
+    @pytest.fixture
+    def anyio_backend(self):
+        return 'asyncio'
+
+    @pytest.fixture
+    async def stalled_server(self):
+        never = asyncio.Event()
+
+        async def stall(request: web.Request) -> web.Response:
+            await never.wait()
+            return web.Response()
+
+        app = web.Application()
+        app.router.add_get('/audio.mp3', stall)
+        async with TestServer(app) as server:
+            yield server
+
+    @pytest.mark.anyio
+    async def test_audio_download_timeout_falls_back_to_text(
+        self, renderer, stalled_server, mocker
+    ):
+        mocker.patch.object(
+            DiscordResponseRenderer, 'AUDIO_DOWNLOAD_TIMEOUT', aiohttp.ClientTimeout(total=0.05)
+        )
+        url = str(stalled_server.make_url('/audio.mp3'))
+
+        reply = await renderer.render_async(make_message(AudioContent(url=url)))
+
+        assert reply.text == f'🎵 {url}'
