@@ -37,9 +37,12 @@ export default class ConnectionUpdateEvent {
       logger.debug({ event: 'connecting' });
     } else if (connection === 'open') {
       ConnectionWatchdog.disarm();
+      // Called first, it marks the socket open before any await, so a close landing
+      // meanwhile wins; awaited last, its registration doesn't delay the health marker.
+      const consuming = Resenhazord2.startConsumers();
       await ConnectionState.markOpen();
       logger.info({ event: 'connection_opened' });
-      await Resenhazord2.startConsumers();
+      await consuming;
       Sentry.addBreadcrumb({
         category: 'whatsapp.connection',
         message: `Status: ${connection}`,
@@ -57,6 +60,7 @@ export default class ConnectionUpdateEvent {
       ConnectionUpdateEvent.reconnectTimer = null;
     }
 
+    Resenhazord2.socketClosed();
     await ConnectionState.markClosed();
 
     const error = lastDisconnect?.error;
@@ -157,7 +161,6 @@ export default class ConnectionUpdateEvent {
         await Resenhazord2.cleanup?.();
 
         await Resenhazord2.connectToWhatsApp();
-        await Resenhazord2.handlerEvents();
       } catch (error) {
         Sentry.captureException(error, { extra: { attempt: this.reconnectAttempts } });
         logger.error({ event: 'reconnect_failed', error: (error as Error).message });

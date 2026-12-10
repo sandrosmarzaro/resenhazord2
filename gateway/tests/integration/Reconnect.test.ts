@@ -68,6 +68,25 @@ describe('Gateway reconnect on a real broker', () => {
     expect(stale.sendMessage).not.toHaveBeenCalled();
   });
 
+  // A RabbitMQ restart while WhatsApp stays open (#475).
+  it('sends a reply after the broker drops the connection', async () => {
+    const socket = await openSocket();
+
+    await container.exec(['rabbitmqctl', 'close_all_connections', 'restart']);
+    await vi.waitFor(async () => expect(await consumers(url, 'replies.quorum')).toBe(1), {
+      timeout: 15_000,
+    });
+    await publishReply(url);
+
+    await vi.waitFor(() =>
+      expect(socket.sendMessage).toHaveBeenCalledWith(
+        'g@g.us',
+        expect.objectContaining({ text: 'oi' }),
+        expect.anything(),
+      ),
+    );
+  }, 20_000);
+
   it('holds a reply the closed socket could not send until the next socket opens', async () => {
     const closed = await openSocket();
     closed.sendMessage.mockRejectedValue(

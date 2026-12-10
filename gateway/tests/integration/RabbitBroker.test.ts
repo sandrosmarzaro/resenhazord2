@@ -1,5 +1,6 @@
 import { RabbitMQContainer, type StartedRabbitMQContainer } from '@testcontainers/rabbitmq';
 import { connect, type Options } from 'amqplib';
+import { createConnection, createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import CommandPublisher from '../../src/bridge/CommandPublisher.js';
@@ -227,6 +228,54 @@ describe('RabbitBroker', () => {
 
     await broker.close();
     expect(reply).toEqual({ echo: 42 });
+  });
+
+  // Its channels and consumers die with it, so the owner has to connect again (#475).
+  it('reports a connection the broker drops', async () => {
+    const lost = vi.fn();
+    const broker = new RabbitBroker();
+    await broker.connect(url, lost);
+
+    await container.exec(['rabbitmqctl', 'close_all_connections', 'restart']);
+
+    await vi.waitFor(() => expect(lost).toHaveBeenCalledOnce(), { timeout: 10_000 });
+  }, 15_000);
+
+  // Unhandled, the error of a socket that ends under amqplib would crash the gateway.
+  it('logs a connection cut under it', async () => {
+    const proxy = await startProxy(url);
+    const broker = new RabbitBroker();
+    await broker.connect(proxy.url);
+
+    proxy.cut();
+
+    await vi.waitFor(() =>
+      expect(logger.warn).toHaveBeenCalledWith({
+        event: 'broker_connection_error',
+        error: 'Error: Unexpected close',
+      }),
+    );
+  });
+
+  // The CloseOk never comes, and a close waiting for it would block the next connect.
+  it('closes a connection cut during the close handshake', async () => {
+    const proxy = await startProxy(url);
+    const broker = new RabbitBroker();
+    await broker.connect(proxy.url);
+
+    const closing = broker.close();
+    proxy.cut();
+
+    await expect(closing).resolves.toBeUndefined();
+  });
+
+  it('drops a connection that a close overtook', async () => {
+    const broker = new RabbitBroker();
+    const connecting = broker.connect(url);
+
+    await broker.close();
+
+    await expect(connecting).rejects.toThrow('Broker closed while connecting');
   });
 
   it('skips the ack when the channel closes while a consumer runs', async () => {
@@ -491,4 +540,25 @@ async function getOne(url: string, queue: string): Promise<string> {
   await connection.close();
   if (message === false) throw new Error('expected a message');
   return message.content.toString();
+}
+
+// Stands between the broker and the client, so a test can cut the wire like a network blip.
+async function startProxy(target: string): Promise<{ url: string; cut: () => void }> {
+  const upstream = new URL(target);
+  const sockets: Socket[] = [];
+  const server = createServer((client) => {
+    const broker = createConnection(Number(upstream.port), upstream.hostname);
+    client.pipe(broker).pipe(client);
+    sockets.push(client, broker);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const proxied = new URL(target);
+  proxied.host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return {
+    url: proxied.toString(),
+    cut: () => {
+      sockets.forEach((socket) => socket.destroy());
+      server.close();
+    },
+  };
 }

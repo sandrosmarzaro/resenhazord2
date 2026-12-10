@@ -31,4 +31,3 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 await Resenhazord2.connectToWhatsApp();
-Resenhazord2.handlerEvents();

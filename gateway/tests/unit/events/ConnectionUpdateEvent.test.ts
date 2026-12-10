@@ -70,6 +70,47 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     expect(markOpen).toHaveBeenCalledOnce();
   });
 
+  // Until the cleanup, a broker that comes back would hand replies to a dead socket.
+  it('stops the broker consumers from starting once the connection closes', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
+    const socketClosed = vi.spyOn(Resenhazord2, 'socketClosed');
+    const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
+
+    await ConnectionUpdateEvent.run({
+      connection: 'close',
+      lastDisconnect: { error, date: new Date() },
+    });
+
+    expect(socketClosed).toHaveBeenCalledOnce();
+  });
+
+  // A close that lands while the marker is written must find the socket already open.
+  it('starts the broker consumers before marking the connection open', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
+    const markOpen = vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
+    const startConsumers = vi.spyOn(Resenhazord2, 'startConsumers').mockResolvedValue();
+
+    await ConnectionUpdateEvent.run({ connection: 'open' });
+
+    expect(startConsumers.mock.invocationCallOrder[0]).toBeLessThan(
+      markOpen.mock.invocationCallOrder[0],
+    );
+  });
+
+  // A close landing while the consumers register must not be undone by a late marker.
+  it('marks the connection open without waiting for the consumers to register', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
+    const markOpen = vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
+    const registered = Promise.withResolvers<void>();
+    vi.spyOn(Resenhazord2, 'startConsumers').mockReturnValue(registered.promise);
+
+    const opening = ConnectionUpdateEvent.run({ connection: 'open' });
+
+    await vi.waitFor(() => expect(markOpen).toHaveBeenCalledOnce());
+    registered.resolve();
+    await opening;
+  });
+
   it('clears the connection state on close so the healthcheck turns unhealthy', async () => {
     vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
     const markClosed = vi.spyOn(ConnectionState, 'markClosed').mockResolvedValue();
