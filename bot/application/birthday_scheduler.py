@@ -39,12 +39,13 @@ class BirthdayScheduler:
         # Celebrating on start covers a midnight the core was down for; the
         # once-a-day claim keeps a later restart from greeting twice.
         while True:
+            today = self._clock().date()
             try:
                 with Work.detached('birthday.celebrate'):
-                    await self.celebrate(self._clock().date())
+                    await self.celebrate(today)
             except Exception:
                 logger.exception('birthday_celebration_error')
-            await asyncio.sleep(self._seconds_until_midnight())
+            await asyncio.sleep(self._seconds_until_midnight_after(today))
 
     async def celebrate(self, today: date) -> None:
         for chat_jid, user_jids in (await self._calendar.on(today)).items():
@@ -85,7 +86,8 @@ class BirthdayScheduler:
     def _key(self, chat_jid: str, today: date) -> str:
         return f'{self._KEY_PREFIX}:{chat_jid}:{today.isoformat()}'
 
-    def _seconds_until_midnight(self) -> float:
+    def _seconds_until_midnight_after(self, today: date) -> float:
         now = self._clock()
-        midnight = datetime.combine(now.date() + timedelta(days=1), time(), now.tzinfo)
-        return (midnight - now).total_seconds()
+        midnight = datetime.combine(today + timedelta(days=1), time(), now.tzinfo)
+        # A celebration that ran past midnight goes straight on to the new day.
+        return max(0.0, (midnight - now).total_seconds())

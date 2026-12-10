@@ -19,6 +19,8 @@ ALICE = '5511999990001@s.whatsapp.net'
 BOB = '123456789012345@lid'
 TODAY = date(2026, 2, 21)
 LATE_EVENING = datetime(2026, 2, 21, 23, 0, tzinfo=BirthdayCalendar.TIMEZONE)
+JUST_BEFORE_MIDNIGHT = datetime(2026, 2, 21, 23, 59, 59, tzinfo=BirthdayCalendar.TIMEZONE)
+JUST_AFTER_MIDNIGHT = datetime(2026, 2, 22, 0, 0, 1, tzinfo=BirthdayCalendar.TIMEZONE)
 SECONDS_IN_AN_HOUR = 3600
 
 
@@ -149,6 +151,18 @@ class TestRun:
             await scheduler.run()
 
         sleep.assert_awaited_once_with(SECONDS_IN_AN_HOUR)
+
+    @pytest.mark.anyio
+    async def test_a_celebration_past_midnight_goes_straight_to_the_new_day(
+        self, mock_whatsapp, birthday_calendar, sleep, mocker
+    ):
+        clock = mocker.Mock(side_effect=[JUST_BEFORE_MIDNIGHT, JUST_AFTER_MIDNIGHT])
+        scheduler = BirthdayScheduler(mock_whatsapp, FakeRedis(), birthday_calendar, clock)
+
+        with pytest.raises(asyncio.CancelledError):
+            await scheduler.run()
+
+        sleep.assert_awaited_once_with(0)
 
     @pytest.mark.anyio
     async def test_each_celebration_is_its_own_fire_and_forget_trace(
