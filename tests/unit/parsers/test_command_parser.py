@@ -1,6 +1,20 @@
 import pytest
 
+from bot.domain.commands.audio import AudioCommand
 from bot.domain.commands.base import ArgType, CommandConfig, OptionDef
+from bot.domain.commands.currency import CurrencyCommand
+from bot.domain.commands.football_player import FootballPlayerCommand
+from bot.domain.commands.football_standings import FootballStandingsCommand
+from bot.domain.commands.football_team import FootballTeamCommand
+from bot.domain.commands.game import GameCommand
+from bot.domain.commands.lottery import LotteryCommand
+from bot.domain.commands.menu import MenuCommand
+from bot.domain.commands.movie_series import MovieSeriesCommand
+from bot.domain.commands.my_anime_list import MyAnimeListCommand
+from bot.domain.commands.puppy import PuppyCommand
+from bot.domain.commands.quran import QuranCommand
+from bot.domain.commands.sticker import StickerCommand
+from bot.domain.commands.torah import TorahCommand
 from bot.domain.parsers.command_parser import CommandParser
 
 
@@ -131,6 +145,18 @@ class TestCommandWithOptions:
 
         assert result.options == {'type': 'crop'}
         assert result.rest == ''
+
+    def test_option_name_with_an_undeclared_value_stays_in_the_rest(self):
+        result = self.parser.parse(',stic type hello')
+
+        assert result.options == {}
+        assert result.rest == 'type hello'
+
+    def test_option_named_twice_keeps_the_first_value(self):
+        result = self.parser.parse(',stic type crop type full')
+
+        assert result.options == {'type': 'crop'}
+        assert result.rest == 'type full'
 
     def test_parse_no_option(self):
         result = self.parser.parse(',stic')
@@ -386,3 +412,50 @@ class TestDuplicateOptionFlag:
     def test_duplicate_flag_uses_first(self):
         result = self.parser.parse(',test show show')
         assert 'show' in result.flags
+
+
+class TestCommandsWithOptions:
+    @pytest.mark.parametrize(
+        ('command', 'text', 'options', 'rest'),
+        [
+            (
+                StickerCommand(),
+                ',stic https://example.org/video.mp4 crop',
+                {'type': 'crop'},
+                'https://example.org/video.mp4',
+            ),
+            (
+                StickerCommand(),
+                ',stic crop https://example.org/video.mp4',
+                {'type': 'crop'},
+                'https://example.org/video.mp4',
+            ),
+            (
+                StickerCommand(),
+                ',stic https://example.org/video.mp4 circle 50% 5s',
+                {'type': 'circle', 'quality': '50%', 'duration': '5s'},
+                'https://example.org/video.mp4',
+            ),
+            (StickerCommand(), ',stic type crop', {'type': 'crop'}, ''),
+            (TorahCommand(), ',torá Genesis 1:1 pt', {'lang': 'pt'}, 'Genesis 1:1'),
+            (LotteryCommand(), ',bicho rio ppt', {'regiao': 'rio'}, 'ppt'),
+            (CurrencyCommand(), ',moeda 100 dólar', {}, '100 dólar'),
+            (AudioCommand(), ',áudio pt-BR olá mundo', {'lang': 'pt-BR'}, 'olá mundo'),
+            (MyAnimeListCommand(), ',anime top 5', {'top': 'top 5'}, ''),
+            (MyAnimeListCommand(), ',manga pop 10', {'pop': 'pop 10'}, ''),
+            (MovieSeriesCommand(), ',filme top 5', {'top': 'top 5'}, ''),
+            (MovieSeriesCommand(), ',série pop', {'pop': 'pop'}, ''),
+            (FootballPlayerCommand(), ',jogador top 3 br', {'top': 'top 3', 'liga': 'br'}, ''),
+            (FootballTeamCommand(), ',time pl top 10', {'liga': 'pl', 'top': 'top 10'}, ''),
+            (FootballStandingsCommand(), ',tabela br', {'liga': 'br'}, ''),
+            (GameCommand(), ',game igdb', {'source': 'igdb'}, ''),
+            (MenuCommand(), ',menu grupo', {'section': 'grupo'}, ''),
+            (PuppyCommand(), ',puppy cat', {'tipo': 'cat'}, ''),
+            (QuranCommand(), ',alcorão ar', {'lang': 'ar'}, ''),
+        ],
+    )
+    def test_parses_options_and_keeps_the_rest(self, command, text, options, rest):
+        result = command.parse(text)
+
+        assert result.options == options
+        assert result.rest == rest
