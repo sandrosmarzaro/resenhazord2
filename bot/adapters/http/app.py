@@ -153,9 +153,11 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     for task in background:
         task.cancel()
     await asyncio.gather(*background, return_exceptions=True)
-    await platforms.stop()
-    await MongoDBConnection.close()
-    await Database.close()
+    try:
+        await platforms.stop()
+    finally:
+        await MongoDBConnection.close()
+        await Database.close()
     logger.info('app_stopped')
 
 
