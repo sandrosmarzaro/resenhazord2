@@ -14,6 +14,7 @@ from bot.domain.services.birthday_calendar import BirthdayCalendar
 from bot.infrastructure.work import Work
 
 CHAT_JID = '120363044041082732@g.us'
+OTHER_CHAT_JID = '120363099999999999@g.us'
 ALICE = '5511999990001@s.whatsapp.net'
 BOB = '123456789012345@lid'
 TODAY = date(2026, 2, 21)
@@ -103,6 +104,17 @@ class TestCelebrate:
         await scheduler.celebrate(TODAY)
 
         assert mock_whatsapp.send_message.await_count == 1
+
+    @pytest.mark.anyio
+    async def test_one_failed_chat_still_greets_the_next(
+        self, scheduler, birthday_calendar, mock_whatsapp
+    ):
+        birthday_calendar.on.return_value = {CHAT_JID: [ALICE], OTHER_CHAT_JID: [BOB]}
+        mock_whatsapp.send_message.side_effect = [RuntimeError('broker down'), {}]
+
+        await scheduler.celebrate(TODAY)
+
+        assert mock_whatsapp.send_message.await_args.args[0] == OTHER_CHAT_JID
 
 
 class TestRun:

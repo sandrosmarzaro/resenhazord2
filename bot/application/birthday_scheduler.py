@@ -48,12 +48,18 @@ class BirthdayScheduler:
 
     async def celebrate(self, today: date) -> None:
         for chat_jid, user_jids in (await self._calendar.on(today)).items():
-            if not await self._claim(chat_jid, today):
-                continue
-            text = await self._calendar.message_for(chat_jid) or DEFAULT_BIRTHDAY_MESSAGE
-            mentions = ' '.join(f'@{strip_jid(jid)}' for jid in user_jids)
-            greeting = BIRTHDAY_GREETING.format(mentions=mentions, text=text)
-            await self._whatsapp.send_message(chat_jid, {'text': greeting, 'mentions': user_jids})
+            try:
+                await self._greet(chat_jid, user_jids, today)
+            except Exception:
+                logger.exception('birthday_greeting_error', chat_jid=chat_jid)
+
+    async def _greet(self, chat_jid: str, user_jids: list[str], today: date) -> None:
+        if not await self._claim(chat_jid, today):
+            return
+        text = await self._calendar.message_for(chat_jid) or DEFAULT_BIRTHDAY_MESSAGE
+        mentions = ' '.join(f'@{strip_jid(jid)}' for jid in user_jids)
+        greeting = BIRTHDAY_GREETING.format(mentions=mentions, text=text)
+        await self._whatsapp.send_message(chat_jid, {'text': greeting, 'mentions': user_jids})
 
     async def _claim(self, chat_jid: str, today: date) -> bool:
         if self._redis is None:
