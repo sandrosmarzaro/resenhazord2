@@ -78,7 +78,13 @@ describe('Gateway reconnect on a real broker', () => {
     });
     await publishReply(url);
 
-    await vi.waitFor(() => expect(socket.sendMessage).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(socket.sendMessage).toHaveBeenCalledWith(
+        'g@g.us',
+        expect.objectContaining({ text: 'oi' }),
+        expect.anything(),
+      ),
+    );
   }, 20_000);
 
   it('holds a reply the closed socket could not send until the next socket opens', async () => {
