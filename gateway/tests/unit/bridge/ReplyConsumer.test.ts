@@ -53,7 +53,7 @@ async function startConsumer(): Promise<Harness> {
 
 describe('ReplyConsumer', () => {
   beforeEach(() => {
-    vi.spyOn(TypingIndicator, 'stop').mockResolvedValue(undefined);
+    vi.spyOn(TypingIndicator, 'stop').mockClear().mockResolvedValue(undefined);
   });
 
   it('consumes only the quorum replies queue on start', async () => {
@@ -102,6 +102,42 @@ describe('ReplyConsumer', () => {
       const twoParts = { id: 'corr-1', messages: [...reply.messages, ...reply.messages] };
 
       await expect(deliver(twoParts)).rejects.toBe(closed);
+    });
+
+    describe('and is redelivered', () => {
+      const original = { key: { id: 'ORIG_1', remoteJid: 'g@g.us' } } as WAMessage;
+      const quotedReply = {
+        id: 'corr-1',
+        messages: [{ ...reply.messages[0], quoted_message_id: 'ORIG_1' }],
+      };
+
+      async function deferThenRedeliver(): Promise<WhatsAppPort> {
+        const { whatsapp, inFlight, deliver } = await startConsumer();
+        inFlight.track('corr-1', 'g@g.us', original);
+        const closed = new Boom('Connection Closed', {
+          statusCode: DisconnectReason.connectionClosed,
+        });
+        vi.mocked(whatsapp.sendMessage).mockRejectedValueOnce(closed);
+        await deliver(quotedReply).catch(() => {});
+        await deliver(quotedReply);
+        return whatsapp;
+      }
+
+      it('still quotes the request', async () => {
+        const whatsapp = await deferThenRedeliver();
+
+        expect(vi.mocked(whatsapp.sendMessage).mock.lastCall).toEqual([
+          'g@g.us',
+          { text: 'oi' },
+          { quoted: original },
+        ]);
+      });
+
+      it('still stops typing', async () => {
+        await deferThenRedeliver();
+
+        expect(TypingIndicator.stop).toHaveBeenCalledExactlyOnceWith('g@g.us');
+      });
     });
 
     it('fails the reply on any other error', async () => {

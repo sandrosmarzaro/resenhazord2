@@ -64,13 +64,15 @@ export default class ReplyConsumer {
   private async deliver(envelope: ReplyEnvelope, progress: { sent: number }): Promise<void> {
     // The registry carries the jid even for an empty terminal reply (no-output
     // commands), so the typing indicator always stops. It also holds the original
-    // message, which Baileys needs to quote the reply.
-    const command = this.inFlight.resolve(envelope.id);
+    // message, which Baileys needs to quote the reply. The command is resolved only once
+    // the reply is out, so a deferred reply still quotes and stops typing on redelivery.
+    const quoted = this.inFlight.find(envelope.id)?.quoted;
     for (const raw of envelope.messages) {
-      await this.deliverOne(raw, command?.quoted);
+      await this.deliverOne(raw, quoted);
       progress.sent += 1;
     }
 
+    const command = this.inFlight.resolve(envelope.id);
     if (command) await TypingIndicator.stop(command.jid);
   }
 

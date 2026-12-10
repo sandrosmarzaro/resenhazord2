@@ -22,6 +22,10 @@ export default class InFlightCommands {
     this.byId.delete(oldest);
   }
 
+  find(id: string): InFlightCommand | undefined {
+    return this.byId.get(id);
+  }
+
   resolve(id: string): InFlightCommand | undefined {
     const command = this.byId.get(id);
     this.byId.delete(id);
