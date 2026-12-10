@@ -33,10 +33,10 @@ Both nodes declare the whole topology (exchanges, queues with their arguments, b
 when the broker connects, from one data file per node: `bot/data/broker_topology.py`
 and `gateway/src/data/BrokerTopology.json`. A unit test keeps the two equal. Declaring is
 idempotent. The core's robust channel replays the declarations after a reconnect, and the
-gateway connects again on every WhatsApp reconnect. Each node declares the queues it
-only publishes to as well. Otherwise a producer that boots before the consumer's first
-start would publish into an exchange with no binding, and the broker would drop the
-message.
+gateway connects again on every WhatsApp reconnect and whenever the broker drops it. Each
+node declares the queues it only publishes to as well. Otherwise a producer that boots
+before the consumer's first start would publish into an exchange with no binding, and the
+broker would drop the message.
 
 The queue arguments are unchanged: `commands.retry` keeps `x-message-ttl: 30000`,
 `x-dead-letter-exchange: ''` and `x-dead-letter-routing-key: commands`, and every
