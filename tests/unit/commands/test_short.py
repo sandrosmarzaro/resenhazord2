@@ -91,7 +91,8 @@ class FakeYtDlp:
         self.search = (_search_output(SHORT_ENTRY), b'', 0)
         self.download = (b'video-bytes', b'', 0)
         self.metadata = {'title': SHORT_ENTRY['title'], 'channel': SHORT_ENTRY['channel']}
-        self.unavailable: set[str] = set()
+        # How many downloads YouTube refuses before one goes through.
+        self.refusals = 0
         self.exec = mocker.patch('asyncio.create_subprocess_exec', side_effect=self._run)
 
     def args(self, run: int) -> tuple:
@@ -110,7 +111,7 @@ class FakeYtDlp:
         return process
 
     def _download(self, args: tuple) -> tuple[bytes, bytes, int]:
-        if args[-1] in self.unavailable:
+        if '--no-simulate' in args and len(self.downloaded()) <= self.refusals:
             return b'', UNAVAILABLE, 1
         video, stderr, returncode = self.download
         # --print alone only simulates; --no-simulate prints and downloads.
@@ -351,18 +352,18 @@ class TestUnavailableShort:
         self, command, yt_dlp, feed_page, feed_sequence
     ):
         data = GroupCommandDataFactory.build(text=',short')
-        available, *unavailable = sorted(FEED_URLS)
-        yt_dlp.unavailable = set(unavailable)
+        yt_dlp.refusals = 1
 
         [message] = await command.run(data)
 
+        downloaded = yt_dlp.downloaded()
         assert message.content.data == b'video-bytes'
-        assert yt_dlp.downloaded()[-1] == available
+        assert len(set(downloaded)) == len(downloaded) == 2
 
     @pytest.mark.anyio
     async def test_logs_the_short_it_skipped(self, command, yt_dlp, feed_page, feed_sequence):
         data = GroupCommandDataFactory.build(text=',short')
-        yt_dlp.unavailable = set(FEED_URLS)
+        yt_dlp.refusals = len(FEED_URLS)
 
         with capture_logs() as logs, pytest.raises(DownloadError):
             await command.run(data)
@@ -375,7 +376,7 @@ class TestUnavailableShort:
         data = GroupCommandDataFactory.build(text=',short gato')
         entries = [{**SHORT_ENTRY, 'url': f'https://www.youtube.com/watch?v={i}'} for i in range(5)]
         yt_dlp.search = (_search_output(*entries), b'', 0)
-        yt_dlp.unavailable = {entry['url'] for entry in entries}
+        yt_dlp.refusals = len(entries)
 
         with pytest.raises(DownloadError):
             await command.run(data)
