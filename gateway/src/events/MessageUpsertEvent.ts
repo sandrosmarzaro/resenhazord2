@@ -6,7 +6,7 @@ import {
 import { stickerAudioStore } from '../cache/index.js';
 import CommandHandler from '../handlers/CommandHandler.js';
 import logger from '../infra/Logger.js';
-import { Sentry } from '../infra/Sentry.js';
+import { handleUnhandledRejection } from '../infra/handleUnhandledRejection.js';
 import Resenhazord2 from '../models/Resenhazord2.js';
 
 export default class MessageUpsertEvent {
@@ -26,7 +26,7 @@ export default class MessageUpsertEvent {
     // Baileys merges the upserts it buffers during a reconnect into one batch, so one
     // failed command must not drop the commands queued behind it.
     for (const message of messages) {
-      await CommandHandler.run(message).catch((error: unknown) => Sentry.captureException(error));
+      await CommandHandler.run(message).catch(handleUnhandledRejection);
     }
   }
 

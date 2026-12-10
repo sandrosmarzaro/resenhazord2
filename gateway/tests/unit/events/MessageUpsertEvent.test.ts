@@ -50,6 +50,20 @@ describe('MessageUpsertEvent', () => {
       expect(handleCommand).toHaveBeenLastCalledWith(second);
       expect(Sentry.captureException).toHaveBeenCalledWith(error);
     });
+
+    it('only warns when a command fails on an abnormal websocket closure', async () => {
+      const warn = vi.spyOn(logger, 'warn');
+      const closure = { code: 1006, message: 'abnormal closure' };
+      handleCommand.mockRejectedValueOnce(closure);
+
+      await MessageUpsertEvent.run({ type: 'append', messages: [WAMessageFactory.build()] });
+
+      expect(warn).toHaveBeenCalledWith({
+        event: 'websocket_abnormal_closure',
+        reason: 'abnormal closure',
+      });
+      expect(Sentry.captureException).not.toHaveBeenCalledWith(closure);
+    });
   });
 
   describe('read receipts', () => {
