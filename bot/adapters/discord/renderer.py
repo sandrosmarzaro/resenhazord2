@@ -115,7 +115,11 @@ class DiscordResponseRenderer:
 
     async def _render_audio_async(self, content: AudioContent) -> DiscordReply:
         # The host only: a TTS URL carries the user's text in its query string (#502).
-        host = urlsplit(content.url).hostname
+        # A provider's broken URL still reaches aiohttp, which refuses it into the fallback.
+        try:
+            host = urlsplit(content.url).hostname
+        except ValueError:
+            host = None
         try:
             async with (
                 aiohttp.ClientSession() as session,

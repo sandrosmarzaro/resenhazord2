@@ -513,3 +513,13 @@ class TestRenderAudioLogs:
                 'error_type': 'TooManyRedirects',
             }
         ]
+
+    @pytest.mark.anyio
+    async def test_malformed_url_falls_back_to_the_link(self, renderer):
+        url = 'http://[broken/preview.mp3'
+
+        with capture_logs() as logs:
+            reply = await renderer.render_async(make_message(AudioContent(url=url)))
+
+        assert reply.text == f'🎵 {url}'
+        assert {'host': None, 'error_type': 'InvalidUrlClientError'}.items() <= logs[-1].items()
