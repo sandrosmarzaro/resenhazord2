@@ -1,10 +1,12 @@
 import asyncio
+from http import HTTPStatus
 from pathlib import Path
 
 import aiohttp
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+from structlog.testing import capture_logs
 
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
@@ -414,3 +416,110 @@ class TestRenderAudioTimeout:
         reply = await renderer.render_async(make_message(AudioContent(url=url)))
 
         assert reply.text == f'🎵 {url}'
+
+
+class TestRenderAudioLogs:
+    TTS_TEXT = 'segredo do grupo'
+
+    @pytest.fixture
+    def anyio_backend(self):
+        return 'asyncio'
+
+    @pytest.fixture
+    async def tts_server(self):
+        never = asyncio.Event()
+
+        async def speak(request: web.Request) -> web.Response:
+            return web.Response(body=b'fake-audio')
+
+        async def refuse(request: web.Request) -> web.Response:
+            return web.Response(status=HTTPStatus.FORBIDDEN)
+
+        async def stall(request: web.Request) -> web.Response:
+            await never.wait()
+            return web.Response()
+
+        async def loop(request: web.Request) -> web.Response:
+            raise web.HTTPFound(request.rel_url)
+
+        app = web.Application()
+        app.router.add_get('/speak', speak)
+        app.router.add_get('/refuse', refuse)
+        app.router.add_get('/stall', stall)
+        app.router.add_get('/loop', loop)
+        async with TestServer(app) as server:
+            yield server
+
+    async def _render_logs(self, renderer, server, path: str) -> list[dict]:
+        url = str(server.make_url(path).with_query(q=self.TTS_TEXT))
+        with capture_logs() as logs:
+            await renderer.render_async(make_message(AudioContent(url=url)))
+        return [log for log in logs if log['event'].startswith('discord_audio_')]
+
+    @pytest.mark.anyio
+    async def test_downloaded_logs_host_and_size_without_text(self, renderer, tts_server):
+        logs = await self._render_logs(renderer, tts_server, '/speak')
+
+        assert logs == [
+            {
+                'event': 'discord_audio_downloaded',
+                'log_level': 'info',
+                'host': tts_server.host,
+                'size': len(b'fake-audio'),
+            }
+        ]
+
+    @pytest.mark.anyio
+    async def test_http_error_logs_host_and_status_without_text(self, renderer, tts_server):
+        logs = await self._render_logs(renderer, tts_server, '/refuse')
+
+        assert logs == [
+            {
+                'event': 'discord_audio_http_error',
+                'log_level': 'warning',
+                'host': tts_server.host,
+                'status': HTTPStatus.FORBIDDEN,
+            }
+        ]
+
+    @pytest.mark.anyio
+    async def test_timeout_logs_host_and_error_type_without_text(
+        self, renderer, tts_server, mocker
+    ):
+        mocker.patch.object(
+            DiscordResponseRenderer, 'AUDIO_DOWNLOAD_TIMEOUT', aiohttp.ClientTimeout(total=0.05)
+        )
+
+        logs = await self._render_logs(renderer, tts_server, '/stall')
+
+        assert logs == [
+            {
+                'event': 'discord_audio_download_failed',
+                'log_level': 'warning',
+                'host': tts_server.host,
+                'error_type': 'TimeoutError',
+            }
+        ]
+
+    @pytest.mark.anyio
+    async def test_client_error_logs_type_not_its_message_with_the_url(self, renderer, tts_server):
+        logs = await self._render_logs(renderer, tts_server, '/loop')
+
+        assert logs == [
+            {
+                'event': 'discord_audio_download_failed',
+                'log_level': 'warning',
+                'host': tts_server.host,
+                'error_type': 'TooManyRedirects',
+            }
+        ]
+
+    @pytest.mark.anyio
+    async def test_malformed_url_falls_back_to_the_link(self, renderer):
+        url = 'http://[broken/preview.mp3'
+
+        with capture_logs() as logs:
+            reply = await renderer.render_async(make_message(AudioContent(url=url)))
+
+        assert reply.text == f'🎵 {url}'
+        assert {'host': None, 'error_type': 'InvalidUrlClientError'}.items() <= logs[-1].items()
