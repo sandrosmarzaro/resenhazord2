@@ -13,6 +13,7 @@ from opentelemetry.trace import StatusCode
 from structlog.testing import capture_logs
 
 from bot.adapters.broker.command_consumer import CommandConsumer
+from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Command, CommandConfig, Platform
 from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError, ValidationError
@@ -207,6 +208,25 @@ class TestRetry:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('api down')
+        await CommandConsumer(broker, handler).start()
+
+        await broker.deliver(COMMANDS, _envelope('ping'))
+
+        assert broker.rejected == [(COMMANDS, _envelope('ping'))]
+        assert broker.published == []
+
+    @pytest.mark.anyio
+    async def test_unanswered_gateway_rpc_schedules_a_retry(self, mocker):
+        broker = MockBrokerPort()
+        broker.rpc_never_replies = True
+        mocker.patch.object(BrokerWhatsAppClient, 'RPC_TIMEOUT_SECONDS', 0)
+        whatsapp = BrokerWhatsAppClient(broker)
+
+        async def look_up_group(*_args, **_kwargs):
+            return await whatsapp.group_metadata('g@g.us')
+
+        handler = mocker.AsyncMock()
+        handler.handle.side_effect = look_up_group
         await CommandConsumer(broker, handler).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))

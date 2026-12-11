@@ -14,7 +14,7 @@ import json
 from typing import Any, ClassVar
 
 from bot.data.broker_topology import COMMANDS_EXCHANGE
-from bot.domain.exceptions import MediaUnavailableError
+from bot.domain.exceptions import GatewayTimeoutError, MediaUnavailableError
 from bot.ports.broker_port import BrokerPort
 
 
@@ -44,10 +44,15 @@ class BrokerWhatsAppClient:
 
     async def _rpc(self, method: str, **data: Any) -> dict:
         request = json.dumps({'method': method, **data}).encode()
-        async with asyncio.timeout(self.RPC_TIMEOUT_SECONDS):
-            reply = await self._broker.rpc_call(
-                COMMANDS_EXCHANGE, self.RPC_KEY_PREFIX + method, request
-            )
+        # A reply that never comes (gateway restarting, reply lost across a reconnect)
+        # takes the retry route, so the command runs again once the gateway is back.
+        try:
+            async with asyncio.timeout(self.RPC_TIMEOUT_SECONDS):
+                reply = await self._broker.rpc_call(
+                    COMMANDS_EXCHANGE, self.RPC_KEY_PREFIX + method, request
+                )
+        except TimeoutError as error:
+            raise GatewayTimeoutError(method) from error
         return json.loads(reply)
 
     async def group_participants_update(

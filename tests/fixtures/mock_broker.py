@@ -1,3 +1,5 @@
+import asyncio
+
 from bot.ports.broker_port import Delivery, DeliveryRejectedError, MessageHandler
 
 
@@ -9,6 +11,7 @@ class MockBrokerPort:
         self.connected_urls: list[str] = []
         self.rpc_calls: list[tuple[str, str, bytes]] = []
         self.rpc_response: bytes = b'{}'
+        self.rpc_never_replies = False
         self._handlers: dict[str, MessageHandler] = {}
 
     async def connect(self, url: str) -> None:
@@ -16,6 +19,8 @@ class MockBrokerPort:
 
     async def rpc_call(self, exchange: str, routing_key: str, body: bytes) -> bytes:
         self.rpc_calls.append((exchange, routing_key, body))
+        if self.rpc_never_replies:
+            await asyncio.Event().wait()
         return self.rpc_response
 
     async def publish(

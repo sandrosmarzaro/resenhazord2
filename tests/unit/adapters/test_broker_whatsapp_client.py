@@ -4,7 +4,7 @@ import json
 import pytest
 
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
-from bot.domain.exceptions import MediaUnavailableError
+from bot.domain.exceptions import ExternalServiceError, MediaUnavailableError
 from tests.fixtures.mock_broker import MockBrokerPort
 
 
@@ -112,3 +112,21 @@ class TestOnWhatsApp:
             await client.download_media('MSG_1', 'quoted')
 
         assert error.value.user_message == BrokerWhatsAppClient.MEDIA_UNAVAILABLE_MESSAGE
+
+
+class TestRpcTimeout:
+    @pytest.fixture
+    def anyio_backend(self):
+        return 'asyncio'
+
+    @pytest.mark.anyio
+    async def test_unanswered_rpc_raises_a_retryable_error_naming_the_method(self, mocker):
+        broker = MockBrokerPort()
+        broker.rpc_never_replies = True
+        mocker.patch.object(BrokerWhatsAppClient, 'RPC_TIMEOUT_SECONDS', 0)
+        client = BrokerWhatsAppClient(broker)
+
+        with pytest.raises(ExternalServiceError) as error:
+            await client.on_whatsapp(['5511'])
+
+        assert str(error.value) == 'wa_rpc on_whatsapp timed out'
