@@ -8,7 +8,9 @@ from bot.application.command_gate import CommandGate
 from bot.application.command_registry import CommandRegistry
 from bot.application.command_text import CommandText
 from bot.application.config_service import ConfigService
+from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
+from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.dev_list import DevListService
@@ -106,6 +108,14 @@ class CommandHandler:
         # An unexpected failure propagates unlogged: the consumer logs it once, with the
         # correlation id, and answers the user.
         messages: list[BotMessage] = []
-        for _ in range(repeat):
-            messages.extend(await command.run(data))
+        for done in range(repeat):
+            try:
+                messages.extend(await command.run(data))
+            except ExternalServiceError as error:
+                if not done:
+                    raise
+                # A retry replays the whole batch, so the iterations already done would
+                # run again (a third removal for ,ban 2x). The batch ends here instead.
+                logger.warning('batch_retry_skipped', done=done, error=str(error))
+                return [*messages, Reply.to(data).text(error.user_message)]
         return messages
