@@ -213,6 +213,21 @@ describe('Resenhazord2', () => {
       expect(repliesRegistrations()).toBe(2);
     });
 
+    it('cancels the consumers that registered after an unpair overtook their start', async () => {
+      const cancel = vi.spyOn(Resenhazord2.broker, 'cancelConsumers').mockResolvedValue();
+      const registered = Promise.withResolvers<void>();
+      consume.mockReturnValueOnce(registered.promise);
+      await Resenhazord2.connectToWhatsApp();
+      const starting = Resenhazord2.startConsumers();
+      Resenhazord2.socketClosed();
+      await Resenhazord2.stopConsumers();
+
+      registered.resolve();
+      await starting;
+
+      expect(cancel).toHaveBeenCalledTimes(2);
+    });
+
     it('logs and carries on when the cancel fails', async () => {
       vi.spyOn(Resenhazord2.broker, 'cancelConsumers').mockRejectedValue(
         new Error('Channel closed'),

@@ -123,6 +123,8 @@ export default class Resenhazord2 {
       await new ReplyConsumer(this.broker, adapter, this.inFlightCommands).start();
       await new WaActionConsumer(this.broker, adapter).start();
       await new WaRpcConsumer(this.broker, adapter).start();
+      // An unpair that landed mid-registration cancelled only the ones already up.
+      if (generation === this.generation && !this.socketOpen) await this.stopConsumers();
     } catch (error) {
       logger.warn({ event: 'broker_unavailable', error: String(error) });
       this.retryBroker(generation);
