@@ -84,6 +84,20 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     expect(socketClosed).toHaveBeenCalledOnce();
   });
 
+  // An unpaired socket never reopens on its own, so they would take replies it can't send.
+  it('cancels the broker consumers when the session is unpaired', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
+    const stopConsumers = vi.spyOn(Resenhazord2, 'stopConsumers').mockResolvedValue();
+    const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
+
+    await ConnectionUpdateEvent.run({
+      connection: 'close',
+      lastDisconnect: { error, date: new Date() },
+    });
+
+    expect(stopConsumers).toHaveBeenCalledExactlyOnceWith();
+  });
+
   // A close that lands while the marker is written must find the socket already open.
   it('starts the broker consumers before marking the connection open', async () => {
     vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});

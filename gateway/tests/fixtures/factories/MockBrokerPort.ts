@@ -7,6 +7,7 @@ export function createMockBrokerPort(overrides: Partial<BrokerPort> = {}): Broke
     publish: vi.fn().mockResolvedValue(undefined),
     consume: vi.fn().mockResolvedValue(undefined),
     respondRpc: vi.fn().mockResolvedValue(undefined),
+    cancelConsumers: vi.fn().mockResolvedValue(undefined),
     close: vi.fn(),
     ...overrides,
   };
