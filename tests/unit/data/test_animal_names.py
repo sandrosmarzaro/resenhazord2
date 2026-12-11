@@ -6,3 +6,5 @@ def test_every_animal_has_a_name_and_an_emoji():
 
     assert set(ANIMAL_NAMES) == animals
     assert set(ANIMAL_EMOJIS) == animals
+    assert all(ANIMAL_NAMES.values())
+    assert all(ANIMAL_EMOJIS.values())
