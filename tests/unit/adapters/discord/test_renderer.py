@@ -439,10 +439,14 @@ class TestRenderAudioLogs:
             await never.wait()
             return web.Response()
 
+        async def loop(request: web.Request) -> web.Response:
+            raise web.HTTPFound(request.rel_url)
+
         app = web.Application()
         app.router.add_get('/speak', speak)
         app.router.add_get('/refuse', refuse)
         app.router.add_get('/stall', stall)
+        app.router.add_get('/loop', loop)
         async with TestServer(app) as server:
             yield server
 
@@ -479,7 +483,9 @@ class TestRenderAudioLogs:
         ]
 
     @pytest.mark.anyio
-    async def test_download_failed_logs_host_without_text(self, renderer, tts_server, mocker):
+    async def test_timeout_logs_host_and_error_type_without_text(
+        self, renderer, tts_server, mocker
+    ):
         mocker.patch.object(
             DiscordResponseRenderer, 'AUDIO_DOWNLOAD_TIMEOUT', aiohttp.ClientTimeout(total=0.05)
         )
@@ -491,6 +497,19 @@ class TestRenderAudioLogs:
                 'event': 'discord_audio_download_failed',
                 'log_level': 'warning',
                 'host': tts_server.host,
-                'exc_info': True,
+                'error_type': 'TimeoutError',
+            }
+        ]
+
+    @pytest.mark.anyio
+    async def test_client_error_logs_type_not_its_message_with_the_url(self, renderer, tts_server):
+        logs = await self._render_logs(renderer, tts_server, '/loop')
+
+        assert logs == [
+            {
+                'event': 'discord_audio_download_failed',
+                'log_level': 'warning',
+                'host': tts_server.host,
+                'error_type': 'TooManyRedirects',
             }
         ]

@@ -131,8 +131,10 @@ class DiscordResponseRenderer:
                     file = discord.File(io.BytesIO(data), filename=filename)
                     return DiscordReply(file=file)
                 logger.warning('discord_audio_http_error', host=host, status=resp.status)
-        except aiohttp.ClientError, TimeoutError:
-            logger.warning('discord_audio_download_failed', host=host, exc_info=True)
+        except (aiohttp.ClientError, TimeoutError) as error:
+            # The type, not the message: aiohttp puts the request URL in some (#502).
+            error_type = type(error).__name__
+            logger.warning('discord_audio_download_failed', host=host, error_type=error_type)
         return DiscordReply(text=f'🎵 {content.url}')
 
     def _render_audio_buffer(self, content: AudioBufferContent) -> DiscordReply:
