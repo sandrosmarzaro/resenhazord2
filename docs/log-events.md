@@ -40,6 +40,7 @@ count, group or alert on. The other events explain one.
 | `command_unexpected_error` | error | traceback | a command raised something it didn't classify. The user got the generic error reply |
 | `command_retry_scheduled` | warning | `attempts`, `error` | an external failure on run `attempts` rejected the command into the retry ladder (5 s after the first run, 30 s after the second) |
 | `command_retries_exhausted` | error (warning for downloads) | `attempts`, `error` | the attempts ran out and the command went to `commands.dlq` |
+| `batch_retry_skipped` | warning | `done`, `error` | an external failure hit a dev batch (`,ban 2x`) after `done` runs had finished. A retry would repeat them, so the batch ended with their replies and the error reply |
 | `reply_too_large` | warning | `bytes`, `limit` | an encoded reply was over the 24 MiB the gateway can hold. The chat got a short notice instead |
 | `reply_status_dropped` | warning | `limit` | a reply with a status copy (`,dl status` and others) was over the 24 MiB the gateway can hold inline. The chat got its copy and the status post was dropped |
 | `media_link_refused` | warning | `reason` | `GET /media/{id}` refused a link: `unknown id`, `bad signature`, `expired` or `gone` |
