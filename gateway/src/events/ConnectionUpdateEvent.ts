@@ -92,6 +92,7 @@ export default class ConnectionUpdateEvent {
       );
       ConnectionWatchdog.disable();
       ConnectionUpdateEvent.reset();
+      await Resenhazord2.stopConsumers();
       return;
     }
 

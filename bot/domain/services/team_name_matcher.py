@@ -1,6 +1,9 @@
 """Pairs club names across sources: official (Transfermarkt) vs short (ESPN, TheSportsDB)."""
 
 import re
+from collections import Counter
+from itertools import groupby
+from operator import itemgetter
 from typing import ClassVar
 lazy import difflib  # type: ignore[syntax]
 
@@ -25,16 +28,35 @@ class TeamNameMatcher:
                 for name in names
                 for candidate in candidates
             ),
+            key=itemgetter(0),
             reverse=True,
         )
         pairs: dict[str, str] = {}
+        settled: set[str] = set()
         taken: set[str] = set()
-        for (overlap, _), name, candidate in scored:
-            if overlap < cls.MIN_SCORE or name in pairs or candidate in taken:
-                continue
-            pairs[name] = candidate
-            taken.add(candidate)
+        for (overlap, _), tied in groupby(scored, key=itemgetter(0)):
+            if overlap < cls.MIN_SCORE:
+                break
+            open_pairs = [
+                (name, candidate)
+                for _, name, candidate in tied
+                if name not in settled and candidate not in taken
+            ]
+            pairs.update(cls._untied(open_pairs))
+            settled.update(name for name, _ in open_pairs)
+            taken.update(candidate for _, candidate in open_pairs)
         return pairs
+
+    @staticmethod
+    def _untied(open_pairs: list[tuple[str, str]]) -> dict[str, str]:
+        # Nothing in an exact tie is paired, now or at a weaker score: either would be a guess.
+        name_counts = Counter(name for name, _ in open_pairs)
+        candidate_counts = Counter(candidate for _, candidate in open_pairs)
+        return {
+            name: candidate
+            for name, candidate in open_pairs
+            if name_counts[name] == 1 and candidate_counts[candidate] == 1
+        }
 
     @classmethod
     def _score(cls, name: str, candidate: str) -> tuple[float, float]:

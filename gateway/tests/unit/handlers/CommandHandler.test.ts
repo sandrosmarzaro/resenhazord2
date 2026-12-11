@@ -4,8 +4,10 @@ import CommandHandler from '../../../src/handlers/CommandHandler.js';
 import Resenhazord2 from '../../../src/models/Resenhazord2.js';
 import { WAMessageFactory } from '../../fixtures/factories/WAMessageFactory.js';
 
+const { getStrategy } = vi.hoisted(() => ({ getStrategy: vi.fn(() => null) }));
+
 vi.mock('../../../src/factories/CommandFactory.js', () => ({
-  default: { getInstance: () => ({ getStrategy: () => null }) },
+  default: { getInstance: () => ({ getStrategy }) },
 }));
 
 vi.mock('../../../src/infra/Logger.js', () => ({
@@ -13,6 +15,14 @@ vi.mock('../../../src/infra/Logger.js', () => ({
 }));
 
 import logger from '../../../src/infra/Logger.js';
+import { Sentry } from '../../../src/infra/Sentry.js';
+import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPort.js';
+
+class FailingCommand {
+  async run(): Promise<never> {
+    throw new Error('boom');
+  }
+}
 
 function createGroupMessage(text: string): WAMessage {
   const msg = WAMessageFactory.build({}, { transient: { isGroup: true } });
@@ -34,7 +44,9 @@ function createTextlessDirectMessage(): WAMessage {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  getStrategy.mockReturnValue(null);
   Resenhazord2.brokerForwarder = null;
+  Resenhazord2.adapter = null;
 });
 
 describe('CommandHandler', () => {
@@ -162,6 +174,43 @@ describe('CommandHandler', () => {
       );
 
       expect(forward).toHaveBeenCalledWith(expect.anything(), '');
+    });
+  });
+
+  describe('failed commands', () => {
+    const scope = { setTag: vi.fn(), setExtra: vi.fn() };
+
+    async function runFailingCommand(): Promise<void> {
+      getStrategy.mockReturnValue(new FailingCommand() as never);
+      Resenhazord2.adapter = createMockWhatsAppPort();
+      vi.spyOn(Sentry, 'withScope').mockImplementation(((callback: (s: typeof scope) => void) =>
+        callback(scope)) as never);
+      scope.setTag.mockClear();
+      scope.setExtra.mockClear();
+
+      await CommandHandler.run(createGroupMessage(',falha 5511999999999'));
+    }
+
+    it('tags the Sentry event with the command name', async () => {
+      await runFailingCommand();
+
+      expect(scope.setTag).toHaveBeenCalledWith('command', 'FailingCommand');
+    });
+
+    it('sends no chat, sender or message text to Sentry', async () => {
+      await runFailingCommand();
+
+      expect(scope.setExtra).not.toHaveBeenCalled();
+    });
+
+    it('leaves the chat out of the command breadcrumb', async () => {
+      const addBreadcrumb = vi.spyOn(Sentry, 'addBreadcrumb');
+
+      await runFailingCommand();
+
+      expect(addBreadcrumb).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { commandName: 'FailingCommand' } }),
+      );
     });
   });
 });

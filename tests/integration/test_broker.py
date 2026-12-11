@@ -1,9 +1,11 @@
 import asyncio
+import contextlib
 import itertools
 import time
 
 import aio_pika
 import pytest
+from aio_pika.robust_queue import RobustQueue
 from testcontainers.rabbitmq import RabbitMqContainer
 
 from bot.data.broker_topology import (
@@ -257,6 +259,47 @@ class TestRpc:
             await responder.close()
 
         assert after == before
+
+
+class TestRpcWithAWedgedBroker:
+    CALLER_DEADLINE_SECONDS = 0.1
+    GUARD_SECONDS = 10
+
+    @pytest.mark.anyio
+    async def test_rpc_call_raises_the_callers_timeout_when_the_cleanup_hangs(
+        self, rabbitmq_url, mocker
+    ):
+        reached = asyncio.Event()
+        released = asyncio.Event()
+
+        async def wedged_cancel(*_args, **_kwargs):
+            # Like aiormq's Channel.rpc, which catches the cancel and then blocks on a
+            # full write queue: a deadline that only cancels this never gets it back.
+            reached.set()
+            while not released.is_set():
+                with contextlib.suppress(asyncio.CancelledError):
+                    await released.wait()
+
+        mocker.patch.object(RobustQueue, 'cancel', wedged_cancel)
+        mocker.patch.object(RabbitBroker, 'RPC_CLEANUP_SECONDS', self.CALLER_DEADLINE_SECONDS)
+        client = RabbitBroker(
+            BrokerTopology(queues={'wedged_rpc': {}}, bindings=(), dead_letter_routes={})
+        )
+        await client.connect(rabbitmq_url)
+
+        call = asyncio.create_task(self._call_with_deadline(client))
+        done, _ = await asyncio.wait({call}, timeout=self.GUARD_SECONDS)
+        released.set()
+        (outcome,) = await asyncio.gather(call, return_exceptions=True)
+        await client.close()
+
+        assert reached.is_set()
+        assert call in done
+        assert isinstance(outcome, TimeoutError)
+
+    async def _call_with_deadline(self, client: RabbitBroker) -> bytes:
+        async with asyncio.timeout(self.CALLER_DEADLINE_SECONDS):
+            return await client.rpc_call(DEFAULT_EXCHANGE, 'wedged_rpc', b'{}')
 
 
 async def _echo(body: bytes) -> bytes:

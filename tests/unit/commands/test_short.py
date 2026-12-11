@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 
@@ -64,6 +65,7 @@ FEED_SEQUENCE = {
 FEED_URLS = {f'https://www.youtube.com/shorts/{video_id}' for video_id in FEED_IDS}
 # What yt-dlp printed on GitHub's runner for a feed short that plays everywhere else (#490).
 UNAVAILABLE = b"ERROR: [youtube] 21sbgEA5NAI: Video unavailable. This content isn't available."
+HANG_SECONDS = 30
 
 
 def _search_output(*entries: dict) -> bytes:
@@ -93,6 +95,9 @@ class FakeYtDlp:
         self.metadata = {'title': SHORT_ENTRY['title'], 'channel': SHORT_ENTRY['channel']}
         # How many downloads YouTube refuses before one goes through.
         self.refusals = 0
+        # A download that hangs instead of failing, as a real child the deadline must kill.
+        self.hangs = False
+        self._spawn = asyncio.create_subprocess_exec
         self.exec = mocker.patch('asyncio.create_subprocess_exec', side_effect=self._run)
 
     def args(self, run: int) -> tuple:
@@ -101,7 +106,9 @@ class FakeYtDlp:
     def downloaded(self) -> list[str]:
         return [call[0][-1] for call in self.exec.call_args_list if '--no-simulate' in call[0]]
 
-    def _run(self, *args, **_kwargs):
+    async def _run(self, *args, **kwargs):
+        if self.hangs and '--no-simulate' in args:
+            return await self._spawn('sleep', str(HANG_SECONDS), **kwargs)
         if '--flat-playlist' in args:
             stdout, stderr, returncode = self.search
         else:
@@ -387,6 +394,27 @@ class TestUnavailableShort:
 
         downloaded = yt_dlp.downloaded()
         assert len(set(downloaded)) == len(downloaded) == 3
+
+
+class TestDeadline:
+    @pytest.fixture
+    def anyio_backend(self):
+        # The hung download is a real child, and the spawn under test is asyncio's.
+        return 'asyncio'
+
+    @pytest.mark.anyio
+    async def test_gives_up_when_a_hung_short_eats_the_deadline(self, command, yt_dlp, mocker):
+        mocker.patch.object(ShortCommand, 'DOWNLOAD_DEADLINE_SECONDS', 0.1)
+        data = GroupCommandDataFactory.build(text=',short gato')
+        entries = [{**SHORT_ENTRY, 'url': f'https://www.youtube.com/watch?v={i}'} for i in range(5)]
+        yt_dlp.search = (_search_output(*entries), b'', 0)
+        yt_dlp.hangs = True
+
+        with pytest.raises(DownloadError) as exc_info:
+            await command.run(data)
+
+        assert exc_info.value.user_message == DOWNLOAD_FAILED
+        assert len(yt_dlp.downloaded()) == 1
 
 
 class TestByReference:
