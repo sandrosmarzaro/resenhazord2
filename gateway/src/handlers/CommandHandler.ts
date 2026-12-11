@@ -15,7 +15,6 @@ import logger from '../infra/Logger.js';
 export default class CommandHandler {
   private static readonly BATCH_DELAY_MS = 1000;
   private static readonly ERROR_TEXT = 'Ocorreu um erro ao processar o comando 😔';
-  private static readonly TEXT_PREVIEW_LENGTH = 200;
 
   static async run(data: WAMessage): Promise<void> {
     // Never act on our own outgoing messages. In a DM the bot's reply echoes back as
@@ -105,7 +104,7 @@ export default class CommandHandler {
       category: 'command',
       message: `Executing ${commandName}`,
       level: 'info',
-      data: { commandName, remoteJid: commandData.key?.remoteJid },
+      data: { commandName },
     });
 
     try {
@@ -114,9 +113,6 @@ export default class CommandHandler {
     } catch (error) {
       Sentry.withScope((scope) => {
         scope.setTag('command', commandName);
-        scope.setExtra('jid', commandData.key?.remoteJid);
-        scope.setExtra('participant', commandData.key?.participant);
-        scope.setExtra('text', commandData.text?.slice(0, CommandHandler.TEXT_PREVIEW_LENGTH));
         Sentry.captureException(error);
       });
       await Resenhazord2.adapter!.sendMessage(
