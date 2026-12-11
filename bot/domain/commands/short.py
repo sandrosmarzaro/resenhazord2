@@ -2,6 +2,7 @@ import random
 from pathlib import Path
 from typing import ClassVar
 
+import anyio
 import httpx
 import structlog
 
@@ -32,6 +33,8 @@ class ShortCommand(Command):
     # YouTube refuses some shorts to a datacenter IP that plays the rest (#490), so a
     # failed one gives way to the next.
     MAX_DOWNLOAD_ATTEMPTS: ClassVar[int] = 3
+    # All the attempts together hold the exclusive lane no longer than one ,dl download.
+    DOWNLOAD_DEADLINE_SECONDS: ClassVar[float] = YtDlpService.DOWNLOAD_TIMEOUT_SECONDS
 
     def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
         super().__init__()
@@ -60,17 +63,18 @@ class ShortCommand(Command):
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:
             return await self._send_random_short(data, parsed.rest.strip())
-        except (RuntimeError, httpx.HTTPError) as error:
+        except (RuntimeError, TimeoutError, httpx.HTTPError) as error:
             raise DownloadError(self.DOWNLOAD_FAILED, detail=str(error)) from error
 
     async def _send_random_short(self, data: CommandData, term: str) -> list[BotMessage]:
         shorts = await YouTubeShorts.search(term) if term else await YouTubeShorts.feed()
         if not shorts:
             return [Reply.to(data).text(self.NO_RESULTS.format(term=term))]
-        video, caption = await self._download_first(
-            random.sample(shorts, min(len(shorts), self.MAX_DOWNLOAD_ATTEMPTS)),
-            DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes),
-        )
+        with anyio.fail_after(self.DOWNLOAD_DEADLINE_SECONDS):
+            video, caption = await self._download_first(
+                random.sample(shorts, min(len(shorts), self.MAX_DOWNLOAD_ATTEMPTS)),
+                DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes),
+            )
         return [Reply.to(data).video_buffer(video, caption, gif_playback=Mp4.is_silent(video))]
 
     async def _download_first(
