@@ -6,7 +6,7 @@ import anyio
 import httpx
 import structlog
 
-from bot.data.animal import ANIMAL_EMOJIS, ANIMAL_WIKIPEDIA_TITLES
+from bot.data.animal import ANIMAL_EMOJIS, ANIMAL_NAMES, ANIMAL_WIKIPEDIA_TITLES
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
@@ -48,9 +48,7 @@ class AnimalCommand(Command):
         try:
             animal_data = await self._fetch_with_rate_limit(wiki_title)
             fact = await Translator.to_pt(self._extract_fact(animal_data['extract']))
-            emoji = ANIMAL_EMOJIS[animal_type]
-            name = self._format_name(animal_type)
-            caption = f'*{emoji} {name}*\n\n> {fact}'
+            caption = f'*{ANIMAL_EMOJIS[animal_type]} {ANIMAL_NAMES[animal_type]}*\n\n> {fact}'
 
             thumbnail = animal_data.get('thumbnail')
             if not thumbnail:
@@ -82,10 +80,6 @@ class AnimalCommand(Command):
             timeout=self.TIMEOUT,
             headers={'User-Agent': self.USER_AGENT},
         )
-
-    @staticmethod
-    def _format_name(animal_type: str) -> str:
-        return ' '.join(word.capitalize() for word in animal_type.split('_'))
 
     @classmethod
     def _extract_fact(cls, extract: str) -> str:

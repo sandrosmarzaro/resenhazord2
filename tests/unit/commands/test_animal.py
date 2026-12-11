@@ -64,7 +64,7 @@ class TestRun:
         assert 'urso gigante da China.' in caption
 
     @pytest.mark.anyio
-    async def test_formats_red_panda_name(
+    async def test_caption_shows_portuguese_name(
         self, command, wiki_route, image_route, translate_route, mocker
     ):
         mocker.patch('bot.domain.commands.animal.random.choice', return_value='red_panda')
@@ -73,7 +73,7 @@ class TestRun:
         messages = await command.run(data)
 
         caption = messages[0].content.caption
-        assert 'Red Panda' in caption
+        assert caption.startswith('*🦊 Panda-vermelho*')
 
     @pytest.mark.anyio
     async def test_sends_user_agent_header(self, command, wiki_route, image_route, translate_route):
