@@ -22,6 +22,7 @@ export default class RabbitBroker implements BrokerPort {
   private connection: ChannelModel | null = null;
   private channel: ConfirmChannel | null = null;
   private consumeChannel: Channel | null = null;
+  private consumerTags: string[] = [];
   // Bumped by every connect and close, so a connect that a close overtook drops its own.
   private generation = 0;
 
@@ -67,17 +68,28 @@ export default class RabbitBroker implements BrokerPort {
     const channel = this.activeConsumeChannel();
     // Redeclaring a queue without the arguments it was declared with fails.
     await channel.assertQueue(queue, { durable: true, arguments: this.topology.queues[queue] });
-    await channel.consume(queue, (message) => {
+    const { consumerTag } = await channel.consume(queue, (message) => {
       void this.dispatch(channel, queue, handler, message);
     });
+    this.consumerTags.push(consumerTag);
   }
 
   async respondRpc(queue: string, handler: RpcHandler): Promise<void> {
     const channel = this.activeConsumeChannel();
     await channel.assertQueue(queue, { durable: true });
-    await channel.consume(queue, (message) => {
+    const { consumerTag } = await channel.consume(queue, (message) => {
       void this.reply(channel, handler, message);
     });
+    this.consumerTags.push(consumerTag);
+  }
+
+  // The channel stays open, so a message already in hand can still be settled (#505).
+  async cancelConsumers(): Promise<void> {
+    const consumerTags = this.consumerTags;
+    this.consumerTags = [];
+    for (const consumerTag of consumerTags) {
+      await this.activeConsumeChannel().cancel(consumerTag);
+    }
   }
 
   // Forgotten first, so the close this causes isn't reported as lost.
@@ -92,6 +104,7 @@ export default class RabbitBroker implements BrokerPort {
     this.connection = null;
     this.channel = null;
     this.consumeChannel = null;
+    this.consumerTags = [];
   }
 
   // A failed message is rejected without requeue, so the queue's dead-letter route takes

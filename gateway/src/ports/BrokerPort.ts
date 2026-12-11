@@ -8,5 +8,7 @@ export default interface BrokerPort {
   publish(exchange: string, routingKey: string, body: Buffer): Promise<void>;
   consume(queue: string, handler: MessageHandler): Promise<void>;
   respondRpc(queue: string, handler: RpcHandler): Promise<void>;
+  // Stops consume and respondRpc taking messages, leaving the connection open.
+  cancelConsumers(): Promise<void>;
   close(): Promise<void>;
 }

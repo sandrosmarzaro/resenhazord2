@@ -230,6 +230,43 @@ describe('RabbitBroker', () => {
     expect(reply).toEqual({ echo: 42 });
   });
 
+  // An unpaired socket can't send what they would take (#505).
+  it.each([
+    ['consume', 'cancel_q'],
+    ['respondRpc', 'cancel_rpc_q'],
+  ] as const)(
+    'leaves messages in the queue once its %s consumer is cancelled',
+    async (register, queue) => {
+      const broker = new RabbitBroker();
+      await broker.connect(url);
+      const handler = vi.fn().mockResolvedValue(Buffer.from('oi'));
+      await broker[register](queue, handler);
+
+      await broker.cancelConsumers();
+      await publishTo(url, '', queue);
+      const waiting = await readyCount(url, queue);
+
+      await broker.close();
+      expect(waiting).toBe(1);
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
+
+  // The channel stays open, so a new pairing consumes on it again (#505).
+  it('consumes again after its consumers are cancelled', async () => {
+    const broker = new RabbitBroker();
+    await broker.connect(url);
+    await broker.consume('recancel_q', vi.fn());
+    await broker.cancelConsumers();
+    const received = Promise.withResolvers<string>();
+
+    await broker.consume('recancel_q', async (body) => received.resolve(body.toString()));
+    await publishTo(url, '', 'recancel_q');
+
+    await expect(received.promise).resolves.toBe('roteado');
+    await broker.close();
+  });
+
   // Its channels and consumers die with it, so the owner has to connect again (#475).
   it('reports a connection the broker drops', async () => {
     const lost = vi.fn();
