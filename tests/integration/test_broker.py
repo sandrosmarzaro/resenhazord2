@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import itertools
 import time
 
@@ -236,10 +237,16 @@ class TestRpcWithAWedgedBroker:
     async def test_rpc_call_raises_the_callers_timeout_when_the_cleanup_hangs(
         self, rabbitmq_url, mocker
     ):
-        never = asyncio.Event()
+        reached = asyncio.Event()
+        released = asyncio.Event()
 
         async def wedged_cancel(*_args, **_kwargs):
-            await never.wait()
+            # Like aiormq's Channel.rpc, which catches the cancel and then blocks on a
+            # full write queue: a deadline that only cancels this never gets it back.
+            reached.set()
+            while not released.is_set():
+                with contextlib.suppress(asyncio.CancelledError):
+                    await released.wait()
 
         mocker.patch.object(RobustQueue, 'cancel', wedged_cancel)
         mocker.patch.object(RabbitBroker, 'RPC_CLEANUP_SECONDS', self.CALLER_DEADLINE_SECONDS)
@@ -250,10 +257,11 @@ class TestRpcWithAWedgedBroker:
 
         call = asyncio.create_task(self._call_with_deadline(client))
         done, _ = await asyncio.wait({call}, timeout=self.GUARD_SECONDS)
-        never.set()
+        released.set()
         (outcome,) = await asyncio.gather(call, return_exceptions=True)
         await client.close()
 
+        assert reached.is_set()
         assert call in done
         assert isinstance(outcome, TimeoutError)
 

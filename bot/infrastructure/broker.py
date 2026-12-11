@@ -135,10 +135,12 @@ class RabbitBroker:
     async def _cancel_rpc_consumer(self, queue: aio_pika.abc.AbstractQueue, tag: str) -> None:
         # A wedged broker can hold the cancel forever (waiting for a reconnect or the
         # CancelOk), past the deadline the caller set. Bound it, and swallow its timeout
-        # so the caller gets its own result or error.
+        # so the caller gets its own result or error. The shield stops waiting without
+        # cancelling the cancel: aiormq answers a cancelled RPC by closing the shared
+        # consume channel, and blocks on the connection's write queue while doing so.
         try:
             async with asyncio.timeout(self.RPC_CLEANUP_SECONDS):
-                await queue.cancel(tag)
+                await asyncio.shield(queue.cancel(tag))
         except TimeoutError:
             logger.warning('rpc_cleanup_timeout', queue=queue.name)
 
