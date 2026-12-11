@@ -73,6 +73,9 @@ describe('Gateway reconnect on a real broker', () => {
     const socket = await openSocket();
 
     await container.exec(['rabbitmqctl', 'close_all_connections', 'restart']);
+    // The old consumer outlives the close for a moment: only 0 then 1 proves the gateway
+    // connected again, so the reply doesn't wait out the retry delay in the queue (#516).
+    await vi.waitFor(async () => expect(await consumers(url, 'replies.quorum')).toBe(0));
     await vi.waitFor(async () => expect(await consumers(url, 'replies.quorum')).toBe(1), {
       timeout: 15_000,
     });
