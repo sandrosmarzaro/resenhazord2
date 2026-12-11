@@ -1,6 +1,7 @@
 import io
 from dataclasses import dataclass
 from typing import ClassVar
+from urllib.parse import urlsplit
 
 import aiohttp
 import discord
@@ -113,6 +114,8 @@ class DiscordResponseRenderer:
         return DiscordReply(text=content.url)
 
     async def _render_audio_async(self, content: AudioContent) -> DiscordReply:
+        # The host only: a TTS URL carries the user's text in its query string (#502).
+        host = urlsplit(content.url).hostname
         try:
             async with (
                 aiohttp.ClientSession() as session,
@@ -120,16 +123,16 @@ class DiscordResponseRenderer:
             ):
                 if resp.status == self.HTTP_OK:
                     data = await resp.read()
-                    logger.info('discord_audio_downloaded', url=content.url, size=len(data))
+                    logger.info('discord_audio_downloaded', host=host, size=len(data))
                     ext = '.mp3'
                     if content.mimetype:
                         ext = BUFFER_EXTENSIONS.get(content.mimetype, '.mp3')
                     filename = f'audio{ext}'
                     file = discord.File(io.BytesIO(data), filename=filename)
                     return DiscordReply(file=file)
-                logger.warning('discord_audio_http_error', url=content.url, status=resp.status)
+                logger.warning('discord_audio_http_error', host=host, status=resp.status)
         except aiohttp.ClientError, TimeoutError:
-            logger.warning('discord_audio_download_failed', url=content.url, exc_info=True)
+            logger.warning('discord_audio_download_failed', host=host, exc_info=True)
         return DiscordReply(text=f'🎵 {content.url}')
 
     def _render_audio_buffer(self, content: AudioBufferContent) -> DiscordReply:
