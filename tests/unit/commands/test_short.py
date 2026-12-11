@@ -64,8 +64,8 @@ FEED_SEQUENCE = {
 }
 FEED_URLS = {f'https://www.youtube.com/shorts/{video_id}' for video_id in FEED_IDS}
 # What yt-dlp printed on GitHub's runner for a feed short that plays everywhere else (#490).
-HANG_SECONDS = 30
 UNAVAILABLE = b"ERROR: [youtube] 21sbgEA5NAI: Video unavailable. This content isn't available."
+HANG_SECONDS = 30
 
 
 def _search_output(*entries: dict) -> bytes:
