@@ -78,8 +78,9 @@ class RabbitBroker:
     async def rpc_call(self, exchange: str, routing_key: str, body: bytes) -> bytes:
         # The caller owns the deadline via `asyncio.timeout(...)`; on cancellation the
         # finally still cancels the consumer, and auto_delete then drops the callback queue.
-        # robust=False keeps the robust channel from redeclaring it after a reconnect: it
-        # only matters to this call, and a reconnect already fails the call.
+        # robust=False keeps the robust channel from redeclaring it after a reconnect, so
+        # finished calls don't pile up. A call caught by a reconnect loses its reply and
+        # ends at the caller's timeout, like any other lost reply (ADR 0003).
         channel = self._active(self._consume_channel)
         callback_queue = await channel.declare_queue(exclusive=True, auto_delete=True, robust=False)
         correlation_id = str(uuid.uuid4())
