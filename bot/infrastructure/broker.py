@@ -30,8 +30,8 @@ class RabbitBroker:
         self._topology = topology
         self._publish_connection: aio_pika.abc.AbstractRobustConnection | None = None
         self._consume_connection: aio_pika.abc.AbstractRobustConnection | None = None
-        self._publish_channel: aio_pika.abc.AbstractChannel | None = None
-        self._consume_channel: aio_pika.abc.AbstractChannel | None = None
+        self._publish_channel: aio_pika.abc.AbstractRobustChannel | None = None
+        self._consume_channel: aio_pika.abc.AbstractRobustChannel | None = None
         self._consumers: list[tuple[aio_pika.abc.AbstractQueue, str]] = []
         self._in_flight = 0
         self._idle = asyncio.Event()
@@ -44,8 +44,12 @@ class RabbitBroker:
             # connection (consumer back-pressure stalls the publisher's reader loop).
             self._publish_connection = await aio_pika.connect_robust(url)
             self._consume_connection = await aio_pika.connect_robust(url)
-            self._publish_channel = await self._publish_connection.channel(publisher_confirms=True)
-            self._consume_channel = await self._consume_connection.channel()
+            # initialize() is what awaiting the channel runs; the await's annotation drops
+            # the robust type, and rpc_call needs it for declare_queue(robust=False).
+            self._publish_channel = self._publish_connection.channel(publisher_confirms=True)
+            await self._publish_channel.initialize()
+            self._consume_channel = self._consume_connection.channel()
+            await self._consume_channel.initialize()
             # Up to four commands run at once, so a slow ,dl no longer holds every chat's
             # reply; exclusive commands (CommandConfig.exclusive) still run one at a time.
             await self._consume_channel.set_qos(prefetch_count=self.PREFETCH_COUNT)
@@ -74,8 +78,10 @@ class RabbitBroker:
     async def rpc_call(self, exchange: str, routing_key: str, body: bytes) -> bytes:
         # The caller owns the deadline via `asyncio.timeout(...)`; on cancellation the
         # finally still cancels the consumer, and auto_delete then drops the callback queue.
+        # robust=False keeps the robust channel from redeclaring it after a reconnect: it
+        # only matters to this call, and a reconnect already fails the call.
         channel = self._active(self._consume_channel)
-        callback_queue = await channel.declare_queue(exclusive=True, auto_delete=True)
+        callback_queue = await channel.declare_queue(exclusive=True, auto_delete=True, robust=False)
         correlation_id = str(uuid.uuid4())
         future: asyncio.Future[bytes] = asyncio.get_event_loop().create_future()
         consumer_tag = await callback_queue.consume(self._rpc_response(correlation_id, future))
@@ -132,7 +138,9 @@ class RabbitBroker:
         await target.publish(message, routing_key=routing_key)
 
     @staticmethod
-    def _active(channel: aio_pika.abc.AbstractChannel | None) -> aio_pika.abc.AbstractChannel:
+    def _active(
+        channel: aio_pika.abc.AbstractRobustChannel | None,
+    ) -> aio_pika.abc.AbstractRobustChannel:
         if channel is None:
             message = 'Broker channel not connected; call connect() first'
             raise RuntimeError(message)

@@ -41,6 +41,7 @@ BINDINGS = [
     ('resenhazord.events', 'group.joined', 'group_events'),
     ('resenhazord.events', 'reply.whatsapp', 'replies.quorum'),
 ]
+RPC_CALLS_BEFORE_RECONNECT = 3
 
 
 class TestTopology:
@@ -223,6 +224,37 @@ class TestRpc:
             await client.rpc_call('missing.exchange', 'wa.rpc.on_whatsapp', b'{}')
         after = _queues(rabbitmq_container)
         await client.close()
+
+        assert after == before
+
+    @pytest.mark.anyio
+    async def test_a_reconnect_does_not_bring_back_finished_callback_queues(self):
+        with RabbitMqContainer('rabbitmq:3.13') as container:
+            responder = RabbitBroker()
+            await responder.connect(_url(container))
+            await responder.rpc_respond('wa_rpc', _echo)
+            client = RabbitBroker()
+            await client.connect(_url(container))
+            async with asyncio.timeout(10):
+                for _ in range(RPC_CALLS_BEFORE_RECONNECT):
+                    await client.rpc_call(COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', b'{}')
+            # The channel restores queues in declaration order, so once this later
+            # queue's consumer is back, every queue the channel tracks was redeclared.
+            restored = asyncio.Event()
+            await client.consume('restore_probe', _record([], restored))
+            before = _queues(container)
+
+            container.exec(['rabbitmqctl', 'close_all_connections', 'reconnect test'])
+            async with await aio_pika.connect(_url(container)) as connection:
+                channel = await connection.channel()
+                await channel.default_exchange.publish(
+                    aio_pika.Message(b'probe'), routing_key='restore_probe'
+                )
+            async with asyncio.timeout(60):
+                await restored.wait()
+            after = _queues(container)
+            await client.close()
+            await responder.close()
 
         assert after == before
 
