@@ -192,6 +192,42 @@ describe('Resenhazord2', () => {
       expect(Resenhazord2.broker.close).not.toHaveBeenCalled();
     });
 
+    it('cancels the consumers when the session is unpaired', async () => {
+      const cancel = vi.spyOn(Resenhazord2.broker, 'cancelConsumers').mockResolvedValue();
+      await Resenhazord2.connectToWhatsApp();
+      await Resenhazord2.startConsumers();
+
+      await Resenhazord2.stopConsumers();
+
+      expect(cancel).toHaveBeenCalledExactlyOnceWith();
+    });
+
+    it('consumes again when a new pairing opens the connection', async () => {
+      vi.spyOn(Resenhazord2.broker, 'cancelConsumers').mockResolvedValue();
+      await Resenhazord2.connectToWhatsApp();
+      await Resenhazord2.startConsumers();
+      await Resenhazord2.stopConsumers();
+
+      await Resenhazord2.startConsumers();
+
+      expect(repliesRegistrations()).toBe(2);
+    });
+
+    it('logs and carries on when the cancel fails', async () => {
+      vi.spyOn(Resenhazord2.broker, 'cancelConsumers').mockRejectedValue(
+        new Error('Channel closed'),
+      );
+      await Resenhazord2.connectToWhatsApp();
+      await Resenhazord2.startConsumers();
+
+      await Resenhazord2.stopConsumers();
+
+      expect(logger.warn).toHaveBeenCalledWith({
+        event: 'broker_unavailable',
+        error: 'Error: Channel closed',
+      });
+    });
+
     it('registers again on a new connection after a failed registration', async () => {
       consume.mockRejectedValueOnce(new Error('Channel closed'));
       await Resenhazord2.connectToWhatsApp();

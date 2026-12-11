@@ -102,6 +102,17 @@ export default class Resenhazord2 {
     this.socketOpen = false;
   }
 
+  // An unpaired socket never reopens on its own, and no cleanup closes the broker, so the
+  // consumers would take replies it can't send. A new pairing starts them again (#505).
+  static async stopConsumers(): Promise<void> {
+    this.consumersStarted = false;
+    try {
+      await this.broker.cancelConsumers();
+    } catch (error) {
+      logger.warn({ event: 'broker_unavailable', error: String(error) });
+    }
+  }
+
   // Once per broker connection, as soon as both it and the socket are up, in either order.
   private static async consume(): Promise<void> {
     if (!this.socketOpen || !this.brokerForwarder || this.consumersStarted) return;
