@@ -33,6 +33,7 @@ class LotteryCommand(Command):
     REGION_TITLE_RE = re.compile(r'Resultado (?:d[oa] )?(?P<label>.+?) de (?:hoje|ontem)')
     DEFAULT_REGION = 'rio'
     MIN_COLUMNS = 3
+    NO_DRAW_TODAY = 'Nenhum sorteio publicado ainda hoje. 🎲'
 
     @property
     def config(self) -> CommandConfig:
@@ -71,7 +72,7 @@ class LotteryCommand(Command):
             # The registry still runs ,bicho for an argument its pattern rejects.
             draw = next((d for d in draws if d['id'] == ARG_TO_DRAW_ID.get(arg)), None)
             if not draw:
-                return [Reply.to(data).text('Nenhum sorteio publicado ainda hoje. 🎲')]
+                return [Reply.to(data).text(self.NO_DRAW_TODAY)]
             if not draw['published']:
                 return [Reply.to(data).text(f'Sorteio {draw["label"]} ainda não foi publicado. ⏳')]
             return [self._format_draw(data, draw)]
@@ -91,7 +92,7 @@ class LotteryCommand(Command):
         cards = soup.find_all(class_='dnp-result-card')
         card = next((c for c in cards if c.find(class_='status-publicado')), None)
         if not card:
-            return Reply.to(data).text('Nenhum sorteio publicado ainda hoje. 🎲')
+            return Reply.to(data).text(self.NO_DRAW_TODAY)
         title = card.find('h3').get_text(strip=True)  # type: ignore[union-attr]
         draw = {
             'label': self.REGION_TITLE_RE.sub(r'\g<label>', title),
@@ -110,7 +111,7 @@ class LotteryCommand(Command):
                 return [self._format_draw(data, published[-1], yesterday=True)]
         except httpx.HTTPError, ValueError, KeyError:
             logger.warning('upstream_failed', upstream='eojogodobicho', date=date_str)
-        return [Reply.to(data).text('Nenhum sorteio publicado ainda hoje. 🎲')]
+        return [Reply.to(data).text(self.NO_DRAW_TODAY)]
 
     @staticmethod
     def _format_draw(data: CommandData, draw: dict, *, yesterday: bool = False) -> BotMessage:
