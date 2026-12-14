@@ -30,6 +30,16 @@ class DownloadError(ExternalServiceError):
     """yt-dlp or download failure."""
 
 
+class GatewayTimeoutError(ExternalServiceError):
+    """The gateway never answered a wa_rpc request, e.g. while it restarts (ADR 0003)."""
+
+    def __init__(self, method: str) -> None:
+        super().__init__(
+            'O WhatsApp não respondeu a tempo, tenta de novo daqui a pouco! ⏳',
+            detail=f'wa_rpc {method} timed out',
+        )
+
+
 class StickerTooLargeError(CommandError):
     """Sticker still over WhatsApp's animated-sticker limit after dropping frames."""
 

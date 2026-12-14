@@ -23,6 +23,15 @@ describe('InFlightCommands', () => {
     expect(inFlight.resolve('corr-1')).toBeUndefined();
   });
 
+  it('finds a tracked id without forgetting it', () => {
+    const inFlight = new InFlightCommands();
+    inFlight.track('corr-1', 'g@g.us', original);
+
+    inFlight.find('corr-1');
+
+    expect(inFlight.resolve('corr-1')).toEqual({ jid: 'g@g.us', quoted: original });
+  });
+
   it('forgets the oldest command once more than its capacity go unanswered', () => {
     const inFlight = new InFlightCommands(2);
     inFlight.track('corr-1', 'g@g.us', original);

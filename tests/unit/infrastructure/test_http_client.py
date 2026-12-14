@@ -1,3 +1,4 @@
+import anyio
 import httpx
 import pytest
 import respx
@@ -98,5 +99,25 @@ class TestDownload:
 
         with pytest.raises(httpx.HTTPStatusError):
             await HttpClient.download(self.URL, file, max_bytes=1024)
+
+        assert not file.exists()
+
+    @pytest.mark.anyio
+    async def test_leaves_no_file_when_cancelled_mid_stream(self, respx_mock, tmp_path):
+        streaming = anyio.Event()
+        never_released = anyio.Event()
+
+        async def stream():
+            yield b'video'
+            streaming.set()
+            await never_released.wait()
+
+        respx_mock.get(self.URL).mock(return_value=httpx.Response(200, content=stream()))
+        file = tmp_path / 'video'
+
+        async with anyio.create_task_group() as task_group:
+            task_group.start_soon(HttpClient.download, self.URL, file, 1024)
+            await streaming.wait()
+            task_group.cancel_scope.cancel()
 
         assert not file.exists()

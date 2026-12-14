@@ -1,9 +1,11 @@
 import asyncio
+import contextlib
 import itertools
 import time
 
 import aio_pika
 import pytest
+from aio_pika.robust_queue import RobustQueue
 from testcontainers.rabbitmq import RabbitMqContainer
 
 from bot.data.broker_topology import (
@@ -12,9 +14,11 @@ from bot.data.broker_topology import (
     COMMANDS_QUEUE_ARGUMENTS,
     DEAD_LETTER_QUEUE,
     DEFAULT_EXCHANGE,
+    EVENTS_EXCHANGE,
     REPLIES_DEAD_LETTER_QUEUE,
     REPLIES_QUORUM_QUEUE,
     WHATSAPP_COMMAND_KEY,
+    WHATSAPP_REPLY_KEY,
 )
 from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
@@ -37,7 +41,9 @@ BINDINGS = [
     ('resenhazord.commands', 'wa.action.send_message', 'wa_actions'),
     ('resenhazord.commands', 'wa.rpc.group_metadata', 'wa_rpc'),
     ('resenhazord.events', 'group.joined', 'group_events'),
+    ('resenhazord.events', 'reply.whatsapp', 'replies.quorum'),
 ]
+RPC_CALLS_BEFORE_RECONNECT = 3
 
 
 class TestTopology:
@@ -189,6 +195,121 @@ class TestRpc:
 
         assert json.loads(reply) == {'echo': ['x@s']}
 
+    @pytest.mark.anyio
+    async def test_rpc_call_deletes_its_callback_queue_after_the_reply(
+        self, rabbitmq_url, rabbitmq_container
+    ):
+        responder = RabbitBroker()
+        await responder.connect(rabbitmq_url)
+        await responder.rpc_respond('wa_rpc', _echo)
+        client = RabbitBroker()
+        await client.connect(rabbitmq_url)
+        before = _queues(rabbitmq_container)
+
+        async with asyncio.timeout(10):
+            await client.rpc_call(COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', b'{}')
+        after = _queues(rabbitmq_container)
+        await client.close()
+        await responder.close()
+
+        assert after == before
+
+    @pytest.mark.anyio
+    async def test_rpc_call_deletes_its_callback_queue_when_the_publish_fails(
+        self, rabbitmq_url, rabbitmq_container
+    ):
+        client = RabbitBroker()
+        await client.connect(rabbitmq_url)
+        before = _queues(rabbitmq_container)
+
+        with pytest.raises(aio_pika.exceptions.AMQPError):
+            await client.rpc_call('missing.exchange', 'wa.rpc.on_whatsapp', b'{}')
+        after = _queues(rabbitmq_container)
+        await client.close()
+
+        assert after == before
+
+    @pytest.mark.anyio
+    async def test_a_reconnect_does_not_bring_back_finished_callback_queues(self):
+        with RabbitMqContainer('rabbitmq:3.13') as container:
+            responder = RabbitBroker()
+            await responder.connect(_url(container))
+            await responder.rpc_respond('wa_rpc', _echo)
+            client = RabbitBroker()
+            await client.connect(_url(container))
+            async with asyncio.timeout(10):
+                for _ in range(RPC_CALLS_BEFORE_RECONNECT):
+                    await client.rpc_call(COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', b'{}')
+            # The channel restores queues in declaration order, so once this later
+            # queue's consumer is back, every queue the channel tracks was redeclared.
+            restored = asyncio.Event()
+            await client.consume('restore_probe', _record([], restored))
+            before = _queues(container)
+
+            container.exec(['rabbitmqctl', 'close_all_connections', 'reconnect test'])
+            async with await aio_pika.connect(_url(container)) as connection:
+                channel = await connection.channel()
+                await channel.default_exchange.publish(
+                    aio_pika.Message(b'probe'), routing_key='restore_probe'
+                )
+            async with asyncio.timeout(60):
+                await restored.wait()
+            after = _queues(container)
+            await client.close()
+            await responder.close()
+
+        assert after == before
+
+
+class TestRpcWithAWedgedBroker:
+    CALLER_DEADLINE_SECONDS = 0.1
+    GUARD_SECONDS = 10
+
+    @pytest.mark.anyio
+    async def test_rpc_call_raises_the_callers_timeout_when_the_cleanup_hangs(
+        self, rabbitmq_url, mocker
+    ):
+        reached = asyncio.Event()
+        released = asyncio.Event()
+
+        async def wedged_cancel(*_args, **_kwargs):
+            # Like aiormq's Channel.rpc, which catches the cancel and then blocks on a
+            # full write queue: a deadline that only cancels this never gets it back.
+            reached.set()
+            while not released.is_set():
+                with contextlib.suppress(asyncio.CancelledError):
+                    await released.wait()
+
+        mocker.patch.object(RobustQueue, 'cancel', wedged_cancel)
+        mocker.patch.object(RabbitBroker, 'RPC_CLEANUP_SECONDS', self.CALLER_DEADLINE_SECONDS)
+        client = RabbitBroker(
+            BrokerTopology(queues={'wedged_rpc': {}}, bindings=(), dead_letter_routes={})
+        )
+        await client.connect(rabbitmq_url)
+
+        call = asyncio.create_task(self._call_with_deadline(client))
+        done, _ = await asyncio.wait({call}, timeout=self.GUARD_SECONDS)
+        released.set()
+        (outcome,) = await asyncio.gather(call, return_exceptions=True)
+        await client.close()
+
+        assert reached.is_set()
+        assert call in done
+        assert isinstance(outcome, TimeoutError)
+
+    async def _call_with_deadline(self, client: RabbitBroker) -> bytes:
+        async with asyncio.timeout(self.CALLER_DEADLINE_SECONDS):
+            return await client.rpc_call(DEFAULT_EXCHANGE, 'wedged_rpc', b'{}')
+
+
+async def _echo(body: bytes) -> bytes:
+    return body
+
+
+def _queues(container: RabbitMqContainer) -> set[str]:
+    command = ['rabbitmqctl', 'list_queues', '--quiet', '--no-table-headers', 'name']
+    return set(container.exec(command).output.decode().split())
+
 
 class TestRetryQueue:
     @pytest.mark.anyio
@@ -233,6 +354,11 @@ class TestDeliveryLimit:
             ((DEFAULT_EXCHANGE, COMMANDS_QUEUE), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
             (
                 (DEFAULT_EXCHANGE, REPLIES_QUORUM_QUEUE),
+                REPLIES_QUORUM_QUEUE,
+                REPLIES_DEAD_LETTER_QUEUE,
+            ),
+            (
+                (EVENTS_EXCHANGE, WHATSAPP_REPLY_KEY),
                 REPLIES_QUORUM_QUEUE,
                 REPLIES_DEAD_LETTER_QUEUE,
             ),

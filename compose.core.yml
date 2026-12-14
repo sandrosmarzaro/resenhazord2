@@ -9,6 +9,9 @@ services:
       context: .
       dockerfile: Dockerfile
     env_file: .env
+    # An init as PID 1 reaps the ffmpeg a killed yt-dlp leaves behind (#480); uvicorn
+    # would leave it a zombie.
+    init: true
     # Ship telemetry to the local Alloy collector instead of straight to Grafana
     # Cloud (hybrid egress): Alloy holds the credential and derives RED + host
     # metrics. Overrides the direct endpoint in .env.

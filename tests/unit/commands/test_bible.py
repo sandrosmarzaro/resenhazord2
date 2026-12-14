@@ -140,6 +140,19 @@ class TestPassage:
         assert messages[0].content.text == '*João 3:16*\n\n> A\n\n*João 4:1*\n\n> B'
 
     @pytest.mark.anyio
+    async def test_references_in_one_chapter_share_its_heading(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', bíblia joão 3:16;João 3:18')
+        chapter = _chapter('João', 3, 'João 3:16', (16, 'A'), (18, 'C'))
+        chapter['ref'] = ['João 3:16', 'João 3:18']
+        respx_mock.get(f'{QUERY_URL}/João 3:16;João 3:18').mock(
+            return_value=httpx.Response(200, json={'livre_43_3': chapter})
+        )
+
+        messages = await command.run(data)
+
+        assert messages[0].content.text == '*João 3:16, 3:18*\n\n> A\n> C'
+
+    @pytest.mark.anyio
     @pytest.mark.parametrize('code', ['invalid_reference', 'not_found'])
     async def test_reference_not_found(self, command, respx_mock, code):
         data = GroupCommandDataFactory.build(text=', bíblia Xablau 1:1')

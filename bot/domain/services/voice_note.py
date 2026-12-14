@@ -1,12 +1,10 @@
-import asyncio
 import tempfile
 from pathlib import Path
 from typing import ClassVar
 
-import anyio
-
 from bot.domain.exceptions import VoiceNoteError
 from bot.domain.models.message import AudioBufferContent, AudioContent, BotMessage
+from bot.infrastructure.child_process import run_process
 from bot.infrastructure.http_client import HttpClient
 
 
@@ -17,7 +15,6 @@ class VoiceNote:
     # Any member can hand ffmpeg a file: cap how much of it is read and how long it runs.
     _MAX_SECONDS: ClassVar[int] = 600
     _TIMEOUT_SECONDS: ClassVar[float] = 60
-    _TIMED_OUT: ClassVar[str] = 'ffmpeg timed out'
     # A crafted "audio" can be an hls or concat playlist that makes ffmpeg fetch URLs
     # or read local files: open only the input file, as one of the audio containers.
     _INPUT_ARGS: ClassVar[tuple[str, ...]] = (
@@ -62,7 +59,7 @@ class VoiceNote:
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'input'
             source.write_bytes(audio)
-            process = await asyncio.create_subprocess_exec(
+            output, _ = await run_process(
                 'ffmpeg',
                 '-v',
                 'error',
@@ -70,15 +67,7 @@ class VoiceNote:
                 '-i',
                 str(source),
                 *cls._ENCODE_ARGS,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                timeout_seconds=cls._TIMEOUT_SECONDS,
+                error=VoiceNoteError,
             )
-            try:
-                with anyio.fail_after(cls._TIMEOUT_SECONDS):
-                    output, error = await process.communicate()
-            except TimeoutError as timeout:
-                process.kill()
-                raise VoiceNoteError(cls._TIMED_OUT) from timeout
-        if process.returncode != 0:
-            raise VoiceNoteError(error.decode().strip())
         return output

@@ -32,14 +32,13 @@ MOCK_MINION = {
 
 @pytest.fixture
 def command():
-    HearthstoneCommand._cached_token = None
     return HearthstoneCommand(bnet_id='test-id', bnet_secret='test-secret')
 
 
 @pytest.fixture
 def oauth_route(respx_mock):
     return respx_mock.post(OAUTH_URL).mock(
-        return_value=httpx.Response(200, json={'access_token': 'mock-token'})
+        return_value=httpx.Response(200, json={'access_token': 'mock-token', 'expires_in': 86399})
     )
 
 
@@ -169,6 +168,16 @@ class TestSingleCard:
         assert 'Battle.net' in messages[0].content.text
 
     @pytest.mark.anyio
+    async def test_returns_error_when_oauth_answer_has_no_lifetime(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', hs')
+        respx_mock.post(OAUTH_URL).mock(
+            return_value=httpx.Response(200, json={'access_token': 'mock-token'})
+        )
+        messages = await command.run(data)
+
+        assert 'Battle.net' in messages[0].content.text
+
+    @pytest.mark.anyio
     async def test_returns_text_when_card_has_no_image(self, command, oauth_route, cards_route):
         data = GroupCommandDataFactory.build(text=', hs')
         cards_route.mock(
@@ -288,3 +297,60 @@ class TestBooster:
         assert len(messages) == 1
         assert isinstance(messages[0].content, TextContent)
         assert 'não consegui montar o booster' in messages[0].content.text
+
+
+class TestAccessToken:
+    @pytest.fixture
+    def two_tokens_route(self, respx_mock):
+        return respx_mock.post(OAUTH_URL).mock(
+            side_effect=[
+                httpx.Response(200, json={'access_token': 'first', 'expires_in': 86399}),
+                httpx.Response(200, json={'access_token': 'second', 'expires_in': 86399}),
+            ]
+        )
+
+    @staticmethod
+    def card_responses():
+        return [
+            httpx.Response(200, json={'pageCount': 10, 'cards': []}),
+            httpx.Response(200, json={'cards': [MOCK_CARD]}),
+        ]
+
+    @pytest.mark.anyio
+    async def test_reuses_token_before_it_expires(
+        self, command, two_tokens_route, cards_route, mocker
+    ):
+        data = GroupCommandDataFactory.build(text=', hs')
+        mocker.patch('bot.domain.commands.hearthstone.monotonic', side_effect=[0, 86000])
+        cards_route.mock(side_effect=[*self.card_responses(), *self.card_responses()])
+
+        await command.run(data)
+        await command.run(data)
+
+        assert cards_route.calls.last.request.headers['Authorization'] == 'Bearer first'
+
+    @pytest.mark.anyio
+    async def test_fetches_new_token_a_minute_before_expiry(
+        self, command, two_tokens_route, cards_route, mocker
+    ):
+        data = GroupCommandDataFactory.build(text=', hs')
+        mocker.patch('bot.domain.commands.hearthstone.monotonic', side_effect=[0, 86340, 86340])
+        cards_route.mock(side_effect=[*self.card_responses(), *self.card_responses()])
+
+        await command.run(data)
+        await command.run(data)
+
+        assert cards_route.calls.last.request.headers['Authorization'] == 'Bearer second'
+
+    @pytest.mark.anyio
+    async def test_drops_token_rejected_with_401(self, command, two_tokens_route, cards_route):
+        data = GroupCommandDataFactory.build(text=', hs')
+        cards_route.mock(
+            side_effect=[httpx.Response(HTTPStatus.UNAUTHORIZED), *self.card_responses()]
+        )
+
+        with pytest.raises(httpx.HTTPStatusError):
+            await command.run(data)
+        await command.run(data)
+
+        assert cards_route.calls.last.request.headers['Authorization'] == 'Bearer second'

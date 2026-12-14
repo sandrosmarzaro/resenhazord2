@@ -79,7 +79,8 @@ through the app's own engine before any platform starts.
    `command.whatsapp` on the `resenhazord.commands` exchange (RabbitMQ), which routes it
    to `commands.quorum`; the bot's `CommandConsumer` consumes it and runs
    `CommandHandler.handle(data)`.
-5. The bot publishes the resulting `BotMessage`s to the `replies.quorum` queue; the
+5. The bot publishes the resulting `BotMessage`s with routing key `reply.whatsapp` on the
+   `resenhazord.events` exchange, which routes them to `replies.quorum`; the
    gateway's `ReplyConsumer` deserializes them and pushes them to Baileys. WhatsApp
    side-effects mid-command ride `wa_actions` (fire-and-forget writes,
    `wa.action.<method>`) and `wa_rpc` (on_whatsapp, group_metadata, `wa.rpc.<method>`). See [prd-event-driven-gateway.md](./prd-event-driven-gateway.md).
@@ -96,6 +97,7 @@ keeps them equal). Two durable topic exchanges are bound to the existing queues:
 | `resenhazord.commands` | `wa.action.#` | `wa_actions` |
 | `resenhazord.commands` | `wa.rpc.#` | `wa_rpc` |
 | `resenhazord.events` | `group.#` | `group_events` |
+| `resenhazord.events` | `reply.whatsapp` | `replies.quorum` |
 
 The core runs commands from `commands.quorum`, a quorum queue with a delivery limit of 3.
 Its dead letters go to `resenhazord.dlx`, a headers exchange that routes by death reason
@@ -107,21 +109,18 @@ Its dead letters go to `resenhazord.dlx`, a headers exchange that routes by deat
 | `expired` (a step ends) | `commands.quorum` |
 | `delivery_limit` (a poison command) | `commands.dlq` |
 
-The core publishes replies by name to `replies.quorum`, a quorum queue with a delivery
-limit of 3, so a reply that kills the gateway before its ack is dead-lettered after three
-returns instead of looping. The gateway consumes only that queue. The classic `replies`
-and its `reply.whatsapp` binding are no longer declared, and the owner deletes the queue
-once both nodes run the contract release (ADR 0004, "Amended 2026-12-02: replies"). A
+Replies go to `replies.quorum`, a quorum queue with a delivery limit of 3, so a reply
+that kills the gateway before its ack is dead-lettered after three returns instead of
+looping. The gateway consumes only that queue (ADR 0004, "Amended 2026-12-02: replies"). A
 reply the gateway fails to send, or one over 24 MiB, is dead-lettered to `replies.dlq` by
 the quorum queue's own arguments.
 The gateway takes one message at a time from each queue, and starts consuming only once
 the WhatsApp connection opens.
 
-Commands from the gateway, WhatsApp actions and RPCs from the core and group events from
-the gateway are published by routing key to the exchanges above. Replies still go through
-the default exchange to `replies.quorum` until `reply.whatsapp` is bound to it, one release
-after the replies contract ([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC
-replies, the DLQ park and `dlq:replay` stay on the default exchange by queue name.
+Commands from the gateway, replies, WhatsApp actions and RPCs from the core and group
+events from the gateway are published by routing key to the exchanges above
+([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). RPC replies, the DLQ park and
+`dlq:replay` stay on the default exchange by queue name.
 
 ### Discord
 

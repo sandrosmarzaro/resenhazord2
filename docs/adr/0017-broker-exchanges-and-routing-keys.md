@@ -20,7 +20,7 @@ keep their names and arguments and are bound to them.
 | `resenhazord.commands` | `command.whatsapp` | `command.#` | `commands.quorum` | edge → core |
 | `resenhazord.commands` | `wa.action.<method>` | `wa.action.#` | `wa_actions` | core → edge |
 | `resenhazord.commands` | `wa.rpc.<method>` | `wa.rpc.#` | `wa_rpc` | core → edge |
-| `resenhazord.events` | `reply.whatsapp` | `reply.whatsapp` | `replies.quorum` (from ADR 0004 step 5) | core → edge |
+| `resenhazord.events` | `reply.whatsapp` | `reply.whatsapp` | `replies.quorum` | core → edge |
 | `resenhazord.events` | `group.<action>` | `group.#` | `group_events` | edge → core |
 
 `resenhazord.commands` carries work that exactly one queue takes. `resenhazord.events`
@@ -33,10 +33,10 @@ Both nodes declare the whole topology (exchanges, queues with their arguments, b
 when the broker connects, from one data file per node: `bot/data/broker_topology.py`
 and `gateway/src/data/BrokerTopology.json`. A unit test keeps the two equal. Declaring is
 idempotent. The core's robust channel replays the declarations after a reconnect, and the
-gateway connects again on every WhatsApp reconnect. Each node declares the queues it
-only publishes to as well. Otherwise a producer that boots before the consumer's first
-start would publish into an exchange with no binding, and the broker would drop the
-message.
+gateway connects again on every WhatsApp reconnect and whenever the broker drops it. Each
+node declares the queues it only publishes to as well. Otherwise a producer that boots
+before the consumer's first start would publish into an exchange with no binding, and the
+broker would drop the message.
 
 The queue arguments are unchanged: `commands.retry` keeps `x-message-ttl: 30000`,
 `x-dead-letter-exchange: ''` and `x-dead-letter-routing-key: commands`, and every
@@ -100,9 +100,10 @@ integration tests show. Replies moved back to the default exchange, to
 `replies.quorum`, for its delivery limit. The replies contract stopped declaring the classic
 `replies` and its `reply.whatsapp` binding and added no binding to `replies.quorum`. The
 broker keeps the durable binding, so the key still routes to the unconsumed classic queue
-until the owner deletes `replies`, and to no queue after that. One release later the key is
-bound to the quorum queue and replies return to `reply.whatsapp`
-([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-02: replies").
+until the owner deletes `replies`, and to no queue after that. The owner deleted it on
+2026-12-04, after v2.24.0 ran on both nodes, and #472 binds the key to the quorum queue,
+so replies return to `reply.whatsapp` ([ADR 0004](./0004-ack-retry-dlq.md), "Amended
+2026-12-02: replies").
 
 The `,dl` exclusive lane (`asyncio.Lock` in `CommandConsumer`) is unchanged. A routing
 key could send `,dl` to its own queue later, but the gateway would have to know which

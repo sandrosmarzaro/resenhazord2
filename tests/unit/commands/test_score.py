@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -83,17 +83,13 @@ class TestFormatDateLabel:
             'bot.domain.services.score_formatter._get_current_datetime',
             return_value=datetime_cls(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
-        mocker.patch(
-            'bot.domain.services.score_formatter._get_current_date',
-            return_value=date(2025, 6, 15),
-        )
         assert _format_date_label(match_time) == expected
 
     @pytest.mark.parametrize(
         ('match_time', 'expected'),
         [
             ('10:00', 'Amanhã'),
-            ('20:00', 'Amanhã'),
+            ('11:59', 'Amanhã'),
         ],
     )
     def test_returns_amanha_for_tomorrow(self, match_time, expected, mocker):
@@ -103,24 +99,7 @@ class TestFormatDateLabel:
             'bot.domain.services.score_formatter._get_current_datetime',
             return_value=datetime_cls(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
-        mocker.patch(
-            'bot.domain.services.score_formatter._get_current_date',
-            return_value=date(2025, 6, 14),
-        )
         assert _format_date_label(match_time) == expected
-
-    def test_returns_date_format_for_future(self, mocker):
-        from datetime import datetime as datetime_cls
-
-        mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
-            return_value=datetime_cls(2025, 6, 15, 12, 0),  # noqa: DTZ001
-        )
-        mocker.patch(
-            'bot.domain.services.score_formatter._get_current_date',
-            return_value=date(2025, 6, 15),
-        )
-        assert _format_date_label('14:00') == 'Hoje'
 
     def test_returns_empty_for_invalid_time(self):
         assert _format_date_label('') == ''
@@ -237,10 +216,6 @@ class TestExecute:
             'bot.domain.services.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
-        mocker.patch(
-            'bot.domain.services.score_formatter._get_current_date',
-            return_value=date(2025, 6, 15),
-        )
 
         with patch(
             'bot.domain.commands.score.EspnService.fetch_scoreboard',
@@ -292,10 +267,6 @@ class TestExecute:
             'bot.domain.services.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
-        mocker.patch(
-            'bot.domain.services.score_formatter._get_current_date',
-            return_value=date(2025, 6, 15),
-        )
 
         with patch(
             'bot.domain.commands.score.EspnService.fetch_scoreboard',
@@ -328,10 +299,6 @@ class TestExecute:
             'bot.domain.services.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
-        mocker.patch(
-            'bot.domain.services.score_formatter._get_current_date',
-            return_value=date(2025, 6, 15),
-        )
 
         with patch(
             'bot.domain.commands.score.EspnService.fetch_scoreboard',
@@ -361,10 +328,6 @@ class TestExecute:
         mocker.patch(
             'bot.domain.services.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
-        )
-        mocker.patch(
-            'bot.domain.services.score_formatter._get_current_date',
-            return_value=date(2025, 6, 15),
         )
 
         with patch(

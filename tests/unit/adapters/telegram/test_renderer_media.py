@@ -40,6 +40,16 @@ class TestImage:
         assert outbounds[1].kind == TelegramKind.TEXT
         assert outbounds[1].text == caption
 
+    def test_caption_overflow_beyond_text_limit_splits_into_chunks(self, renderer):
+        caption = 'x' * (renderer.MAX_TEXT_LENGTH + 1)
+
+        outbounds = render(renderer, ImageContent(url='https://x/y.png', caption=caption))
+
+        assert [outbound.text for outbound in outbounds[1:]] == [
+            'x' * renderer.MAX_TEXT_LENGTH,
+            'x',
+        ]
+
 
 class TestVideo:
     def test_url_video(self, renderer):

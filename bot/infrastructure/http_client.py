@@ -47,9 +47,11 @@ class HttpClient:
     async def download(cls, url: str, file: Path, max_bytes: int, **kwargs) -> None:
         try:
             await cls._stream_to(file, url, max_bytes, **kwargs)
-        except Exception:
-            # A partial or over-cap file never stays behind.
-            await anyio.Path(file).unlink(missing_ok=True)
+        except BaseException:
+            # A partial or over-cap file never stays behind, a cancelled one included.
+            # Shielded: an await in a cancelled scope would be cancelled again.
+            with anyio.CancelScope(shield=True):
+                await anyio.Path(file).unlink(missing_ok=True)
             raise
 
     @classmethod

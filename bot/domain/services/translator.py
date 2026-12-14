@@ -19,6 +19,7 @@ class Translator:
         KeyError,
         IndexError,
         TypeError,
+        ValueError,
     )
 
     @classmethod

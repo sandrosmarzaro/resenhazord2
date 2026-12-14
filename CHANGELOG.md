@@ -2,6 +2,39 @@
 
 <!-- version list -->
 
+## v2.25.0 (2026-12-14)
+
+### Feat
+
+- **commands**: ,dl, ,short and ,reels status keep the chat video (#473)
+
+### Fix
+
+- **broker**: retry a command whose wa_rpc reply never comes (#522)
+- **commands**: show the pt-br animal name in ,animal captions (#512)
+- **broker**: keep rpc callback queues out of the reconnect restore list (#518)
+- **discord**: keep the TTS text out of the audio download logs (#517)
+- **broker**: bound the rpc_call cleanup when the broker is wedged (#519)
+- **commands**: bound the total time of the ,short download attempts (#514)
+- **gateway**: cancel the consumers when the WhatsApp session is unpaired (#515)
+- **services**: skip exact ties in the team name matcher (#513)
+- **infra**: remove a cancelled download's partial file from the spool (#511)
+- **gateway**: keep chat, sender and text out of command Sentry events (#510)
+- **commands**: ,short tries the next short when yt-dlp can't get one (#504)
+- **services**: kill ffmpeg and yt-dlp children when the command is cancelled (#497)
+- **gateway**: start the consumers once both broker and socket are up (#499)
+- **commands**: wrong or missing replies in ,hs, ,bicho, ,moeda and others (#498)
+- **birthdays**: one failure no longer loses a day's greetings (#494)
+- **core**: rpc_call queue leak, shutdown, upstream json and alpha paste (#496)
+- **adapters**: discord and telegram replies that never arrive (#495)
+- **gateway**: run every command in a batched messages.upsert (#492)
+- **gateway**: a deferred reply no longer reposts a status or loses its quote (#491)
+- **commands**: pair a word with a value only when it names an option (#493)
+
+### Refactor
+
+- **broker**: publish replies by routing key (#472)
+
 ## v2.24.0 (2026-12-04)
 
 ### Feat

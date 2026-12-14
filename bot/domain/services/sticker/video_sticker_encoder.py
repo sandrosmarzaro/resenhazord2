@@ -1,4 +1,3 @@
-import asyncio
 import json
 import tempfile
 from collections.abc import Callable
@@ -9,6 +8,7 @@ from typing import ClassVar
 from bot.data.sticker import COVER_STICKER_TYPES, VIDEO_ALPHA_MASKS
 from bot.domain.services.sticker.frame_rate_ladder import EncodePlan, FrameRateLadder
 from bot.domain.services.sticker.video_clip import VideoClip
+from bot.infrastructure.child_process import run_process
 
 
 class VideoStickerEncoder:
@@ -35,6 +35,8 @@ class VideoStickerEncoder:
     # A second full encode writes over the first, and ffmpeg would ask on stdin first.
     _FFMPEG: ClassVar[tuple[str, ...]] = ('ffmpeg', '-nostdin', '-y')
     _WEBP_ARGS: ClassVar[tuple[str, ...]] = ('-preset', 'default', '-an', '-vsync', '0')
+    # One run, of the several a sticker takes, on the core's 1/8 OCPU.
+    _TIMEOUT_SECONDS: ClassVar[float] = 120
 
     def __init__(self, seconds: int = MAX_VIDEO_DURATION) -> None:
         self._seconds = seconds
@@ -118,19 +120,12 @@ class VideoStickerEncoder:
     def _read(cls, source: Path) -> tuple[str, ...]:
         return (*cls.INPUT_ARGS, '-i', str(source))
 
-    @staticmethod
-    async def _run(program: str, *args: str) -> bytes:
-        proc = await asyncio.create_subprocess_exec(
-            program,
-            *args,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+    @classmethod
+    async def _run(cls, *args: str) -> bytes:
+        output, _ = await run_process(
+            *args, timeout_seconds=cls._TIMEOUT_SECONDS, error=RuntimeError
         )
-        stdout, stderr = await proc.communicate()
-        if proc.returncode != 0:
-            msg = f'{program} failed: {stderr.decode().strip()}'
-            raise RuntimeError(msg)
-        return stdout
+        return output
 
     @classmethod
     def _filter_graph(cls, sticker_type: str, working_size: int, fps: float) -> str:

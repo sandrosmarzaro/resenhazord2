@@ -6,6 +6,7 @@ import {
 import { stickerAudioStore } from '../cache/index.js';
 import CommandHandler from '../handlers/CommandHandler.js';
 import logger from '../infra/Logger.js';
+import { handleUnhandledRejection } from '../infra/handleUnhandledRejection.js';
 import Resenhazord2 from '../models/Resenhazord2.js';
 
 export default class MessageUpsertEvent {
@@ -14,8 +15,6 @@ export default class MessageUpsertEvent {
 
   static async run(data: BaileysEventMap['messages.upsert']): Promise<void> {
     const messages = data.messages.filter((message) => !MessageUpsertEvent.isGroupStatus(message));
-    const [message] = messages;
-    if (!message) return;
     MessageUpsertEvent.keepStickerAudio(messages);
     if (data.type === 'notify') {
       MessageUpsertEvent.markRead(messages);
@@ -24,7 +23,11 @@ export default class MessageUpsertEvent {
     if (process.env.DEBUG === 'true' && data.type !== 'notify') {
       return;
     }
-    await CommandHandler.run(message);
+    // Baileys merges the upserts it buffers during a reconnect into one batch, so one
+    // failed command must not drop the commands queued behind it.
+    for (const message of messages) {
+      await CommandHandler.run(message).catch(handleUnhandledRejection);
+    }
   }
 
   // Members' group statuses stay invisible to the bot: reading one would list the bot

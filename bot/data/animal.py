@@ -47,3 +47,28 @@ ANIMAL_WIKIPEDIA_TITLES: frozendict[str, str] = frozendict(
         'hedgehog': 'Hedgehog',
     }
 )
+
+ANIMAL_NAMES: frozendict[str, str] = frozendict(
+    {
+        'dog': 'Cachorro',
+        'cat': 'Gato',
+        'bird': 'Pássaro',
+        'fox': 'Raposa',
+        'kangaroo': 'Canguru',
+        'koala': 'Coala',
+        'panda': 'Panda-gigante',
+        'raccoon': 'Guaxinim',
+        'red_panda': 'Panda-vermelho',
+        'dolphin': 'Golfinho',
+        'elephant': 'Elefante',
+        'tiger': 'Tigre',
+        'penguin': 'Pinguim',
+        'owl': 'Coruja',
+        'octopus': 'Polvo',
+        'seahorse': 'Cavalo-marinho',
+        'chameleon': 'Camaleão',
+        'sloth': 'Bicho-preguiça',
+        'otter': 'Lontra',
+        'hedgehog': 'Ouriço',
+    }
+)

@@ -61,5 +61,29 @@ describe('FallbackGroupMetadataCache', () => {
       const group = GroupMetadataFactory.build();
       await expect(cache.set(group.id, group)).resolves.toBeUndefined();
     });
+
+    it('serves memory over a stale primary after primary.set fails', async () => {
+      const stale = GroupMetadataFactory.build();
+      const fresh = { ...stale, subject: 'renamed' };
+      vi.mocked(primary.set).mockRejectedValue(new Error('Redis down'));
+      vi.mocked(primary.get).mockResolvedValue(stale);
+      vi.mocked(fallback.get).mockResolvedValue(fresh);
+
+      await cache.set(fresh.id, fresh);
+
+      expect(await cache.get(fresh.id)).toEqual(fresh);
+    });
+
+    it('reads the primary again once primary.set succeeds', async () => {
+      const group = GroupMetadataFactory.build();
+      vi.mocked(primary.set).mockRejectedValueOnce(new Error('Redis down'));
+      vi.mocked(primary.get).mockResolvedValue(group);
+      await cache.set(group.id, group);
+
+      await cache.set(group.id, group);
+
+      expect(await cache.get(group.id)).toEqual(group);
+      expect(fallback.get).not.toHaveBeenCalled();
+    });
   });
 });

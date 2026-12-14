@@ -129,7 +129,7 @@ def mock_ytdlp(mocker):
             return process
 
         return mocker.patch(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec', side_effect=_run
+            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=_run
         )
 
     return _factory

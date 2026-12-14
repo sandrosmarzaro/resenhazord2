@@ -8,7 +8,7 @@ from bot.application.command_handler import CommandHandler
 from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import Command, CommandConfig, CommandScope, ParsedCommand
 from bot.domain.constants import AGENT_MENU_HINT
-from bot.domain.exceptions import BotError
+from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
@@ -401,6 +401,55 @@ class FailingCommand(Command):
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         raise self._error
+
+
+class FlakyCommand(Command):
+    def __init__(self, *outcomes: str | Exception) -> None:
+        super().__init__()
+        self._outcomes = list(outcomes)
+
+    @property
+    def config(self) -> CommandConfig:
+        return CommandConfig(name='instavel')
+
+    @property
+    def menu_description(self) -> str:
+        return ''
+
+    async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
+        from bot.domain.builders.reply import Reply
+
+        outcome = self._outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return [Reply.to(data).text(outcome)]
+
+
+class TestBatchRetry:
+    @pytest.mark.anyio
+    async def test_failure_after_a_done_iteration_ends_the_batch_without_a_retry(
+        self, handler, registry, mock_dev_list
+    ):
+        mock_dev_list.is_dev.return_value = True
+        registry.register(FlakyCommand('removed one', ExternalServiceError('gateway gone')))
+
+        result = await handler.handle(_group(',instavel 2x'))
+
+        assert [message.content.text for message in result or []] == [
+            'removed one',
+            'gateway gone',
+        ]
+
+    @pytest.mark.anyio
+    async def test_failure_before_any_done_iteration_still_retries(
+        self, handler, registry, mock_dev_list
+    ):
+        mock_dev_list.is_dev.return_value = True
+        registry.register(FlakyCommand(ExternalServiceError('gateway gone'), 'removed one'))
+        data = _group(',instavel 2x')
+
+        with pytest.raises(ExternalServiceError, match='gateway gone'):
+            await handler.handle(data)
 
 
 class TestRunAgent:

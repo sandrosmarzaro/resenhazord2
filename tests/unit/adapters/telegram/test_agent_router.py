@@ -50,6 +50,16 @@ class TestBuiltinPrefix:
         sent = port.send.call_args.args[0]
         assert 'Tente' in sent.text
 
+    @pytest.mark.anyio
+    async def test_clarify_text_is_escaped_for_html(self, agent, handler, port, mocker):
+        stub_agent(mocker, agent, returns_text=',clarify:Use ,drive <categoria> & cia')
+        patch_registry(mocker, strategy=None)
+
+        await handler.handle(port, make_update('oi'))
+
+        sent = port.send.call_args.args[0]
+        assert sent.text == 'Use ,drive &lt;categoria&gt; &amp; cia'
+
 
 class TestDmAgentMode:
     @pytest.mark.anyio

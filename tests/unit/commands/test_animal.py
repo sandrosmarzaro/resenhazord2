@@ -64,7 +64,7 @@ class TestRun:
         assert 'urso gigante da China.' in caption
 
     @pytest.mark.anyio
-    async def test_formats_red_panda_name(
+    async def test_caption_shows_portuguese_name(
         self, command, wiki_route, image_route, translate_route, mocker
     ):
         mocker.patch('bot.domain.commands.animal.random.choice', return_value='red_panda')
@@ -73,7 +73,7 @@ class TestRun:
         messages = await command.run(data)
 
         caption = messages[0].content.caption
-        assert 'Red Panda' in caption
+        assert caption.startswith('*🦊 Panda-vermelho*')
 
     @pytest.mark.anyio
     async def test_sends_user_agent_header(self, command, wiki_route, image_route, translate_route):
@@ -168,13 +168,24 @@ class TestRateLimit:
         sleep_mock.assert_called_with(60)
 
     @pytest.mark.anyio
-    async def test_returns_empty_when_all_retries_rate_limited(self, command, wiki_route, mocker):
+    async def test_replies_with_error_when_all_retries_rate_limited(
+        self, command, wiki_route, mocker
+    ):
         mocker.patch('bot.domain.commands.animal.anyio.sleep')
         data = GroupCommandDataFactory.build(text=',animal')
         wiki_route.mock(return_value=httpx.Response(429, headers={'retry-after': '30'}))
         messages = await command.run(data)
 
-        assert messages == []
+        assert 'Ops' in messages[0].content.text
+
+    @pytest.mark.anyio
+    async def test_sleeps_only_between_attempts(self, command, wiki_route, mocker):
+        sleep_mock = mocker.patch('bot.domain.commands.animal.anyio.sleep')
+        data = GroupCommandDataFactory.build(text=',animal')
+        wiki_route.mock(return_value=httpx.Response(429, headers={'retry-after': '30'}))
+        await command.run(data)
+
+        assert sleep_mock.call_args_list == [mocker.call(30)] * AnimalCommand.MAX_RETRIES
 
 
 class TestFlags:

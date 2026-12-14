@@ -1,5 +1,5 @@
 import { readFile, rm } from 'node:fs/promises';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import MediaFetchError from '../../../src/bridge/MediaFetchError.js';
 import MediaFetcher from '../../../src/bridge/MediaFetcher.js';
@@ -31,6 +31,19 @@ describe('MediaFetcher', () => {
     });
 
     await expect(MediaFetcher.toFile(server.url)).rejects.toBeInstanceOf(MediaFetchError);
+  });
+
+  it('drops the body of a refused link instead of holding the connection', async () => {
+    let dropped = false;
+    server = await startMediaServer((_request, response) => {
+      response.on('close', () => (dropped = true));
+      response.writeHead(500);
+      response.write('error page that never ends');
+    });
+
+    await expect(MediaFetcher.toFile(server.url)).rejects.toBeInstanceOf(MediaFetchError);
+
+    await vi.waitFor(() => expect(dropped).toBe(true));
   });
 
   it('fails on a declared size over the limit before reading it', async () => {

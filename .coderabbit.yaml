@@ -5,6 +5,8 @@ reviews:
   auto_approvals:
     enabled: false
   sequence_diagrams: false
+  # Comments on design and refactors too, not only on defects.
+  profile: assertive
   poem: false
   auto_review:
     # develop is the default branch and always reviewed. main is left out: its PRs are
@@ -15,6 +17,19 @@ reviews:
   path_filters:
     - "!CHANGELOG.md"
   path_instructions:
+    - path: bot/**/*.py
+      instructions: >-
+        Besides defects, suggest design refactors against the "Design patterns: the
+        language first" and "CUPID as the review lens" sections of .claude/rules/python.md:
+        a Gang of Four pattern a Python feature replaces, a class with no instance state,
+        a hand-rolled singleton, inheritance where composition fits, an isinstance switch,
+        and names or layout that don't follow the domain.
+    - path: gateway/src/**/*.ts
+      instructions: >-
+        Besides defects, suggest design refactors against the "Design patterns: the
+        language first" section of .claude/rules/typescript.md: one-method classes,
+        static classes holding state, instanceof chains a discriminated union replaces,
+        and extends where composition fits.
     - path: tests/**
       instructions: Review against .claude/rules/testing.md.
     - path: gateway/tests/**

@@ -45,6 +45,16 @@ class TestToPt:
         assert result == 'Hello'
 
     @pytest.mark.anyio
+    async def test_returns_original_when_both_clients_answer_html(self, respx_mock):
+        captcha = httpx.Response(200, text='<html>unusual traffic</html>')
+        respx_mock.get(url__startswith=self.DICTIONARY_URL).mock(return_value=captcha)
+        respx_mock.get(url__startswith=self.WEB_URL).mock(return_value=captcha)
+
+        result = await Translator.to_pt('Hello')
+
+        assert result == 'Hello'
+
+    @pytest.mark.anyio
     async def test_falls_back_to_the_web_client_when_blocked(self, respx_mock):
         respx_mock.get(url__startswith=self.DICTIONARY_URL).mock(return_value=httpx.Response(429))
         respx_mock.get(url__startswith=self.WEB_URL).mock(

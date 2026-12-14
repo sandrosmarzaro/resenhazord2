@@ -1,3 +1,4 @@
+import html
 from typing import ClassVar
 
 import structlog
@@ -158,4 +159,8 @@ class TelegramUpdateHandler:
 
     @staticmethod
     async def _reply_text(port: TelegramPort, chat_id: int, text: str) -> None:
-        await port.send(TelegramOutbound(kind=TelegramKind.TEXT, chat_id=chat_id, text=text))
+        await port.send(
+            TelegramOutbound(
+                kind=TelegramKind.TEXT, chat_id=chat_id, text=html.escape(text, quote=False)
+            )
+        )

@@ -57,13 +57,10 @@ class AddCommand(Command):
         if not any(phone.startswith(ddd) for ddd in DDD_LIST):
             return [Reply.to(data).text(self.INVALID_DDD_MSG)]
 
-        messages: list[BotMessage] = []
         if len(phone) > self.MAX_PHONE_LENGTH:
-            messages.append(Reply.to(data).text(self.PHONE_TOO_LONG_MSG))
+            return [Reply.to(data).text(self.PHONE_TOO_LONG_MSG)]
 
-        result = await self._add_phone(data, phone)
-        messages.extend(result)
-        return messages
+        return await self._add_phone(data, phone)
 
     async def _add_random_phone(self, data: CommandData) -> list[BotMessage]:
         while True:

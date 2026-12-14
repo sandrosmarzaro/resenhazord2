@@ -43,6 +43,9 @@ services:
       context: .
       dockerfile: Dockerfile
     env_file: .env
+    # An init as PID 1 reaps the ffmpeg a killed yt-dlp leaves behind (#480); uvicorn
+    # would leave it a zombie.
+    init: true
     environment:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}

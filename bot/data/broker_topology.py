@@ -22,6 +22,8 @@ REPLIES_DEAD_LETTER_QUEUE = 'replies.dlq'
 COMMAND_ROUTING_PATTERN = 'command.#'
 # What the gateway publishes each WhatsApp command with.
 WHATSAPP_COMMAND_KEY = 'command.whatsapp'
+# What the core publishes each WhatsApp reply with.
+WHATSAPP_REPLY_KEY = 'reply.whatsapp'
 # The retry ladder (ADR 0004). A rejected command dead-letters with the routing key it
 # arrived with, and each step dead-letters it back with the key of the next step, so the
 # key counts the attempts: the first rejection waits 5 s, the second 30 s, the third 2 m,
@@ -84,6 +86,7 @@ BINDINGS = (
     (COMMANDS_EXCHANGE, 'wa.action.#', 'wa_actions'),
     (COMMANDS_EXCHANGE, 'wa.rpc.#', 'wa_rpc'),
     (EVENTS_EXCHANGE, 'group.#', 'group_events'),
+    (EVENTS_EXCHANGE, WHATSAPP_REPLY_KEY, REPLIES_QUORUM_QUEUE),
     # A rejected command dead-letters with the key it was published with: command.<platform>
     # through the commands exchange, as the gateway publishes, or the quorum queue's name
     # through the default exchange, as dlq:replay publishes for good. Either starts the ladder.

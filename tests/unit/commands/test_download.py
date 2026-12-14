@@ -64,6 +64,18 @@ class TestRun:
         assert messages[0].content.caption == 'Test Video Title'
 
     @pytest.mark.anyio
+    async def test_status_sends_the_video_to_the_chat_and_the_group_status(
+        self, command, mock_ytdlp
+    ):
+        data = GroupCommandDataFactory.build(text=',dl status https://tiktok.com/@user/video/123')
+        mock_ytdlp(calls=[(b'Test Video Title\n', b'', 0), (b'fake-video-data', b'', 0)])
+
+        chat, status = await command.run(data)
+
+        assert (chat.group_status, status.group_status) == (False, True)
+        assert status.content.data == chat.content.data == b'fake-video-data'
+
+    @pytest.mark.anyio
     async def test_video_data_is_buffer(self, command, mock_ytdlp):
         data = GroupCommandDataFactory.build(text=',dl https://tiktok.com/@user/video/123')
         mock_ytdlp(
@@ -119,6 +131,15 @@ class TestRun:
                 (b'data', b'', 0),
             ],
         )
+
+        messages = await command.run(data)
+
+        assert messages[0].content.caption == 'Vídeo'
+
+    @pytest.mark.anyio
+    async def test_failed_title_defaults_to_video(self, command, mock_ytdlp):
+        data = GroupCommandDataFactory.build(text=',dl https://example.com/v')
+        mock_ytdlp(calls=[(b'', b'ERROR: Unable to extract title', 1), (b'data', b'', 0)])
 
         messages = await command.run(data)
 
@@ -561,6 +582,23 @@ class TestXPhotoPost:
         assert exc_info.value.user_message == 'Esse tweet não tem vídeo 📸'
 
     @pytest.mark.anyio
+    async def test_photo_api_answering_html_keeps_the_no_video_reply(
+        self, command, mock_ytdlp, respx_mock
+    ):
+        mock_ytdlp(
+            calls=[(b'\n', b'', 0), (b'', self.NO_VIDEO.encode(), 1)],
+        )
+        respx_mock.get(self.API_URL).mock(
+            return_value=httpx.Response(HTTPStatus.OK, text='<html>blocked</html>')
+        )
+        data = self._data()
+
+        with pytest.raises(DownloadError) as exc_info:
+            await command.run(data)
+
+        assert exc_info.value.user_message == 'Esse tweet não tem vídeo 📸'
+
+    @pytest.mark.anyio
     async def test_refuses_a_photo_over_the_buffer_limit(self, command, photo_tweet, mocker):
         photo_tweet()
         mocker.patch.object(YtDlpService, 'MAX_BUFFER', len(b'photo-0') - 1)
@@ -580,7 +618,7 @@ class FakeYouTube:
         self._mocker = mocker
         self.video = _mp4(b'vide', b'soun')
         self.exec = mocker.patch(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec', side_effect=self._run
+            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=self._run
         )
 
     def download_args(self) -> tuple:
@@ -819,7 +857,7 @@ class TestErrors:
     async def test_subprocess_exception(self, command, mocker):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
         mocker.patch(
-            'bot.domain.services.ytdlp.asyncio.create_subprocess_exec',
+            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
             side_effect=FileNotFoundError('yt-dlp not found'),
         )
 

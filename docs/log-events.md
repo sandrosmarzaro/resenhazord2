@@ -40,10 +40,14 @@ count, group or alert on. The other events explain one.
 | `command_unexpected_error` | error | traceback | a command raised something it didn't classify. The user got the generic error reply |
 | `command_retry_scheduled` | warning | `attempts`, `error` | an external failure on run `attempts` rejected the command into the retry ladder (5 s after the first run, 30 s after the second) |
 | `command_retries_exhausted` | error (warning for downloads) | `attempts`, `error` | the attempts ran out and the command went to `commands.dlq` |
+| `batch_retry_skipped` | warning | `done`, `error` | an external failure hit a dev batch (`,ban 2x`) after `done` runs had finished. A retry would repeat them, so the batch ended with their replies and the error reply |
 | `reply_too_large` | warning | `bytes`, `limit` | an encoded reply was over the 24 MiB the gateway can hold. The chat got a short notice instead |
+| `reply_status_dropped` | warning | `limit` | a reply with a status copy (`,dl status` and others) was over the 24 MiB the gateway can hold inline. The chat got its copy and the status post was dropped |
 | `media_link_refused` | warning | `reason` | `GET /media/{id}` refused a link: `unknown id`, `bad signature`, `expired` or `gone` |
 | `media_links_disabled` | error | `reason` | `MEDIA_BASE_URL` is set but the secret is too short, so media stays inline |
 | `media_spool_default_untrusted` | warning | `path` | the default spool name in the temp directory was a symlink or not the bot's own private directory, so this run spools in a fresh `mkdtemp` directory |
+| `short_skipped` | warning | `url` | yt-dlp couldn't download one of the shorts `,short` drew, so it tried the next (three at most). YouTube refuses some shorts to a datacenter IP that plays the rest |
+| `discord_audio_downloaded`, `discord_audio_http_error`, `discord_audio_download_failed` | info, warning, warning | `host`, plus `size`, `status` or `error_type` | Discord fetched an audio URL to upload it as a file, got an HTTP error, or failed to connect or timed out. On a failure the chat got the link instead. Only the host and the exception class are logged: a `,áudio` TTS URL carries the user's text, and aiohttp puts the URL in some exception messages |
 | `video_thumbnail_failed` | warning | `error` | the core couldn't draw or fetch a video's thumbnail. The video went out without one |
 | `command_duplicate_skipped`, `command_redelivery_skipped` | info | none | at-least-once delivery handed over a command already running or already answered |
 | `agent_routing` | info | `text` | a message went to the natural-language agent |
@@ -52,6 +56,7 @@ count, group or alert on. The other events explain one.
 | `platform_up`, `platform_failed`, `platform_retrying` | info, error, warning | `platform` | a platform adapter connected, crashed, or is backing off |
 | `dev_admin_bypass` | info | `chat`, `dev` | a dev who isn't an admin passed a `,config` check because the chat turned on `,config dev on`. The reply doesn't say so |
 | `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |
+| `rpc_cleanup_timeout` | warning | `queue` | a WhatsApp RPC (`group_metadata` and others) couldn't cancel its reply consumer within 5 s, a sign of a wedged broker. The caller still got its own reply or timeout. The cancel keeps going in the background, and the reply queue goes away once it lands or the connection closes |
 | `execution_record_failed` | warning | `error` | the core couldn't store a command's execution record in Redis. The reply went out, but a `,bug` quoting it will find no record ([bug-reports.md](bug-reports.md)) |
 
 ## Gateway events
@@ -62,6 +67,7 @@ The gateway logs to Loki as `service_name="whatsapp"`, with camelCase fields.
 |---|---|---|---|
 | `reply_received` | info | `correlationId`, `bytes` | a reply came off the broker, with its size on the wire |
 | `reply_media_unavailable` | warning | `error` | the core refused or lost a media link. The chat got a text instead |
+| `status_reaction_failed` | warning | `error` | a group status went up but the ✅ reaction on the request failed. The reply still counts as sent, so the failed reaction alone doesn't post the status again |
 | `consume_deferred` | warning | `queue`, `correlationId`, `error` | the WhatsApp socket closed under a send. The reply waits unsettled and goes back to the queue on the reconnect |
 | `consume_handler_error` | error | `queue`, `correlationId`, `error` | a message failed and went to its queue's dead-letter route (`replies.dlq` for replies). `correlationId` is the core's envelope id, unset for an older core and for `wa_actions`. A reply's `queue` is `replies.quorum` |
 

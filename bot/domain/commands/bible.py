@@ -109,5 +109,6 @@ class BibleCommand(Command):
     @staticmethod
     def _render(chapter: dict) -> str:
         verses = '\n'.join(f'> {verse["text"].strip()}' for verse in chapter['verses'])
-        span = chapter['ref'][0].rpartition(' ')[2]
-        return f'*{chapter["book_name"]} {span}*\n\n{verses}'
+        # getbible groups the references to one chapter (3:16;3:18) under one entry.
+        spans = ', '.join(ref.rpartition(' ')[2] for ref in chapter['ref'])
+        return f'*{chapter["book_name"]} {spans}*\n\n{verses}'

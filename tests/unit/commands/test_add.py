@@ -73,20 +73,18 @@ class TestPhoneTooLong:
     CHAT_JID = '120363044041082732@g.us'
 
     @pytest.mark.anyio
-    async def test_phone_too_long_warning(self, command, mock_whatsapp):
+    async def test_phone_too_long_only_warns(self, command, mock_whatsapp):
         mock_whatsapp.group_metadata.return_value = {
             'participants': [{'id': self.BOT_JID, 'admin': 'admin'}],
         }
-        mock_whatsapp.on_whatsapp.return_value = [
-            {'exists': True, 'jid': '5511999990000123@s.whatsapp.net'},
-        ]
         data = GroupCommandDataFactory.build(
             is_admin=True, text=',add 11999990000123', jid=self.CHAT_JID
         )
 
         messages = await command.run(data)
 
-        assert any('tamanho' in m.content.text for m in messages)
+        assert [m.content.text for m in messages] == [AddCommand.PHONE_TOO_LONG_MSG]
+        mock_whatsapp.group_participants_update.assert_not_awaited()
 
 
 class TestAddSpecificPhone:

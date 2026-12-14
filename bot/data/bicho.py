@@ -49,3 +49,13 @@ ANIMAL_EMOJIS = frozendict(
 )
 
 PRIZE_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣']
+
+REGION_PAGES = frozendict(
+    {
+        'sp': 'sao-paulo',
+        'mg': 'minas-gerais',
+        'ba': 'bahia',
+        'go': 'look-goias',
+        'ce': 'ceara',
+    }
+)

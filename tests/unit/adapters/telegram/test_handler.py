@@ -4,6 +4,7 @@ from telegram.constants import ChatType
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
+from bot.application.command_gate import CommandGate
 from bot.domain.commands.base import CommandScope, Platform
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
@@ -71,6 +72,16 @@ class TestDispatch:
         sent = port.send.call_args.args[0]
         assert sent.kind == TelegramKind.TEXT
         assert sent.text == handler.UNKNOWN_COMMAND_MESSAGE
+
+    @pytest.mark.anyio
+    async def test_rejection_text_is_escaped_for_html(self, handler, port, mocker):
+        patch_registry(mocker, strategy=make_strategy(mocker))
+        mocker.patch.object(CommandGate, 'rejection_text', return_value='Use <grupo> & cia')
+
+        await handler.handle(port, make_update('/d20'))
+
+        sent = port.send.call_args.args[0]
+        assert sent.text == 'Use &lt;grupo&gt; &amp; cia'
 
 
 class TestMentionStripping:

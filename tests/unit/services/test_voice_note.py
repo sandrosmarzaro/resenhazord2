@@ -1,4 +1,3 @@
-import anyio
 import httpx
 import pytest
 
@@ -11,7 +10,7 @@ from bot.domain.models.message import (
 )
 from bot.domain.services.voice_note import VoiceNote
 
-FFMPEG = 'bot.domain.services.voice_note.asyncio.create_subprocess_exec'
+FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 VOICE = AudioBufferContent(data=b'ogg', mimetype=VoiceNote.MIMETYPE)
 
 
@@ -104,19 +103,3 @@ class TestErrors:
 
         with pytest.raises(VoiceNoteError):
             await VoiceNote.for_status(message)
-
-    @pytest.mark.anyio
-    async def test_kills_ffmpeg_when_it_hangs(self, mocker):
-        never = anyio.Event()
-
-        async def hang(*_args):
-            await never.wait()
-
-        process = mocker.MagicMock(communicate=hang)
-        mocker.patch(FFMPEG, return_value=process)
-        mocker.patch.object(VoiceNote, '_TIMEOUT_SECONDS', 0.01)
-        message = status(AudioBufferContent(data=b'crafted'))
-
-        with pytest.raises(VoiceNoteError):
-            await VoiceNote.for_status(message)
-        process.kill.assert_called_once_with()

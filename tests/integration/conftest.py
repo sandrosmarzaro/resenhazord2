@@ -17,10 +17,16 @@ def anyio_backend():
 
 
 @pytest.fixture(scope='session')
-def rabbitmq_url():
+def rabbitmq_container():
     with RabbitMqContainer('rabbitmq:3.13') as container:
-        params = container.get_connection_params()
-        yield (f'amqp://{container.username}:{container.password}@{params.host}:{params.port}/')
+        yield container
+
+
+@pytest.fixture(scope='session')
+def rabbitmq_url(rabbitmq_container):
+    params = rabbitmq_container.get_connection_params()
+    username, password = rabbitmq_container.username, rabbitmq_container.password
+    return f'amqp://{username}:{password}@{params.host}:{params.port}/'
 
 
 @pytest.fixture(scope='session')

@@ -4,14 +4,13 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import anyio
 import pytest
 from PIL import Image
 
 from bot.domain.exceptions import StickerVideoError
 from bot.domain.services.sticker.sticker_video import StickerVideo
 
-FFMPEG = 'bot.domain.services.sticker.sticker_video.asyncio.create_subprocess_exec'
+FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 
 
 @pytest.fixture
@@ -145,21 +144,6 @@ class TestErrors:
 
         with pytest.raises(StickerVideoError):
             await StickerVideo.render(b'gif', b'not audio', animated=True)
-
-    @pytest.mark.anyio
-    async def test_kills_ffmpeg_when_it_hangs(self, mocker):
-        never = anyio.Event()
-
-        async def hang(*_args):
-            await never.wait()
-
-        process = mocker.MagicMock(communicate=hang)
-        mocker.patch(FFMPEG, return_value=process)
-        mocker.patch.object(StickerVideo, '_TIMEOUT_SECONDS', 0.01)
-
-        with pytest.raises(StickerVideoError):
-            await StickerVideo.render(b'gif', b'ogg', animated=True)
-        process.kill.assert_called_once_with()
 
 
 def _tone(seconds: int) -> bytes:

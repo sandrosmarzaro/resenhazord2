@@ -403,3 +403,15 @@ class TestLifespan:
             assert fastapi_app.state.platforms.statuses() == {
                 Platform.DISCORD: PlatformStatus.FAILED
             }
+
+    @pytest.mark.anyio
+    async def test_closes_the_databases_when_a_platform_fails_to_stop(self, mocker):
+        failure = ExceptionGroup('platform shutdown failed', [RuntimeError()])
+        mocker.patch.object(app.PlatformSupervisor, 'stop', side_effect=failure)
+
+        with pytest.raises(ExceptionGroup):
+            async with app.lifespan(FastAPI()):
+                pass
+
+        app.MongoDBConnection.close.assert_awaited_once_with()
+        app.Database.close.assert_awaited_once_with()

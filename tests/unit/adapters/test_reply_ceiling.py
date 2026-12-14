@@ -1,4 +1,6 @@
+import base64
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import anyio
@@ -85,6 +87,31 @@ class TestOverTheCeiling:
         assert len(body) < log['bytes']
 
 
+class TestStatusCopy:
+    @pytest.mark.anyio
+    async def test_drops_the_status_copy_when_both_copies_pass_the_ceiling(self):
+        chat = _video(10 * MIB)
+        status = replace(chat, content=replace(chat.content, view_once=False), group_status=True)
+
+        reply, _ = await ReplyCeiling.encode('corr-1', [chat, status])
+
+        [message] = reply['messages']
+        assert ('group_status' in message, len(message['content']['buffer_b64'])) == (
+            False,
+            len(base64.b64encode(chat.content.data)),
+        )
+
+    @pytest.mark.anyio
+    async def test_answers_with_a_notice_when_the_chat_copy_alone_passes_it(self):
+        chat = _video(20 * MIB)
+        status = replace(chat, content=replace(chat.content, view_once=False), group_status=True)
+
+        reply, _ = await ReplyCeiling.encode('corr-1', [chat, status])
+
+        [message] = reply['messages']
+        assert message['content']['text'] == ReplyCeiling.TOO_LARGE_MESSAGE
+
+
 class TestByReference:
     @pytest.mark.anyio
     async def test_sends_large_media_as_a_link_instead_of_its_bytes(self, links):
@@ -150,3 +177,12 @@ class TestSpooledDownload:
             'Gato',
             False,
         )
+
+    @pytest.mark.anyio
+    async def test_links_one_file_once_for_the_chat_and_the_status(self, links, download):
+        status = replace(download, content=replace(download.content), group_status=True)
+
+        reply, _ = await ReplyCeiling.encode('corr-1', [download, status], links)
+
+        chat_url, status_url = (message['content']['url'] for message in reply['messages'])
+        assert chat_url == status_url

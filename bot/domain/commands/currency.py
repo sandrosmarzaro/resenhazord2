@@ -21,6 +21,7 @@ class CurrencyCommand(Command):
     # More than two decimals makes Android WhatsApp link the digits after the
     # comma (issue #387), so cheap currencies are quoted per 10, 100, 1.000 units.
     _DECIMALS: ClassVar[int] = 2
+    _SIGNIFICANT_DIGITS: ClassVar[int] = 2
     _MIN_QUOTED_REAIS: ClassVar[float] = 0.1
     _SCALE_STEP: ClassVar[int] = 10
     _DEFAULT_AMOUNT: ClassVar[float] = 1.0
@@ -87,10 +88,16 @@ class CurrencyCommand(Command):
     def _quote(cls, amount: float, reais_per_unit: float, label: str) -> str:
         while amount * reais_per_unit < cls._MIN_QUOTED_REAIS:
             amount *= cls._SCALE_STEP
-        amount_decimals = 0 if round(amount, cls._DECIMALS).is_integer() else cls._DECIMALS
-        amount_formatted = cls._format_number(amount, amount_decimals)
         reais_formatted = cls._format_number(amount * reais_per_unit, cls._DECIMALS)
-        return f'{amount_formatted} {label} = R$ {reais_formatted}'
+        return f'{cls._format_amount(amount)} {label} = R$ {reais_formatted}'
+
+    @classmethod
+    def _format_amount(cls, amount: float) -> str:
+        rounded = round(amount, cls._DECIMALS)
+        if not rounded:
+            decimals = cls._SIGNIFICANT_DIGITS - math.floor(math.log10(amount)) - 1
+            return cls._format_number(amount, decimals).rstrip('0')
+        return cls._format_number(amount, 0 if rounded.is_integer() else cls._DECIMALS)
 
     @staticmethod
     def _format_number(value: float, decimals: int) -> str:

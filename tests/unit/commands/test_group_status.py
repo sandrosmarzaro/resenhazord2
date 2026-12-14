@@ -89,7 +89,7 @@ class TestMedia:
     @pytest.mark.anyio
     async def test_posts_the_quoted_audio_as_an_opus_voice_note(self, command, mock_subprocess):
         mock_subprocess(
-            'bot.domain.services.voice_note.asyncio.create_subprocess_exec',
+            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
             calls=[(b'ogg', b'', 0)],
         )
 

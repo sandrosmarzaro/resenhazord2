@@ -3,7 +3,8 @@ from datetime import date
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.market_map import DAY, IBOVESPA, SP500
+from bot.data.market_map import DAY, IBOVESPA, MARKET_MAP_UNAVAILABLE, SP500
+from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import B3Paper, MarketScan, MarketTile, Quote
 from bot.domain.services.market_map.b3_portfolio import B3Portfolio
 from bot.domain.services.market_map.market_snapshots import MarketSnapshots
@@ -206,3 +207,12 @@ class TestSnapshot:
         rise, fall = snapshot.extremes()
 
         assert (rise.ticker, fall.ticker) == ('NVDA', 'TSLA')
+
+    @pytest.mark.anyio
+    async def test_refuses_a_scan_with_nothing_to_draw(self, scanner):
+        scanner.return_value = _scan(_quote('AAPL', None))
+
+        with pytest.raises(ExternalServiceError) as raised:
+            await MarketSnapshots.take(SP500, DAY)
+
+        assert raised.value.user_message == MARKET_MAP_UNAVAILABLE

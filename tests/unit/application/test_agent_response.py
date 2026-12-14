@@ -147,13 +147,40 @@ class TestComposeCommandText:
         assert '42' in result.text
 
     @pytest.mark.anyio
-    async def test_strips_surrounding_quotes(self, translator):
+    @pytest.mark.parametrize(
+        ('quoted', 'expected'),
+        [("'hello'", 'hello'), ('\\"hello\\"', 'hello'), ("'copo d'água'", "copo d'água")],
+    )
+    async def test_strips_quotes_around_the_args(self, translator, quoted, expected):
         data = _data('@resenhazord teste')
 
-        result = translator.translate(data, 'test', '{"args": "\'hello\'""}')
+        result = translator.translate(data, 'test', f'{{"args": "{quoted}"}}')
 
-        assert not result.text.startswith('"')
-        assert not result.text.endswith('"')
+        assert result.text == f',test {expected}'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('quoted', 'expected'),
+        [
+            ('ele disse \\"oi\\"', 'ele disse "oi"'),
+            ('\\"oi\\" e \\"tchau\\"', '"oi" e "tchau"'),
+            ("'oi' e 'tchau'", "'oi' e 'tchau'"),
+        ],
+    )
+    async def test_keeps_quotes_inside_the_args(self, translator, quoted, expected):
+        data = _data('@resenhazord teste')
+
+        result = translator.translate(data, 'test', f'{{"args": "{quoted}"}}')
+
+        assert result.text == f',test {expected}'
+
+    @pytest.mark.anyio
+    async def test_null_args_compose_the_bare_command(self, translator):
+        data = _data('@resenhazord teste')
+
+        result = translator.translate(data, 'test', '{"args": null}')
+
+        assert result.text == ',test'
 
 
 class TestDmRedirectNoComma:

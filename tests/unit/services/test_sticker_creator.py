@@ -178,6 +178,14 @@ class TestStickerCreatorImage:
         full_result = await StickerCreator.create(_create_test_image(), 'full')
         assert self._webp_to_image(default_result).size == self._webp_to_image(full_result).size
 
+    def test_full_keeps_semi_transparent_pixels_unchanged(self) -> None:
+        translucent_red = (255, 0, 0, 128)
+        img = Image.new('RGBA', STICKER_SIZE, translucent_red)
+
+        result = FrameShaper.shape(img, 'full', STICKER_SIZE[0])
+
+        assert result.getpixel((0, 0)) == translucent_red
+
     def test_pixelate_produces_block_regions(self) -> None:
         img = Image.new('RGBA', STICKER_SIZE, 'red')
         for x in range(img.width):

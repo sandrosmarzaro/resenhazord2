@@ -40,6 +40,7 @@ class DownloadCommand(Command):
             platforms=[Platform.ALL],
             # A video rides base64 inside the reply JSON, held several times over.
             exclusive=True,
+            status_keeps_chat=True,
         )
 
     @property

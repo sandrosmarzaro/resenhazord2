@@ -113,6 +113,21 @@ class TestStop:
         shutdown.assert_awaited_once_with()
 
     @pytest.mark.anyio
+    async def test_runs_every_shutdown_then_raises_their_failures(self, mocker):
+        supervisor = PlatformSupervisor()
+        failure = TransientError()
+        failing = mocker.AsyncMock(side_effect=failure)
+        healthy = mocker.AsyncMock()
+        await supervisor.start(Platform.TELEGRAM, mocker.AsyncMock(return_value=failing))
+        await supervisor.start(Platform.WHATSAPP, mocker.AsyncMock(return_value=healthy))
+
+        with pytest.raises(ExceptionGroup) as raised:
+            await supervisor.stop()
+
+        healthy.assert_awaited_once_with()
+        assert raised.value.exceptions == (failure,)
+
+    @pytest.mark.anyio
     async def test_cancels_platforms_still_retrying(self):
         supervisor = PlatformSupervisor()
         attempted = asyncio.Event()
