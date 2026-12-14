@@ -119,11 +119,13 @@ class TestCelebrate:
         assert mock_whatsapp.send_message.await_args.args[0] == OTHER_CHAT_JID
 
     @pytest.mark.anyio
-    @pytest.mark.parametrize('redis', [FakeRedis(), None], ids=['redis', 'no_redis'])
+    # A factory, not an instance: one built at collection would keep the greeted key
+    # when the suite runs twice in one process, as mutmut does.
+    @pytest.mark.parametrize('make_redis', [FakeRedis, lambda: None], ids=['redis', 'no_redis'])
     async def test_a_failed_send_is_retried_the_same_day(
-        self, redis, mock_whatsapp, birthday_calendar, mocker
+        self, make_redis, mock_whatsapp, birthday_calendar, mocker
     ):
-        scheduler = BirthdayScheduler(mock_whatsapp, redis, birthday_calendar)
+        scheduler = BirthdayScheduler(mock_whatsapp, make_redis(), birthday_calendar)
         mock_whatsapp.send_message.side_effect = [RuntimeError('broker down'), {}]
 
         await scheduler.celebrate(TODAY)
