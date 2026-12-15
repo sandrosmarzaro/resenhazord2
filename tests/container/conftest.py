@@ -25,6 +25,7 @@ def core_container():
     # need BuildKit, which the docker CLI uses and testcontainers' DockerImage does not. By
     # ID, not a tag, so another checkout building at the same time can't swap it.
     build = ['docker', 'build', '--quiet', REPO_ROOT]
-    image_id = subprocess.run(build, check=True, capture_output=True, text=True).stdout.strip()
+    # Only stdout, the image ID: a failed build's error stays on stderr for the log.
+    image_id = subprocess.run(build, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
     with DockerContainer(image_id).with_command('sleep infinity') as container:
         yield CoreContainer(container)
