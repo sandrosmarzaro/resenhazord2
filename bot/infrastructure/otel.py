@@ -9,8 +9,9 @@ endpoint is passed explicitly rather than read from the environment.
 
 import logging
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
+import httpx
 import structlog
 from opentelemetry import metrics, trace
 from opentelemetry._logs import set_logger_provider
@@ -80,7 +81,10 @@ def _annotate_request(span: Span, request: RequestInfo) -> None:
     # The host is the upstream's name for spanmetrics: http.url is the full URL, one
     # series per query string, and the old semconv this instrumentation emits has no
     # server.address of its own.
-    span.set_attribute('server.address', request.url.host)
+    # The instrumentation also types the bare tuple httpx < 0.20 passed; httpx 0.20+
+    # always hands it a URL.
+    url = cast('httpx.URL', request.url)
+    span.set_attribute('server.address', url.host)
     # The Telegram Bot API carries the bot token in the URL path, which the httpx
     # instrumentation records verbatim as http.url — readable by anyone on Grafana.
     redacted, count = _TELEGRAM_BOT_TOKEN.subn('/bot<redacted>', str(request.url))
