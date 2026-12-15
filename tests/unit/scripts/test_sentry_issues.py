@@ -62,6 +62,15 @@ class TestQuery:
             'environment': 'production',
         }
 
+    @respx.mock
+    def test_shows_the_latest_production_event(self):
+        respx.get(_ISSUES).mock(return_value=httpx.Response(200, json=[_issue()]))
+        route = respx.get(_LATEST).mock(return_value=httpx.Response(200, json=_event()))
+
+        new_issues(_SETTINGS)
+
+        assert dict(route.calls.last.request.url.params) == {'environment': 'production'}
+
 
 class TestTitle:
     @respx.mock

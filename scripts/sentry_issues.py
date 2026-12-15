@@ -63,6 +63,7 @@ def new_issues(settings: SentrySettings) -> list[GithubIssue]:
                 _get(
                     client,
                     f'/organizations/{settings.sentry_org}/issues/{issue["id"]}/events/latest/',
+                    params={'environment': _ENVIRONMENT},
                 ),
             )
             for issue in issues
