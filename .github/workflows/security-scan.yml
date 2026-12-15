@@ -13,7 +13,6 @@ on:
 permissions:
   contents: read
   issues: write
-  packages: read
 
 concurrency:
   group: ${{ github.workflow }}
@@ -34,23 +33,16 @@ jobs:
           - node: gateway
             image: ghcr.io/sandrosmarzaro/resenhazord2:latest
     steps:
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - run: docker pull "$IMAGE"
-        env:
-          IMAGE: ${{ matrix.image }}
       # The image by digest, not the action: trivy-action's tags were rewritten in
-      # the March 2026 supply-chain attack.
+      # the March 2026 supply-chain attack. It reads the public image from the registry,
+      # so the scanner gets no Docker socket and no credentials.
       - name: Trivy
         env:
           IMAGE: ${{ matrix.image }}
         run: >-
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out"
+          docker run --rm -v "$PWD:/out"
           aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7
-          image --quiet --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed
+          image --image-src remote --quiet --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed
           --format json --output /out/trivy.json "$IMAGE"
       # One issue per package and CVE, open or closed, whatever the node or severity,
       # so a closed one is not filed again each night.
