@@ -83,7 +83,9 @@ def _github_issue(issue: dict, event: dict) -> GithubIssue:
         f'priority {issue["priority"]} · {issue["count"]} events · '
         f'first seen {issue["firstSeen"]} · last seen {issue["lastSeen"]} · {_ENVIRONMENT}'
     )
-    sections = [facts, f'`{TelemetryRedactor.text(issue["culprit"])}`', *_exceptions(event)]
+    # A message event, such as agent_unavailable, has no culprit.
+    culprit = [f'`{TelemetryRedactor.text(issue["culprit"])}`'] if issue['culprit'] else []
+    sections = [facts, *culprit, *_exceptions(event)]
     return GithubIssue(
         short_id=issue['shortId'],
         title=f'{issue["shortId"]}: {title}'[:_TITLE_CHARS],

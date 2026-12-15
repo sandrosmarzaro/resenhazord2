@@ -100,6 +100,12 @@ class TestBody:
         assert "RuntimeError: Unrecognized option 'vsync'." in new_issues(_SETTINGS)[0].body
 
     @respx.mock
+    def test_leaves_out_an_empty_culprit(self):
+        _sentry({**_issue(), 'culprit': ''}, _event())
+
+        assert '``' not in new_issues(_SETTINGS)[0].body.split('\n\n')
+
+    @respx.mock
     def test_shows_only_the_bots_own_frames_innermost_last(self):
         _sentry(_issue(), _event())
 
