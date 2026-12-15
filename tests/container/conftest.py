@@ -4,9 +4,6 @@ from pathlib import Path
 import pytest
 from testcontainers.core.container import DockerContainer
 
-# The image the core node runs, built from this checkout. The Dockerfile's cache mounts
-# need BuildKit, which the docker CLI uses and testcontainers' DockerImage does not.
-CORE_IMAGE = 'resenhazord2-core:container-test'
 REPO_ROOT = Path(__file__).parents[2]
 
 
@@ -24,6 +21,10 @@ class CoreContainer:
 
 @pytest.fixture(scope='session')
 def core_container():
-    subprocess.run(['docker', 'build', '--quiet', '--tag', CORE_IMAGE, REPO_ROOT], check=True)
-    with DockerContainer(CORE_IMAGE).with_command('sleep infinity') as container:
+    # The image the core node runs, built from this checkout. The Dockerfile's cache mounts
+    # need BuildKit, which the docker CLI uses and testcontainers' DockerImage does not. By
+    # ID, not a tag, so another checkout building at the same time can't swap it.
+    build = ['docker', 'build', '--quiet', REPO_ROOT]
+    image_id = subprocess.run(build, check=True, capture_output=True, text=True).stdout.strip()
+    with DockerContainer(image_id).with_command('sleep infinity') as container:
         yield CoreContainer(container)
