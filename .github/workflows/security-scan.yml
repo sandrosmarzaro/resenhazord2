@@ -1,0 +1,80 @@
+name: Security scan
+
+# Scans the images the two nodes run each night and opens one issue per critical or
+# high CVE that has a fixed release. Aikido's PR check only gates the findings a PR adds
+# and its feed is paid, so nothing else turns a CVE in an image or lockfile into an
+# issue. Trivy covers the Alpine packages (ffmpeg, nodejs), the core's Python packages
+# and the gateway's node_modules.
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  packages: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Scan ${{ matrix.node }} image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node: core
+            image: ghcr.io/sandrosmarzaro/resenhazord2:python
+          - node: gateway
+            image: ghcr.io/sandrosmarzaro/resenhazord2:latest
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: docker pull "$IMAGE"
+        env:
+          IMAGE: ${{ matrix.image }}
+      # The image by digest, not the action: trivy-action's tags were rewritten in
+      # the March 2026 supply-chain attack.
+      - name: Trivy
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out"
+          aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7
+          image --quiet --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed
+          --format json --output /out/trivy.json "$IMAGE"
+      # One issue per CVE and package, open or closed, so a closed one is not filed
+      # again each night.
+      - name: File an issue per CVE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NODE: ${{ matrix.node }}
+          IMAGE: ${{ matrix.image }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          filed=$(gh issue list --label security --state all --limit 1000 --json title --jq '.[].title')
+          jq -c '[.Results[]? | .Target as $target | .Vulnerabilities[]? | . + {Target: $target}]
+            | unique_by(.VulnerabilityID, .PkgName) | .[]' trivy.json |
+          while IFS= read -r finding; do
+            title=$(jq -r --arg node "$NODE" \
+              '"`\(.PkgName)` \(.VulnerabilityID) (\(.Severity)) in the \($node) image"' <<<"$finding")
+            grep -qxF -- "$title" <<<"$filed" && continue
+            body=$(jq -r --arg image "$IMAGE" --arg run "$RUN_URL" '
+              "\(.Title // .VulnerabilityID)\n\n" +
+              "| | |\n|---|---|\n" +
+              "| Package | `\(.PkgName)` \(.InstalledVersion) |\n" +
+              "| Fixed in | \(.FixedVersion) |\n" +
+              "| Found in | `\(.Target)` |\n" +
+              "| Image | `\($image)` |\n" +
+              "| Advisory | \(.PrimaryURL // "") |\n\n" +
+              "Found by the nightly Trivy scan: \($run)"' <<<"$finding")
+            gh issue create --title "$title" --label security --label bug --body "$body"
+          done
