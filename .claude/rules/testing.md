@@ -74,3 +74,7 @@ proving the code works. Frameworks in use: pytest + anyio (Python), Vitest (Gate
 
 - Integration tests hit a real local DB where practical. Mock-only integration
   tests create false confidence. Document when a shortcut is taken and why.
+- Code that shells out to a binary from the image (ffmpeg, ffprobe) gets a test in
+  `tests/container/` too. It runs inside the built core image, because the unit suite
+  fakes the binary and an image bump can drop an option it uses (#528). Run it with
+  `uv run task test:container`.

@@ -387,8 +387,8 @@ class TestVideoFfmpegCommand:
             '-preset',
             'default',
             '-an',
-            '-vsync',
-            '0',
+            '-fps_mode',
+            'passthrough',
         )
 
     @pytest.mark.anyio
