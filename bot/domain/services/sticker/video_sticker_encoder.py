@@ -34,7 +34,13 @@ class VideoStickerEncoder:
     )
     # A second full encode writes over the first, and ffmpeg would ask on stdin first.
     _FFMPEG: ClassVar[tuple[str, ...]] = ('ffmpeg', '-nostdin', '-y')
-    _WEBP_ARGS: ClassVar[tuple[str, ...]] = ('-preset', 'default', '-an', '-vsync', '0')
+    _WEBP_ARGS: ClassVar[tuple[str, ...]] = (
+        '-preset',
+        'default',
+        '-an',
+        '-fps_mode',
+        'passthrough',
+    )
     # One run, of the several a sticker takes, on the core's 1/8 OCPU.
     _TIMEOUT_SECONDS: ClassVar[float] = 120
 

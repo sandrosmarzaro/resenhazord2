@@ -84,6 +84,7 @@ Prefer Claude slash commands and task runners over memorizing script names.
 | Complexity gate | `uv run task complexity` |
 | Python tests | `uv run task test:py` |
 | Gateway tests | `uv run task test:ts` |
+| Core image tests | `uv run task test:container` |
 | All tasks | `uv run task --list` |
 | Gateway scripts | `cd gateway && bun run` |
 | Docker | `docker compose build && docker compose up -d` |

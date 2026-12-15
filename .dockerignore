@@ -17,3 +17,11 @@ tests
 mutants
 *.log
 coverage.xml
+# Same secret patterns as .gitignore: the build context is the whole checkout.
+**/secrets
+**/*.key
+**/*.key.pub
+**/*.pem
+**/ssh-key-*
+**/cookies*.txt
+**/*cookies*.json

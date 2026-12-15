@@ -2,6 +2,12 @@
 
 <!-- version list -->
 
+## v2.25.1 (2026-12-15)
+
+### Fix
+
+- **services**: encode animated stickers with -fps_mode instead of -vsync (#529)
+
 ## v2.25.0 (2026-12-14)
 
 ### Feat

@@ -1,4 +1,7 @@
-FROM python:3.15-alpine AS builder
+# Pinned by digest: the bare python:3.15-alpine tag moved to Alpine 3.25 and swapped
+# ffmpeg 8.1 for 9.1 under a running bot (#528). apk only serves patch releases within
+# an Alpine branch, so this pin also holds ffmpeg and nodejs to their minor versions.
+FROM python:3.15.3-alpine3.25@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568 AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /bin/
 
@@ -32,7 +35,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # write __pycache__ into /app, so without this every boot recompiles the whole bot.
 RUN python -m compileall -q bot migrations
 
-FROM python:3.15-alpine AS production
+FROM python:3.15.3-alpine3.25@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568 AS production
 
 RUN apk add --no-cache \
     ffmpeg \
