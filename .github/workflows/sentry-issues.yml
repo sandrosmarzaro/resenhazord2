@@ -32,8 +32,9 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       - env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          filed=$(gh issue list --label sentry --state all --limit 1000 --json title \
+          filed=$(gh api --paginate "repos/$GH_REPO/issues?labels=sentry&state=all&per_page=100" \
             --jq '.[].title | split(":")[0]')
           while IFS= read -r issue; do
             grep -qxF -- "$(jq -r .short_id <<<"$issue")" <<<"$filed" && continue

@@ -1,10 +1,10 @@
 name: Security scan
 
-# Scans the images the two nodes run each night and opens one issue per critical or
-# high CVE that has a fixed release. Aikido's PR check only gates the findings a PR adds
-# and its feed is paid, so nothing else turns a CVE in an image or lockfile into an
-# issue. Trivy covers the Alpine packages (ffmpeg, nodejs), the core's Python packages
-# and the gateway's node_modules.
+# Scans the images published for the two nodes each night and opens one issue per
+# critical or high CVE that has a fixed release. Aikido's PR check only gates the
+# findings a PR adds and its feed is paid, so nothing else turns a CVE in an image or
+# lockfile into an issue. Trivy covers the Alpine packages (ffmpeg, nodejs), the core's
+# Python packages and the gateway's node_modules.
 on:
   schedule:
     - cron: '0 7 * * *'
@@ -25,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # One node at a time, so both can't file the same CVE in a shared Alpine package.
+      max-parallel: 1
       matrix:
         include:
           - node: core
@@ -50,8 +52,8 @@ jobs:
           aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7
           image --quiet --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed
           --format json --output /out/trivy.json "$IMAGE"
-      # One issue per CVE and package, open or closed, so a closed one is not filed
-      # again each night.
+      # One issue per package and CVE, open or closed, whatever the node or severity,
+      # so a closed one is not filed again each night.
       - name: File an issue per CVE
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,13 +62,15 @@ jobs:
           IMAGE: ${{ matrix.image }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          filed=$(gh issue list --label security --state all --limit 1000 --json title --jq '.[].title')
+          filed=$(gh api --paginate "repos/$GH_REPO/issues?labels=security&state=all&per_page=100" \
+            --jq '.[].title | split(" (")[0]')
           jq -c '[.Results[]? | .Target as $target | .Vulnerabilities[]? | . + {Target: $target}]
             | unique_by(.VulnerabilityID, .PkgName) | .[]' trivy.json |
           while IFS= read -r finding; do
-            title=$(jq -r --arg node "$NODE" \
-              '"`\(.PkgName)` \(.VulnerabilityID) (\(.Severity)) in the \($node) image"' <<<"$finding")
-            grep -qxF -- "$title" <<<"$filed" && continue
+            key=$(jq -r '"`\(.PkgName)` \(.VulnerabilityID)"' <<<"$finding")
+            grep -qxF -- "$key" <<<"$filed" && continue
+            title=$(jq -r --arg key "$key" --arg node "$NODE" \
+              '"\($key) (\(.Severity)) in the \($node) image"' <<<"$finding")
             body=$(jq -r --arg image "$IMAGE" --arg run "$RUN_URL" '
               "\(.Title // .VulnerabilityID)\n\n" +
               "| | |\n|---|---|\n" +
