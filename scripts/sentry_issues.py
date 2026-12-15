@@ -11,6 +11,7 @@ Needs a Sentry token with event:read in SENTRY_AUTH_TOKEN.
 """
 
 import json
+import re
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -26,6 +27,7 @@ _TIMEOUT_SECONDS = 30
 _TITLE_CHARS = 120
 # ffmpeg and yt-dlp put their banner first and the cause last.
 _EXCEPTION_TAIL_CHARS = 1500
+_FENCE_CHARS = 3
 _MISSING = 'SENTRY_AUTH_TOKEN must be set to read the Sentry issues'
 
 
@@ -106,7 +108,15 @@ def _exception(value: dict) -> str:
         for frame in frames
         if frame['inApp']
     )
-    return f'```\n{value["type"]}: {message}\n```\n\n```\n{stack}\n```'
+    return f'{_code_block(f"{value['type']}: {message}")}\n\n{_code_block(stack)}'
+
+
+# A fence longer than any backtick run inside, so a message can't close it and render
+# markdown or @mentions in a public issue.
+def _code_block(text: str) -> str:
+    longest = max((len(run) for run in re.findall('`+', text)), default=0)
+    fence = '`' * max(_FENCE_CHARS, longest + 1)
+    return f'{fence}\n{text}\n{fence}'
 
 
 if __name__ == '__main__':

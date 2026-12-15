@@ -122,3 +122,12 @@ class TestBody:
         body = new_issues(_SETTINGS)[0].body
 
         assert ('253278650671105' not in body, 'chat=' not in body) == (True, True)
+
+    @respx.mock
+    def test_a_message_with_backticks_stays_inside_its_code_block(self):
+        _sentry(_issue(), _event('```\n@sandrosmarzaro **pwned**'))
+
+        assert (
+            '````\nRuntimeError: ```\n@sandrosmarzaro **pwned**\n````'
+            in new_issues(_SETTINGS)[0].body
+        )
