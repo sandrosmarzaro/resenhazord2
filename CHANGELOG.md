@@ -2,6 +2,12 @@
 
 <!-- version list -->
 
+## v2.25.2 (2026-12-15)
+
+### Fix
+
+- **deps**: bump runtime dependencies past their open CVEs (#532)
+
 ## v2.25.1 (2026-12-15)
 
 ### Fix
