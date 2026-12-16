@@ -1,0 +1,43 @@
+name: Sentry issues
+
+# Sentry's free plan alerts only by email, so this files the same high-priority
+# production issues on GitHub. scripts/sentry_issues.py builds each one, redacted for a
+# public repo. One issue per Sentry short id, open or closed, so a closed one is not
+# filed again while Sentry still lists it.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  file:
+    name: File new Sentry issues
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          cache-suffix: ${{ github.job }}
+      - run: uv sync --frozen --no-dev
+      - run: uv run --no-sync python -m scripts.sentry_issues > issues.jsonl
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          filed=$(gh api --paginate "repos/$GH_REPO/issues?labels=sentry&state=all&per_page=100" \
+            --jq '.[].title | split(":")[0]')
+          while IFS= read -r issue; do
+            grep -qxF -- "$(jq -r .short_id <<<"$issue")" <<<"$filed" && continue
+            gh issue create --label sentry --label bug \
+              --title "$(jq -r .title <<<"$issue")" --body "$(jq -r .body <<<"$issue")"
+          done < issues.jsonl
