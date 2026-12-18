@@ -63,7 +63,7 @@ class CommandConsumer:
 
     async def start(self) -> None:
         # The broker declared the replies, retry ladder and DLQ queues at connect (ADR 0017).
-        # A rejected command waits in the ladder step for its attempt, then dead-letters
+        # A failed command waits in the ladder step for its attempt, then dead-letters
         # back to the quorum queue; the DLQ is terminal (ADR 0004).
         await self._broker.consume(self.COMMANDS_QUEUE, self._handle)
 
@@ -77,7 +77,8 @@ class CommandConsumer:
                 # The lane, once entered, is held until the reply is published:
                 # serializing a media reply is the memory peak, not running the command.
                 async with AsyncExitStack() as lane:
-                    await self._process(json.loads(delivery.body), delivery.attempt, lane)
+                    envelope = json.loads(delivery.body)
+                    await self._process(envelope, envelope.get('attempt', 1), lane)
         finally:
             track_in_flight(-1)
 
@@ -121,8 +122,7 @@ class CommandConsumer:
         outcome = 'success'
         # RED (rate/errors/duration) is derived from this span by the spanmetrics
         # connector in the core Alloy collector, split by the command.outcome
-        # attribute — so no manual count/latency here. A retry leaves the span by raising
-        # DeliveryRejectedError, which must not replace the status set below.
+        # attribute — so no manual count/latency here.
         # The trail spans the handling and the reply, so the record it stores holds the
         # whole command and is keyed by the reply ids the gateway will send.
         async with CommandTrail.open(
@@ -143,7 +143,8 @@ class CommandConsumer:
                 except ExternalServiceError as error:
                     outcome = 'external_error'
                     span.set_status(StatusCode.ERROR, type(error).__name__)
-                    await self._retries.route(envelope, error, attempt)
+                    if await self._retries.route(envelope, error, attempt):
+                        return
                     await self._publish_reply(
                         envelope, [Reply.to(command_data).text(error.user_message)]
                     )

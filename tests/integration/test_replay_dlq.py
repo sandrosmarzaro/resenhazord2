@@ -79,7 +79,8 @@ class TestReplay:
         runs: list[tuple[int, bool]] = []
 
         async def record(delivery: Delivery) -> None:
-            runs.append((delivery.attempt, json.loads(delivery.body)['replayed']))
+            envelope = json.loads(delivery.body)
+            runs.append((envelope['attempt'], envelope['replayed']))
             if len(runs) == len(('ping', 'pong')):
                 both.set()
 

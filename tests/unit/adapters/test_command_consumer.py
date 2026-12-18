@@ -30,7 +30,9 @@ from tests.fixtures.mock_broker import MockBrokerPort
 COMMANDS = CommandConsumer.COMMANDS_QUEUE
 
 
-def _envelope(text: str, jid: str = 'g@g.us', message_id: str | None = None) -> bytes:
+def _envelope(
+    text: str, jid: str = 'g@g.us', message_id: str | None = None, attempt: int = 1
+) -> bytes:
     payload: dict = {
         'id': 'corr-1',
         'data': {
@@ -39,6 +41,7 @@ def _envelope(text: str, jid: str = 'g@g.us', message_id: str | None = None) -> 
             'sender_jid': 'u@s.whatsapp.net',
             'message_id': message_id,
         },
+        'attempt': attempt,
     }
     return json.dumps(payload).encode()
 
@@ -212,8 +215,7 @@ class TestRetry:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        assert broker.rejected == [(COMMANDS, _envelope('ping'))]
-        assert broker.published == []
+        assert broker.published == [('', 'commands.retry.5s', _envelope('ping', attempt=2))]
 
     @pytest.mark.anyio
     async def test_unanswered_gateway_rpc_schedules_a_retry(self, mocker):
@@ -231,8 +233,7 @@ class TestRetry:
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        assert broker.rejected == [(COMMANDS, _envelope('ping'))]
-        assert broker.published == []
+        assert broker.published == [('', 'commands.retry.5s', _envelope('ping', attempt=2))]
 
     @pytest.mark.anyio
     async def test_retry_logs_the_attempt_that_failed(self, mocker):
@@ -242,7 +243,7 @@ class TestRetry:
         await CommandConsumer(broker, handler).start()
 
         with capture_logs() as logs:
-            await broker.deliver(COMMANDS, _envelope('ping'), attempt=2)
+            await broker.deliver(COMMANDS, _envelope('ping', attempt=2))
 
         scheduled = [log for log in logs if log['event'] == 'command_retry_scheduled']
         assert [(log['attempts'], log['error']) for log in scheduled] == [(2, 'api down')]
@@ -254,10 +255,9 @@ class TestRetry:
         handler.handle.side_effect = ExternalServiceError('still down')
         await CommandConsumer(broker, handler).start()
 
-        await broker.deliver(COMMANDS, _envelope('ping'), attempt=CommandConsumer.MAX_ATTEMPTS)
+        await broker.deliver(COMMANDS, _envelope('ping', attempt=CommandConsumer.MAX_ATTEMPTS))
 
         assert _routing_keys(broker) == ['commands.dlq', 'reply.whatsapp']
-        assert broker.rejected == []
 
     @pytest.mark.anyio
     async def test_download_error_skips_the_retry_ladder(self, mocker):
@@ -269,7 +269,6 @@ class TestRetry:
         await broker.deliver(COMMANDS, _envelope('ping'))
 
         assert _routing_keys(broker) == ['commands.dlq', 'reply.whatsapp']
-        assert broker.rejected == []
 
     @pytest.mark.anyio
     async def test_download_error_dlq_logs_at_warning(self, mocker):
@@ -294,7 +293,7 @@ class TestRetry:
         await CommandConsumer(broker, handler).start()
 
         with capture_logs() as logs:
-            await broker.deliver(COMMANDS, _envelope('ping'), attempt=CommandConsumer.MAX_ATTEMPTS)
+            await broker.deliver(COMMANDS, _envelope('ping', attempt=CommandConsumer.MAX_ATTEMPTS))
 
         assert _exhausted_logs(logs) == [
             {'log_level': 'error', 'attempts': CommandConsumer.MAX_ATTEMPTS, 'error': 'still down'}
@@ -569,7 +568,7 @@ class TestMetrics:
         handler.handle.side_effect = ExternalServiceError('still down')
         await CommandConsumer(broker, handler).start()
 
-        await broker.deliver(COMMANDS, _envelope('ping'), attempt=CommandConsumer.MAX_ATTEMPTS)
+        await broker.deliver(COMMANDS, _envelope('ping', attempt=CommandConsumer.MAX_ATTEMPTS))
 
         dlq.add.assert_called_once_with(1)
 
@@ -604,9 +603,9 @@ class TestRedelivery:
         handler.handle.side_effect = [ExternalServiceError('api down'), []]
         await CommandConsumer(broker, handler, inbox).start()
         await broker.deliver(COMMANDS, _envelope('ping', message_id='MSG-1'))
-        _, retry_body = broker.rejected[0]
+        [(_, _, retry_body)] = broker.published
 
-        await broker.deliver(COMMANDS, retry_body, attempt=2)
+        await broker.deliver(COMMANDS, retry_body)
 
         assert handler.handle.await_count == 2
 
@@ -642,7 +641,9 @@ class TestRedelivery:
         handler.handle.side_effect = [ExternalServiceError('still down'), []]
         await CommandConsumer(broker, handler, inbox).start()
         body = _envelope('ping', message_id='MSG-1')
-        await broker.deliver(COMMANDS, body, attempt=CommandConsumer.MAX_ATTEMPTS)
+        await broker.deliver(
+            COMMANDS, _envelope('ping', message_id='MSG-1', attempt=CommandConsumer.MAX_ATTEMPTS)
+        )
         replayed = {**json.loads(body), 'replayed': True}
 
         await broker.deliver(COMMANDS, json.dumps(replayed).encode())
@@ -990,16 +991,20 @@ class TestQueueContract:
         }
 
     @pytest.mark.anyio
-    async def test_retry_rejects_the_delivery_as_received(self, mocker):
+    async def test_retry_republishes_the_envelope_with_the_next_attempt(self, mocker):
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('api down')
         await CommandConsumer(broker, handler).start()
-        body = json.dumps(_full_envelope()).encode()
+        envelope = {**_full_envelope(), 'attempt': CommandConsumer.MAX_ATTEMPTS - 1}
 
-        await broker.deliver(COMMANDS, body, attempt=CommandConsumer.MAX_ATTEMPTS - 1)
+        await broker.deliver(COMMANDS, json.dumps(envelope).encode())
 
-        assert broker.rejected == [(COMMANDS, body)]
+        [(_, retry_key, retry_body)] = broker.published
+        assert (retry_key, json.loads(retry_body)) == (
+            'commands.retry.30s',
+            {**envelope, 'attempt': CommandConsumer.MAX_ATTEMPTS},
+        )
 
     @pytest.mark.anyio
     async def test_dead_letter_is_the_envelope_as_received_then_the_error_reply(self, mocker):
@@ -1007,11 +1012,9 @@ class TestQueueContract:
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('still down')
         await CommandConsumer(broker, handler).start()
-        envelope = _full_envelope()
+        envelope = {**_full_envelope(), 'attempt': CommandConsumer.MAX_ATTEMPTS}
 
-        await broker.deliver(
-            COMMANDS, json.dumps(envelope).encode(), attempt=CommandConsumer.MAX_ATTEMPTS
-        )
+        await broker.deliver(COMMANDS, json.dumps(envelope).encode())
 
         (dlq_exchange, dlq_key, dlq_body), (reply_exchange, reply_key, reply_body) = (
             broker.published
@@ -1053,7 +1056,7 @@ class TestReplyIds:
         handler.handle.return_value = messages
         handler.handle.side_effect = error
         await CommandConsumer(broker, handler).start()
-        await broker.deliver(COMMANDS, _envelope('ping'), attempt=attempt)
+        await broker.deliver(COMMANDS, _envelope('ping', attempt=attempt))
         bodies = [json.loads(body) for _, key, body in broker.published if key == 'reply.whatsapp']
         return broker, [message for body in bodies for message in body['messages']]
 
@@ -1126,9 +1129,10 @@ class TestReplyIds:
         handler.handle.side_effect = [ExternalServiceError('api down'), [pong]]
         await CommandConsumer(broker, handler).start()
         await broker.deliver(COMMANDS, _envelope('ping'))
-        _, rejected = broker.rejected[0]
+        [(_, _, retry_body)] = broker.published
+        broker.published.clear()
 
-        await broker.deliver(COMMANDS, rejected, attempt=2)
+        await broker.deliver(COMMANDS, retry_body)
 
         [body] = [body for _, key, body in broker.published if key == 'reply.whatsapp']
         [reply] = json.loads(body)['messages']
