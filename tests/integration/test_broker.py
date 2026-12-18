@@ -431,9 +431,10 @@ def ladder_rabbitmq_url():
 
 
 class _FailingHandler:
-    """Fails every run through the RetryRouter, recording each attempt and when it ran."""
+    """Fails its first `failures` runs through the RetryRouter, recording each attempt."""
 
-    def __init__(self, broker: RabbitBroker) -> None:
+    def __init__(self, broker: RabbitBroker, failures: int) -> None:
+        self._failures = failures
         self._retries = RetryRouter(broker, DEAD_LETTER_QUEUE)
         self.attempts: list[int] = []
         self.times: list[float] = []
@@ -446,7 +447,8 @@ class _FailingHandler:
         self.times.append(time.monotonic())
         if len(self.attempts) == len(('first', 'second')):
             self.ran_twice.set()
-        await self._retries.route(envelope, ExternalServiceError('down'), attempt)
+        if len(self.attempts) <= self._failures:
+            await self._retries.route(envelope, ExternalServiceError('down'), attempt)
 
     def waits(self) -> list[float]:
         return [later - earlier for earlier, later in itertools.pairwise(self.times)]
@@ -465,7 +467,7 @@ class TestRetryLadder:
     async def test_a_failed_command_waits_its_step_then_comes_back(
         self, broker, exchange, routing_key
     ):
-        handler = _FailingHandler(broker)
+        handler = _FailingHandler(broker, failures=1)
         await broker.consume(COMMANDS_QUEUE, handler)
 
         await broker.publish(exchange, routing_key, json.dumps({'id': 'flaky'}).encode())
@@ -481,7 +483,7 @@ class TestRetryLadder:
         dead = asyncio.Event()
         dead_letters: list[bytes] = []
         await broker.consume(DEAD_LETTER_QUEUE, _record(dead_letters, dead))
-        handler = _FailingHandler(broker)
+        handler = _FailingHandler(broker, failures=RetryRouter.MAX_ATTEMPTS)
         await broker.consume(COMMANDS_QUEUE, handler)
 
         await broker.publish(exchange, routing_key, json.dumps({'id': 'down'}).encode())
