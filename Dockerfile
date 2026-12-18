@@ -37,7 +37,9 @@ RUN python -m compileall -q bot migrations
 
 FROM python:3.15.3-alpine3.25@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568 AS production
 
-RUN apk add --no-cache \
+# upgrade pulls patched busybox and sqlite-libs that the pinned base image predates.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
     ffmpeg \
     curl \
     libjpeg-turbo \
