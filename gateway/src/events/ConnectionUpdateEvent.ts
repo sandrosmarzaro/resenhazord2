@@ -108,6 +108,7 @@ export default class ConnectionUpdateEvent {
     } else {
       logger.warn({ event: 'reconnect_skipped', statusCode });
       ConnectionUpdateEvent.reset();
+      await Resenhazord2.stopConsumers();
     }
   }
 
@@ -134,6 +135,7 @@ export default class ConnectionUpdateEvent {
         'fatal',
       );
       this.reset();
+      await Resenhazord2.stopConsumers();
       return;
     }
 

@@ -98,6 +98,29 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     expect(stopConsumers).toHaveBeenCalledExactlyOnceWith();
   });
 
+  // Both exits leave the dead socket to the watchdog restart, up to 120 s away.
+  it('cancels the broker consumers when the close code is not reconnectable', async () => {
+    vi.spyOn(ConnectionWatchdog, 'arm').mockImplementation(() => {});
+    const stopConsumers = vi.spyOn(Resenhazord2, 'stopConsumers').mockResolvedValue();
+    const error = new Boom('forbidden', { statusCode: DisconnectReason.forbidden });
+
+    await ConnectionUpdateEvent.run({
+      connection: 'close',
+      lastDisconnect: { error, date: new Date() },
+    });
+
+    expect(stopConsumers).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it('cancels the broker consumers when the reconnect budget runs out', async () => {
+    const stopConsumers = vi.spyOn(Resenhazord2, 'stopConsumers').mockResolvedValue();
+    ConnectionUpdateEvent.reconnectAttempts = ConnectionUpdateEvent.maxReconnectAttempts;
+
+    await ConnectionUpdateEvent.scheduleReconnect();
+
+    expect(stopConsumers).toHaveBeenCalledExactlyOnceWith();
+  });
+
   // A close that lands while the marker is written must find the socket already open.
   it('starts the broker consumers before marking the connection open', async () => {
     vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
