@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import itertools
+import json
 import time
 
 import aio_pika
@@ -8,6 +9,7 @@ import pytest
 from aio_pika.robust_queue import RobustQueue
 from testcontainers.rabbitmq import RabbitMqContainer
 
+from bot.adapters.broker.retry_router import RetryRouter
 from bot.data.broker_topology import (
     COMMANDS_EXCHANGE,
     COMMANDS_QUEUE,
@@ -20,9 +22,10 @@ from bot.data.broker_topology import (
     WHATSAPP_COMMAND_KEY,
     WHATSAPP_REPLY_KEY,
 )
+from bot.domain.exceptions import ExternalServiceError
 from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
-from bot.ports.broker_port import Delivery, DeliveryRejectedError
+from bot.ports.broker_port import Delivery
 from tests.fixtures.short_ladder import short_ladder
 
 # What the nodes declared before the exchanges existed (ADR 0004): the topology must
@@ -427,21 +430,23 @@ def ladder_rabbitmq_url():
         yield _url(container)
 
 
-class _RejectingHandler:
-    """Rejects the first `rejections` deliveries, recording each attempt and when it ran."""
+class _FailingHandler:
+    """Fails every run through the RetryRouter, recording each attempt and when it ran."""
 
-    def __init__(self, rejections: int) -> None:
-        self._rejections = rejections
+    def __init__(self, broker: RabbitBroker) -> None:
+        self._retries = RetryRouter(broker, DEAD_LETTER_QUEUE)
         self.attempts: list[int] = []
         self.times: list[float] = []
-        self.accepted = asyncio.Event()
+        self.ran_twice = asyncio.Event()
 
     async def __call__(self, delivery: Delivery) -> None:
-        self.attempts.append(delivery.attempt)
+        envelope = json.loads(delivery.body)
+        attempt = envelope.get('attempt', 1)
+        self.attempts.append(attempt)
         self.times.append(time.monotonic())
-        if len(self.attempts) <= self._rejections:
-            raise DeliveryRejectedError
-        self.accepted.set()
+        if len(self.attempts) == len(('first', 'second')):
+            self.ran_twice.set()
+        await self._retries.route(envelope, ExternalServiceError('down'), attempt)
 
     def waits(self) -> list[float]:
         return [later - earlier for earlier, later in itertools.pairwise(self.times)]
@@ -457,36 +462,36 @@ class TestRetryLadder:
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(('exchange', 'routing_key'), COMMAND_ROUTES)
-    async def test_a_rejected_command_waits_its_step_then_comes_back(
+    async def test_a_failed_command_waits_its_step_then_comes_back(
         self, broker, exchange, routing_key
     ):
-        handler = _RejectingHandler(rejections=1)
+        handler = _FailingHandler(broker)
         await broker.consume(COMMANDS_QUEUE, handler)
 
-        await broker.publish(exchange, routing_key, b'flaky')
+        await broker.publish(exchange, routing_key, json.dumps({'id': 'flaky'}).encode())
         async with asyncio.timeout(10):
-            await handler.accepted.wait()
+            await handler.ran_twice.wait()
 
-        assert handler.attempts == [1, 2]
+        assert handler.attempts[:2] == [1, 2]
         assert handler.waits()[0] >= STEP_SECONDS[0]
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(('exchange', 'routing_key'), COMMAND_ROUTES)
-    async def test_each_rejection_waits_longer_until_the_dlq(self, broker, exchange, routing_key):
+    async def test_each_failure_waits_longer_until_the_dlq(self, broker, exchange, routing_key):
         dead = asyncio.Event()
         dead_letters: list[bytes] = []
         await broker.consume(DEAD_LETTER_QUEUE, _record(dead_letters, dead))
-        handler = _RejectingHandler(rejections=len(STEP_SECONDS) + 1)
+        handler = _FailingHandler(broker)
         await broker.consume(COMMANDS_QUEUE, handler)
 
-        await broker.publish(exchange, routing_key, b'down')
+        await broker.publish(exchange, routing_key, json.dumps({'id': 'down'}).encode())
         async with asyncio.timeout(10):
             await dead.wait()
 
-        assert handler.attempts == [1, 2, 3, 4]
-        waits = zip(handler.waits(), STEP_SECONDS, strict=True)
+        assert handler.attempts == [1, 2, RetryRouter.MAX_ATTEMPTS]
+        waits = zip(handler.waits(), STEP_SECONDS, strict=False)
         assert all(wait >= step for wait, step in waits)
-        assert dead_letters == [b'down']
+        assert [json.loads(body)['id'] for body in dead_letters] == ['down']
 
 
 async def _crash_before_the_ack(message: aio_pika.abc.AbstractIncomingMessage) -> None:

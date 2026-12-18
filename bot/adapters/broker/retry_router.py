@@ -3,10 +3,10 @@ from typing import Any, ClassVar
 
 import structlog
 
-from bot.data.broker_topology import DEFAULT_EXCHANGE
+from bot.data.broker_topology import DEFAULT_EXCHANGE, RETRY_LADDER
 from bot.domain.exceptions import DownloadError, ExternalServiceError
 from bot.infrastructure.metrics import record_dlq, record_retry
-from bot.ports.broker_port import BrokerPort, DeliveryRejectedError
+from bot.ports.broker_port import BrokerPort
 
 logger = structlog.get_logger()
 
@@ -21,13 +21,17 @@ class RetryRouter:
 
     async def route(
         self, envelope: dict[str, Any], error: ExternalServiceError, attempt: int
-    ) -> None:
-        """Reject the delivery into the retry ladder, or dead-letter the envelope."""
+    ) -> bool:
+        """Park the envelope in its ladder step, or dead-letter it. True when a retry is set."""
         if attempt < self._max_attempts(error):
             logger.warning('command_retry_scheduled', attempts=attempt, error=str(error))
             record_retry()
-            # The broker dead-letters the rejection to the ladder step for this attempt.
-            raise DeliveryRejectedError from error
+            # Published with a confirm before the consumer acks, so a broker hiccup between
+            # the two redelivers the command instead of losing it (#524). A rejection
+            # dead-lettered it at-most-once.
+            retry = json.dumps({**envelope, 'attempt': attempt + 1}).encode()
+            await self._broker.publish(DEFAULT_EXCHANGE, RETRY_LADDER[attempt - 1], retry)
+            return True
         # A permanently-failed download (blocked/private/unsupported URL) is an
         # expected user outcome already answered with a friendly reply, not an
         # incident — log it below Sentry's error capture. A non-download error
@@ -36,6 +40,7 @@ class RetryRouter:
         log('command_retries_exhausted', attempts=attempt, error=str(error))
         record_dlq()
         await self._broker.publish(DEFAULT_EXCHANGE, self._dlq_queue, json.dumps(envelope).encode())
+        return False
 
     @classmethod
     def _max_attempts(cls, error: ExternalServiceError) -> int:
