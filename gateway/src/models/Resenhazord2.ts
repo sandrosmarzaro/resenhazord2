@@ -11,7 +11,6 @@ import GroupParticipantsUpdateEvent from '../events/GroupParticipantsUpdateEvent
 import GroupsUpsertEvent from '../events/GroupsUpsertEvent.js';
 import CallEvent from '../events/CallEvent.js';
 import groupMetadataCache, { stickerAudioStore } from '../cache/index.js';
-import CommandFactory from '../factories/CommandFactory.js';
 import GroupEventPublisher from '../bridge/GroupEventPublisher.js';
 import CommandPublisher from '../bridge/CommandPublisher.js';
 import BrokerForwarder from '../bridge/BrokerForwarder.js';
@@ -200,7 +199,6 @@ export default class Resenhazord2 {
       this.socket = null;
       this.adapter = null;
     }
-    CommandFactory.reset();
     this.socketOpen = false;
     await this.closeBroker();
     this.isConnecting = false;
