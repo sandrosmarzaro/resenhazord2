@@ -4,8 +4,8 @@ import structlog
 
 from bot.data.clash_royale import RARITY_EMOJIS, TYPE_EMOJIS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, CommandConfig, Flag, ParsedCommand, Platform
-from bot.domain.commands.card_booster import BoosterConfig, CardBoosterCommand, CardItem
+from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
+from bot.domain.commands.card_booster import BoosterConfig, CardItem, booster_reply
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.http_client import HttpClient
@@ -16,7 +16,7 @@ DECK_SIZE = 8
 DECK_COLUMNS = 4
 
 
-class ClashRoyaleCommand(CardBoosterCommand):
+class ClashRoyaleCommand(Command):
     CARDS_URL = 'https://royaleapi.github.io/cr-api-data/json/cards.json'
     ASSETS_BASE = 'https://raw.githubusercontent.com/RoyaleAPI/cr-api-assets/master/cards/'
     BOOSTER_CONFIG = BoosterConfig(
@@ -39,7 +39,12 @@ class ClashRoyaleCommand(CardBoosterCommand):
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         if 'deck' in parsed.flags:
-            return await self._run_booster(data, parsed)
+            return await booster_reply(
+                data,
+                self._fetch_booster_items,
+                config=self.BOOSTER_CONFIG,
+                upstream=self.config.name,
+            )
 
         try:
             response = await HttpClient.get(self.CARDS_URL)
