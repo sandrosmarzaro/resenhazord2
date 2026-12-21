@@ -134,7 +134,25 @@ class TestDownloadFailures:
 
             result = await preprocess_messages([_msg(AudioContent(Url(AUDIO_URL)))])
 
-        assert isinstance(result[0].content, AudioContent)
+        assert result[0].content == AudioContent(Url(AUDIO_URL))
+
+    @pytest.mark.anyio
+    async def test_image_falls_back_to_original(self):
+        with respx.mock() as mock:
+            mock.get(IMAGE_URL).mock(side_effect=httpx.ConnectError('boom'))
+
+            result = await preprocess_messages([_msg(ImageContent(Url(IMAGE_URL)))])
+
+        assert result[0].content == ImageContent(Url(IMAGE_URL))
+
+    @pytest.mark.anyio
+    async def test_video_falls_back_to_original(self):
+        with respx.mock() as mock:
+            mock.get(VIDEO_URL).mock(side_effect=httpx.ConnectError('boom'))
+
+            result = await preprocess_for_telegram([_msg(VideoContent(Url(VIDEO_URL)))])
+
+        assert result[0].content == VideoContent(Url(VIDEO_URL))
 
     @pytest.mark.anyio
     async def test_raw_falls_back_to_original(self):

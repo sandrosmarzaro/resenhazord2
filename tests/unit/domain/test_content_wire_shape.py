@@ -117,3 +117,20 @@ class TestWireShape:
     )
     def test_serializes_byte_for_byte(self, content, wire):
         assert json.dumps(content.to_dict()) == wire
+
+
+class TestBuffer:
+    @pytest.mark.parametrize(
+        ('content', 'buffer'),
+        [
+            (VideoContent(Url('https://x/v.mp4')), None),
+            (VideoContent(Buffer(b'mp4')), b'mp4'),
+            (VideoContent(SpooledFile(Path('/spool/abc'))), None),
+            (ImageContent(Url('https://x/i.jpg')), None),
+            (ImageContent(Buffer(b'jpg')), b'jpg'),
+            (AudioContent(Url('https://x/a.mp3')), None),
+            (AudioContent(Buffer(b'mp3')), b'mp3'),
+        ],
+    )
+    def test_is_the_bytes_only_a_buffered_source_holds(self, content, buffer):
+        assert content.buffer == buffer
