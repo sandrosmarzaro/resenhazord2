@@ -3,9 +3,10 @@ import pytest
 from bot.domain.commands.group_status import GroupStatusCommand
 from bot.domain.models.message import (
     AudioBufferContent,
+    Buffer,
     ImageBufferContent,
     TextContent,
-    VideoBufferContent,
+    VideoContent,
 )
 from bot.domain.services.voice_note import VoiceNote
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
@@ -84,7 +85,7 @@ class TestMedia:
     async def test_posts_the_quoted_video(self, command):
         [message] = await command.run(quoting('video'))
 
-        assert message.content == VideoBufferContent(data=b'media', view_once=False)
+        assert message.content == VideoContent(Buffer(b'media'), view_once=False)
 
     @pytest.mark.anyio
     async def test_posts_the_quoted_audio_as_an_opus_voice_note(self, command, mock_subprocess):

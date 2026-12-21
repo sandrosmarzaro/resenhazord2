@@ -4,11 +4,8 @@ from bot.domain.models.contents.audio_content import AudioBufferContent, AudioCo
 from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
+from bot.domain.models.contents.video_content import VideoContent
+from bot.domain.models.message import Buffer, SpooledFile, Url
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 from tests.unit.adapters.telegram.conftest import render
 
@@ -53,19 +50,19 @@ class TestImage:
 
 class TestVideo:
     def test_url_video(self, renderer):
-        outbounds = render(renderer, VideoContent(url='https://x/y.mp4', caption='cap'))
+        outbounds = render(renderer, VideoContent(Url('https://x/y.mp4'), caption='cap'))
 
         assert outbounds[0].kind == TelegramKind.VIDEO
         assert outbounds[0].url == 'https://x/y.mp4'
 
     def test_buffer_video(self, renderer):
-        outbounds = render(renderer, VideoBufferContent(data=b'bytes'))
+        outbounds = render(renderer, VideoContent(Buffer(b'bytes')))
 
         assert outbounds[0].kind == TelegramKind.VIDEO
         assert outbounds[0].filename == 'video.mp4'
 
     def test_gif_playback_routes_to_animation(self, renderer):
-        outbounds = render(renderer, VideoBufferContent(data=b'bytes', gif_playback=True))
+        outbounds = render(renderer, VideoContent(Buffer(b'bytes'), gif_playback=True))
 
         assert outbounds[0].kind == TelegramKind.ANIMATION
 
@@ -74,7 +71,7 @@ class TestVideoFile:
     SPOOLED = Path('/spool/video')
 
     def test_uploads_the_spooled_file(self, renderer):
-        outbounds = render(renderer, VideoFileContent(self.SPOOLED, caption='cap'))
+        outbounds = render(renderer, VideoContent(SpooledFile(self.SPOOLED), caption='cap'))
 
         assert outbounds == [
             TelegramOutbound(
@@ -87,7 +84,7 @@ class TestVideoFile:
         ]
 
     def test_gif_playback_routes_to_animation(self, renderer):
-        outbounds = render(renderer, VideoFileContent(self.SPOOLED, gif_playback=True))
+        outbounds = render(renderer, VideoContent(SpooledFile(self.SPOOLED), gif_playback=True))
 
         assert outbounds[0].kind == TelegramKind.ANIMATION
 

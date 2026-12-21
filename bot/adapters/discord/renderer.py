@@ -10,14 +10,11 @@ import structlog
 from bot.data.discord import BUFFER_EXTENSIONS
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
 from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.media_source import Buffer, SpooledFile, Url
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage, MessageContent
 
 logger = structlog.get_logger()
@@ -42,8 +39,6 @@ class DiscordResponseRenderer:
             ImageContent: '_render_image',
             ImageBufferContent: '_render_image_buffer',
             VideoContent: '_render_video',
-            VideoBufferContent: '_render_video_buffer',
-            VideoFileContent: '_render_video_file',
             AudioContent: '_render_audio',
             AudioBufferContent: '_render_audio_buffer',
             StickerContent: '_render_unsupported',
@@ -91,23 +86,20 @@ class DiscordResponseRenderer:
         return DiscordReply(embed=embed, file=file)
 
     def _render_video(self, content: VideoContent) -> DiscordReply:
-        text = content.url
-        if content.caption:
-            text = f'{content.caption}\n\n{content.url}'
-        return DiscordReply(text=text)
-
-    def _render_video_buffer(self, content: VideoBufferContent) -> DiscordReply:
-        ext = BUFFER_EXTENSIONS.get(content.type, 'mp4')
-        filename = f'video.{ext}'
-        file = discord.File(io.BytesIO(content.data), filename=filename)
-        return DiscordReply(text=content.caption or None, file=file)
-
-    def _render_video_file(self, content: VideoFileContent) -> DiscordReply:
-        # discord.py opens the file here and streams it on upload, so the core never holds
-        # the video (#462). The spool entry goes at once: the open handle keeps it readable,
-        # and the disk frees it once discord.py closes the handle, sent or not.
-        file = discord.File(content.path, filename='video.mp4')
-        content.path.unlink()
+        match content.source:
+            case Url(url=url):
+                text = f'{content.caption}\n\n{url}' if content.caption else url
+                return DiscordReply(text=text)
+            case Buffer(data=data):
+                ext = BUFFER_EXTENSIONS.get(content.type, 'mp4')
+                file = discord.File(io.BytesIO(data), filename=f'video.{ext}')
+            case SpooledFile(path=path):
+                # discord.py opens the file here and streams it on upload, so the core never
+                # holds the video (#462). The spool entry goes at once: the open handle keeps
+                # it readable, and the disk frees it once discord.py closes the handle, sent
+                # or not.
+                file = discord.File(path, filename='video.mp4')
+                path.unlink()
         return DiscordReply(text=content.caption or None, file=file)
 
     def _render_audio(self, content: AudioContent) -> DiscordReply:

@@ -7,10 +7,11 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import (
     AudioBufferContent,
     BotMessage,
+    Buffer,
     ImageBufferContent,
     MessageContent,
     TextContent,
-    VideoBufferContent,
+    VideoContent,
 )
 
 type MediaContent = Callable[[bytes, str | None], MessageContent]
@@ -26,9 +27,7 @@ class GroupStatusCommand(Command):
         'image': lambda data, caption: ImageBufferContent(
             data=data, caption=caption, view_once=False
         ),
-        'video': lambda data, caption: VideoBufferContent(
-            data=data, caption=caption, view_once=False
-        ),
+        'video': lambda data, caption: VideoContent(Buffer(data), caption=caption, view_once=False),
         'audio': lambda data, _caption: AudioBufferContent(data=data),
     }
 

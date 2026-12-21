@@ -96,10 +96,9 @@ sys.stdout.buffer.write(asyncio.run(VoiceNote.for_status(message)).content.data)
 class TestVideoThumbnail:
     def test_video_gets_a_jpeg_thumbnail(self, core_container) -> None:
         snippet = """
-from bot.domain.models.contents.video_content import VideoBufferContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import Buffer, BotMessage, VideoContent
 from bot.domain.services.video_thumbnail import VideoThumbnail
-message = BotMessage('jid', VideoBufferContent(data=clip))
+message = BotMessage('jid', VideoContent(Buffer(clip)))
 asyncio.run(VideoThumbnail.attach(message))
 sys.stdout.buffer.write(message.content.jpeg_thumbnail)
 """

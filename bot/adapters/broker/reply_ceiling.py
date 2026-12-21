@@ -7,8 +7,9 @@ import structlog
 
 from bot.adapters.broker.command_envelope import CommandEnvelope
 from bot.data.whatsapp_media import WHATSAPP_MEDIA_LIMITS
+from bot.domain.models.contents.media_source import SpooledFile
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import VideoFileContent
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.trace_propagation import inject_trace_context
@@ -93,10 +94,11 @@ class ReplyCeiling:
         content = message.content
         if links is None or content.type not in WHATSAPP_MEDIA_LIMITS:
             return None
-        if isinstance(content, VideoFileContent):
-            if content.path not in spooled:
-                spooled[content.path] = await links.publish(content.path)
-            return spooled[content.path]
+        match content:
+            case VideoContent(source=SpooledFile(path=path)):
+                if path not in spooled:
+                    spooled[path] = await links.publish(path)
+                return spooled[path]
         buffer = content.buffer
         if buffer is None or len(buffer) < cls.REFERENCE_FROM_BYTES:
             return None

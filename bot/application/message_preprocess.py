@@ -8,8 +8,9 @@ import structlog
 from bot.data.browser_headers import BROWSER_HEADERS
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
 from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.media_source import Buffer, Url
 from bot.domain.models.contents.raw_content import RawContent
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoContent
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.http_client import HttpClient
 
@@ -75,16 +76,17 @@ async def _preprocess(message: BotMessage) -> BotMessage:
 
 async def _preprocess_telegram(message: BotMessage) -> BotMessage:
     content = message.content
-    if isinstance(content, VideoContent):
-        buffer = await _download(content.url, headers=BROWSER_HEADERS)
-        if buffer is None:
-            return message
-        return BotMessage(
-            jid=message.jid,
-            content=VideoBufferContent(data=buffer, caption=content.caption),
-        )
-    if isinstance(content, RawContent):
-        return await _preprocess_raw(message, content)
+    match content:
+        case VideoContent(source=Url(url=url)):
+            buffer = await _download(url, headers=BROWSER_HEADERS)
+            if buffer is None:
+                return message
+            return BotMessage(
+                jid=message.jid,
+                content=VideoContent(Buffer(buffer), caption=content.caption),
+            )
+        case RawContent():
+            return await _preprocess_raw(message, content)
     return message
 
 
@@ -99,10 +101,10 @@ async def _preprocess_raw(message: BotMessage, content: RawContent) -> BotMessag
     if buffer is None:
         return message
     if 'video' in raw:
-        video = VideoBufferContent(data=buffer, caption=caption, gif_playback=gif_playback)
+        video = VideoContent(Buffer(buffer), caption=caption, gif_playback=gif_playback)
         return BotMessage(jid=message.jid, content=video)
     if gif_playback:
-        animation = VideoBufferContent(data=buffer, caption=caption, gif_playback=True)
+        animation = VideoContent(Buffer(buffer), caption=caption, gif_playback=True)
         return BotMessage(jid=message.jid, content=animation)
     image = ImageBufferContent(data=buffer, caption=caption)
     return BotMessage(jid=message.jid, content=image)

@@ -5,11 +5,8 @@ import pytest
 
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
 from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
+from bot.domain.models.contents.video_content import VideoContent
+from bot.domain.models.message import Buffer, SpooledFile, Url
 
 THUMBNAIL = b'\xff\xd8jpeg'
 MENTIONS = ['a@s.whatsapp.net']
@@ -21,12 +18,12 @@ class TestWireShape:
         ('content', 'wire'),
         [
             (
-                VideoContent(url='https://x/v.mp4'),
+                VideoContent(Url('https://x/v.mp4')),
                 '{"type": "video", "url": "https://x/v.mp4", "view_once": true}',
             ),
             (
                 VideoContent(
-                    url='https://x/v.mp4',
+                    Url('https://x/v.mp4'),
                     caption='Gato',
                     view_once=False,
                     jpeg_thumbnail=THUMBNAIL,
@@ -38,12 +35,12 @@ class TestWireShape:
                 ),
             ),
             (
-                VideoBufferContent(data=b'mp4'),
+                VideoContent(Buffer(b'mp4')),
                 '{"type": "video_buffer", "view_once": true}',
             ),
             (
-                VideoBufferContent(
-                    data=b'mp4',
+                VideoContent(
+                    Buffer(b'mp4'),
                     caption='Gato',
                     view_once=False,
                     gif_playback=True,
@@ -57,12 +54,12 @@ class TestWireShape:
                 ),
             ),
             (
-                VideoFileContent(Path('/spool/abc')),
+                VideoContent(SpooledFile(Path('/spool/abc'))),
                 '{"type": "video_buffer", "view_once": true}',
             ),
             (
-                VideoFileContent(
-                    Path('/spool/abc'),
+                VideoContent(
+                    SpooledFile(Path('/spool/abc')),
                     caption='Gato',
                     view_once=False,
                     gif_playback=True,

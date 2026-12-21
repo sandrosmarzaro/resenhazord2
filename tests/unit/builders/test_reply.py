@@ -92,7 +92,7 @@ class TestReplyVideo:
         msg = Reply.to(data).video('https://example.com/vid.mp4', 'vid')
 
         assert isinstance(msg.content, VideoContent)
-        assert msg.content.url == 'https://example.com/vid.mp4'
+        assert msg.content.source.url == 'https://example.com/vid.mp4'
         assert msg.content.caption == 'vid'
         assert msg.content.view_once is True
 

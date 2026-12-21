@@ -20,8 +20,7 @@ from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError,
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.image_content import ImageBufferContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import VideoBufferContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, Buffer, VideoContent
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.media_links import MediaLinks
@@ -190,7 +189,9 @@ class TestMediaReply:
             return_value=process,
         )
         handler = mocker.AsyncMock()
-        handler.handle.return_value = [BotMessage(jid='g@g.us', content=VideoBufferContent(b'mp4'))]
+        handler.handle.return_value = [
+            BotMessage(jid='g@g.us', content=VideoContent(Buffer(b'mp4')))
+        ]
         consumer = CommandConsumer(broker, handler)
         await consumer.start()
 

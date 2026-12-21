@@ -9,7 +9,7 @@ from bot.domain.commands.base import Platform
 from bot.domain.commands.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.download_target import DownloadTarget
-from bot.domain.models.message import ImageBufferContent, VideoBufferContent
+from bot.domain.models.message import Buffer, ImageBufferContent, VideoContent
 from bot.domain.services.ytdlp import YtDlpService
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -60,7 +60,8 @@ class TestRun:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, VideoBufferContent)
+        assert isinstance(messages[0].content, VideoContent)
+        assert isinstance(messages[0].content.source, Buffer)
         assert messages[0].content.caption == 'Test Video Title'
 
     @pytest.mark.anyio
@@ -73,7 +74,7 @@ class TestRun:
         chat, status = await command.run(data)
 
         assert (chat.group_status, status.group_status) == (False, True)
-        assert status.content.data == chat.content.data == b'fake-video-data'
+        assert status.content.source.data == chat.content.source.data == b'fake-video-data'
 
     @pytest.mark.anyio
     async def test_video_data_is_buffer(self, command, mock_ytdlp):
@@ -87,7 +88,7 @@ class TestRun:
 
         messages = await command.run(data)
 
-        assert messages[0].content.data == b'\x00\x01\x02video'
+        assert messages[0].content.source.data == b'\x00\x01\x02video'
 
     @pytest.mark.anyio
     async def test_extracts_url_from_text(self, command, mock_ytdlp):
@@ -178,7 +179,7 @@ class TestRun:
         [message] = await command.run(data)
 
         read.assert_not_called()
-        assert message.content.path.parent == tmp_path
+        assert message.content.source.path.parent == tmp_path
 
     @pytest.mark.anyio
     async def test_keeps_the_inline_cap_when_the_platform_sets_none(self, tmp_path, mock_ytdlp):
@@ -302,7 +303,10 @@ class TestByReference:
     async def test_spools_the_merged_youtube_mp4(self, command, youtube, tmp_path):
         [message] = await command.run(self._data(',dl https://youtu.be/abc'))
 
-        assert (message.content.path.parent, message.content.path.suffix) == (tmp_path, '.mp4')
+        assert (message.content.source.path.parent, message.content.source.path.suffix) == (
+            tmp_path,
+            '.mp4',
+        )
 
     @pytest.mark.anyio
     async def test_removes_a_file_over_the_cap_from_the_spool(self, command, mock_ytdlp, tmp_path):
@@ -666,7 +670,7 @@ class TestYouTube:
 
         messages = await command.run(data)
 
-        assert messages[0].content.data == youtube.video
+        assert messages[0].content.source.data == youtube.video
         assert messages[0].content.caption == 'Gato caindo'
 
     @pytest.mark.anyio

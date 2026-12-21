@@ -6,8 +6,8 @@ from bot.application.message_preprocess import preprocess_for_telegram, preproce
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
 from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
 from bot.domain.models.contents.raw_content import RawContent
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
+from bot.domain.models.message import BotMessage, Buffer, Url
 from bot.infrastructure.http_client import HttpClient
 
 JID = '123@s.whatsapp.net'
@@ -40,7 +40,7 @@ class TestPreprocessMessages:
 
     @pytest.mark.anyio
     async def test_passes_through_unrelated_content_untouched(self):
-        video = VideoContent(url=VIDEO_URL)
+        video = VideoContent(Url(VIDEO_URL))
 
         result = await preprocess_messages([_msg(video)])
 
@@ -54,11 +54,12 @@ class TestPreprocessForTelegram:
             mock.get(VIDEO_URL).respond(200, content=b'mp4-bytes')
 
             result = await preprocess_for_telegram(
-                [_msg(VideoContent(url=VIDEO_URL, caption='cap'))]
+                [_msg(VideoContent(Url(VIDEO_URL), caption='cap'))]
             )
 
-        assert isinstance(result[0].content, VideoBufferContent)
-        assert result[0].content.data == b'mp4-bytes'
+        assert isinstance(result[0].content, VideoContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'mp4-bytes'
         assert result[0].content.caption == 'cap'
 
     @pytest.mark.anyio
@@ -70,7 +71,8 @@ class TestPreprocessForTelegram:
                 [_msg(RawContent(content={'video': {'url': VIDEO_URL}, 'caption': 'cap'}))]
             )
 
-        assert isinstance(result[0].content, VideoBufferContent)
+        assert isinstance(result[0].content, VideoContent)
+        assert isinstance(result[0].content.source, Buffer)
         assert result[0].content.gif_playback is False
         assert result[0].content.caption == 'cap'
 
@@ -84,7 +86,8 @@ class TestPreprocessForTelegram:
             )
 
         content = result[0].content
-        assert isinstance(content, VideoBufferContent)
+        assert isinstance(content, VideoContent)
+        assert isinstance(content.source, Buffer)
         assert content.gif_playback is True
 
     @pytest.mark.anyio

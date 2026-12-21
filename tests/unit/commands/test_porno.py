@@ -6,12 +6,7 @@ import pytest
 
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.porno import PornoCommand
-from bot.domain.models.message import (
-    ImageContent,
-    TextContent,
-    VideoBufferContent,
-    VideoContent,
-)
+from bot.domain.models.message import Buffer, ImageContent, TextContent, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
@@ -69,8 +64,9 @@ class TestCategory:
 
         messages = await command.run(GroupCommandDataFactory.build(text=', porno pes'))
 
-        assert isinstance(messages[0].content, VideoBufferContent)
-        assert messages[0].content.data == b'isom'
+        assert isinstance(messages[0].content, VideoContent)
+        assert isinstance(messages[0].content.source, Buffer)
+        assert messages[0].content.source.data == b'isom'
 
     @pytest.mark.anyio
     async def test_sends_the_video_without_mentions(self, command, redgifs):
@@ -189,7 +185,7 @@ class TestByReference:
         [message] = await command.run(self._data(WHATSAPP_VIDEO_MAX_BYTES))
 
         read.assert_not_called()
-        assert message.content.path.parent == tmp_path
+        assert message.content.source.path.parent == tmp_path
 
     @pytest.mark.anyio
     async def test_sends_the_video_inline_when_the_platform_sets_no_cap(
@@ -199,7 +195,7 @@ class TestByReference:
 
         [message] = await command.run(self._data(None))
 
-        assert message.content.data == b'm4v'
+        assert message.content.source.data == b'm4v'
 
 
 class TestRealPorn:
@@ -253,7 +249,7 @@ class TestRealPorn:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, VideoContent)
-        assert messages[0].content.url == 'https://cdn.example.com/low.mp4'
+        assert messages[0].content.source.url == 'https://cdn.example.com/low.mp4'
         assert messages[0].content.caption == 'Test Video'
 
     @pytest.mark.anyio
@@ -294,7 +290,7 @@ class TestRealPorn:
 
         messages = await command.run(GroupCommandDataFactory.build(text=', porno'))
 
-        assert messages[0].content.url == 'https://cdn.example.com/low.mp4'
+        assert messages[0].content.source.url == 'https://cdn.example.com/low.mp4'
         assert messages[0].content.thumbnail_url is None
 
     @pytest.mark.anyio
@@ -331,7 +327,7 @@ class TestRealPorn:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == 'https://cdn.example.com/sd.mp4?secure=abc==,123'
+        assert messages[0].content.source.url == 'https://cdn.example.com/sd.mp4?secure=abc==,123'
 
     @pytest.mark.anyio
     async def test_raises_when_no_video_links(self, command, respx_mock):

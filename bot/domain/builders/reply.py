@@ -6,14 +6,15 @@ from bot.domain.models.message import (
     AudioBufferContent,
     AudioContent,
     BotMessage,
+    Buffer,
     ImageBufferContent,
     ImageContent,
     RawContent,
+    SpooledFile,
     StickerContent,
     TextContent,
-    VideoBufferContent,
+    Url,
     VideoContent,
-    VideoFileContent,
 )
 
 
@@ -45,7 +46,7 @@ class Reply:
         self, url: str, caption: str | None = None, *, thumbnail_url: str | None = None
     ) -> BotMessage:
         content = VideoContent(
-            url=url, caption=caption, view_once=True, thumbnail_url=thumbnail_url
+            Url(url), caption=caption, view_once=True, thumbnail_url=thumbnail_url
         )
         return self._build(content)
 
@@ -58,19 +59,10 @@ class Reply:
         mentions: list[str] | None = None,
         view_once: bool = True,
     ) -> BotMessage:
-        if isinstance(data, Path):
-            # A download in the reply spool stays a file, never read into memory (#437).
-            return self._build(
-                VideoFileContent(
-                    data,
-                    caption=caption,
-                    view_once=view_once,
-                    gif_playback=gif_playback,
-                    mentions=mentions,
-                )
-            )
-        content = VideoBufferContent(
-            data,
+        # A download in the reply spool stays a file, never read into memory (#437).
+        source = SpooledFile(data) if isinstance(data, Path) else Buffer(data)
+        content = VideoContent(
+            source,
             caption=caption,
             view_once=view_once,
             gif_playback=gif_playback,
@@ -98,8 +90,6 @@ class Reply:
         | ImageContent
         | ImageBufferContent
         | VideoContent
-        | VideoBufferContent
-        | VideoFileContent
         | AudioContent
         | AudioBufferContent
         | StickerContent

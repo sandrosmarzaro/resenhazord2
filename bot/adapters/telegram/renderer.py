@@ -6,14 +6,11 @@ import structlog
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
 from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.media_source import Buffer, SpooledFile, Url
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage, MessageContent
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 
@@ -31,8 +28,6 @@ class TelegramResponseRenderer:
             ImageContent: '_render_image',
             ImageBufferContent: '_render_image_buffer',
             VideoContent: '_render_video',
-            VideoBufferContent: '_render_video_buffer',
-            VideoFileContent: '_render_video_file',
             AudioContent: '_render_audio',
             AudioBufferContent: '_render_audio_buffer',
             StickerContent: '_render_sticker',
@@ -67,23 +62,18 @@ class TelegramResponseRenderer:
         return self._with_caption(media, content.caption)
 
     def _render_video(self, content: VideoContent, chat_id: int) -> list[TelegramOutbound]:
-        media = TelegramOutbound(kind=TelegramKind.VIDEO, chat_id=chat_id, url=content.url)
-        return self._with_caption(media, content.caption)
-
-    def _render_video_buffer(
-        self, content: VideoBufferContent, chat_id: int
-    ) -> list[TelegramOutbound]:
         kind = TelegramKind.ANIMATION if content.gif_playback else TelegramKind.VIDEO
-        media = TelegramOutbound(
-            kind=kind, chat_id=chat_id, buffer=content.data, filename='video.mp4'
-        )
-        return self._with_caption(media, content.caption)
-
-    def _render_video_file(self, content: VideoFileContent, chat_id: int) -> list[TelegramOutbound]:
-        kind = TelegramKind.ANIMATION if content.gif_playback else TelegramKind.VIDEO
-        media = TelegramOutbound(
-            kind=kind, chat_id=chat_id, filename='video.mp4', path=content.path
-        )
+        match content.source:
+            case Url(url=url):
+                media = TelegramOutbound(kind=TelegramKind.VIDEO, chat_id=chat_id, url=url)
+            case Buffer(data=data):
+                media = TelegramOutbound(
+                    kind=kind, chat_id=chat_id, buffer=data, filename='video.mp4'
+                )
+            case SpooledFile(path=path):
+                media = TelegramOutbound(
+                    kind=kind, chat_id=chat_id, filename='video.mp4', path=path
+                )
         return self._with_caption(media, content.caption)
 
     def _render_audio(self, content: AudioContent, chat_id: int) -> list[TelegramOutbound]:

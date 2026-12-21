@@ -4,28 +4,26 @@ from dataclasses import dataclass
 
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
 from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.media_source import Buffer, SpooledFile, Url
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
+from bot.domain.models.contents.video_content import VideoContent
 
 __all__ = [
     'AudioBufferContent',
     'AudioContent',
     'BotMessage',
+    'Buffer',
     'ImageBufferContent',
     'ImageContent',
     'MessageContent',
     'RawContent',
+    'SpooledFile',
     'StickerContent',
     'TextContent',
-    'VideoBufferContent',
+    'Url',
     'VideoContent',
-    'VideoFileContent',
 ]
 
 MessageContent = (
@@ -33,8 +31,6 @@ MessageContent = (
     | ImageContent
     | ImageBufferContent
     | VideoContent
-    | VideoBufferContent
-    | VideoFileContent
     | AudioContent
     | AudioBufferContent
     | StickerContent

@@ -9,12 +9,8 @@ from PIL import Image
 from structlog.testing import capture_logs
 
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
+from bot.domain.models.message import BotMessage, Buffer, SpooledFile, Url
 from bot.domain.services.video_thumbnail import VideoThumbnail
 
 FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
@@ -22,7 +18,7 @@ PREVIEW_URL = 'https://thumbs.example.com/preview.jpg'
 
 
 def _video_message() -> BotMessage:
-    return BotMessage(jid='g@g.us', content=VideoBufferContent(data=b'mp4'))
+    return BotMessage(jid='g@g.us', content=VideoContent(Buffer(b'mp4')))
 
 
 @pytest.fixture
@@ -97,7 +93,7 @@ class TestSpooledVideo:
         ffmpeg = fake_ffmpeg(b'jpeg')
         video = tmp_path / 'abc'
         video.write_bytes(b'mp4')
-        message = BotMessage(jid='g@g.us', content=VideoFileContent(video))
+        message = BotMessage(jid='g@g.us', content=VideoContent(SpooledFile(video)))
 
         await VideoThumbnail.attach(message)
 
@@ -105,7 +101,7 @@ class TestSpooledVideo:
         assert (args[args.index('-i') + 1], message.content.jpeg_thumbnail) == (str(video), b'jpeg')
 
     def test_goes_to_the_gateway_with_the_thumbnail(self, tmp_path):
-        content = VideoFileContent(tmp_path / 'abc', jpeg_thumbnail=b'jpeg')
+        content = VideoContent(SpooledFile(tmp_path / 'abc'), jpeg_thumbnail=b'jpeg')
 
         assert content.to_dict()['jpeg_thumbnail'] == 'anBlZw=='
 
@@ -113,7 +109,7 @@ class TestSpooledVideo:
 class TestUrlVideo:
     @staticmethod
     def _url_message(thumbnail_url: str | None = PREVIEW_URL) -> BotMessage:
-        content = VideoContent(url='https://cdn.example.com/v.mp4', thumbnail_url=thumbnail_url)
+        content = VideoContent(Url('https://cdn.example.com/v.mp4'), thumbnail_url=thumbnail_url)
         return BotMessage(jid='g@g.us', content=content)
 
     @pytest.mark.anyio
@@ -224,7 +220,7 @@ class TestOnFfmpeg:
     @pytest.mark.anyio
     async def test_draws_a_32_px_jpeg_from_a_real_mp4(self, tmp_path):
         video = _encode(tmp_path / 'video.mp4')
-        message = BotMessage(jid='g@g.us', content=VideoBufferContent(data=video))
+        message = BotMessage(jid='g@g.us', content=VideoContent(Buffer(video)))
 
         await VideoThumbnail.attach(message)
 
@@ -234,7 +230,7 @@ class TestOnFfmpeg:
     async def test_scales_a_real_jpeg_preview_to_32_px(self, tmp_path, respx_mock):
         preview = _encode(tmp_path / 'preview.jpg')
         respx_mock.get(PREVIEW_URL).mock(return_value=httpx.Response(200, content=preview))
-        content = VideoContent(url='https://cdn.example.com/v.mp4', thumbnail_url=PREVIEW_URL)
+        content = VideoContent(Url('https://cdn.example.com/v.mp4'), thumbnail_url=PREVIEW_URL)
         message = BotMessage(jid='g@g.us', content=content)
 
         await VideoThumbnail.attach(message)

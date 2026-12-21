@@ -14,12 +14,8 @@ from bot.domain.models.contents.image_content import ImageBufferContent, ImageCo
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
+from bot.domain.models.message import BotMessage, Buffer, SpooledFile, Url
 
 
 def make_message(content) -> BotMessage:
@@ -107,7 +103,7 @@ class TestRenderImageBuffer:
 
 class TestRenderVideo:
     def test_url_as_text(self, renderer):
-        msg = make_message(VideoContent(url='https://example.com/video.mp4'))
+        msg = make_message(VideoContent(Url('https://example.com/video.mp4')))
 
         reply = renderer.render(msg)
 
@@ -116,7 +112,7 @@ class TestRenderVideo:
         assert reply.embed is None
 
     def test_caption_prepended(self, renderer):
-        msg = make_message(VideoContent(url='https://example.com/video.mp4', caption='Watch this'))
+        msg = make_message(VideoContent(Url('https://example.com/video.mp4'), caption='Watch this'))
 
         reply = renderer.render(msg)
 
@@ -125,7 +121,7 @@ class TestRenderVideo:
 
 class TestRenderVideoBuffer:
     def test_creates_file(self, renderer):
-        msg = make_message(VideoBufferContent(data=b'fake-video'))
+        msg = make_message(VideoContent(Buffer(b'fake-video')))
 
         reply = renderer.render(msg)
 
@@ -133,14 +129,14 @@ class TestRenderVideoBuffer:
         assert reply.file.filename == 'video.mp4'
 
     def test_caption_as_text(self, renderer):
-        msg = make_message(VideoBufferContent(data=b'video', caption='Caption'))
+        msg = make_message(VideoContent(Buffer(b'video'), caption='Caption'))
 
         reply = renderer.render(msg)
 
         assert reply.text == 'Caption'
 
     def test_no_caption_no_text(self, renderer):
-        msg = make_message(VideoBufferContent(data=b'video'))
+        msg = make_message(VideoContent(Buffer(b'video')))
 
         reply = renderer.render(msg)
 
@@ -157,7 +153,7 @@ class TestRenderVideoFile:
     def test_uploads_the_spooled_file_without_reading_it(self, renderer, spooled, mocker):
         read = mocker.spy(Path, 'read_bytes')
 
-        reply = renderer.render(make_message(VideoFileContent(spooled, caption='Caption')))
+        reply = renderer.render(make_message(VideoContent(SpooledFile(spooled), caption='Caption')))
 
         read.assert_not_called()
         assert (reply.text, reply.file.filename, reply.file.fp.name) == (
@@ -170,7 +166,7 @@ class TestRenderVideoFile:
     def test_removes_the_file_from_the_spool_while_the_upload_still_reads_it(
         self, renderer, spooled
     ):
-        reply = renderer.render(make_message(VideoFileContent(spooled)))
+        reply = renderer.render(make_message(VideoContent(SpooledFile(spooled))))
 
         assert (spooled.exists(), reply.file.fp.read()) == (False, b'spooled-video')
         reply.file.close()
