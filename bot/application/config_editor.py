@@ -6,7 +6,6 @@ from bot.data.config_defaults import NSFW_SUBTYPE, SUBTYPE_CATEGORIES, TOGGLABLE
 from bot.domain.commands.base import Command, CommandScope
 from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
 from bot.domain.models.command_data import CommandData
-from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.ports.config_store_port import ConfigStorePort
 
 Handler = Callable[[CommandData, str], Awaitable[str]]
@@ -32,10 +31,10 @@ class ConfigEditor:
 
     def __init__(
         self,
-        store: ConfigStorePort | None = None,
+        store: ConfigStorePort,
         registry: CommandRegistry | None = None,
     ) -> None:
-        self._store = store or CachedConfigStore.instance()
+        self._store = store
         self._registry = registry or CommandRegistry.instance()
         self._verbs: dict[str, Handler] = {
             'on': self._enable,

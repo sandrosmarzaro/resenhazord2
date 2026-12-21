@@ -47,16 +47,16 @@ def agent(mocker):
 
 
 @pytest.fixture
-def core(agent) -> BotCore:
-    return BotCore(agent, ExecutionStore(None))
+def core(agent, mock_config_service) -> BotCore:
+    return BotCore(agent, ExecutionStore(None), mock_config_service)
 
 
 @pytest.fixture
-def handler(core, mock_config_service) -> TelegramUpdateHandler:
+def handler(core) -> TelegramUpdateHandler:
     return TelegramUpdateHandler(
         bot_username=DEFAULT_BOT_USERNAME,
         router=TelegramAgentRouter(TelegramResponseRenderer(), core),
-        config_service=mock_config_service,
+        core=core,
     )
 
 

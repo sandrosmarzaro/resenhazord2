@@ -131,10 +131,12 @@ class TestScopeAndAccess:
         strategy.run.assert_called_once()
 
     @pytest.mark.anyio
-    async def test_nsfw_stays_off_where_config_has_not_enabled_it(self, handler, port, mocker):
+    async def test_nsfw_stays_off_where_config_has_not_enabled_it(
+        self, handler, port, mocker, mock_config_service
+    ):
         strategy = make_strategy(mocker, scope=CommandScope.NSFW)
         patch_registry(mocker, strategy=strategy)
-        handler._config.is_enabled.return_value = False
+        mock_config_service.is_enabled.return_value = False
 
         await handler.handle(port, make_update('/hentai', chat_id=123))
 
@@ -191,7 +193,7 @@ class TestBlockedMember:
         return TelegramUpdateHandler(
             bot_username=DEFAULT_BOT_USERNAME,
             router=TelegramAgentRouter(TelegramResponseRenderer(), core),
-            config_service=mock_config_service,
+            core=core,
             dev_list=mock_dev_list,
         )
 

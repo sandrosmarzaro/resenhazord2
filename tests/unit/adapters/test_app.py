@@ -81,7 +81,9 @@ class TestConnectWhatsapp:
 
         from_url.assert_called_once_with('redis://cache')
         throttled.assert_called_once_with(core.agent, from_url.return_value)
-        handler.assert_called_once_with(app.CommandRegistry.instance(), throttled.return_value)
+        handler.assert_called_once_with(
+            app.CommandRegistry.instance(), throttled.return_value, core.config
+        )
 
     @pytest.mark.anyio
     async def test_agent_runs_unthrottled_without_redis(self, mocker, broker, consumers):

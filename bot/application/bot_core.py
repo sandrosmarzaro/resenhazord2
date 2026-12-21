@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from bot.application.config_service import ConfigService
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 
@@ -10,3 +11,4 @@ class BotCore:
 
     agent: AgentOrchestratorPort
     executions: ExecutionStore
+    config: ConfigService

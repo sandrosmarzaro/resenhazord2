@@ -146,7 +146,11 @@ class TestFormatOptions:
         from bot.domain.commands.config import ConfigCommand
 
         registry = CommandRegistry.instance()
-        registry.register(ConfigCommand(admin=mocker.AsyncMock(), editor=mocker.AsyncMock()))
+        registry.register(
+            ConfigCommand(
+                admin=mocker.AsyncMock(), editor=mocker.AsyncMock(), blocks=mocker.AsyncMock()
+            )
+        )
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu', platform=platform)
 

@@ -64,7 +64,7 @@ class TelegramBot:
             .build()
         )
         router = TelegramAgentRouter(TelegramResponseRenderer(), core)
-        self._handler = TelegramUpdateHandler(bot_username, router)
+        self._handler = TelegramUpdateHandler(bot_username, router, core)
         self._join_handler = TelegramJoinHandler()
         self._original_updater_level = _UPDATER_LOGGER.level
 

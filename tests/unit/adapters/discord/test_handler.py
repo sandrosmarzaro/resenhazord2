@@ -48,8 +48,8 @@ def make_strategy(mocker, messages: list[BotMessage]):
 
 
 @pytest.fixture
-def handler(bot_core, mock_config_service):
-    return DiscordInteractionHandler(bot_core, config_service=mock_config_service)
+def handler(bot_core):
+    return DiscordInteractionHandler(bot_core)
 
 
 @pytest.fixture
@@ -585,9 +585,7 @@ class TestPerGroupConfig:
         self, bot_core, port, mocker, mock_config_service, mock_dev_list
     ):
         mock_config_service.is_blocked.return_value = True
-        handler = DiscordInteractionHandler(
-            bot_core, config_service=mock_config_service, dev_list=mock_dev_list
-        )
+        handler = DiscordInteractionHandler(bot_core, dev_list=mock_dev_list)
         strategy = make_strategy(
             mocker, [BotMessage(jid='111', content=TextContent(text='roll: 7'))]
         )
@@ -721,8 +719,8 @@ class TestExecutionRecord:
 
     @pytest.fixture
     def handler(self, store, mocker, mock_config_service):
-        core = BotCore(mocker.AsyncMock(), store)
-        return DiscordInteractionHandler(core, config_service=mock_config_service)
+        core = BotCore(mocker.AsyncMock(), store, mock_config_service)
+        return DiscordInteractionHandler(core)
 
     @staticmethod
     def _route(mocker, strategy):

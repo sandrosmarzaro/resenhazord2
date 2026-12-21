@@ -52,7 +52,7 @@ async def _connect_whatsapp(core: BotCore, media_links: MediaLinks | None = None
         whatsapp = BrokerWhatsAppClient(broker)
         registry = CommandRegistry.instance()
         registry.set_whatsapp(whatsapp)
-        handler = CommandHandler(registry, _throttled(core.agent))
+        handler = CommandHandler(registry, _throttled(core.agent), core.config)
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(), media_links=media_links
         ).start()

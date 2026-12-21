@@ -10,7 +10,6 @@ from pydantic import BaseModel
 
 from bot.application.bot_core import BotCore
 from bot.application.command_registry import CommandRegistry
-from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.http_client import HttpClient
@@ -42,19 +41,17 @@ def _reset_singletons():
     HttpClient.reset()
     MongoDBConnection.reset()
     Database.reset()
-    CachedConfigStore.reset()
     yield
     CommandRegistry.reset()
     HttpClient.reset()
     MongoDBConnection.reset()
     Database.reset()
-    CachedConfigStore.reset()
 
 
 @pytest.fixture
-def bot_core(mocker):
+def bot_core(mocker, mock_config_service):
     # Records off: a test never writes execution records to the Redis in .env.
-    return BotCore(mocker.AsyncMock(), ExecutionStore(None))
+    return BotCore(mocker.AsyncMock(), ExecutionStore(None), mock_config_service)
 
 
 @pytest.fixture

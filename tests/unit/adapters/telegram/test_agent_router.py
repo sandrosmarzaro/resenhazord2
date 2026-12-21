@@ -1,10 +1,11 @@
+from dataclasses import replace
+
 import pytest
 from fakeredis.aioredis import FakeRedis
 from telegram.constants import ChatType
 
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
-from bot.application.bot_core import BotCore
 from bot.domain.commands.base import Platform
 from bot.domain.exceptions import BotError
 from bot.domain.models.contents.image_content import ImageContent
@@ -151,10 +152,10 @@ class TestSafeReact:
 
 class TestRunAndReply:
     @pytest.mark.anyio
-    async def test_bot_error_sends_user_message(self, mocker, port):
+    async def test_bot_error_sends_user_message(self, mocker, port, core):
         renderer = mocker.MagicMock()
         renderer.render_many.return_value = []
-        router = TelegramAgentRouter(renderer, BotCore(mocker.Mock(), ExecutionStore(None)))
+        router = TelegramAgentRouter(renderer, core)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(side_effect=BotError('custom error'))
 
@@ -164,9 +165,9 @@ class TestRunAndReply:
         assert sent.text == 'custom error'
 
     @pytest.mark.anyio
-    async def test_generic_error_sends_generic_message(self, mocker, port):
+    async def test_generic_error_sends_generic_message(self, mocker, port, core):
         renderer = mocker.MagicMock()
-        router = TelegramAgentRouter(renderer, BotCore(mocker.Mock(), ExecutionStore(None)))
+        router = TelegramAgentRouter(renderer, core)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(side_effect=RuntimeError('boom'))
 
@@ -176,9 +177,9 @@ class TestRunAndReply:
         assert sent.text == TelegramAgentRouter.GENERIC_ERROR_MESSAGE
 
     @pytest.mark.anyio
-    async def test_empty_messages_sends_empty_reply(self, mocker, port):
+    async def test_empty_messages_sends_empty_reply(self, mocker, port, core):
         renderer = mocker.MagicMock()
-        router = TelegramAgentRouter(renderer, BotCore(mocker.Mock(), ExecutionStore(None)))
+        router = TelegramAgentRouter(renderer, core)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(return_value=[])
 
@@ -188,11 +189,11 @@ class TestRunAndReply:
         assert sent.text == TelegramAgentRouter.EMPTY_REPLY_MESSAGE
 
     @pytest.mark.anyio
-    async def test_successful_run_sends_messages(self, mocker, port):
+    async def test_successful_run_sends_messages(self, mocker, port, core):
         renderer = mocker.MagicMock()
         outbound = mocker.MagicMock()
         renderer.render_many.return_value = [outbound]
-        router = TelegramAgentRouter(renderer, BotCore(mocker.Mock(), ExecutionStore(None)))
+        router = TelegramAgentRouter(renderer, core)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(return_value=[_ok_message()])
         mocker.patch(
@@ -207,11 +208,11 @@ class TestRunAndReply:
 
 class TestSendMessages:
     @pytest.mark.anyio
-    async def test_send_failure_sends_error_and_returns(self, mocker, port):
+    async def test_send_failure_sends_error_and_returns(self, mocker, port, core):
         renderer = mocker.MagicMock()
         outbound = mocker.MagicMock()
         renderer.render_many.return_value = [outbound]
-        router = TelegramAgentRouter(renderer, BotCore(mocker.Mock(), ExecutionStore(None)))
+        router = TelegramAgentRouter(renderer, core)
         call_count = 0
 
         class SendFailedError(Exception):
@@ -246,9 +247,9 @@ class TestExecutionRecord:
         return ExecutionStore(FakeRedis())
 
     @pytest.mark.anyio
-    async def test_a_reply_is_recorded_under_its_message_id(self, mocker, port, store):
+    async def test_a_reply_is_recorded_under_its_message_id(self, mocker, port, store, core):
         port.send.side_effect = ['501', '502']
-        router = TelegramAgentRouter(TelegramResponseRenderer(), BotCore(mocker.Mock(), store))
+        router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(return_value=[_ok_message()])
 
@@ -258,9 +259,9 @@ class TestExecutionRecord:
         assert record['replies'] == {'501': 'pong'}
 
     @pytest.mark.anyio
-    async def test_an_error_reply_is_recorded_too(self, mocker, port, store):
+    async def test_an_error_reply_is_recorded_too(self, mocker, port, store, core):
         port.send.side_effect = ['501']
-        router = TelegramAgentRouter(TelegramResponseRenderer(), BotCore(mocker.Mock(), store))
+        router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(side_effect=BotError('Moeda inválida'))
 
@@ -270,9 +271,9 @@ class TestExecutionRecord:
         assert record['replies'] == {'501': 'Moeda inválida'}
 
     @pytest.mark.anyio
-    async def test_a_media_reply_is_remembered_by_its_kind(self, mocker, port, store):
+    async def test_a_media_reply_is_remembered_by_its_kind(self, mocker, port, store, core):
         port.send.side_effect = ['501']
-        router = TelegramAgentRouter(TelegramResponseRenderer(), BotCore(mocker.Mock(), store))
+        router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
         strategy = mocker.MagicMock()
         image = BotMessage(jid='1', content=ImageContent(url='https://x/y.png'))
         strategy.run = mocker.AsyncMock(return_value=[image])

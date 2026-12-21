@@ -7,8 +7,11 @@ from redis.asyncio import Redis
 from bot.application.agent_response import AgentResponseTranslator
 from bot.application.bot_core import BotCore
 from bot.application.command_registry import CommandRegistry
+from bot.application.config_editor import ConfigEditor
+from bot.application.config_service import ConfigService
 from bot.application.example_selector import ExampleSelector
 from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.application.member_blocks import MemberBlocks
 from bot.domain.commands.add import AddCommand
 from bot.domain.commands.adm import AdmCommand
 from bot.domain.commands.animal import AnimalCommand
@@ -70,6 +73,9 @@ from bot.domain.commands.torah import TorahCommand
 from bot.domain.commands.yugioh import YugiohCommand
 from bot.domain.services.bug_report.telemetry_links import TelemetryLinks
 from bot.domain.services.discord import DiscordService
+from bot.domain.services.group_admin import GroupAdminService
+from bot.infrastructure.cached_config_store import CachedConfigStore
+from bot.infrastructure.config_store import SqlConfigStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.github_issues import GitHubIssues
@@ -94,13 +100,16 @@ def register_all_commands(
     MongoDBConnection.configure(settings.mongodb_uri, settings.mongodb_db_name)
     Database.configure(settings.database_url)
     executions = ExecutionStore(_redis(settings))
+    config_store = CachedConfigStore(SqlConfigStore())
     registry = CommandRegistry.instance()
     _register_simple_commands(registry)
     _register_configured_commands(registry, settings, media_spool)
+    registry.register(_config_command(config_store, registry))
     registry.register(_bug_report_command(settings, executions))
 
     # After commands are registered, so the mapper sees the full tool set.
-    return BotCore(build_agent_graph(registry, settings, settings.redis_url), executions)
+    agent = build_agent_graph(registry, settings, settings.redis_url)
+    return BotCore(agent, executions, ConfigService(config_store))
 
 
 def build_agent_graph(
@@ -154,7 +163,6 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(ClashRoyaleCommand())
     registry.register(CurrencyCommand())
     registry.register(D20Command())
-    registry.register(ConfigCommand())
     registry.register(DevCommand())
     registry.register(ExtractCommand())
     registry.register(FactCommand())
@@ -226,6 +234,12 @@ def _register_configured_commands(
     registry.register(HentaiCommand())
     registry.register(MusicCommand(jamendo_client_id=settings.jamendo_client_id))
     registry.register(BeerCommand(off_session=settings.off_session))
+
+
+def _config_command(store: CachedConfigStore, registry: CommandRegistry) -> ConfigCommand:
+    return ConfigCommand(
+        GroupAdminService(store), ConfigEditor(store, registry), MemberBlocks(store)
+    )
 
 
 def _bug_report_command(settings: Settings, executions: ExecutionStore) -> BugReportCommand:

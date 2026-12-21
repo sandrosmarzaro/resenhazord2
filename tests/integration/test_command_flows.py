@@ -9,6 +9,7 @@ from sqlalchemy import text
 from testcontainers.rabbitmq import RabbitMqContainer
 
 from bot.adapters.broker.command_consumer import CommandConsumer
+from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
 from bot.application.command_registry import CommandRegistry
 from bot.application.register_commands import register_all_commands
@@ -19,7 +20,6 @@ from bot.domain.commands.ban import BanCommand
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.services.ytdlp import YtDlpService
 from bot.infrastructure.broker import RabbitBroker
-from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
@@ -92,7 +92,6 @@ async def stores(settings, mongo_uri, postgres_url, redis_url):
         await connection.run_sync(Base.metadata.create_all)
         tables = ', '.join(Base.metadata.tables)
         await connection.execute(text(f'TRUNCATE {tables} RESTART IDENTITY CASCADE'))
-    CachedConfigStore.reset()
     redis = Redis.from_url(redis_url)
     await redis.flushdb()
     await redis.aclose()
@@ -104,20 +103,19 @@ async def stores(settings, mongo_uri, postgres_url, redis_url):
 
 
 @pytest.fixture
-def registry(settings, mock_whatsapp, mocker) -> CommandRegistry:
+def core(settings, mock_whatsapp, mocker) -> BotCore:
     # The agent graph is the LLM, an external service; nothing here routes to it.
     mocker.patch('bot.application.register_commands.build_agent_graph')
-    register_all_commands(settings)
-    registry = CommandRegistry.instance()
-    registry.set_whatsapp(mock_whatsapp)
-    return registry
+    core = register_all_commands(settings)
+    CommandRegistry.instance().set_whatsapp(mock_whatsapp)
+    return core
 
 
 @pytest.fixture
-def handler(registry, mocker) -> CommandHandler:
+def handler(core, mocker) -> CommandHandler:
     agent = mocker.AsyncMock()
     agent.run.return_value = None
-    return CommandHandler(registry, ThrottledAgent(agent, None))
+    return CommandHandler(CommandRegistry.instance(), ThrottledAgent(agent, None), core.config)
 
 
 @pytest.fixture
