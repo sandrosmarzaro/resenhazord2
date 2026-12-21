@@ -3,8 +3,8 @@ import structlog
 
 from bot.data.yugioh import YGO_ATTRIBUTE_EMOJIS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, CommandConfig, Flag, ParsedCommand, Platform
-from bot.domain.commands.card_booster import CardBoosterCommand, CardItem
+from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
+from bot.domain.commands.card_booster import BoosterConfig, CardItem, booster_reply
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.http_client import HttpClient
@@ -12,7 +12,8 @@ from bot.infrastructure.http_client import HttpClient
 logger = structlog.get_logger()
 
 
-class YugiohCommand(CardBoosterCommand):
+class YugiohCommand(Command):
+    BOOSTER_CONFIG = BoosterConfig()
     API_URL = 'https://db.ygoprodeck.com/api/v7/randomcard.php'
 
     @property
@@ -30,7 +31,12 @@ class YugiohCommand(CardBoosterCommand):
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         if 'booster' in parsed.flags:
-            return await self._run_booster(data, parsed)
+            return await booster_reply(
+                data,
+                self._fetch_booster_items,
+                config=self.BOOSTER_CONFIG,
+                upstream=self.config.name,
+            )
 
         response = await HttpClient.get(self.API_URL)
         response.raise_for_status()

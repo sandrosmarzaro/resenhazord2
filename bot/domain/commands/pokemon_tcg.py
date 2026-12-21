@@ -3,8 +3,8 @@ import structlog
 
 from bot.data.pokemon_type_emojis import POKEMON_TYPE_EMOJIS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, CommandConfig, Flag, ParsedCommand, Platform
-from bot.domain.commands.card_booster import CardBoosterCommand, CardItem
+from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
+from bot.domain.commands.card_booster import BoosterConfig, CardItem, booster_reply
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
@@ -13,7 +13,8 @@ from bot.infrastructure.http_client import HttpClient
 logger = structlog.get_logger()
 
 
-class PokemonTCGCommand(CardBoosterCommand):
+class PokemonTCGCommand(Command):
+    BOOSTER_CONFIG = BoosterConfig()
     BASE_URL = 'https://api.tcgdex.net/v2/en'
     TIMEOUT = 30.0
     MAX_RETRIES = 3
@@ -34,7 +35,12 @@ class PokemonTCGCommand(CardBoosterCommand):
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         if 'booster' in parsed.flags:
-            return await self._run_booster(data, parsed)
+            return await booster_reply(
+                data,
+                self._fetch_booster_items,
+                config=self.BOOSTER_CONFIG,
+                upstream=self.config.name,
+            )
 
         try:
             card = await self._fetch_card_with_image()
