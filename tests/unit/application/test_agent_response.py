@@ -7,7 +7,7 @@ from bot.domain.models.command_data import CommandData
 
 @pytest.fixture
 def translator() -> AgentResponseTranslator:
-    return AgentResponseTranslator(CommandRegistry.instance())
+    return AgentResponseTranslator(CommandRegistry())
 
 
 class TestTranslateBasics:

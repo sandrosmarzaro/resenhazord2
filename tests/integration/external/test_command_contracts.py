@@ -107,8 +107,7 @@ def settings() -> Settings:
 def registry(mocker, mock_whatsapp, settings) -> CommandRegistry:
     # The agent graph is not under test and would dial Redis and the LLM providers.
     mocker.patch('bot.application.register_commands.build_agent_graph')
-    register_all_commands(settings)
-    registry = CommandRegistry.instance()
+    registry = register_all_commands(settings).registry
     registry.set_whatsapp(mock_whatsapp)
     return registry
 

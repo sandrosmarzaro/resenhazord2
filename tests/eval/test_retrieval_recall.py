@@ -22,7 +22,7 @@ async def test_retrieval_surfaces_the_expected_command_above_threshold():
     settings = Settings()
     if not settings.upstash_vector_rest_url:
         pytest.skip('no Upstash index; cannot evaluate retrieval')
-    register_all_commands(settings)
+    feedback = AgentFeedback(register_all_commands(settings).registry)
     retriever = UpstashExampleRetriever.from_credentials(
         settings.upstash_vector_rest_url, settings.upstash_vector_rest_token
     )
@@ -31,7 +31,7 @@ async def test_retrieval_surfaces_the_expected_command_above_threshold():
     misses = []
     for text, expected in PROMPT_REGRESSION_CASES:
         retrieved = [example.command for example in await selector.select(text)]
-        if not AgentFeedback.recalls(retrieved, expected):
+        if not feedback.recalls(retrieved, expected):
             misses.append(f'{text!r} -> {retrieved} (wanted {expected!r})')
 
     recall = 1 - len(misses) / len(PROMPT_REGRESSION_CASES)

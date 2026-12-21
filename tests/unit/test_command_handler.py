@@ -62,7 +62,7 @@ class DevOnlyCommand(Command):
 
 @pytest.fixture
 def registry():
-    r = CommandRegistry.instance()
+    r = CommandRegistry()
     r.register(PublicCommand())
     r.register(DisabledCommand())
     r.register(DevOnlyCommand())

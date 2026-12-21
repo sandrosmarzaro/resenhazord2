@@ -182,8 +182,9 @@ Every command extends `Command` (`bot/domain/commands/base.py`):
 the config for `matches()`, and tokenizes the text for `parse()`. Diacritics in
 names / flags / options are replaced with `.` so `,pokémon` and `,pokemon` both match.
 
-`CommandRegistry` (`bot/application/command_registry.py`) is a singleton list of
-registered `Command` instances and selects the first match.
+`CommandRegistry` (`bot/application/command_registry.py`) is the list of
+registered `Command` instances and selects the first match. `register_all_commands`
+builds the one the bot uses.
 
 The TS gateway mirrors the parser (`gateway/src/parsers/CommandParser.ts`) for
 early filtering before forwarding to Python.
@@ -433,12 +434,14 @@ decorator pattern. Python consumes it transparently through `WhatsAppPort`.
 
 ## Singletons
 
-Python: `CommandRegistry.instance()`, `MongoDBConnection`, `HttpClient`, all
-`configure()`d in `register_all_commands`. `ExecutionStore.instance()` holds the
-execution records `,bug` reads ([bug-reports.md](bug-reports.md)); tests default it off. The agent is not a singleton:
-`register_all_commands` builds the `GraphAgentOrchestrator` and returns it, and the
-FastAPI lifespan injects it into the WhatsApp handler (wrapped in `ThrottledAgent`),
-Discord and Telegram.
+Python: `MongoDBConnection`, `HttpClient` and `Database`, all `configure()`d in
+`register_all_commands`. Everything else is built once there and injected.
+`register_all_commands` returns a `BotCore` holding the `GraphAgentOrchestrator`, the
+`ExecutionStore` with the execution records `,bug` reads
+([bug-reports.md](bug-reports.md)), the `ConfigService` over the one
+`CachedConfigStore`, and the `CommandRegistry`. The FastAPI lifespan hands the core
+to the WhatsApp handler (agent wrapped in `ThrottledAgent`), Discord and Telegram.
+Tests build their own instances.
 TypeScript: `CommandFactory`, `MongoDBConnection`, `AxiosClient`.
 
 **Always use existing singletons.** Never instantiate `httpx.AsyncClient`,

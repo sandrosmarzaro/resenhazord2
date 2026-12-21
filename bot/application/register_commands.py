@@ -80,6 +80,7 @@ from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.github_issues import GitHubIssues
 from bot.infrastructure.issue_filings import IssueFilings
+from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.infrastructure.llm.langchain_provider import LangChainProvider
@@ -101,7 +102,7 @@ def register_all_commands(
     Database.configure(settings.database_url)
     executions = ExecutionStore(_redis(settings))
     config_store = CachedConfigStore(SqlConfigStore())
-    registry = CommandRegistry.instance()
+    registry = CommandRegistry()
     _register_simple_commands(registry)
     _register_configured_commands(registry, settings, media_spool)
     registry.register(_config_command(config_store, registry))
@@ -109,7 +110,7 @@ def register_all_commands(
 
     # After commands are registered, so the mapper sees the full tool set.
     agent = build_agent_graph(registry, settings, settings.redis_url)
-    return BotCore(agent, executions, ConfigService(config_store))
+    return BotCore(agent, executions, ConfigService(config_store), registry)
 
 
 def build_agent_graph(
@@ -136,6 +137,7 @@ def build_agent_graph(
         ExampleSelector(retriever),
         LLMCommandMapper(registry, provider, prompt_registry, budget),
         AgentResponseTranslator(registry),
+        AgentFeedback(registry),
     )
     return GraphAgentOrchestrator(nodes, redis_url)
 
@@ -178,7 +180,7 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(MagicTheGatheringCommand())
     registry.register(MateusCommand())
     registry.register(MealRecipesCommand())
-    registry.register(MenuCommand())
+    registry.register(MenuCommand(registry))
     registry.register(MyAnimeListCommand())
     registry.register(OiCommand())
     registry.register(PokemonCommand())

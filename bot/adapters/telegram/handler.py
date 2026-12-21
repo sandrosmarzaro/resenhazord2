@@ -9,7 +9,6 @@ from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.typing_loop import TypingLoop
 from bot.application.bot_core import BotCore
 from bot.application.command_gate import CommandGate
-from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import Command, CommandScope, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
@@ -35,6 +34,7 @@ class TelegramUpdateHandler:
     ) -> None:
         self._bot_username = bot_username.lower()
         self._router = router
+        self._registry = core.registry
         self._gate = CommandGate(dev_list or DevListService(), core.config)
         self._name_map: dict[str, str] = {}
 
@@ -54,7 +54,7 @@ class TelegramUpdateHandler:
             return
 
         text = self._build_command_text(command_name, message)
-        strategy = CommandRegistry.instance().get_strategy(text)
+        strategy = self._registry.get_strategy(text)
         if strategy is None:
             await self._reply_text(port, chat.id, self.UNKNOWN_COMMAND_MESSAGE)
             return

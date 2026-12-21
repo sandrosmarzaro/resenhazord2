@@ -60,12 +60,12 @@ class TestConnectWhatsapp:
         self, mocker, broker, consumers
     ):
         command_consumer, group_consumer = consumers
-        registry = mocker.MagicMock()
-        mocker.patch.object(app.CommandRegistry, 'instance', return_value=registry)
+        whatsapp = mocker.patch.object(app, 'BrokerWhatsAppClient')
+        core = mocker.Mock()
 
-        await app._connect_whatsapp(mocker.Mock())
+        await app._connect_whatsapp(core)
 
-        registry.set_whatsapp.assert_called_once()
+        core.registry.set_whatsapp.assert_called_once_with(whatsapp.return_value)
         command_consumer.return_value.start.assert_awaited_once_with()
         group_consumer.return_value.start.assert_awaited_once_with()
 
@@ -81,9 +81,7 @@ class TestConnectWhatsapp:
 
         from_url.assert_called_once_with('redis://cache')
         throttled.assert_called_once_with(core.agent, from_url.return_value)
-        handler.assert_called_once_with(
-            app.CommandRegistry.instance(), throttled.return_value, core.config
-        )
+        handler.assert_called_once_with(core.registry, throttled.return_value, core.config)
 
     @pytest.mark.anyio
     async def test_agent_runs_unthrottled_without_redis(self, mocker, broker, consumers):

@@ -32,10 +32,10 @@ class ConfigEditor:
     def __init__(
         self,
         store: ConfigStorePort,
-        registry: CommandRegistry | None = None,
+        registry: CommandRegistry,
     ) -> None:
         self._store = store
-        self._registry = registry or CommandRegistry.instance()
+        self._registry = registry
         self._verbs: dict[str, Handler] = {
             'on': self._enable,
             'off': self._disable,

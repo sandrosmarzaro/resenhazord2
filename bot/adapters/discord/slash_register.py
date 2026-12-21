@@ -27,12 +27,14 @@ class DiscordSlashRegistrar:
         self,
         tree: app_commands.CommandTree,
         handler: DiscordInteractionHandler,
+        registry: CommandRegistry,
     ) -> None:
         self._tree = tree
         self._handler = handler
+        self._registry = registry
 
     def register_all(self) -> None:
-        for command in CommandRegistry.instance().get_all():
+        for command in self._registry.get_all():
             if not Platform.supports(command.config.platforms, Platform.DISCORD):
                 continue
             self._register(command)

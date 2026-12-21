@@ -22,7 +22,6 @@ from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
 from bot.application.birthday_scheduler import BirthdayScheduler
 from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
-from bot.application.command_registry import CommandRegistry
 from bot.application.register_commands import register_all_commands
 from bot.application.throttled_agent import ThrottledAgent
 from bot.domain.commands.base import Platform
@@ -50,9 +49,8 @@ async def _connect_whatsapp(core: BotCore, media_links: MediaLinks | None = None
     try:
         await broker.connect(settings.rabbitmq_url)
         whatsapp = BrokerWhatsAppClient(broker)
-        registry = CommandRegistry.instance()
-        registry.set_whatsapp(whatsapp)
-        handler = CommandHandler(registry, _throttled(core.agent), core.config)
+        core.registry.set_whatsapp(whatsapp)
+        handler = CommandHandler(core.registry, _throttled(core.agent), core.config)
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(), media_links=media_links
         ).start()

@@ -47,8 +47,13 @@ def agent(mocker):
 
 
 @pytest.fixture
-def core(agent, mock_config_service) -> BotCore:
-    return BotCore(agent, ExecutionStore(None), mock_config_service)
+def registry(mocker):
+    return stub_registry(mocker.MagicMock())
+
+
+@pytest.fixture
+def core(agent, mock_config_service, registry) -> BotCore:
+    return BotCore(agent, ExecutionStore(None), mock_config_service, registry)
 
 
 @pytest.fixture
@@ -121,14 +126,9 @@ def make_strategy(
     return strategy
 
 
-def patch_registry(mocker, *, strategy=None, by_name=None):
-    registry = mocker.MagicMock()
+def stub_registry(registry, *, strategy=None, by_name=None):
     registry.get_strategy.return_value = strategy
     registry.get_by_name.return_value = by_name
-    mocker.patch(
-        'bot.adapters.telegram.handler.CommandRegistry.instance',
-        return_value=registry,
-    )
     return registry
 
 

@@ -6,7 +6,6 @@ import structlog
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
 from bot.application.bot_core import BotCore
 from bot.application.command_gate import CommandGate
-from bot.application.command_registry import CommandRegistry
 from bot.application.message_preprocess import preprocess_messages
 from bot.domain.commands.base import Command, CommandConfig, CommandScope, OptionDef, Platform
 from bot.domain.exceptions import BotError
@@ -30,6 +29,7 @@ class DiscordInteractionHandler:
         renderer: DiscordResponseRenderer | None = None,
         dev_list: DevListService | None = None,
     ) -> None:
+        self._registry = core.registry
         self._executions = core.executions
         self._renderer = renderer or DiscordResponseRenderer()
         self._gate = CommandGate(dev_list or DevListService(), core.config)
@@ -44,7 +44,7 @@ class DiscordInteractionHandler:
             return
 
         text = self._build_command_text(command_name, kwargs)
-        strategy = CommandRegistry.instance().get_strategy(text)
+        strategy = self._registry.get_strategy(text)
 
         if strategy is None:
             await port.send_message('Comando nao reconhecido.')
@@ -111,7 +111,7 @@ class DiscordInteractionHandler:
         registry_prefix = self._name_map.get(command_name, f'{self.COMMAND_PREFIX}{command_name}')
         parts = [registry_prefix]
         name = registry_prefix.lstrip(', ')
-        strategy = CommandRegistry.instance().get_by_name(name)
+        strategy = self._registry.get_by_name(name)
         if strategy is not None:
             parts.extend(self._extract_text_parts(strategy, kwargs))
         return ' '.join(parts)

@@ -31,6 +31,10 @@ class MenuCommand(Command):
         }
     )
 
+    def __init__(self, registry: CommandRegistry) -> None:
+        super().__init__()
+        self._registry = registry
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -52,7 +56,7 @@ class MenuCommand(Command):
         return [Reply.to(data).text(self._build_menu(data.platform))]
 
     def _build_menu(self, platform: str | None = None) -> str:
-        commands = CommandRegistry.instance().get_all()
+        commands = self._registry.get_all()
         grouped: dict[str, list[Command]] = {}
 
         for cmd in commands:

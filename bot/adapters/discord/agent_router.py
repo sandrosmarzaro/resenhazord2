@@ -5,11 +5,10 @@ import discord
 import structlog
 
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
-from bot.application.command_registry import CommandRegistry
+from bot.application.bot_core import BotCore
 from bot.domain.commands.base import Platform
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.models.command_data import CommandData
-from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 
 logger = structlog.get_logger()
 
@@ -22,10 +21,9 @@ class DiscordAgentRouter:
     _CLARIFY_PREFIX: ClassVar[str] = CLARIFY_PREFIX
     _SUGGEST_PREFIX: ClassVar[str] = SUGGEST_PREFIX
 
-    def __init__(
-        self, agent: AgentOrchestratorPort, renderer: DiscordResponseRenderer | None = None
-    ) -> None:
-        self._agent = agent
+    def __init__(self, core: BotCore, renderer: DiscordResponseRenderer | None = None) -> None:
+        self._agent = core.agent
+        self._registry = core.registry
         self._renderer = renderer or DiscordResponseRenderer()
 
     async def handle_dm(self, message: discord.Message) -> None:
@@ -58,7 +56,7 @@ class DiscordAgentRouter:
             )
             return
 
-        strategy = CommandRegistry.instance().get_strategy(result.text)
+        strategy = self._registry.get_strategy(result.text)
         if strategy is None:
             await message.reply(self.UNKNOWN_COMMAND)
             return

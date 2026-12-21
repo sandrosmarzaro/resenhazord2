@@ -34,8 +34,8 @@ class DiscordBot:
         self._tree = app_commands.CommandTree(self._client)
         self._handler = DiscordInteractionHandler(core)
         self._renderer = DiscordResponseRenderer()
-        self._router = DiscordAgentRouter(core.agent, self._renderer)
-        self._registrar = DiscordSlashRegistrar(self._tree, self._handler)
+        self._router = DiscordAgentRouter(core, self._renderer)
+        self._registrar = DiscordSlashRegistrar(self._tree, self._handler, core.registry)
         self._welcome = DiscordGuildWelcome()
         self._connection: asyncio.Task[None] | None = None
         self._setup_events()

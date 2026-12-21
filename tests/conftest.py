@@ -37,12 +37,10 @@ def test_settings() -> TestSettings:
 
 @pytest.fixture(autouse=True)
 def _reset_singletons():
-    CommandRegistry.reset()
     HttpClient.reset()
     MongoDBConnection.reset()
     Database.reset()
     yield
-    CommandRegistry.reset()
     HttpClient.reset()
     MongoDBConnection.reset()
     Database.reset()
@@ -51,7 +49,7 @@ def _reset_singletons():
 @pytest.fixture
 def bot_core(mocker, mock_config_service):
     # Records off: a test never writes execution records to the Redis in .env.
-    return BotCore(mocker.AsyncMock(), ExecutionStore(None), mock_config_service)
+    return BotCore(mocker.AsyncMock(), ExecutionStore(None), mock_config_service, CommandRegistry())
 
 
 @pytest.fixture

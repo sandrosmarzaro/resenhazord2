@@ -17,8 +17,8 @@ from tests.unit.adapters.telegram.conftest import (
     make_mention_update,
     make_strategy,
     make_update,
-    patch_registry,
     stub_agent,
+    stub_registry,
 )
 
 
@@ -32,9 +32,9 @@ def _ok_message() -> BotMessage:
 
 class TestBuiltinPrefix:
     @pytest.mark.anyio
-    async def test_clarify_prefix_replies_message(self, agent, handler, port, mocker):
+    async def test_clarify_prefix_replies_message(self, agent, handler, port, mocker, registry):
         stub_agent(mocker, agent, returns_text=',clarify:IA indisponível. Use ,menu')
-        patch_registry(mocker, strategy=None)
+        stub_registry(registry, strategy=None)
 
         await handler.handle(port, make_update('oi'))
 
@@ -43,9 +43,9 @@ class TestBuiltinPrefix:
         assert ',menu' in sent.text
 
     @pytest.mark.anyio
-    async def test_suggest_prefix_replies_suggestion(self, agent, handler, port, mocker):
+    async def test_suggest_prefix_replies_suggestion(self, agent, handler, port, mocker, registry):
         stub_agent(mocker, agent, returns_text=',suggest:Tente usar ,time')
-        patch_registry(mocker, strategy=None)
+        stub_registry(registry, strategy=None)
 
         await handler.handle(port, make_update('oi'))
 
@@ -53,9 +53,9 @@ class TestBuiltinPrefix:
         assert 'Tente' in sent.text
 
     @pytest.mark.anyio
-    async def test_clarify_text_is_escaped_for_html(self, agent, handler, port, mocker):
+    async def test_clarify_text_is_escaped_for_html(self, agent, handler, port, mocker, registry):
         stub_agent(mocker, agent, returns_text=',clarify:Use ,drive <categoria> & cia')
-        patch_registry(mocker, strategy=None)
+        stub_registry(registry, strategy=None)
 
         await handler.handle(port, make_update('oi'))
 
@@ -65,9 +65,9 @@ class TestBuiltinPrefix:
 
 class TestDmAgentMode:
     @pytest.mark.anyio
-    async def test_dm_without_command_triggers_agent(self, agent, handler, port, mocker):
+    async def test_dm_without_command_triggers_agent(self, agent, handler, port, mocker, registry):
         strategy = make_strategy(mocker, messages=[_ok_message()])
-        patch_registry(mocker, strategy=strategy)
+        stub_registry(registry, strategy=strategy)
         executor = stub_agent(mocker, agent, returns_text=',d20')
 
         await handler.handle(port, make_update('me mande o g4 do Brasileirão'))
@@ -78,8 +78,8 @@ class TestDmAgentMode:
         port.send.assert_called()
 
     @pytest.mark.anyio
-    async def test_dm_unknown_command_replied(self, agent, handler, port, mocker):
-        patch_registry(mocker, strategy=None)
+    async def test_dm_unknown_command_replied(self, agent, handler, port, mocker, registry):
+        stub_registry(registry, strategy=None)
         stub_agent(mocker, agent, returns_text=',foo')
 
         await handler.handle(port, make_update('foo bar baz'))
@@ -96,9 +96,9 @@ class TestGroupAgentMention:
         port.send.assert_not_called()
 
     @pytest.mark.anyio
-    async def test_group_with_mention_triggers_agent(self, agent, handler, port, mocker):
+    async def test_group_with_mention_triggers_agent(self, agent, handler, port, mocker, registry):
         strategy = make_strategy(mocker, messages=[_ok_message()])
-        patch_registry(mocker, strategy=strategy)
+        stub_registry(registry, strategy=strategy)
         executor = stub_agent(mocker, agent, returns_text=',d20')
 
         await handler.handle(port, make_mention_update('@resenhazord_bot oi', mention_length=16))

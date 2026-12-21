@@ -11,7 +11,6 @@ from testcontainers.rabbitmq import RabbitMqContainer
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
-from bot.application.command_registry import CommandRegistry
 from bot.application.register_commands import register_all_commands
 from bot.application.throttled_agent import ThrottledAgent
 from bot.data.fifa_ratings import FIFA_RATINGS_URL
@@ -107,7 +106,7 @@ def core(settings, mock_whatsapp, mocker) -> BotCore:
     # The agent graph is the LLM, an external service; nothing here routes to it.
     mocker.patch('bot.application.register_commands.build_agent_graph')
     core = register_all_commands(settings)
-    CommandRegistry.instance().set_whatsapp(mock_whatsapp)
+    core.registry.set_whatsapp(mock_whatsapp)
     return core
 
 
@@ -115,7 +114,7 @@ def core(settings, mock_whatsapp, mocker) -> BotCore:
 def handler(core, mocker) -> CommandHandler:
     agent = mocker.AsyncMock()
     agent.run.return_value = None
-    return CommandHandler(CommandRegistry.instance(), ThrottledAgent(agent, None), core.config)
+    return CommandHandler(core.registry, ThrottledAgent(agent, None), core.config)
 
 
 @pytest.fixture
