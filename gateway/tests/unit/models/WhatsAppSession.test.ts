@@ -1,121 +1,145 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { Mock, MockInstance } from 'vitest';
+import type { Mock } from 'vitest';
 import MongoDBConnection from '../../../src/infra/MongoDBConnection.js';
-import Resenhazord2 from '../../../src/models/Resenhazord2.js';
+import WhatsAppSession from '../../../src/models/WhatsAppSession.js';
+import BrokerForwarder from '../../../src/bridge/BrokerForwarder.js';
 import CallEvent from '../../../src/events/CallEvent.js';
+import ConnectionUpdateEvent from '../../../src/events/ConnectionUpdateEvent.js';
+import GroupParticipantsUpdateEvent from '../../../src/events/GroupParticipantsUpdateEvent.js';
+import GroupsUpsertEvent from '../../../src/events/GroupsUpsertEvent.js';
+import MessageUpsertEvent from '../../../src/events/MessageUpsertEvent.js';
 import ConnectionWatchdog from '../../../src/infra/ConnectionWatchdog.js';
 import CreateAuthState from '../../../src/auth/CreateAuthState.js';
 import CreateSocket from '../../../src/infra/CreateSocket.js';
 import logger from '../../../src/infra/Logger.js';
-import { GroupMetadataFactory } from '../../fixtures/factories/GroupMetadataFactory.js';
+import type BrokerPort from '../../../src/ports/BrokerPort.js';
+import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
+import { WAMessageFactory } from '../../fixtures/factories/WAMessageFactory.js';
 
-describe('Resenhazord2', () => {
+describe('WhatsAppSession', () => {
+  let broker: BrokerPort;
+  let session: WhatsAppSession;
+
+  beforeEach(() => {
+    broker = createMockBrokerPort();
+    session = new WhatsAppSession(broker);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   describe('cleanup()', () => {
-    beforeEach(() => {
-      Resenhazord2.isConnecting = false;
-    });
-
     it('regression: does not close MongoDB during WhatsApp reconnection cleanup', async () => {
       const closeSpy = vi.spyOn(MongoDBConnection, 'close');
 
-      await Resenhazord2.cleanup();
+      await session.cleanup();
 
       expect(closeSpy).not.toHaveBeenCalled();
     });
   });
 
-  describe('onGroupsUpsert()', () => {
-    afterEach(() => {
-      vi.restoreAllMocks();
+  describe('isPaired()', () => {
+    it('is false before any credentials load', () => {
+      expect(session.isPaired()).toBe(false);
     });
 
-    it('announces the group the bot joined', async () => {
-      const publish = vi.spyOn(Resenhazord2.groupEventPublisher, 'publish').mockResolvedValue();
+    // QR pairing never sets `registered`; Baileys flips it only in the pairing-code flow.
+    it('is true once the stored credentials name the paired account', async () => {
+      stubSocket({ registered: false, me: { id: '5511999999999:1@s.whatsapp.net' } });
 
-      await Resenhazord2.onGroupsUpsert([GroupMetadataFactory.build({ id: 'joined@g.us' })]);
+      await session.connect();
 
-      expect(publish).toHaveBeenCalledWith({ id: 'joined@g.us', action: 'joined' });
+      expect(session.isPaired()).toBe(true);
+    });
+
+    it('is false while the stored credentials name no account', async () => {
+      stubSocket({ registered: false });
+
+      await session.connect();
+
+      expect(session.isPaired()).toBe(false);
     });
   });
 
-  describe('connectToWhatsApp()', () => {
-    beforeEach(() => {
-      Resenhazord2.isConnecting = false;
-    });
-
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
+  describe('connect()', () => {
     it('arms the watchdog so a socket that never opens forces a restart', async () => {
       stubSocket();
-      vi.spyOn(Resenhazord2.broker, 'connect').mockRejectedValue(new Error('no broker'));
+      vi.mocked(broker.connect).mockRejectedValue(new Error('no broker'));
 
-      await Resenhazord2.connectToWhatsApp();
+      await session.connect();
 
       expect(ConnectionWatchdog.arm).toHaveBeenCalledOnce();
     });
 
-    it('listens for incoming calls', async () => {
+    it.each([
+      ['connection.update', ConnectionUpdateEvent, { connection: 'open' }],
+      ['messages.upsert', MessageUpsertEvent, { type: 'notify', messages: [] }],
+      ['groups.upsert', GroupsUpsertEvent, []],
+      ['group-participants.update', GroupParticipantsUpdateEvent, { id: 'g@g.us' }],
+      ['call', CallEvent, []],
+    ])('hands %s to its event with the session', async (event, handler, payload) => {
       const on = stubSocket();
-      vi.spyOn(Resenhazord2.broker, 'connect').mockRejectedValue(new Error('no broker'));
+      const run = vi.spyOn(handler, 'run').mockResolvedValue();
+      await session.connect();
 
-      await Resenhazord2.connectToWhatsApp();
+      await listener(on, event)(payload);
 
-      expect(on).toHaveBeenCalledWith('call', CallEvent.run);
+      expect(run).toHaveBeenCalledExactlyOnceWith(payload, session);
     });
 
     // The socket can open while the broker connects; an open nobody hears is lost.
     it('listens for connection updates before connecting the broker', async () => {
       const on = stubSocket();
-      const connect = vi.spyOn(Resenhazord2.broker, 'connect').mockResolvedValue();
 
-      await Resenhazord2.connectToWhatsApp();
+      await session.connect();
 
-      const listening = on.mock.calls.findIndex(
-        ([event, handler]) =>
-          event === 'connection.update' && handler === Resenhazord2.onConnectionUpdate,
-      );
+      const listening = on.mock.calls.findIndex(([event]) => event === 'connection.update');
       expect(on.mock.invocationCallOrder[listening]).toBeLessThan(
-        connect.mock.invocationCallOrder[0],
+        vi.mocked(broker.connect).mock.invocationCallOrder[0],
       );
     });
 
     it('opens the command path once the broker connects', async () => {
       stubSocket();
-      vi.spyOn(Resenhazord2.broker, 'connect').mockResolvedValue();
+      const forward = vi.spyOn(BrokerForwarder.prototype, 'forward').mockResolvedValue();
+      const message = WAMessageFactory.build();
+      await session.connect();
 
-      await Resenhazord2.connectToWhatsApp();
+      await session.broker.forward(message, ',ping');
 
-      expect(Resenhazord2.brokerForwarder).not.toBeNull();
+      expect(forward).toHaveBeenCalledExactlyOnceWith(message, ',ping');
+    });
+
+    it('drops a command that arrives before the broker connects', async () => {
+      const forward = vi.spyOn(BrokerForwarder.prototype, 'forward').mockResolvedValue();
+
+      await session.broker.forward(WAMessageFactory.build(), ',ping');
+
+      expect(forward).not.toHaveBeenCalled();
     });
 
     // A reply taken before the socket opens fails to send and is dead-lettered (#437).
     it('waits for the connection to open before consuming replies', async () => {
       stubSocket();
-      vi.spyOn(Resenhazord2.broker, 'connect').mockResolvedValue();
-      const consume = vi.spyOn(Resenhazord2.broker, 'consume').mockResolvedValue();
 
-      await Resenhazord2.connectToWhatsApp();
+      await session.connect();
 
-      expect(consume).not.toHaveBeenCalled();
+      expect(broker.consume).not.toHaveBeenCalled();
     });
   });
 
-  describe('startConsumers()', () => {
-    let connect: MockInstance<typeof Resenhazord2.broker.connect>;
-    let consume: MockInstance<typeof Resenhazord2.broker.consume>;
+  describe('consumers', () => {
+    let connect: Mock<BrokerPort['connect']>;
+    let consume: Mock<BrokerPort['consume']>;
     const brokerUrl = 'amqp://guest:guest@rabbitmq:5672/';
 
     beforeEach(async () => {
       vi.useFakeTimers();
       vi.stubEnv('RABBITMQ_URL', brokerUrl);
-      await Resenhazord2.cleanup();
       stubSocket();
-      connect = vi.spyOn(Resenhazord2.broker, 'connect').mockResolvedValue();
-      consume = vi.spyOn(Resenhazord2.broker, 'consume').mockResolvedValue();
-      vi.spyOn(Resenhazord2.broker, 'respondRpc').mockResolvedValue();
-      vi.spyOn(Resenhazord2.broker, 'close').mockResolvedValue();
+      connect = vi.mocked(broker.connect);
+      consume = vi.mocked(broker.consume);
     });
 
     function repliesRegistrations(): number {
@@ -123,34 +147,33 @@ describe('Resenhazord2', () => {
     }
 
     afterEach(async () => {
-      await Resenhazord2.cleanup();
+      await session.cleanup();
       vi.useRealTimers();
       vi.unstubAllEnvs();
-      vi.restoreAllMocks();
     });
 
     it('consumes the replies queues', async () => {
-      await Resenhazord2.connectToWhatsApp();
+      await session.connect();
 
-      await Resenhazord2.startConsumers();
+      await session.consumers.start();
 
       expect(consume).toHaveBeenCalledWith('replies.quorum', expect.any(Function));
     });
 
     it('consumes once when the connection opens twice', async () => {
-      await Resenhazord2.connectToWhatsApp();
+      await session.connect();
 
-      await Resenhazord2.startConsumers();
-      await Resenhazord2.startConsumers();
+      await session.consumers.start();
+      await session.consumers.start();
 
       expect(repliesRegistrations()).toBe(1);
     });
 
     it('logs and carries on when a registration fails', async () => {
       consume.mockRejectedValue(new Error('not connected'));
-      await Resenhazord2.connectToWhatsApp();
+      await session.connect();
 
-      await Resenhazord2.startConsumers();
+      await session.consumers.start();
 
       expect(logger.warn).toHaveBeenCalledWith({
         event: 'broker_unavailable',
@@ -160,8 +183,8 @@ describe('Resenhazord2', () => {
 
     it('consumes once a broker that was down at open comes back', async () => {
       connect.mockRejectedValueOnce(new Error('ECONNREFUSED'));
-      await Resenhazord2.connectToWhatsApp();
-      await Resenhazord2.startConsumers();
+      await session.connect();
+      await session.consumers.start();
 
       await vi.runOnlyPendingTimersAsync();
 
@@ -172,9 +195,9 @@ describe('Resenhazord2', () => {
 
     it('holds the consumers of a broker that comes back after the connection closed', async () => {
       connect.mockRejectedValueOnce(new Error('ECONNREFUSED'));
-      await Resenhazord2.connectToWhatsApp();
-      await Resenhazord2.startConsumers();
-      Resenhazord2.socketClosed();
+      await session.connect();
+      await session.consumers.start();
+      session.consumers.socketClosed();
 
       await vi.runOnlyPendingTimersAsync();
 
@@ -184,43 +207,43 @@ describe('Resenhazord2', () => {
     // A reply already sent but not yet acked would come back and go out twice; the
     // cleanup that follows the close closes the broker instead.
     it('keeps the broker open when the connection closes', async () => {
-      await Resenhazord2.connectToWhatsApp();
-      await Resenhazord2.startConsumers();
+      await session.connect();
+      await session.consumers.start();
 
-      Resenhazord2.socketClosed();
+      session.consumers.socketClosed();
 
-      expect(Resenhazord2.broker.close).not.toHaveBeenCalled();
+      expect(broker.close).not.toHaveBeenCalled();
     });
 
     it('cancels the consumers when the session is unpaired', async () => {
-      const cancel = vi.spyOn(Resenhazord2.broker, 'cancelConsumers').mockResolvedValue();
-      await Resenhazord2.connectToWhatsApp();
-      await Resenhazord2.startConsumers();
+      const cancel = vi.mocked(broker.cancelConsumers).mockResolvedValue();
+      await session.connect();
+      await session.consumers.start();
 
-      await Resenhazord2.stopConsumers();
+      await session.consumers.stop();
 
       expect(cancel).toHaveBeenCalledExactlyOnceWith();
     });
 
     it('consumes again when a new pairing opens the connection', async () => {
-      vi.spyOn(Resenhazord2.broker, 'cancelConsumers').mockResolvedValue();
-      await Resenhazord2.connectToWhatsApp();
-      await Resenhazord2.startConsumers();
-      await Resenhazord2.stopConsumers();
+      vi.mocked(broker.cancelConsumers).mockResolvedValue();
+      await session.connect();
+      await session.consumers.start();
+      await session.consumers.stop();
 
-      await Resenhazord2.startConsumers();
+      await session.consumers.start();
 
       expect(repliesRegistrations()).toBe(2);
     });
 
     it('cancels the consumers that registered after an unpair overtook their start', async () => {
-      const cancel = vi.spyOn(Resenhazord2.broker, 'cancelConsumers').mockResolvedValue();
+      const cancel = vi.mocked(broker.cancelConsumers).mockResolvedValue();
       const registered = Promise.withResolvers<void>();
       consume.mockReturnValueOnce(registered.promise);
-      await Resenhazord2.connectToWhatsApp();
-      const starting = Resenhazord2.startConsumers();
-      Resenhazord2.socketClosed();
-      await Resenhazord2.stopConsumers();
+      await session.connect();
+      const starting = session.consumers.start();
+      session.consumers.socketClosed();
+      await session.consumers.stop();
 
       registered.resolve();
       await starting;
@@ -229,13 +252,11 @@ describe('Resenhazord2', () => {
     });
 
     it('logs and carries on when the cancel fails', async () => {
-      vi.spyOn(Resenhazord2.broker, 'cancelConsumers').mockRejectedValue(
-        new Error('Channel closed'),
-      );
-      await Resenhazord2.connectToWhatsApp();
-      await Resenhazord2.startConsumers();
+      vi.mocked(broker.cancelConsumers).mockRejectedValue(new Error('Channel closed'));
+      await session.connect();
+      await session.consumers.start();
 
-      await Resenhazord2.stopConsumers();
+      await session.consumers.stop();
 
       expect(logger.warn).toHaveBeenCalledWith({
         event: 'broker_unavailable',
@@ -245,8 +266,8 @@ describe('Resenhazord2', () => {
 
     it('registers again on a new connection after a failed registration', async () => {
       consume.mockRejectedValueOnce(new Error('Channel closed'));
-      await Resenhazord2.connectToWhatsApp();
-      await Resenhazord2.startConsumers();
+      await session.connect();
+      await session.consumers.start();
 
       await vi.runOnlyPendingTimersAsync();
 
@@ -254,8 +275,8 @@ describe('Resenhazord2', () => {
     });
 
     it('consumes again after the broker drops the connection', async () => {
-      await Resenhazord2.connectToWhatsApp();
-      await Resenhazord2.startConsumers();
+      await session.connect();
+      await session.consumers.start();
       const onLost = connect.mock.calls[0][1]!;
 
       onLost();
@@ -267,23 +288,23 @@ describe('Resenhazord2', () => {
     it('consumes on the next connection after a cleanup overtook a pending start', async () => {
       const registered = Promise.withResolvers<void>();
       consume.mockReturnValueOnce(registered.promise);
-      await Resenhazord2.connectToWhatsApp();
-      const starting = Resenhazord2.startConsumers();
-      await Resenhazord2.cleanup();
+      await session.connect();
+      const starting = session.consumers.start();
+      await session.cleanup();
       registered.resolve();
       await starting;
 
-      await Resenhazord2.connectToWhatsApp();
-      await Resenhazord2.startConsumers();
+      await session.connect();
+      await session.consumers.start();
 
       expect(repliesRegistrations()).toBe(2);
     });
 
     it('stops retrying the broker after a cleanup', async () => {
       connect.mockRejectedValue(new Error('ECONNREFUSED'));
-      await Resenhazord2.connectToWhatsApp();
+      await session.connect();
 
-      await Resenhazord2.cleanup();
+      await session.cleanup();
       await vi.runOnlyPendingTimersAsync();
 
       expect(connect).toHaveBeenCalledExactlyOnceWith(brokerUrl, expect.any(Function));
@@ -292,9 +313,9 @@ describe('Resenhazord2', () => {
     it('does not retry a registration that failed after a cleanup', async () => {
       const registered = Promise.withResolvers<void>();
       consume.mockReturnValueOnce(registered.promise);
-      await Resenhazord2.connectToWhatsApp();
-      const starting = Resenhazord2.startConsumers();
-      await Resenhazord2.cleanup();
+      await session.connect();
+      const starting = session.consumers.start();
+      await session.cleanup();
       registered.reject(new Error('Channel closed'));
       await starting;
 
@@ -305,12 +326,12 @@ describe('Resenhazord2', () => {
 
     it('drops a retry that a cleanup overtook while it closed the broker', async () => {
       connect.mockRejectedValueOnce(new Error('ECONNREFUSED'));
-      await Resenhazord2.connectToWhatsApp();
+      await session.connect();
       const closed = Promise.withResolvers<void>();
-      vi.spyOn(Resenhazord2.broker, 'close').mockReturnValue(closed.promise);
+      vi.mocked(broker.close).mockReturnValue(closed.promise);
       await vi.runOnlyPendingTimersAsync();
 
-      const cleaning = Resenhazord2.cleanup();
+      const cleaning = session.cleanup();
       closed.resolve();
       await cleaning;
 
@@ -320,11 +341,11 @@ describe('Resenhazord2', () => {
 });
 
 // The socket stub: the adapter binds updateMediaMessage, the wiring needs ev.
-function stubSocket(): Mock {
+function stubSocket(creds: object = {}): Mock {
   const on = vi.fn();
   vi.spyOn(ConnectionWatchdog, 'arm').mockImplementation(() => {});
   vi.spyOn(CreateAuthState, 'getAuthState').mockResolvedValue({
-    state: {} as never,
+    state: { creds } as never,
     saveCreds: vi.fn(),
   });
   vi.spyOn(CreateSocket, 'getSocket').mockResolvedValue({
@@ -333,4 +354,8 @@ function stubSocket(): Mock {
     ev: { on, removeAllListeners: vi.fn() },
   } as never);
   return on;
+}
+
+function listener(on: Mock, event: string): (payload: unknown) => Promise<void> {
+  return on.mock.calls.find(([name]) => name === event)![1];
 }

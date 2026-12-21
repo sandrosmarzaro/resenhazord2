@@ -1,12 +1,12 @@
 import type { WAMessage } from '@whiskeysockets/baileys';
 import BotMentionDetector from './BotMentionDetector.js';
 import MediaHandler from '../bridge/MediaHandler.js';
-import Resenhazord2 from '../models/Resenhazord2.js';
+import type BrokerLink from '../bridge/BrokerLink.js';
 import GetTextMessage from '../utils/GetTextMessage.js';
 import logger from '../infra/Logger.js';
 
 export default class CommandHandler {
-  static async run(data: WAMessage): Promise<void> {
+  static async run(data: WAMessage, broker: BrokerLink): Promise<void> {
     // Never act on our own outgoing messages. In a DM the bot's reply echoes back as
     // an upsert, and since DMs auto-forward it would re-trigger the agent endlessly.
     if (data.key.fromMe) return;
@@ -18,7 +18,7 @@ export default class CommandHandler {
 
     if (CommandHandler.isTextlessDirectMessage(data, text)) return;
     if (!CommandHandler.shouldForward(data, text)) return;
-    await Resenhazord2.brokerForwarder?.forward(data, text);
+    await broker.forward(data, text);
   }
 
   // DMs auto-forward to the agent, so a DM whose text we failed to extract woke it with
@@ -53,7 +53,6 @@ export default class CommandHandler {
 
     logger.debug({
       event: 'mention_forward_check',
-      brokerReady: Resenhazord2.brokerForwarder !== null,
       startsWithComma,
       mentionsBot,
       isDM,

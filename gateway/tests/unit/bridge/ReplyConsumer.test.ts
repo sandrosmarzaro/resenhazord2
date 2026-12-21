@@ -134,9 +134,9 @@ describe('ReplyConsumer', () => {
       });
 
       it('still stops typing', async () => {
-        await deferThenRedeliver();
+        const whatsapp = await deferThenRedeliver();
 
-        expect(TypingIndicator.stop).toHaveBeenCalledExactlyOnceWith('g@g.us');
+        expect(TypingIndicator.stop).toHaveBeenCalledExactlyOnceWith(whatsapp, 'g@g.us');
       });
     });
 
@@ -373,7 +373,7 @@ describe('ReplyConsumer', () => {
   });
 
   it('stops the typing indicator for a tracked command', async () => {
-    const { inFlight, deliver } = await startConsumer();
+    const { whatsapp, inFlight, deliver } = await startConsumer();
     inFlight.track('corr-1', 'g@g.us', { key: { id: 'ORIG_1' } } as WAMessage);
 
     await deliver({
@@ -381,7 +381,7 @@ describe('ReplyConsumer', () => {
       messages: [{ jid: 'g@g.us', content: { type: 'text', text: 'pong' } }],
     });
 
-    expect(TypingIndicator.stop).toHaveBeenCalledWith('g@g.us');
+    expect(TypingIndicator.stop).toHaveBeenCalledWith(whatsapp, 'g@g.us');
   });
 
   it('stops typing for a command the registry dropped while its reply was sending', async () => {
@@ -397,7 +397,7 @@ describe('ReplyConsumer', () => {
       messages: [{ jid: 'g@g.us', content: { type: 'text', text: 'pong' } }],
     });
 
-    expect(TypingIndicator.stop).toHaveBeenCalledExactlyOnceWith('g@g.us');
+    expect(TypingIndicator.stop).toHaveBeenCalledExactlyOnceWith(whatsapp, 'g@g.us');
   });
 
   it('stops typing on an empty terminal reply via the registry', async () => {
@@ -407,6 +407,6 @@ describe('ReplyConsumer', () => {
     await deliver({ id: 'corr-1', messages: [] });
 
     expect(whatsapp.sendMessage).not.toHaveBeenCalled();
-    expect(TypingIndicator.stop).toHaveBeenCalledWith('g@g.us');
+    expect(TypingIndicator.stop).toHaveBeenCalledWith(whatsapp, 'g@g.us');
   });
 });

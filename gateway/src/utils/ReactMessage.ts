@@ -1,12 +1,11 @@
 import type { WAMessage } from '@whiskeysockets/baileys';
-import Resenhazord2 from '../models/Resenhazord2.js';
+import type WhatsAppPort from '../ports/WhatsAppPort.js';
 
 export default class ReactMessage {
-  static async run(data: WAMessage): Promise<void> {
-    const adapter = Resenhazord2.adapter;
+  static async run(whatsapp: WhatsAppPort, data: WAMessage): Promise<void> {
     const jid = data.key.remoteJid;
-    if (!adapter || !jid) return;
-    await adapter.sendMessage(jid, {
+    if (!jid) return;
+    await whatsapp.sendMessage(jid, {
       react: {
         text: '👍',
         key: data.key,

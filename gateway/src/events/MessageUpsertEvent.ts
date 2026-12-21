@@ -7,18 +7,22 @@ import { stickerAudioStore } from '../cache/index.js';
 import CommandHandler from '../handlers/CommandHandler.js';
 import logger from '../infra/Logger.js';
 import { handleUnhandledRejection } from '../infra/handleUnhandledRejection.js';
-import Resenhazord2 from '../models/Resenhazord2.js';
+import type WhatsAppSession from '../models/WhatsAppSession.js';
+import type WhatsAppPort from '../ports/WhatsAppPort.js';
 
 export default class MessageUpsertEvent {
   private static readonly STATUS_JID = 'status@broadcast';
   private static readonly mutedChats = new Set<string>();
 
-  static async run(data: BaileysEventMap['messages.upsert']): Promise<void> {
+  static async run(
+    data: BaileysEventMap['messages.upsert'],
+    session: WhatsAppSession,
+  ): Promise<void> {
     const messages = data.messages.filter((message) => !MessageUpsertEvent.isGroupStatus(message));
     MessageUpsertEvent.keepStickerAudio(messages);
     if (data.type === 'notify') {
-      MessageUpsertEvent.markRead(messages);
-      MessageUpsertEvent.muteNewChats(messages);
+      MessageUpsertEvent.markRead(messages, session.adapter!);
+      MessageUpsertEvent.muteNewChats(messages, session.adapter!);
     }
     if (process.env.DEBUG === 'true' && data.type !== 'notify') {
       return;
@@ -26,7 +30,7 @@ export default class MessageUpsertEvent {
     // Baileys merges the upserts it buffers during a reconnect into one batch, so one
     // failed command must not drop the commands queued behind it.
     for (const message of messages) {
-      await CommandHandler.run(message).catch(handleUnhandledRejection);
+      await CommandHandler.run(message, session.broker).catch(handleUnhandledRejection);
     }
   }
 
@@ -50,25 +54,25 @@ export default class MessageUpsertEvent {
 
   // A bot on a regular account otherwise leaves every chat unread. Fire-and-forget:
   // a lost receipt must never delay or fail the command.
-  private static markRead(messages: WAMessage[]): void {
+  private static markRead(messages: WAMessage[], whatsapp: WhatsAppPort): void {
     const keys = messages
       .map((message) => message.key)
       .filter((key) => !key.fromMe && key.remoteJid !== MessageUpsertEvent.STATUS_JID);
     if (keys.length === 0) return;
-    Resenhazord2.adapter!.readMessages(keys).catch((error: unknown) => {
+    whatsapp.readMessages(keys).catch((error: unknown) => {
       logger.warn({ event: 'read_receipt_failed', error: String(error) });
     });
   }
 
   // Keeps the bot's phone from notifying. Baileys has no 'new chat' event, so each chat
   // is muted on its first message in this process; a restart re-mutes, which is harmless.
-  private static muteNewChats(messages: WAMessage[]): void {
+  private static muteNewChats(messages: WAMessage[], whatsapp: WhatsAppPort): void {
     const jids = new Set(messages.map((message) => message.key.remoteJid));
     for (const jid of jids) {
       if (!jid || jid === MessageUpsertEvent.STATUS_JID || MessageUpsertEvent.mutedChats.has(jid))
         continue;
       MessageUpsertEvent.mutedChats.add(jid);
-      Resenhazord2.adapter!.muteChat(jid).catch((error: unknown) => {
+      whatsapp.muteChat(jid).catch((error: unknown) => {
         MessageUpsertEvent.mutedChats.delete(jid);
         logger.warn({ event: 'chat_mute_failed', error: String(error) });
       });
