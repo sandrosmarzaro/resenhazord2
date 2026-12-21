@@ -442,11 +442,9 @@ Python: `MongoDBConnection`, `HttpClient` and `Database`, all `configure()`d in
 `CachedConfigStore`, and the `CommandRegistry`. The FastAPI lifespan hands the core
 to the WhatsApp handler (agent wrapped in `ThrottledAgent`), Discord and Telegram.
 Tests build their own instances.
-TypeScript: `CommandFactory`, `MongoDBConnection`, `AxiosClient`.
+TypeScript: `MongoDBConnection`, `AxiosClient`.
 
 **Always use existing singletons.** Never instantiate `httpx.AsyncClient`,
 `axios`, or `new MongoClient()` directly. Singletons centralize retry logic,
 timeout defaults, and Sentry breadcrumbs.
 
-`CommandFactory` (TS) has `reset()` for reconnection: a new Baileys adapter
-creates a new factory instance.

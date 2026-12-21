@@ -9,13 +9,15 @@ import ConnectionUpdateEvent from '../../src/events/ConnectionUpdateEvent.js';
 import ConnectionState from '../../src/infra/ConnectionState.js';
 import ConnectionWatchdog from '../../src/infra/ConnectionWatchdog.js';
 import CreateSocket from '../../src/infra/CreateSocket.js';
-import Resenhazord2 from '../../src/models/Resenhazord2.js';
+import RabbitBroker from '../../src/infra/RabbitBroker.js';
+import WhatsAppSession from '../../src/models/WhatsAppSession.js';
 
 // Baileys reconnects in-process: a closed socket is replaced by a new one, with a new
 // adapter, and `connection: open` fires again. The replies must follow the new socket.
 describe('Gateway reconnect on a real broker', () => {
   let container: StartedRabbitMQContainer;
   let url: string;
+  let session: WhatsAppSession;
 
   beforeAll(async () => {
     container = await new RabbitMQContainer('rabbitmq:3.13').start();
@@ -35,32 +37,32 @@ describe('Gateway reconnect on a real broker', () => {
       state: {} as never,
       saveCreds: vi.fn(),
     });
-    Resenhazord2.isConnecting = false;
+    session = new WhatsAppSession(new RabbitBroker());
   });
 
   afterEach(async () => {
-    await Resenhazord2.cleanup();
+    await session.cleanup();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
   it('keeps one consumer per replies queue across a reconnect', async () => {
-    await openSocket();
-    await reconnect();
+    await openSocket(session);
+    await reconnect(session);
 
     expect(await consumers(url, 'replies.quorum')).toBe(1);
   });
 
   it('keeps one consumer per replies queue when the connection opens twice', async () => {
-    await openSocket();
-    await ConnectionUpdateEvent.run({ connection: 'open' });
+    await openSocket(session);
+    await ConnectionUpdateEvent.run({ connection: 'open' }, session);
 
     expect(await consumers(url, 'replies.quorum')).toBe(1);
   });
 
   it('sends a reply after a reconnect through the new socket', async () => {
-    const stale = await openSocket();
-    const current = await reconnect();
+    const stale = await openSocket(session);
+    const current = await reconnect(session);
 
     await publishReply(url);
 
@@ -70,7 +72,7 @@ describe('Gateway reconnect on a real broker', () => {
 
   // A RabbitMQ restart while WhatsApp stays open (#475).
   it('sends a reply after the broker drops the connection', async () => {
-    const socket = await openSocket();
+    const socket = await openSocket(session);
 
     await container.exec(['rabbitmqctl', 'close_all_connections', 'restart']);
     // The old consumer outlives the close for a moment: only 0 then 1 proves the gateway
@@ -91,14 +93,14 @@ describe('Gateway reconnect on a real broker', () => {
   }, 20_000);
 
   it('holds a reply the closed socket could not send until the next socket opens', async () => {
-    const closed = await openSocket();
+    const closed = await openSocket(session);
     closed.sendMessage.mockRejectedValue(
       new Boom('Connection Closed', { statusCode: DisconnectReason.connectionClosed }),
     );
     await publishReply(url);
     await vi.waitFor(() => expect(closed.sendMessage).toHaveBeenCalled());
 
-    const current = await reconnect();
+    const current = await reconnect(session);
 
     await vi.waitFor(() => expect(current.sendMessage).toHaveBeenCalled());
     expect(await ready(url, 'replies.dlq')).toBe(0);
@@ -115,18 +117,18 @@ function fakeSocket() {
   };
 }
 
-async function openSocket(): Promise<ReturnType<typeof fakeSocket>> {
+async function openSocket(session: WhatsAppSession): Promise<ReturnType<typeof fakeSocket>> {
   const socket = fakeSocket();
   vi.spyOn(CreateSocket, 'getSocket').mockResolvedValue(socket as never);
-  await Resenhazord2.connectToWhatsApp();
-  await ConnectionUpdateEvent.run({ connection: 'open' });
+  await session.connect();
+  await ConnectionUpdateEvent.run({ connection: 'open' }, session);
   return socket;
 }
 
 // What ConnectionUpdateEvent.scheduleReconnect runs once its delay is up.
-async function reconnect(): Promise<ReturnType<typeof fakeSocket>> {
-  await Resenhazord2.cleanup();
-  return openSocket();
+async function reconnect(session: WhatsAppSession): Promise<ReturnType<typeof fakeSocket>> {
+  await session.cleanup();
+  return openSocket(session);
 }
 
 async function consumers(url: string, queue: string): Promise<number> {

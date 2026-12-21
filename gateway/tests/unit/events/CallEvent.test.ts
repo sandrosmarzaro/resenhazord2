@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { WACallEvent, WACallUpdateType } from '@whiskeysockets/baileys';
 import CallEvent from '../../../src/events/CallEvent.js';
-import Resenhazord2 from '../../../src/models/Resenhazord2.js';
+import WhatsAppSession from '../../../src/models/WhatsAppSession.js';
+import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
 import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPort.js';
 import type WhatsAppPort from '../../../src/ports/WhatsAppPort.js';
 
@@ -22,10 +23,12 @@ function call(status: WACallUpdateType): WACallEvent {
 
 describe('CallEvent', () => {
   let whatsapp: WhatsAppPort;
+  let session: WhatsAppSession;
 
   beforeEach(() => {
     whatsapp = createMockWhatsAppPort();
-    Resenhazord2.adapter = whatsapp;
+    session = new WhatsAppSession(createMockBrokerPort());
+    session.adapter = whatsapp;
   });
 
   afterEach(() => {
@@ -33,13 +36,13 @@ describe('CallEvent', () => {
   });
 
   it('rejects an incoming call', async () => {
-    await CallEvent.run([call('offer')]);
+    await CallEvent.run([call('offer')], session);
 
     expect(whatsapp.rejectCall).toHaveBeenCalledWith('CALL-1', 'caller@lid');
   });
 
   it('tells the caller to use the menu instead', async () => {
-    await CallEvent.run([call('offer')]);
+    await CallEvent.run([call('offer')], session);
 
     expect(whatsapp.sendMessage).toHaveBeenCalledWith('caller@lid', {
       text: expect.stringContaining(',menu'),
@@ -47,7 +50,7 @@ describe('CallEvent', () => {
   });
 
   it('ignores the updates that follow the offer', async () => {
-    await CallEvent.run([call('relaylatency'), call('terminate')]);
+    await CallEvent.run([call('relaylatency'), call('terminate')], session);
 
     expect(whatsapp.rejectCall).not.toHaveBeenCalled();
     expect(whatsapp.sendMessage).not.toHaveBeenCalled();

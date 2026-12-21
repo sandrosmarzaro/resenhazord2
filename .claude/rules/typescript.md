@@ -43,7 +43,7 @@ where TypeScript has the feature:
   over Visitor or `instanceof` chains.
 - **Generators and `for...of`** over hand-written iterators.
 - **An instance built once at startup and passed in** over a static class holding state.
-  Existing static classes (`Resenhazord2`, the event classes) change only when touched for
+  Existing static classes (the event classes) change only when touched for
   another reason.
 - **Composition over `extends`**; `extends` only where a library requires it.
 
