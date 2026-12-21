@@ -78,6 +78,7 @@ from bot.infrastructure.llm.langchain_provider import LangChainProvider
 from bot.infrastructure.llm.langsmith_prompt_registry import LangSmithPromptRegistry
 from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
 from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.opgg_client import OpggClient
 from bot.infrastructure.token_budget import TokenBudget, TokenBudgetPolicy
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
@@ -162,7 +163,6 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(GroupStatusCommand())
     registry.register(HoroscopeCommand())
     registry.register(JackpotCommand())
-    registry.register(LeagueOfLegendsCommand())
     registry.register(MoonCommand())
     registry.register(MagicTheGatheringCommand())
     registry.register(MateusCommand())
@@ -186,6 +186,7 @@ def _register_configured_commands(
     registry.register(AddCommand(bot_jid=settings.resenhazord2_jid))
     registry.register(BanCommand(bot_jid=settings.resenhazord2_jid))
     registry.register(BibleCommand())
+    registry.register(LeagueOfLegendsCommand(OpggClient(settings.opgg_mcp_url)))
     registry.register(
         LinksCommand(
             settings.resenhazord2_jid, settings.discord_app_id, settings.telegram_bot_username
