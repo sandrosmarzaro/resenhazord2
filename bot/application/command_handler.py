@@ -14,7 +14,6 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.dev_list import DevListService
-from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.settings import Settings
 
 if TYPE_CHECKING:
@@ -28,14 +27,11 @@ class CommandHandler:
         self,
         registry: CommandRegistry,
         agent: ThrottledAgent,
+        config_service: ConfigService,
         dev_list: DevListService | None = None,
-        config_service: ConfigService | None = None,
     ) -> None:
         self._registry = registry
-        self._gate = CommandGate(
-            dev_list or DevListService(),
-            config_service or ConfigService(CachedConfigStore.instance()),
-        )
+        self._gate = CommandGate(dev_list or DevListService(), config_service)
         settings = Settings()
         self._agent_routing = AgentRouting(
             registry,

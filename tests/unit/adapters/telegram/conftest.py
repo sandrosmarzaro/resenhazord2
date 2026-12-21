@@ -8,6 +8,7 @@ from telegram.constants import ChatType, MessageEntityType
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
+from bot.application.bot_core import BotCore
 from bot.domain.commands.base import (
     Category,
     Command,
@@ -16,6 +17,7 @@ from bot.domain.commands.base import (
     Platform,
 )
 from bot.domain.models.message import BotMessage
+from bot.infrastructure.execution_store import ExecutionStore
 from tests.factories.command_data import PrivateCommandDataFactory
 
 if TYPE_CHECKING:
@@ -45,11 +47,21 @@ def agent(mocker):
 
 
 @pytest.fixture
-def handler(agent, mock_config_service) -> TelegramUpdateHandler:
+def registry(mocker):
+    return stub_registry(mocker.MagicMock())
+
+
+@pytest.fixture
+def core(agent, mock_config_service, registry) -> BotCore:
+    return BotCore(agent, ExecutionStore(None), mock_config_service, registry)
+
+
+@pytest.fixture
+def handler(core) -> TelegramUpdateHandler:
     return TelegramUpdateHandler(
         bot_username=DEFAULT_BOT_USERNAME,
-        router=TelegramAgentRouter(TelegramResponseRenderer(), agent),
-        config_service=mock_config_service,
+        router=TelegramAgentRouter(TelegramResponseRenderer(), core),
+        core=core,
     )
 
 
@@ -114,14 +126,9 @@ def make_strategy(
     return strategy
 
 
-def patch_registry(mocker, *, strategy=None, by_name=None):
-    registry = mocker.MagicMock()
+def stub_registry(registry, *, strategy=None, by_name=None):
     registry.get_strategy.return_value = strategy
     registry.get_by_name.return_value = by_name
-    mocker.patch(
-        'bot.adapters.telegram.handler.CommandRegistry.instance',
-        return_value=registry,
-    )
     return registry
 
 

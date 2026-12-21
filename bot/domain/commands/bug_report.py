@@ -48,7 +48,7 @@ class BugReportCommand(Command):
         issues: GitHubIssues | None,
         filings: IssueFilings,
         links: TelemetryLinks,
-        store: ExecutionStore | None = None,
+        store: ExecutionStore,
     ) -> None:
         super().__init__()
         self._issues = issues
@@ -76,8 +76,7 @@ class BugReportCommand(Command):
         reply_id, description = self._quoted(data, parsed.rest)
         if reply_id is None:
             return [Reply.to(data).text(self.USAGE)]
-        store = self._store or ExecutionStore.instance()
-        record = await store.find(str(data.platform), data.jid, reply_id)
+        record = await self._store.find(str(data.platform), data.jid, reply_id)
         if record is None:
             return [Reply.to(data).text(self.NOT_FOUND)]
         issue = BugReportIssue.of(

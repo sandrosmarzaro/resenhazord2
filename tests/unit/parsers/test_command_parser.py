@@ -1,5 +1,6 @@
 import pytest
 
+from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.audio import AudioCommand
 from bot.domain.commands.base import ArgType, CommandConfig, OptionDef
 from bot.domain.commands.currency import CurrencyCommand
@@ -449,7 +450,7 @@ class TestCommandsWithOptions:
             (FootballTeamCommand(), ',time pl top 10', {'liga': 'pl', 'top': 'top 10'}, ''),
             (FootballStandingsCommand(), ',tabela br', {'liga': 'br'}, ''),
             (GameCommand(), ',game igdb', {'source': 'igdb'}, ''),
-            (MenuCommand(), ',menu grupo', {'section': 'grupo'}, ''),
+            (MenuCommand(CommandRegistry()), ',menu grupo', {'section': 'grupo'}, ''),
             (PuppyCommand(), ',puppy cat', {'tipo': 'cat'}, ''),
             (QuranCommand(), ',alcorão ar', {'lang': 'ar'}, ''),
         ],

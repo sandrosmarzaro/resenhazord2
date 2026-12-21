@@ -7,8 +7,6 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from bot.settings import Settings
-
 logger = structlog.get_logger()
 
 
@@ -23,21 +21,9 @@ class ExecutionStore:
     RETENTION_SECONDS: ClassVar[int] = 3 * 86_400
     _RECORD_PREFIX: ClassVar[str] = 'execution'
     _REPLY_PREFIX: ClassVar[str] = 'execution_reply'
-    _instance: ClassVar['ExecutionStore | None'] = None
 
     def __init__(self, redis: Redis | None) -> None:
         self._redis = redis
-
-    @classmethod
-    def instance(cls) -> ExecutionStore:
-        if cls._instance is None:
-            redis_url = Settings().redis_url
-            cls._instance = cls(Redis.from_url(redis_url) if redis_url else None)
-        return cls._instance
-
-    @classmethod
-    def reset(cls, store: ExecutionStore | None = None) -> None:
-        cls._instance = store
 
     async def save(
         self, record: dict[str, Any], platform: str, chat: str, message_ids: list[str]

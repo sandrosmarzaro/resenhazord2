@@ -7,6 +7,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.otel import _parse_headers, init_otel
 from bot.settings import Settings
 from tests.factories.command_data import GroupCommandDataFactory
@@ -111,7 +112,9 @@ class TestInitOtel:
         init_otel(otel_settings, mocker.Mock())
         provider = otel_globals['trace.set_tracer_provider'].call_args.args[0]
 
-        async with CommandTrail.open(GroupCommandDataFactory(platform='whatsapp')) as trail:
+        async with CommandTrail.open(
+            GroupCommandDataFactory(platform='whatsapp'), ExecutionStore(None)
+        ) as trail:
             provider.get_tracer('test').start_span('command.run').end()
             spans, _ = trail.spans.drain()
 

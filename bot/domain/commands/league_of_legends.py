@@ -14,7 +14,7 @@ from bot.domain.commands.base import Category, Command, CommandConfig, Flag, Par
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.http_client import HttpClient
-from bot.infrastructure.opgg_client import OpggMcpError, opgg_client
+from bot.infrastructure.opgg_client import OpggClient, OpggMcpError
 
 logger = structlog.get_logger()
 
@@ -24,6 +24,10 @@ class LeagueOfLegendsCommand(Command):
     CHAMPIONS_URL = 'https://ddragon.leagueoflegends.com/cdn/{version}/data/pt_BR/champion.json'
     SPELLS_URL = 'https://ddragon.leagueoflegends.com/cdn/{version}/data/pt_BR/summoner.json'
     SPLASH_URL = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/{champion_id}_0.jpg'
+
+    def __init__(self, opgg: OpggClient) -> None:
+        super().__init__()
+        self._opgg = opgg
 
     @property
     def config(self) -> CommandConfig:
@@ -100,7 +104,7 @@ class LeagueOfLegendsCommand(Command):
 
     async def _fetch_opgg_build(self, champion_name: str) -> list[str] | None:
         try:
-            analysis = await opgg_client.get_champion_analysis(champion_name=champion_name)
+            analysis = await self._opgg.get_champion_analysis(champion_name=champion_name)
             data = analysis.get('lolgetchampionanalysis', {}).get('data', {})
         except OpggMcpError:
             logger.warning('upstream_failed', upstream='op.gg', champion=champion_name)

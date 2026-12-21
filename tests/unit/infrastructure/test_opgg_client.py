@@ -25,7 +25,7 @@ class TestCustomFormat:
     async def test_parses_nested_classes_into_named_fields(self, respx_mock):
         respx_mock.post(MCP_URL).mock(side_effect=_answer)
 
-        analysis = await OpggClient().get_champion_analysis('Ahri')
+        analysis = await OpggClient(MCP_URL).get_champion_analysis('Ahri')
 
         assert analysis == {
             'champion': {

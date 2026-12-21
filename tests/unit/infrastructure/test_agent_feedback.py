@@ -6,15 +6,17 @@ from bot.infrastructure.llm.agent_feedback import AgentFeedback
 
 
 class TestRecalls:
-    @pytest.fixture(autouse=True)
-    def _pokemon(self):
-        CommandRegistry.instance().register(PokemonCommand())
+    @pytest.fixture
+    def feedback(self):
+        registry = CommandRegistry()
+        registry.register(PokemonCommand())
+        return AgentFeedback(registry)
 
-    def test_an_unaccented_spelling_is_the_same_command(self):
-        assert AgentFeedback.recalls([',pokemon booster'], ',pokémon team')
+    def test_an_unaccented_spelling_is_the_same_command(self, feedback):
+        assert feedback.recalls([',pokemon booster'], ',pokémon team')
 
-    def test_another_command_is_a_miss(self):
-        assert not AgentFeedback.recalls([',carro'], ',pokémon')
+    def test_another_command_is_a_miss(self, feedback):
+        assert not feedback.recalls([',carro'], ',pokémon')
 
-    def test_an_unknown_command_is_never_recalled(self):
-        assert not AgentFeedback.recalls([',xyz'], ',xyz')
+    def test_an_unknown_command_is_never_recalled(self, feedback):
+        assert not feedback.recalls([',xyz'], ',xyz')

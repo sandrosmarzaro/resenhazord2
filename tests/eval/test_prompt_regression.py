@@ -27,12 +27,12 @@ def anyio_backend() -> str:
 @pytest.mark.eval
 @pytest.mark.anyio
 async def test_prompt_maps_held_out_requests_above_threshold():
-    answers = await _answers(PROMPT_REGRESSION_CASES)
+    registry, answers = await _answers(PROMPT_REGRESSION_CASES)
 
     misses = [
         f'{text!r} -> {answer!r} (wanted {expected!r})'
         for text, expected, answer in answers
-        if not _runs_as(answer, expected)
+        if not _runs_as(registry, answer, expected)
     ]
     _assert_above_threshold(answers, misses)
 
@@ -42,22 +42,24 @@ async def test_prompt_maps_held_out_requests_above_threshold():
 async def test_prompt_stops_repeating_denied_mappings():
     if not DENIED_CASES:
         pytest.skip('no denied mapping collected yet')
-    answers = await _answers(DENIED_CASES)
+    registry, answers = await _answers(DENIED_CASES)
 
     repeats = [
         f'{text!r} -> {answer!r} (denied before)'
         for text, denied, answer in answers
-        if _runs_as(answer, denied)
+        if _runs_as(registry, answer, denied)
     ]
     _assert_above_threshold(answers, repeats)
 
 
-async def _answers(cases: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
+async def _answers(
+    cases: list[tuple[str, str]],
+) -> tuple[CommandRegistry, list[tuple[str, str, str]]]:
     settings = _with_pullable_prompt(Settings())
-    register_all_commands(settings)
+    registry = register_all_commands(settings).registry
     # No Redis: each case runs in its own in-memory thread, so a pending question
     # from one case never becomes context for the next.
-    agent = build_agent_graph(CommandRegistry.instance(), settings, redis_url=None)
+    agent = build_agent_graph(registry, settings, redis_url=None)
 
     answers = []
     for case, (text, target) in enumerate(cases):
@@ -70,7 +72,7 @@ async def _answers(cases: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
         answers.append((text, target, result.text))
     if not answers:
         pytest.skip('no working LLM provider; cannot evaluate the prompt')
-    return answers
+    return registry, answers
 
 
 def _with_pullable_prompt(settings: Settings) -> Settings:
@@ -96,11 +98,10 @@ def _with_pullable_prompt(settings: Settings) -> Settings:
     pytest.fail(f'cannot pull the prompt {settings.langsmith_prompt_name}\n' + '\n'.join(errors))
 
 
-def _runs_as(answer: str, expected: str) -> bool:
+def _runs_as(registry: CommandRegistry, answer: str, expected: str) -> bool:
     # Judge what the bot would run, not the string: ', fato' parses as ',fato' and
     # ',placar now' runs the command ',score' aliases. The answer may add flags or
     # options, but needs every one the expected mapping has and its free text.
-    registry = CommandRegistry.instance()
     command = registry.get_strategy(expected)
     if command is None or registry.get_strategy(answer) is not command:
         return False

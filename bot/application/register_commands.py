@@ -5,9 +5,13 @@ from pathlib import Path
 from redis.asyncio import Redis
 
 from bot.application.agent_response import AgentResponseTranslator
+from bot.application.bot_core import BotCore
 from bot.application.command_registry import CommandRegistry
+from bot.application.config_editor import ConfigEditor
+from bot.application.config_service import ConfigService
 from bot.application.example_selector import ExampleSelector
 from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.application.member_blocks import MemberBlocks
 from bot.domain.commands.add import AddCommand
 from bot.domain.commands.adm import AdmCommand
 from bot.domain.commands.animal import AnimalCommand
@@ -69,34 +73,44 @@ from bot.domain.commands.torah import TorahCommand
 from bot.domain.commands.yugioh import YugiohCommand
 from bot.domain.services.bug_report.telemetry_links import TelemetryLinks
 from bot.domain.services.discord import DiscordService
+from bot.domain.services.group_admin import GroupAdminService
+from bot.infrastructure.cached_config_store import CachedConfigStore
+from bot.infrastructure.config_store import SqlConfigStore
 from bot.infrastructure.database import Database
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.github_issues import GitHubIssues
 from bot.infrastructure.issue_filings import IssueFilings
+from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.infrastructure.llm.langchain_provider import LangChainProvider
 from bot.infrastructure.llm.langsmith_prompt_registry import LangSmithPromptRegistry
 from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
 from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.opgg_client import OpggClient
 from bot.infrastructure.token_budget import TokenBudget, TokenBudgetPolicy
-from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 
 
 def register_all_commands(
     settings: Settings | None = None, media_spool: Path | None = None
-) -> AgentOrchestratorPort:
+) -> BotCore:
     if settings is None:
         settings = Settings()
 
     MongoDBConnection.configure(settings.mongodb_uri, settings.mongodb_db_name)
     Database.configure(settings.database_url)
-    registry = CommandRegistry.instance()
+    executions = ExecutionStore(_redis(settings))
+    config_store = CachedConfigStore(SqlConfigStore())
+    registry = CommandRegistry()
     _register_simple_commands(registry)
     _register_configured_commands(registry, settings, media_spool)
+    registry.register(_config_command(config_store, registry))
+    registry.register(_bug_report_command(settings, executions))
 
     # After commands are registered, so the mapper sees the full tool set.
-    return build_agent_graph(registry, settings, settings.redis_url)
+    agent = build_agent_graph(registry, settings, settings.redis_url)
+    return BotCore(agent, executions, ConfigService(config_store), registry)
 
 
 def build_agent_graph(
@@ -123,6 +137,7 @@ def build_agent_graph(
         ExampleSelector(retriever),
         LLMCommandMapper(registry, provider, prompt_registry, budget),
         AgentResponseTranslator(registry),
+        AgentFeedback(registry),
     )
     return GraphAgentOrchestrator(nodes, redis_url)
 
@@ -150,7 +165,6 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(ClashRoyaleCommand())
     registry.register(CurrencyCommand())
     registry.register(D20Command())
-    registry.register(ConfigCommand())
     registry.register(DevCommand())
     registry.register(ExtractCommand())
     registry.register(FactCommand())
@@ -162,12 +176,11 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(GroupStatusCommand())
     registry.register(HoroscopeCommand())
     registry.register(JackpotCommand())
-    registry.register(LeagueOfLegendsCommand())
     registry.register(MoonCommand())
     registry.register(MagicTheGatheringCommand())
     registry.register(MateusCommand())
     registry.register(MealRecipesCommand())
-    registry.register(MenuCommand())
+    registry.register(MenuCommand(registry))
     registry.register(MyAnimeListCommand())
     registry.register(OiCommand())
     registry.register(PokemonCommand())
@@ -186,6 +199,7 @@ def _register_configured_commands(
     registry.register(AddCommand(bot_jid=settings.resenhazord2_jid))
     registry.register(BanCommand(bot_jid=settings.resenhazord2_jid))
     registry.register(BibleCommand())
+    registry.register(LeagueOfLegendsCommand(OpggClient(settings.opgg_mcp_url)))
     registry.register(
         LinksCommand(
             settings.resenhazord2_jid, settings.discord_app_id, settings.telegram_bot_username
@@ -222,13 +236,21 @@ def _register_configured_commands(
     registry.register(HentaiCommand())
     registry.register(MusicCommand(jamendo_client_id=settings.jamendo_client_id))
     registry.register(BeerCommand(off_session=settings.off_session))
-    registry.register(_bug_report_command(settings))
 
 
-def _bug_report_command(settings: Settings) -> BugReportCommand:
+def _config_command(store: CachedConfigStore, registry: CommandRegistry) -> ConfigCommand:
+    return ConfigCommand(
+        GroupAdminService(store), ConfigEditor(store, registry), MemberBlocks(store)
+    )
+
+
+def _bug_report_command(settings: Settings, executions: ExecutionStore) -> BugReportCommand:
     issues = None
     if settings.github_issues_token:
         issues = GitHubIssues(settings.github_issues_token, settings.github_repository)
-    redis = Redis.from_url(settings.redis_url) if settings.redis_url else None
     links = TelemetryLinks(settings.grafana_url, settings.sentry_org)
-    return BugReportCommand(issues, IssueFilings(redis), links)
+    return BugReportCommand(issues, IssueFilings(_redis(settings)), links, executions)
+
+
+def _redis(settings: Settings) -> Redis | None:
+    return Redis.from_url(settings.redis_url) if settings.redis_url else None
