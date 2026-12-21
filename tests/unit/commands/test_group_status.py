@@ -4,7 +4,7 @@ from bot.domain.commands.group_status import GroupStatusCommand
 from bot.domain.models.message import (
     AudioBufferContent,
     Buffer,
-    ImageBufferContent,
+    ImageContent,
     TextContent,
     VideoContent,
 )
@@ -71,7 +71,7 @@ class TestMedia:
         [message] = await command.run(quoting('image', caption='legenda'))
 
         assert (message.content, message.group_status) == (
-            ImageBufferContent(data=b'media', caption='legenda', view_once=False),
+            ImageContent(Buffer(b'media'), caption='legenda', view_once=False),
             True,
         )
 

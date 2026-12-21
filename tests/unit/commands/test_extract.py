@@ -116,7 +116,7 @@ class TestStaticSticker:
         assert len(messages) == 1
         assert messages[0].content.type == 'image_buffer'
         assert messages[0].content.view_once is False
-        img = Image.open(io.BytesIO(messages[0].content.data))
+        img = Image.open(io.BytesIO(messages[0].content.source.data))
         assert img.format == 'PNG'
 
     @pytest.mark.anyio
@@ -324,13 +324,13 @@ class TestTransparentPadding:
 
         messages = await command.run(self._quoting(output.getvalue()))
 
-        assert Image.open(io.BytesIO(messages[0].content.data)).size == (20, 10)
+        assert Image.open(io.BytesIO(messages[0].content.source.data)).size == (20, 10)
 
     @pytest.mark.anyio
     async def test_trims_the_padding_off_a_still(self, command):
         messages = await command.run(self._quoting(_padded_webp(animated=False)))
 
-        assert Image.open(io.BytesIO(messages[0].content.data)).size == (6, 10)
+        assert Image.open(io.BytesIO(messages[0].content.source.data)).size == (6, 10)
 
 
 class TestConversionError:

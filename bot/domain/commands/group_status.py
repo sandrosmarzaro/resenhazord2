@@ -8,7 +8,7 @@ from bot.domain.models.message import (
     AudioBufferContent,
     BotMessage,
     Buffer,
-    ImageBufferContent,
+    ImageContent,
     MessageContent,
     TextContent,
     VideoContent,
@@ -24,9 +24,7 @@ class GroupStatusCommand(Command):
     )
     UNSUPPORTED_MEDIA: ClassVar[str] = 'Status de grupo só aceita imagem, vídeo, áudio ou texto! 😅'
     MEDIA_CONTENTS: ClassVar[dict[str, MediaContent]] = {
-        'image': lambda data, caption: ImageBufferContent(
-            data=data, caption=caption, view_once=False
-        ),
+        'image': lambda data, caption: ImageContent(Buffer(data), caption=caption, view_once=False),
         'video': lambda data, caption: VideoContent(Buffer(data), caption=caption, view_once=False),
         'audio': lambda data, _caption: AudioBufferContent(data=data),
     }

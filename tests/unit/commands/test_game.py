@@ -120,7 +120,7 @@ class TestIgdb:
         messages = await command.run(data)
 
         expected = 'https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1wyy.jpg'
-        assert messages[0].content.url == expected
+        assert messages[0].content.source.url == expected
 
     @pytest.mark.anyio
     async def test_game_without_rating(self, command, igdb_token_route, igdb_games_route):
@@ -196,7 +196,7 @@ class TestRawgFallback:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == 'https://media.rawg.io/portal2.jpg'
+        assert messages[0].content.source.url == 'https://media.rawg.io/portal2.jpg'
 
     @pytest.mark.anyio
     async def test_rawg_passes_api_key(

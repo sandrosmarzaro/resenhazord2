@@ -6,7 +6,8 @@ from bot.domain.models.message import (
     AudioBufferContent,
     AudioContent,
     BotMessage,
-    ImageBufferContent,
+    Buffer,
+    ImageContent,
 )
 from bot.domain.services.voice_note import VoiceNote
 
@@ -87,7 +88,7 @@ class TestForStatus:
     @pytest.mark.anyio
     async def test_leaves_other_status_media_alone(self, mock_subprocess):
         ffmpeg = mock_subprocess(FFMPEG, calls=[])
-        image = ImageBufferContent(data=b'jpg', view_once=False)
+        image = ImageContent(Buffer(b'jpg'), view_once=False)
 
         message = await VoiceNote.for_status(status(image))
 

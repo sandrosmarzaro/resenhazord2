@@ -13,7 +13,7 @@ from bot.domain.builders.reply import Reply
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.audio_content import AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage
 from bot.domain.parsers.command_parser import CommandParser
@@ -117,7 +117,6 @@ class Command(ABC):
     STATUS_ONLY_IN_GROUPS: ClassVar[str] = 'O *status* só funciona em grupo do WhatsApp! 📸'
     _VIEW_ONCE_TYPES: ClassVar[tuple[type, ...]] = (
         ImageContent,
-        ImageBufferContent,
         VideoContent,
         AudioContent,
     )

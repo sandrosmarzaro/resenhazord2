@@ -11,9 +11,9 @@ from bot.domain.commands.base import ArgType, Command, CommandConfig, CommandSco
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, Buffer, Url
 from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.execution_store import ExecutionStore
 
@@ -100,7 +100,7 @@ class TestHandle:
         interaction = make_interaction(mocker)
         strategy = make_strategy(
             mocker,
-            [BotMessage(jid='111', content=ImageContent(url='https://example.com/img.jpg'))],
+            [BotMessage(jid='111', content=ImageContent(Url('https://example.com/img.jpg')))],
         )
         mocker.patch(
             'bot.adapters.discord.handler.CommandRegistry.instance',
@@ -509,15 +509,16 @@ class TestPreprocessMessages:
         messages = [
             BotMessage(
                 jid=self.JID,
-                content=ImageContent(url='http://gatherer.wizards.com/img.jpg', caption='cap'),
+                content=ImageContent(Url('http://gatherer.wizards.com/img.jpg'), caption='cap'),
             )
         ]
 
         result = await preprocess_messages(messages)
 
         assert len(result) == 1
-        assert isinstance(result[0].content, ImageBufferContent)
-        assert result[0].content.data == b'image-bytes'
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'image-bytes'
         assert result[0].content.caption == 'cap'
 
     @pytest.mark.anyio
@@ -529,14 +530,15 @@ class TestPreprocessMessages:
             return_value=mock_response,
         )
         messages = [
-            BotMessage(jid=self.JID, content=ImageContent(url='https://example.com/img.jpg'))
+            BotMessage(jid=self.JID, content=ImageContent(Url('https://example.com/img.jpg')))
         ]
 
         result = await preprocess_messages(messages)
 
         assert len(result) == 1
-        assert isinstance(result[0].content, ImageBufferContent)
-        assert result[0].content.data == b'image-bytes'
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'image-bytes'
 
     @pytest.mark.anyio
     async def test_text_content_passes_through(self, mocker):

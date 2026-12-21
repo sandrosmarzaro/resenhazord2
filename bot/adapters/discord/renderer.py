@@ -9,7 +9,7 @@ import structlog
 
 from bot.data.discord import BUFFER_EXTENSIONS
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, SpooledFile, Url
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
@@ -37,7 +37,6 @@ class DiscordResponseRenderer:
         {
             TextContent: '_render_text',
             ImageContent: '_render_image',
-            ImageBufferContent: '_render_image_buffer',
             VideoContent: '_render_video',
             AudioContent: '_render_audio',
             AudioBufferContent: '_render_audio_buffer',
@@ -72,18 +71,14 @@ class DiscordResponseRenderer:
         embed = discord.Embed()
         if content.caption:
             embed.description = content.caption
-        embed.set_image(url=content.url)
-        return DiscordReply(embed=embed)
-
-    def _render_image_buffer(self, content: ImageBufferContent) -> DiscordReply:
-        ext = BUFFER_EXTENSIONS.get(content.type, 'png')
-        filename = f'image.{ext}'
-        file = discord.File(io.BytesIO(content.data), filename=filename)
-        embed = discord.Embed()
-        if content.caption:
-            embed.description = content.caption
-        embed.set_image(url=f'attachment://{filename}')
-        return DiscordReply(embed=embed, file=file)
+        match content.source:
+            case Url(url=url):
+                embed.set_image(url=url)
+                return DiscordReply(embed=embed)
+            case Buffer(data=data):
+                filename = f'image.{BUFFER_EXTENSIONS.get(content.type, "png")}'
+                embed.set_image(url=f'attachment://{filename}')
+                return DiscordReply(embed=embed, file=discord.File(io.BytesIO(data), filename))
 
     def _render_video(self, content: VideoContent) -> DiscordReply:
         match content.source:

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, SpooledFile, Url
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
@@ -15,7 +15,6 @@ __all__ = [
     'AudioContent',
     'BotMessage',
     'Buffer',
-    'ImageBufferContent',
     'ImageContent',
     'MessageContent',
     'RawContent',
@@ -29,7 +28,6 @@ __all__ = [
 MessageContent = (
     TextContent
     | ImageContent
-    | ImageBufferContent
     | VideoContent
     | AudioContent
     | AudioBufferContent

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.video_content import VideoContent
@@ -12,7 +12,7 @@ from tests.unit.adapters.telegram.conftest import render
 
 class TestImage:
     def test_url_photo_with_caption(self, renderer):
-        outbounds = render(renderer, ImageContent(url='https://x/y.png', caption='*cap*'))
+        outbounds = render(renderer, ImageContent(Url('https://x/y.png'), caption='*cap*'))
 
         assert len(outbounds) == 1
         assert outbounds[0].kind == TelegramKind.PHOTO
@@ -20,7 +20,7 @@ class TestImage:
         assert outbounds[0].text == '<b>cap</b>'
 
     def test_buffer_photo_has_filename(self, renderer):
-        outbounds = render(renderer, ImageBufferContent(data=b'bytes', caption='cap'))
+        outbounds = render(renderer, ImageContent(Buffer(b'bytes'), caption='cap'))
 
         assert outbounds[0].kind == TelegramKind.PHOTO
         assert outbounds[0].buffer == b'bytes'
@@ -29,7 +29,7 @@ class TestImage:
     def test_caption_overflow_splits(self, renderer):
         caption = 'x' * (renderer.MAX_CAPTION_LENGTH + 1)
 
-        outbounds = render(renderer, ImageContent(url='https://x/y.png', caption=caption))
+        outbounds = render(renderer, ImageContent(Url('https://x/y.png'), caption=caption))
 
         assert len(outbounds) == 2
         assert outbounds[0].kind == TelegramKind.PHOTO
@@ -40,7 +40,7 @@ class TestImage:
     def test_caption_overflow_beyond_text_limit_splits_into_chunks(self, renderer):
         caption = 'x' * (renderer.MAX_TEXT_LENGTH + 1)
 
-        outbounds = render(renderer, ImageContent(url='https://x/y.png', caption=caption))
+        outbounds = render(renderer, ImageContent(Url('https://x/y.png'), caption=caption))
 
         assert [outbound.text for outbound in outbounds[1:]] == [
             'x' * renderer.MAX_TEXT_LENGTH,

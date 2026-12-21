@@ -9,7 +9,7 @@ from bot.domain.commands.base import Platform
 from bot.domain.commands.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.download_target import DownloadTarget
-from bot.domain.models.message import Buffer, ImageBufferContent, VideoContent
+from bot.domain.models.message import Buffer, ImageContent, VideoContent
 from bot.domain.services.ytdlp import YtDlpService
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -391,8 +391,9 @@ class TestImagePost:
 
         messages = await command.run(data)
 
-        assert isinstance(messages[0].content, ImageBufferContent)
-        assert messages[0].content.data == b'fake-image'
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
+        assert messages[0].content.source.data == b'fake-image'
         assert messages[0].content.caption == 'Post by someone'
 
     @pytest.mark.anyio
@@ -495,8 +496,8 @@ class TestXPhotoPost:
 
         messages = await command.run(self._data())
 
-        assert [message.content.data for message in messages] == [b'photo-0', b'photo-1']
-        assert all(isinstance(message.content, ImageBufferContent) for message in messages)
+        assert [message.content.source.data for message in messages] == [b'photo-0', b'photo-1']
+        assert all(isinstance(message.content.source, Buffer) for message in messages)
 
     @pytest.mark.anyio
     async def test_identifies_the_bot_to_the_photo_api(self, command, photo_tweet):

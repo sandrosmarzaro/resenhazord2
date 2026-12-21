@@ -4,7 +4,7 @@ from structlog.testing import capture_logs
 
 from bot.data.car_brands import FIPE_BRANDS
 from bot.domain.commands.car import CarCommand
-from bot.domain.models.message import ImageBufferContent, TextContent
+from bot.domain.models.message import Buffer, ImageContent, TextContent
 from bot.domain.services.car_model_name import CarModelName
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
@@ -94,7 +94,8 @@ class TestFipeApiCalls:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_caption_contains_brand_model_year_price(self, command, fipe_routes):
@@ -199,7 +200,8 @@ class TestWikipedia:
         data = GroupCommandDataFactory.build(text=',carro')
         messages = await command.run(data)
 
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_falls_back_to_commons_when_no_wiki_thumb(self, command, respx_mock):
@@ -237,7 +239,8 @@ class TestWikipedia:
         data = GroupCommandDataFactory.build(text=',carro')
         messages = await command.run(data)
 
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
 
 class TestBrandDetection:
@@ -324,7 +327,8 @@ class TestBrandDetection:
         data = GroupCommandDataFactory.build(text=',carro')
         messages = await command.run(data)
 
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
         assert wiki_call_count == 2
 
 

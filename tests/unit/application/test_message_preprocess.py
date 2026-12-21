@@ -4,7 +4,7 @@ import respx
 
 from bot.application.message_preprocess import preprocess_for_telegram, preprocess_messages
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage, Buffer, Url
@@ -99,16 +99,18 @@ class TestPreprocessForTelegram:
                 [_msg(RawContent(content={'image': {'url': IMAGE_URL}}))]
             )
 
-        assert isinstance(result[0].content, ImageBufferContent)
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_still_runs_shared_image_preprocess(self):
         with respx.mock() as mock:
             mock.get(IMAGE_URL).respond(200, content=b'png-bytes')
 
-            result = await preprocess_for_telegram([_msg(ImageContent(url=IMAGE_URL))])
+            result = await preprocess_for_telegram([_msg(ImageContent(Url(IMAGE_URL)))])
 
-        assert isinstance(result[0].content, ImageBufferContent)
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_raw_without_usable_url_is_preserved(self):

@@ -5,7 +5,7 @@ import structlog
 
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, SpooledFile, Url
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
@@ -26,7 +26,6 @@ class TelegramResponseRenderer:
         {
             TextContent: '_render_text',
             ImageContent: '_render_image',
-            ImageBufferContent: '_render_image_buffer',
             VideoContent: '_render_video',
             AudioContent: '_render_audio',
             AudioBufferContent: '_render_audio_buffer',
@@ -50,15 +49,13 @@ class TelegramResponseRenderer:
         return self._text_chunks(content.text, chat_id)
 
     def _render_image(self, content: ImageContent, chat_id: int) -> list[TelegramOutbound]:
-        media = TelegramOutbound(kind=TelegramKind.PHOTO, chat_id=chat_id, url=content.url)
-        return self._with_caption(media, content.caption)
-
-    def _render_image_buffer(
-        self, content: ImageBufferContent, chat_id: int
-    ) -> list[TelegramOutbound]:
-        media = TelegramOutbound(
-            kind=TelegramKind.PHOTO, chat_id=chat_id, buffer=content.data, filename='image.png'
-        )
+        match content.source:
+            case Url(url=url):
+                media = TelegramOutbound(kind=TelegramKind.PHOTO, chat_id=chat_id, url=url)
+            case Buffer(data=data):
+                media = TelegramOutbound(
+                    kind=TelegramKind.PHOTO, chat_id=chat_id, buffer=data, filename='image.png'
+                )
         return self._with_caption(media, content.caption)
 
     def _render_video(self, content: VideoContent, chat_id: int) -> list[TelegramOutbound]:

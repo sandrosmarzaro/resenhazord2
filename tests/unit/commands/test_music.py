@@ -90,7 +90,7 @@ class TestDeezer:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == 'https://api.deezer.com/album/cover.jpg'
+        assert messages[0].content.source.url == 'https://api.deezer.com/album/cover.jpg'
 
     @pytest.mark.anyio
     async def test_audio_url_is_preview(self, command, deezer_route):

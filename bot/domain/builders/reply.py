@@ -7,7 +7,6 @@ from bot.domain.models.message import (
     AudioContent,
     BotMessage,
     Buffer,
-    ImageBufferContent,
     ImageContent,
     RawContent,
     SpooledFile,
@@ -35,12 +34,12 @@ class Reply:
         return self._build(TextContent(text=text, mentions=mentions))
 
     def image(self, url: str, caption: str | None = None) -> BotMessage:
-        return self._build(ImageContent(url=url, caption=caption, view_once=True))
+        return self._build(ImageContent(Url(url), caption=caption, view_once=True))
 
     def image_buffer(
         self, data: bytes, caption: str | None = None, *, view_once: bool = True
     ) -> BotMessage:
-        return self._build(ImageBufferContent(data=data, caption=caption, view_once=view_once))
+        return self._build(ImageContent(Buffer(data), caption=caption, view_once=view_once))
 
     def video(
         self, url: str, caption: str | None = None, *, thumbnail_url: str | None = None
@@ -88,7 +87,6 @@ class Reply:
         self,
         content: TextContent
         | ImageContent
-        | ImageBufferContent
         | VideoContent
         | AudioContent
         | AudioBufferContent

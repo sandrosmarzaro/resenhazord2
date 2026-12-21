@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from bot.domain.commands.puppy import PuppyCommand
-from bot.domain.models.message import ImageBufferContent, TextContent
+from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 DOG_API_URL = 'https://dog.ceo/api/breeds/image/random'
@@ -65,7 +65,8 @@ class TestRun:
 
         assert route.called
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
         assert messages[0].content.caption is not None
         assert 'Labrador' in messages[0].content.caption
 
@@ -82,7 +83,8 @@ class TestRun:
 
         assert route.called
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
         assert messages[0].content.caption is not None
         assert messages[0].content.caption == '🐱 Gato'
 
@@ -101,7 +103,8 @@ class TestRun:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_returns_error_text_on_failure(self, command, respx_mock):

@@ -111,7 +111,7 @@ class TestRun:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, ImageContent)
-        assert messages[0].content.url == 'https://example.com/meal.jpg'
+        assert messages[0].content.source.url == 'https://example.com/meal.jpg'
         caption = messages[0].content.caption
         assert caption is not None
         assert 'Espaguete à Bolonhesa' in caption

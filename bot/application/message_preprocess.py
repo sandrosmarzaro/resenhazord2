@@ -7,7 +7,7 @@ import structlog
 
 from bot.data.browser_headers import BROWSER_HEADERS
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, Url
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.video_content import VideoContent
@@ -65,12 +65,13 @@ async def _preprocess(message: BotMessage) -> BotMessage:
             type=_AudioBufferDefaults.TYPE,
         )
         return BotMessage(jid=message.jid, content=new_content)
-    if isinstance(content, ImageContent):
-        buffer = await _download(content.url, headers=BROWSER_HEADERS)
-        if buffer is None:
-            return message
-        new_content = ImageBufferContent(data=buffer, caption=content.caption)
-        return BotMessage(jid=message.jid, content=new_content)
+    match content:
+        case ImageContent(source=Url(url=url)):
+            buffer = await _download(url, headers=BROWSER_HEADERS)
+            if buffer is None:
+                return message
+            new_content = ImageContent(Buffer(buffer), caption=content.caption)
+            return BotMessage(jid=message.jid, content=new_content)
     return message
 
 
@@ -106,7 +107,7 @@ async def _preprocess_raw(message: BotMessage, content: RawContent) -> BotMessag
     if gif_playback:
         animation = VideoContent(Buffer(buffer), caption=caption, gif_playback=True)
         return BotMessage(jid=message.jid, content=animation)
-    image = ImageBufferContent(data=buffer, caption=caption)
+    image = ImageContent(Buffer(buffer), caption=caption)
     return BotMessage(jid=message.jid, content=image)
 
 

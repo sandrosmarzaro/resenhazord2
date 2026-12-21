@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import Buffer, SpooledFile, Url
 
@@ -73,22 +73,22 @@ class TestWireShape:
                 ),
             ),
             (
-                ImageContent(url='https://x/i.jpg'),
+                ImageContent(Url('https://x/i.jpg')),
                 '{"type": "image", "url": "https://x/i.jpg", "view_once": true}',
             ),
             (
-                ImageContent(url='https://x/i.jpg', caption='Gato', view_once=False),
+                ImageContent(Url('https://x/i.jpg'), caption='Gato', view_once=False),
                 (
                     '{"type": "image", "url": "https://x/i.jpg", "view_once": false,'
                     ' "caption": "Gato"}'
                 ),
             ),
             (
-                ImageBufferContent(data=b'jpg'),
+                ImageContent(Buffer(b'jpg')),
                 '{"type": "image_buffer", "view_once": true}',
             ),
             (
-                ImageBufferContent(data=b'jpg', caption='Gato', view_once=False),
+                ImageContent(Buffer(b'jpg'), caption='Gato', view_once=False),
                 '{"type": "image_buffer", "view_once": false, "caption": "Gato"}',
             ),
             (

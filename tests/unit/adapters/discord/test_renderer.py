@@ -10,7 +10,7 @@ from structlog.testing import capture_logs
 
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
@@ -58,7 +58,7 @@ class TestRenderText:
 
 class TestRenderImage:
     def test_sets_embed_image_url(self, renderer):
-        msg = make_message(ImageContent(url='https://example.com/img.jpg'))
+        msg = make_message(ImageContent(Url('https://example.com/img.jpg')))
 
         reply = renderer.render(msg)
 
@@ -68,14 +68,14 @@ class TestRenderImage:
         assert reply.embed.image.url == 'https://example.com/img.jpg'
 
     def test_caption_as_description(self, renderer):
-        msg = make_message(ImageContent(url='https://example.com/img.jpg', caption='My caption'))
+        msg = make_message(ImageContent(Url('https://example.com/img.jpg'), caption='My caption'))
 
         reply = renderer.render(msg)
 
         assert reply.embed.description == 'My caption'
 
     def test_no_caption_no_description(self, renderer):
-        msg = make_message(ImageContent(url='https://example.com/img.jpg'))
+        msg = make_message(ImageContent(Url('https://example.com/img.jpg')))
 
         reply = renderer.render(msg)
 
@@ -84,7 +84,7 @@ class TestRenderImage:
 
 class TestRenderImageBuffer:
     def test_creates_file_and_embed(self, renderer):
-        msg = make_message(ImageBufferContent(data=b'fake-image'))
+        msg = make_message(ImageContent(Buffer(b'fake-image')))
 
         reply = renderer.render(msg)
 
@@ -94,7 +94,7 @@ class TestRenderImageBuffer:
         assert reply.embed.image.url == 'attachment://image.png'
 
     def test_caption_as_description(self, renderer):
-        msg = make_message(ImageBufferContent(data=b'img', caption='A caption'))
+        msg = make_message(ImageContent(Buffer(b'img'), caption='A caption'))
 
         reply = renderer.render(msg)
 
@@ -347,7 +347,7 @@ class TestRenderMany:
     def test_mixed_content_types(self, renderer):
         messages = [
             make_message(TextContent(text='caption')),
-            make_message(ImageBufferContent(data=b'img')),
+            make_message(ImageContent(Buffer(b'img'))),
         ]
 
         replies = renderer.render_many(messages)
