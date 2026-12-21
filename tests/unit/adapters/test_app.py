@@ -75,23 +75,23 @@ class TestConnectWhatsapp:
         from_url = mocker.patch.object(app.AgentRateLimiter, 'from_url')
         throttled = mocker.patch.object(app, 'ThrottledAgent')
         handler = mocker.patch.object(app, 'CommandHandler')
-        agent = mocker.Mock()
+        core = mocker.Mock()
 
-        await app._connect_whatsapp(agent)
+        await app._connect_whatsapp(core)
 
         from_url.assert_called_once_with('redis://cache')
-        throttled.assert_called_once_with(agent, from_url.return_value)
+        throttled.assert_called_once_with(core.agent, from_url.return_value)
         handler.assert_called_once_with(app.CommandRegistry.instance(), throttled.return_value)
 
     @pytest.mark.anyio
     async def test_agent_runs_unthrottled_without_redis(self, mocker, broker, consumers):
         mocker.patch.object(app.settings, 'redis_url', '')
         throttled = mocker.patch.object(app, 'ThrottledAgent')
-        agent = mocker.Mock()
+        core = mocker.Mock()
 
-        await app._connect_whatsapp(agent)
+        await app._connect_whatsapp(core)
 
-        throttled.assert_called_once_with(agent, None)
+        throttled.assert_called_once_with(core.agent, None)
 
     @pytest.mark.anyio
     async def test_consumer_skips_redeliveries_through_the_redis_inbox(
@@ -102,11 +102,17 @@ class TestConnectWhatsapp:
         from_url = mocker.patch.object(app.RedisCommandInbox, 'from_url')
         handler = mocker.patch.object(app, 'CommandHandler')
 
-        await app._connect_whatsapp(mocker.Mock())
+        core = mocker.Mock()
+
+        await app._connect_whatsapp(core)
 
         from_url.assert_called_once_with('redis://cache')
         command_consumer.assert_called_once_with(
-            broker, handler.return_value, from_url.return_value, None
+            broker,
+            handler.return_value,
+            core.executions,
+            inbox=from_url.return_value,
+            media_links=None,
         )
 
     @pytest.mark.anyio
@@ -115,9 +121,13 @@ class TestConnectWhatsapp:
         mocker.patch.object(app.settings, 'redis_url', '')
         handler = mocker.patch.object(app, 'CommandHandler')
 
-        await app._connect_whatsapp(mocker.Mock())
+        core = mocker.Mock()
 
-        command_consumer.assert_called_once_with(broker, handler.return_value, None, None)
+        await app._connect_whatsapp(core)
+
+        command_consumer.assert_called_once_with(
+            broker, handler.return_value, core.executions, inbox=None, media_links=None
+        )
 
     @pytest.mark.anyio
     async def test_consumer_publishes_media_by_reference_once_links_are_on(
@@ -128,9 +138,13 @@ class TestConnectWhatsapp:
         handler = mocker.patch.object(app, 'CommandHandler')
         links = mocker.Mock(spec=app.MediaLinks)
 
-        await app._connect_whatsapp(mocker.Mock(), links)
+        core = mocker.Mock()
 
-        command_consumer.assert_called_once_with(broker, handler.return_value, None, links)
+        await app._connect_whatsapp(core, links)
+
+        command_consumer.assert_called_once_with(
+            broker, handler.return_value, core.executions, inbox=None, media_links=links
+        )
 
     @pytest.mark.anyio
     async def test_scheduler_claims_greetings_in_redis(
@@ -189,11 +203,11 @@ class TestConnectTelegram:
         telegram_bot = mocker.patch.object(app, 'TelegramBot')
         telegram_bot.return_value.start = mocker.AsyncMock()
 
-        agent = mocker.Mock()
+        core = mocker.Mock()
 
-        shutdown = await app._connect_telegram(agent)
+        shutdown = await app._connect_telegram(core)
 
-        telegram_bot.assert_called_once_with('token', 'resenhazord_bot', agent)
+        telegram_bot.assert_called_once_with('token', 'resenhazord_bot', core)
         telegram_bot.return_value.start.assert_awaited_once_with()
         assert shutdown == telegram_bot.return_value.stop
 
@@ -206,11 +220,11 @@ class TestConnectDiscord:
         discord_bot = mocker.patch.object(app, 'DiscordBot')
         discord_bot.return_value.start = mocker.AsyncMock()
 
-        agent = mocker.Mock()
+        core = mocker.Mock()
 
-        shutdown = await app._connect_discord(agent)
+        shutdown = await app._connect_discord(core)
 
-        discord_bot.assert_called_once_with('123', agent)
+        discord_bot.assert_called_once_with('123', core)
         discord_bot.return_value.register_commands.assert_called_once_with()
         discord_bot.return_value.start.assert_awaited_once_with('token')
         assert shutdown == discord_bot.return_value.stop

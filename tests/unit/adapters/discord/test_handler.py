@@ -6,6 +6,7 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.discord.handler import DiscordInteractionHandler
+from bot.application.bot_core import BotCore
 from bot.application.message_preprocess import preprocess_messages
 from bot.domain.commands.base import ArgType, Command, CommandConfig, CommandScope, OptionDef
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
@@ -47,8 +48,8 @@ def make_strategy(mocker, messages: list[BotMessage]):
 
 
 @pytest.fixture
-def handler(mock_config_service):
-    return DiscordInteractionHandler(config_service=mock_config_service)
+def handler(bot_core, mock_config_service):
+    return DiscordInteractionHandler(bot_core, config_service=mock_config_service)
 
 
 @pytest.fixture
@@ -251,7 +252,7 @@ class TestBuildCommandText:
         return strategy
 
     def _make_handler(self, mocker, strategy) -> DiscordInteractionHandler:
-        handler = DiscordInteractionHandler()
+        handler = DiscordInteractionHandler(mocker.Mock())
         registry = mocker.MagicMock()
         registry.get_by_name = mocker.MagicMock(return_value=strategy)
         mocker.patch(
@@ -444,13 +445,13 @@ class TestNsfwAndGroupOnly:
 
 
 class TestRegisterName:
-    def test_register_name_maps_discord_to_registry(self):
-        handler = DiscordInteractionHandler()
+    def test_register_name_maps_discord_to_registry(self, bot_core):
+        handler = DiscordInteractionHandler(bot_core)
         handler.register_name('rule-34', ',rule 34')
         assert handler._name_map['rule-34'] == ',rule 34'
 
-    def test_build_command_text_uses_name_map(self, mocker):
-        handler = DiscordInteractionHandler()
+    def test_build_command_text_uses_name_map(self, bot_core, mocker):
+        handler = DiscordInteractionHandler(bot_core)
         handler.register_name('rule-34', ',rule 34')
         config = CommandConfig(name='rule 34')
         strategy = mocker.MagicMock(spec=Command)
@@ -464,8 +465,8 @@ class TestRegisterName:
 
         assert result == ',rule 34'
 
-    def test_build_command_text_falls_back_to_prefix_when_not_in_map(self, mocker):
-        handler = DiscordInteractionHandler()
+    def test_build_command_text_falls_back_to_prefix_when_not_in_map(self, bot_core, mocker):
+        handler = DiscordInteractionHandler(bot_core)
         mocker.patch(
             'bot.adapters.discord.handler.CommandRegistry.instance',
             return_value=mocker.MagicMock(get_by_name=mocker.MagicMock(return_value=None)),
@@ -581,11 +582,11 @@ class TestPerGroupConfig:
 
     @pytest.mark.anyio
     async def test_a_blocked_member_gets_no_reply(
-        self, port, mocker, mock_config_service, mock_dev_list
+        self, bot_core, port, mocker, mock_config_service, mock_dev_list
     ):
         mock_config_service.is_blocked.return_value = True
         handler = DiscordInteractionHandler(
-            config_service=mock_config_service, dev_list=mock_dev_list
+            bot_core, config_service=mock_config_service, dev_list=mock_dev_list
         )
         strategy = make_strategy(
             mocker, [BotMessage(jid='111', content=TextContent(text='roll: 7'))]
@@ -716,9 +717,12 @@ class TestExecutionRecord:
 
     @pytest.fixture
     def store(self):
-        store = ExecutionStore(FakeRedis())
-        ExecutionStore.reset(store)
-        return store
+        return ExecutionStore(FakeRedis())
+
+    @pytest.fixture
+    def handler(self, store, mocker, mock_config_service):
+        core = BotCore(mocker.AsyncMock(), store)
+        return DiscordInteractionHandler(core, config_service=mock_config_service)
 
     @staticmethod
     def _route(mocker, strategy):

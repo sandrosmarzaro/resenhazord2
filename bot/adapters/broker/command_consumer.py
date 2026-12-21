@@ -29,6 +29,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.video_thumbnail import VideoThumbnail
 from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.metrics import record_lane_wait, track_in_flight
 from bot.infrastructure.trace_propagation import extract_trace_context
@@ -51,10 +52,13 @@ class CommandConsumer:
         self,
         broker: BrokerPort,
         command_handler: CommandHandler,
+        executions: ExecutionStore,
+        *,
         inbox: CommandInboxPort | None = None,
         media_links: MediaLinks | None = None,
     ) -> None:
         self._broker = broker
+        self._executions = executions
         self._media_links = media_links
         self._command_handler = command_handler
         self._delivery = DeliveryGuard(inbox)
@@ -127,6 +131,7 @@ class CommandConsumer:
         # whole command and is keyed by the reply ids the gateway will send.
         async with CommandTrail.open(
             command_data,
+            self._executions,
             correlation_id=envelope['id'],
             attempt=attempt,
         ):

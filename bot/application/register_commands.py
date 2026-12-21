@@ -5,6 +5,7 @@ from pathlib import Path
 from redis.asyncio import Redis
 
 from bot.application.agent_response import AgentResponseTranslator
+from bot.application.bot_core import BotCore
 from bot.application.command_registry import CommandRegistry
 from bot.application.example_selector import ExampleSelector
 from bot.application.llm_command_mapper import LLMCommandMapper
@@ -70,6 +71,7 @@ from bot.domain.commands.yugioh import YugiohCommand
 from bot.domain.services.bug_report.telemetry_links import TelemetryLinks
 from bot.domain.services.discord import DiscordService
 from bot.infrastructure.database import Database
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.github_issues import GitHubIssues
 from bot.infrastructure.issue_filings import IssueFilings
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
@@ -80,24 +82,25 @@ from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
 from bot.infrastructure.mongodb import MongoDBConnection
 from bot.infrastructure.opgg_client import OpggClient
 from bot.infrastructure.token_budget import TokenBudget, TokenBudgetPolicy
-from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 
 
 def register_all_commands(
     settings: Settings | None = None, media_spool: Path | None = None
-) -> AgentOrchestratorPort:
+) -> BotCore:
     if settings is None:
         settings = Settings()
 
     MongoDBConnection.configure(settings.mongodb_uri, settings.mongodb_db_name)
     Database.configure(settings.database_url)
+    executions = ExecutionStore(_redis(settings))
     registry = CommandRegistry.instance()
     _register_simple_commands(registry)
     _register_configured_commands(registry, settings, media_spool)
+    registry.register(_bug_report_command(settings, executions))
 
     # After commands are registered, so the mapper sees the full tool set.
-    return build_agent_graph(registry, settings, settings.redis_url)
+    return BotCore(build_agent_graph(registry, settings, settings.redis_url), executions)
 
 
 def build_agent_graph(
@@ -223,13 +226,15 @@ def _register_configured_commands(
     registry.register(HentaiCommand())
     registry.register(MusicCommand(jamendo_client_id=settings.jamendo_client_id))
     registry.register(BeerCommand(off_session=settings.off_session))
-    registry.register(_bug_report_command(settings))
 
 
-def _bug_report_command(settings: Settings) -> BugReportCommand:
+def _bug_report_command(settings: Settings, executions: ExecutionStore) -> BugReportCommand:
     issues = None
     if settings.github_issues_token:
         issues = GitHubIssues(settings.github_issues_token, settings.github_repository)
-    redis = Redis.from_url(settings.redis_url) if settings.redis_url else None
     links = TelemetryLinks(settings.grafana_url, settings.sentry_org)
-    return BugReportCommand(issues, IssueFilings(redis), links)
+    return BugReportCommand(issues, IssueFilings(_redis(settings)), links, executions)
+
+
+def _redis(settings: Settings) -> Redis | None:
+    return Redis.from_url(settings.redis_url) if settings.redis_url else None

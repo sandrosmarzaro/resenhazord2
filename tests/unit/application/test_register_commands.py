@@ -27,9 +27,9 @@ class TestAgentWiring:
     def test_returns_the_graph_orchestrator(self, monkeypatch: pytest.MonkeyPatch, factories):
         monkeypatch.setenv('REDIS_URL', '')
 
-        agent = register_all_commands(Settings())
+        core = register_all_commands(Settings())
 
-        assert isinstance(agent, GraphAgentOrchestrator)
+        assert isinstance(core.agent, GraphAgentOrchestrator)
 
     def test_builds_the_llm_provider_from_the_keys(
         self, monkeypatch: pytest.MonkeyPatch, factories

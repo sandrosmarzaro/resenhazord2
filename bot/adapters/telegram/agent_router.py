@@ -6,6 +6,7 @@ from telegram import Chat, Message
 
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.adapters.telegram.typing_loop import TypingLoop
+from bot.application.bot_core import BotCore
 from bot.application.command_registry import CommandRegistry
 from bot.application.message_preprocess import preprocess_for_telegram
 from bot.domain.commands.base import Command
@@ -13,7 +14,6 @@ from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.exceptions import BotError
 from bot.domain.models.command_data import CommandData
 from bot.infrastructure.command_trail import CommandTrail
-from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 
 logger = structlog.get_logger()
@@ -27,9 +27,10 @@ class TelegramAgentRouter:
     _CLARIFY_PREFIX: ClassVar[str] = CLARIFY_PREFIX
     _SUGGEST_PREFIX: ClassVar[str] = SUGGEST_PREFIX
 
-    def __init__(self, renderer: TelegramResponseRenderer, agent: AgentOrchestratorPort) -> None:
+    def __init__(self, renderer: TelegramResponseRenderer, core: BotCore) -> None:
         self._renderer = renderer
-        self._agent = agent
+        self._agent = core.agent
+        self._executions = core.executions
 
     async def route(
         self,
@@ -67,7 +68,7 @@ class TelegramAgentRouter:
     ) -> None:
         # The trail spans the run and every reply, so the record is stored under the
         # ids of the messages a dev can later answer with /bug.
-        async with CommandTrail.open(data):
+        async with CommandTrail.open(data, self._executions):
             try:
                 messages = await strategy.run(data)
             except BotError as error:

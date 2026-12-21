@@ -8,6 +8,7 @@ from bot.data.broker_topology import COMMANDS_EXCHANGE, REPLIES_QUORUM_QUEUE, WH
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.broker import RabbitBroker
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.ports.broker_port import Delivery
 
 
@@ -19,7 +20,7 @@ class TestCommandPathOverBroker:
 
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         replies: list[bytes] = []
         replied = asyncio.Event()

@@ -20,6 +20,7 @@ from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
 from bot.adapters.telegram.bot import TelegramBot
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
 from bot.application.birthday_scheduler import BirthdayScheduler
+from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
 from bot.application.command_registry import CommandRegistry
 from bot.application.register_commands import register_all_commands
@@ -44,17 +45,17 @@ logger = structlog.get_logger()
 settings = Settings()
 
 
-async def _connect_whatsapp(
-    agent: AgentOrchestratorPort, media_links: MediaLinks | None = None
-) -> Shutdown:
+async def _connect_whatsapp(core: BotCore, media_links: MediaLinks | None = None) -> Shutdown:
     broker = RabbitBroker()
     try:
         await broker.connect(settings.rabbitmq_url)
         whatsapp = BrokerWhatsAppClient(broker)
         registry = CommandRegistry.instance()
         registry.set_whatsapp(whatsapp)
-        handler = CommandHandler(registry, _throttled(agent))
-        await CommandConsumer(broker, handler, _inbox(), media_links).start()
+        handler = CommandHandler(registry, _throttled(core.agent))
+        await CommandConsumer(
+            broker, handler, core.executions, inbox=_inbox(), media_links=media_links
+        ).start()
         steal_group = StealGroupService(whatsapp, settings.resenhazord2_jid, settings.resenha_jid)
         await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp)).start()
     except BaseException:
@@ -110,19 +111,15 @@ def _redis() -> Redis | None:
     return Redis.from_url(settings.redis_url) if settings.redis_url else None
 
 
-async def _connect_telegram(agent: AgentOrchestratorPort) -> Shutdown:
+async def _connect_telegram(core: BotCore) -> Shutdown:
     # A fresh bot per attempt: a half-initialized one would re-register its handlers.
-    telegram_bot = TelegramBot(
-        settings.telegram_token,
-        settings.telegram_bot_username,
-        agent,
-    )
+    telegram_bot = TelegramBot(settings.telegram_token, settings.telegram_bot_username, core)
     await telegram_bot.start()
     return telegram_bot.stop
 
 
-async def _connect_discord(agent: AgentOrchestratorPort) -> Shutdown:
-    discord_bot = DiscordBot(settings.discord_server_guild_id, agent)
+async def _connect_discord(core: BotCore) -> Shutdown:
+    discord_bot = DiscordBot(settings.discord_server_guild_id, core)
     discord_bot.register_commands()
     await discord_bot.start(settings.discord_token)
     return discord_bot.stop
@@ -133,17 +130,17 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     spool = _media_spool()
     media_links = _media_links(spool.path)
     fastapi_app.state.media_links = media_links
-    agent = register_all_commands(media_spool=spool.path)
+    core = register_all_commands(media_spool=spool.path)
     await SchemaMigrator.upgrade(Database.engine())
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
     if settings.rabbitmq_url:
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
-        platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, agent, media_links))
+        platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, core, media_links))
     if settings.discord_token and settings.discord_server_guild_id:
-        platforms.start(Platform.DISCORD, partial(_connect_discord, agent))
+        platforms.start(Platform.DISCORD, partial(_connect_discord, core))
     if settings.telegram_token:
-        platforms.start(Platform.TELEGRAM, partial(_connect_telegram, agent))
+        platforms.start(Platform.TELEGRAM, partial(_connect_telegram, core))
     background = [
         asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run()),
         asyncio.create_task(_sweep_media(spool)),

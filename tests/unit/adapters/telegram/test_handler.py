@@ -186,11 +186,11 @@ class TestErrorHandling:
 
 class TestBlockedMember:
     @pytest.fixture
-    def blocked_handler(self, agent, mock_config_service, mock_dev_list):
+    def blocked_handler(self, core, mock_config_service, mock_dev_list):
         mock_config_service.is_blocked.return_value = True
         return TelegramUpdateHandler(
             bot_username=DEFAULT_BOT_USERNAME,
-            router=TelegramAgentRouter(TelegramResponseRenderer(), agent),
+            router=TelegramAgentRouter(TelegramResponseRenderer(), core),
             config_service=mock_config_service,
             dev_list=mock_dev_list,
         )

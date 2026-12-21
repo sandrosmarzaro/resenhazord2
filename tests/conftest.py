@@ -8,6 +8,7 @@ from faker import Faker
 from PIL import Image
 from pydantic import BaseModel
 
+from bot.application.bot_core import BotCore
 from bot.application.command_registry import CommandRegistry
 from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.database import Database
@@ -42,15 +43,18 @@ def _reset_singletons():
     MongoDBConnection.reset()
     Database.reset()
     CachedConfigStore.reset()
-    # Off by default: a test never writes execution records to the Redis in .env.
-    ExecutionStore.reset(ExecutionStore(None))
     yield
     CommandRegistry.reset()
     HttpClient.reset()
     MongoDBConnection.reset()
     Database.reset()
     CachedConfigStore.reset()
-    ExecutionStore.reset()
+
+
+@pytest.fixture
+def bot_core(mocker):
+    # Records off: a test never writes execution records to the Redis in .env.
+    return BotCore(mocker.AsyncMock(), ExecutionStore(None))
 
 
 @pytest.fixture

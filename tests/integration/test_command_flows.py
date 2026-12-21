@@ -22,6 +22,7 @@ from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.models import Base
 from bot.infrastructure.mongodb import MongoDBConnection
 from bot.settings import Settings
@@ -126,7 +127,14 @@ async def bot(stores, handler, flows_rabbitmq_url, redis_url, respx_mock):
     under_test = BotUnderTest(broker)
     previous = structlog.get_config()['processors']
     structlog.configure(processors=[under_test.logs])
-    await under_test.start(CommandConsumer(broker, handler, RedisCommandInbox.from_url(redis_url)))
+    await under_test.start(
+        CommandConsumer(
+            broker,
+            handler,
+            ExecutionStore(None),
+            inbox=RedisCommandInbox.from_url(redis_url),
+        )
+    )
 
     yield under_test
 

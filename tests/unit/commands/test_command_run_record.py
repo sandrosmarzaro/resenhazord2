@@ -10,6 +10,7 @@ from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.failure_snapshot import FailureSnapshot
 from bot.infrastructure.telemetry_redactor import TelemetryRedactor
 from tests.factories.command_data import GroupCommandDataFactory
@@ -43,7 +44,7 @@ async def _execution(
     failure: Exception | None = None, text: str = ',moeda dm iene', data: CommandData | None = None
 ) -> dict:
     data = data or GroupCommandDataFactory(text=text, platform=Platform.WHATSAPP)
-    async with CommandTrail.open(data) as trail:
+    async with CommandTrail.open(data, ExecutionStore(None)) as trail:
         with contextlib.suppress(Exception):
             await _Quote(failure).run(data)
         return trail.execution

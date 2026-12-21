@@ -4,6 +4,7 @@ import discord
 import structlog
 
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
+from bot.application.bot_core import BotCore
 from bot.application.command_gate import CommandGate
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_service import ConfigService
@@ -27,10 +28,12 @@ class DiscordInteractionHandler:
 
     def __init__(
         self,
+        core: BotCore,
         renderer: DiscordResponseRenderer | None = None,
         config_service: ConfigService | None = None,
         dev_list: DevListService | None = None,
     ) -> None:
+        self._executions = core.executions
         self._renderer = renderer or DiscordResponseRenderer()
         self._config = config_service or ConfigService(CachedConfigStore.instance())
         self._gate = CommandGate(dev_list or DevListService(), self._config)
@@ -83,7 +86,7 @@ class DiscordInteractionHandler:
     async def _run_and_reply(self, port: DiscordPort, strategy, data, command_name: str) -> None:
         # The trail spans the run and every followup, so the record is stored under the
         # ids of the messages a dev can later point ,bug at.
-        async with CommandTrail.open(data):
+        async with CommandTrail.open(data, self._executions):
             try:
                 messages = await strategy.run(data)
             except BotError as e:

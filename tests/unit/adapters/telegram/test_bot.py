@@ -28,7 +28,7 @@ def _make_bot(mocker):
     bot = TelegramBot(
         token=FAKE_TOKEN,
         bot_username='resenhazord_bot',
-        agent=mocker.Mock(),
+        core=mocker.Mock(),
     )
     bot._app = mocker.MagicMock()
     bot._app.bot = mocker.AsyncMock()

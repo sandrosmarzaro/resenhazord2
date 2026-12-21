@@ -8,6 +8,7 @@ from telegram.constants import ChatType, MessageEntityType
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
+from bot.application.bot_core import BotCore
 from bot.domain.commands.base import (
     Category,
     Command,
@@ -16,6 +17,7 @@ from bot.domain.commands.base import (
     Platform,
 )
 from bot.domain.models.message import BotMessage
+from bot.infrastructure.execution_store import ExecutionStore
 from tests.factories.command_data import PrivateCommandDataFactory
 
 if TYPE_CHECKING:
@@ -45,10 +47,15 @@ def agent(mocker):
 
 
 @pytest.fixture
-def handler(agent, mock_config_service) -> TelegramUpdateHandler:
+def core(agent) -> BotCore:
+    return BotCore(agent, ExecutionStore(None))
+
+
+@pytest.fixture
+def handler(core, mock_config_service) -> TelegramUpdateHandler:
     return TelegramUpdateHandler(
         bot_username=DEFAULT_BOT_USERNAME,
-        router=TelegramAgentRouter(TelegramResponseRenderer(), agent),
+        router=TelegramAgentRouter(TelegramResponseRenderer(), core),
         config_service=mock_config_service,
     )
 
