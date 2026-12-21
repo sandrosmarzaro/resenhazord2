@@ -39,6 +39,17 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(connect.mock.invocationCallOrder[0]);
   });
 
+  it('schedules another attempt when the reconnect fails', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(session, 'cleanup').mockResolvedValue();
+    vi.spyOn(session, 'connect').mockRejectedValue(new Error('Connection Failure'));
+
+    await ConnectionUpdateEvent.scheduleReconnect(session);
+    await vi.runOnlyPendingTimersAsync();
+
+    expect(ConnectionUpdateEvent.reconnectAttempts).toBe(2);
+  });
+
   it('disarms the watchdog once the connection opens', async () => {
     const disarm = vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
 

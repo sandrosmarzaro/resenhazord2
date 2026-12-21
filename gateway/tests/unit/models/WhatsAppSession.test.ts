@@ -12,6 +12,7 @@ import ConnectionWatchdog from '../../../src/infra/ConnectionWatchdog.js';
 import CreateAuthState from '../../../src/auth/CreateAuthState.js';
 import CreateSocket from '../../../src/infra/CreateSocket.js';
 import logger from '../../../src/infra/Logger.js';
+import { Sentry } from '../../../src/infra/Sentry.js';
 import type BrokerPort from '../../../src/ports/BrokerPort.js';
 import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
 import { WAMessageFactory } from '../../fixtures/factories/WAMessageFactory.js';
@@ -36,6 +37,50 @@ describe('WhatsAppSession', () => {
       await session.cleanup();
 
       expect(closeSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('connect() failures', () => {
+    it('builds one socket when a second connect lands mid-connect', async () => {
+      stubSocket();
+      const auth =
+        Promise.withResolvers<Awaited<ReturnType<typeof CreateAuthState.getAuthState>>>();
+      const getAuthState = vi.spyOn(CreateAuthState, 'getAuthState').mockReturnValue(auth.promise);
+      const first = session.connect();
+
+      await session.connect();
+      auth.resolve({ state: { creds: {} } as never, saveCreds: vi.fn() });
+      await first;
+
+      expect(getAuthState).toHaveBeenCalledOnce();
+    });
+
+    it('reports and rethrows a socket that fails to build', async () => {
+      stubSocket();
+      const error = new Error('no auth');
+      vi.spyOn(CreateSocket, 'getSocket').mockRejectedValue(error);
+
+      await expect(session.connect()).rejects.toBe(error);
+
+      expect(Sentry.captureException).toHaveBeenCalledWith(error);
+    });
+
+    it('logs a socket that fails to end and still drops it', async () => {
+      stubSocket();
+      vi.spyOn(CreateSocket, 'getSocket').mockResolvedValue({
+        updateMediaMessage: vi.fn(),
+        end: vi.fn().mockRejectedValue(new Error('already closed')),
+        ev: { on: vi.fn(), removeAllListeners: vi.fn() },
+      } as never);
+      await session.connect();
+
+      await session.cleanup();
+
+      expect(logger.error).toHaveBeenCalledWith({
+        event: 'cleanup_failed',
+        error: 'already closed',
+      });
+      expect(session.adapter).toBeNull();
     });
   });
 
