@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from bot.domain.exceptions import VoiceNoteError
-from bot.domain.models.message import AudioContent, BotMessage, Buffer, Url
+from bot.domain.models.message import AudioContent, BotMessage, Buffer
 from bot.infrastructure.child_process import run_process
 from bot.infrastructure.http_client import HttpClient
 
@@ -48,8 +48,8 @@ class VoiceNote:
         match content.source:
             case Buffer(data=data):
                 audio = data
-            case Url(url=url):
-                audio = await HttpClient.get_buffer(url)
+            case linked:
+                audio = await HttpClient.get_buffer(linked.url)
         message.content = AudioContent(Buffer(await cls._encode(audio)), mimetype=cls.MIMETYPE)
         return message
 

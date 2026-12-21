@@ -6,7 +6,7 @@ import structlog
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
-from bot.domain.models.contents.media_source import Buffer, SpooledFile, Url
+from bot.domain.models.contents.media_source import Buffer, Url
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
@@ -51,9 +51,12 @@ class TelegramResponseRenderer:
         match content.source:
             case Url(url=url):
                 media = TelegramOutbound(kind=TelegramKind.PHOTO, chat_id=chat_id, url=url)
-            case Buffer(data=data):
+            case buffer:
                 media = TelegramOutbound(
-                    kind=TelegramKind.PHOTO, chat_id=chat_id, buffer=data, filename='image.png'
+                    kind=TelegramKind.PHOTO,
+                    chat_id=chat_id,
+                    buffer=buffer.data,
+                    filename='image.png',
                 )
         return self._with_caption(media, content.caption)
 
@@ -66,9 +69,9 @@ class TelegramResponseRenderer:
                 media = TelegramOutbound(
                     kind=kind, chat_id=chat_id, buffer=data, filename='video.mp4'
                 )
-            case SpooledFile(path=path):
+            case spooled:
                 media = TelegramOutbound(
-                    kind=kind, chat_id=chat_id, filename='video.mp4', path=path
+                    kind=kind, chat_id=chat_id, filename='video.mp4', path=spooled.path
                 )
         return self._with_caption(media, content.caption)
 
@@ -76,12 +79,14 @@ class TelegramResponseRenderer:
         match content.source:
             case Url(url=url):
                 return [TelegramOutbound(kind=TelegramKind.AUDIO, chat_id=chat_id, url=url)]
-            case Buffer(data=data):
+            case buffer:
                 voice = content.mimetype == self.VOICE_MIMETYPE
                 kind = TelegramKind.VOICE if voice else TelegramKind.AUDIO
                 filename = 'audio.ogg' if voice else 'audio.mp3'
                 return [
-                    TelegramOutbound(kind=kind, chat_id=chat_id, buffer=data, filename=filename)
+                    TelegramOutbound(
+                        kind=kind, chat_id=chat_id, buffer=buffer.data, filename=filename
+                    )
                 ]
 
     def _render_sticker(self, content: StickerContent, chat_id: int) -> list[TelegramOutbound]:
