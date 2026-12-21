@@ -62,6 +62,10 @@ describe('GroupParticipantsUpdateEvent', () => {
       event: 'group_metadata_cache_update_failed',
       error: 'Error: item-not-found',
     });
-    expect(publish).toHaveBeenCalledOnce();
+    expect(publish).toHaveBeenCalledExactlyOnceWith({
+      id: 'group@g.us',
+      action: 'promote',
+      participants: [participant],
+    });
   });
 });
