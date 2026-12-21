@@ -1,7 +1,6 @@
 import pytest
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
-from redis.exceptions import ConnectionError as RedisConnectionError
 
 from bot.infrastructure.execution_store import ExecutionStore
 
@@ -84,27 +83,3 @@ class TestWithoutRedis:
     @pytest.mark.anyio
     async def test_nothing_is_found(self):
         assert await ExecutionStore(None).find('telegram', '-100', '1') is None
-
-
-class TestInstance:
-    @pytest.mark.anyio
-    async def test_without_a_redis_url_the_store_is_off(self, monkeypatch):
-        monkeypatch.setenv('REDIS_URL', '')
-        ExecutionStore.reset()
-
-        assert await ExecutionStore.instance().find('telegram', '-100', '1') is None
-
-    def test_is_built_once(self, monkeypatch):
-        monkeypatch.setenv('REDIS_URL', '')
-        ExecutionStore.reset()
-
-        assert ExecutionStore.instance() is ExecutionStore.instance()
-
-    @pytest.mark.anyio
-    async def test_with_a_redis_url_the_store_writes_there(self, monkeypatch):
-        monkeypatch.setenv('REDIS_URL', 'redis://127.0.0.1:1')
-        ExecutionStore.reset()
-        store = ExecutionStore.instance()
-
-        with pytest.raises(RedisConnectionError):
-            await store.find('telegram', '-100', '1')

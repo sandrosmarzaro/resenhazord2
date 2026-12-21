@@ -21,8 +21,8 @@ def editor(mocker):
 
 
 @pytest.fixture
-def command(admin, editor):
-    return ConfigCommand(admin=admin, editor=editor)
+def command(admin, editor, mocker):
+    return ConfigCommand(admin=admin, editor=editor, blocks=mocker.AsyncMock())
 
 
 class TestAuthorized:

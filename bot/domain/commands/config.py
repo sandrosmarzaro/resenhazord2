@@ -23,15 +23,15 @@ class ConfigCommand(Command):
 
     def __init__(
         self,
-        admin: GroupAdminService | None = None,
-        editor: ConfigEditor | None = None,
-        blocks: MemberBlocks | None = None,
+        admin: GroupAdminService,
+        editor: ConfigEditor,
+        blocks: MemberBlocks,
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
-        self._admin = admin or GroupAdminService()
-        self._editor = editor or ConfigEditor()
-        self._blocks = blocks or MemberBlocks()
+        self._admin = admin
+        self._editor = editor
+        self._blocks = blocks
 
     @property
     def config(self) -> CommandConfig:

@@ -32,7 +32,7 @@ def provider(mocker):
 
 @pytest.fixture
 def mapper(provider) -> LLMCommandMapper:
-    return LLMCommandMapper(CommandRegistry.instance(), provider)
+    return LLMCommandMapper(CommandRegistry(), provider)
 
 
 def _reply(provider, *, content: str = '', tool_call: dict | None = None) -> None:
@@ -100,9 +100,7 @@ class TestPrompt:
     @pytest.mark.anyio
     async def test_uses_the_registry_prompt_and_reports_its_version(self, provider):
         injected = SystemPrompt(template='CUSTOM {command_list}', version='abc123')
-        mapper = LLMCommandMapper(
-            CommandRegistry.instance(), provider, _FakePromptRegistry(injected)
-        )
+        mapper = LLMCommandMapper(CommandRegistry(), provider, _FakePromptRegistry(injected))
 
         decision = await mapper.map(_data('placar'), [])
 
@@ -236,7 +234,7 @@ class TestProviderFailure:
             'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
         ).respond(401)
         provider = LangChainProvider.from_credentials('groq', 'google')
-        mapper = LLMCommandMapper(CommandRegistry.instance(), provider)
+        mapper = LLMCommandMapper(CommandRegistry(), provider)
 
         decision = await mapper.map(_data('placar'), [])
 
@@ -247,7 +245,7 @@ class TestTokenBudget:
     @pytest.mark.anyio
     async def test_an_exhausted_budget_says_when_it_refills(self, provider):
         budget = _FakeBudget(refill_at=datetime(2026, 10, 29, 14, 32, tzinfo=UTC))
-        mapper = LLMCommandMapper(CommandRegistry.instance(), provider, budget=budget)
+        mapper = LLMCommandMapper(CommandRegistry(), provider, budget=budget)
 
         decision = await mapper.map(_data('placar'), [])
 
@@ -263,7 +261,7 @@ class TestTokenBudget:
         provider.complete.return_value = LLMResponse(
             content=',menu', provider='groq', model='m', tokens=7460
         )
-        mapper = LLMCommandMapper(CommandRegistry.instance(), provider, budget=budget)
+        mapper = LLMCommandMapper(CommandRegistry(), provider, budget=budget)
 
         await mapper.map(_data('menu'), [])
 
@@ -273,7 +271,7 @@ class TestTokenBudget:
     async def test_a_failed_call_is_not_debited(self, provider):
         budget = _FakeBudget()
         provider.complete.side_effect = LLMProviderError('timeout')
-        mapper = LLMCommandMapper(CommandRegistry.instance(), provider, budget=budget)
+        mapper = LLMCommandMapper(CommandRegistry(), provider, budget=budget)
 
         await mapper.map(_data('placar'), [])
 

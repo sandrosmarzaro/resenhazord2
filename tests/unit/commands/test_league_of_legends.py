@@ -4,7 +4,7 @@ from structlog.testing import capture_logs
 
 from bot.domain.commands.league_of_legends import LeagueOfLegendsCommand
 from bot.domain.models.message import ImageContent, TextContent
-from bot.infrastructure.opgg_client import OpggMcpError
+from bot.infrastructure.opgg_client import OpggClient, OpggMcpError
 from tests.factories.command_data import GroupCommandDataFactory
 
 VERSIONS_URL = 'https://ddragon.leagueoflegends.com/api/versions.json'
@@ -25,7 +25,7 @@ MOCK_CHAMPIONS = {
 
 @pytest.fixture
 def command():
-    return LeagueOfLegendsCommand()
+    return LeagueOfLegendsCommand(OpggClient('https://mcp-api.op.gg/mcp'))
 
 
 class TestMatches:
@@ -107,10 +107,7 @@ class TestBuildUnavailable:
         respx_mock.get(url__startswith='https://ddragon.leagueoflegends.com/cdn/').mock(
             return_value=httpx.Response(200, json=MOCK_CHAMPIONS)
         )
-        mocker.patch(
-            'bot.domain.commands.league_of_legends.opgg_client.get_champion_analysis',
-            side_effect=error,
-        )
+        mocker.patch.object(OpggClient, 'get_champion_analysis', side_effect=error)
 
         with capture_logs() as logs:
             messages = await command.run(data)

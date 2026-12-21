@@ -7,6 +7,7 @@ from telegram.error import InvalidToken, NetworkError, RetryAfter, TelegramError
 from telegram.ext import ChatMemberHandler
 
 from bot.adapters.telegram.bot import TelegramBot
+from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import CommandScope, Platform
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 from tests.unit.adapters.telegram.conftest import FakeCommand
@@ -14,21 +15,15 @@ from tests.unit.adapters.telegram.conftest import FakeCommand
 FAKE_TOKEN = 'x' * 10
 
 
-def _patch_registry(mocker, commands):
-    registry = mocker.MagicMock(get_all=mocker.MagicMock(return_value=commands))
-    mocker.patch(
-        'bot.adapters.telegram.bot.CommandRegistry.instance',
-        return_value=registry,
-    )
-    return registry
-
-
-def _make_bot(mocker):
+def _make_bot(mocker, commands=()):
     mocker.patch('bot.adapters.telegram.bot.Application.builder')
+    registry = CommandRegistry()
+    for command in commands:
+        registry.register(command)
     bot = TelegramBot(
         token=FAKE_TOKEN,
         bot_username='resenhazord_bot',
-        agent=mocker.Mock(),
+        core=mocker.Mock(registry=registry),
     )
     bot._app = mocker.MagicMock()
     bot._app.bot = mocker.AsyncMock()
@@ -74,21 +69,19 @@ class TestStartStop:
     async def test_start_reports_a_rejected_token_as_authentication_error(self, mocker):
         bot = _make_bot(mocker)
         bot._app.initialize = mocker.AsyncMock(side_effect=InvalidToken())
-        _patch_registry(mocker, [])
 
         with pytest.raises(PlatformAuthenticationError):
             await bot.start()
 
     @pytest.mark.anyio
     async def test_start_registers_handlers_and_polls(self, mocker):
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, [FakeCommand('oi', platforms=[Platform.TELEGRAM])])
         bot._app.initialize = mocker.AsyncMock()
         bot._app.start = mocker.AsyncMock()
         updater_mock = mocker.MagicMock()
         updater_mock.start_polling = mocker.AsyncMock()
         bot._app.updater = updater_mock
         bot._publish_command_menu = mocker.AsyncMock()
-        _patch_registry(mocker, [FakeCommand('oi', platforms=[Platform.TELEGRAM])])
 
         await bot.start()
 
@@ -103,7 +96,6 @@ class TestStartStop:
         bot._app.start = mocker.AsyncMock()
         bot._app.updater = None
         bot._publish_command_menu = mocker.AsyncMock()
-        _patch_registry(mocker, [])
 
         await bot.start()
 
@@ -117,7 +109,6 @@ class TestStartStop:
         bot._app.start = mocker.AsyncMock()
         bot._app.updater = None
         bot._publish_command_menu = mocker.AsyncMock()
-        _patch_registry(mocker, [])
 
         with patch('bot.adapters.telegram.bot._UPDATER_LOGGER', mock_logger):
             await bot.start()
@@ -131,7 +122,6 @@ class TestStartStop:
         bot._app.start = mocker.AsyncMock()
         bot._app.updater = None
         bot._publish_command_menu = mocker.AsyncMock()
-        _patch_registry(mocker, [])
 
         await bot.start()
 
@@ -184,8 +174,7 @@ class TestRegisterHandlers:
             FakeCommand('oi', platforms=[Platform.TELEGRAM]),
             FakeCommand('skip', platforms=[Platform.DISCORD]),
         ]
-        _patch_registry(mocker, commands)
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, commands)
 
         bot._register_handlers()
 
@@ -196,8 +185,7 @@ class TestRegisterHandlers:
     @pytest.mark.anyio
     async def test_registers_aliases(self, mocker):
         commands = [FakeCommand('oi', platforms=[Platform.TELEGRAM], aliases=['ola', 'hi'])]
-        _patch_registry(mocker, commands)
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, commands)
 
         bot._register_handlers()
 
@@ -207,9 +195,7 @@ class TestRegisterHandlers:
     @pytest.mark.anyio
     async def test_registers_start_alias_when_menu_exists(self, mocker):
         menu_cmd = FakeCommand('menu', platforms=[Platform.TELEGRAM])
-        registry = _patch_registry(mocker, [menu_cmd])
-        registry.get_by_name.return_value = menu_cmd
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, [menu_cmd])
 
         bot._register_handlers()
 
@@ -218,9 +204,7 @@ class TestRegisterHandlers:
     @pytest.mark.anyio
     async def test_skips_start_alias_when_menu_not_telegram(self, mocker):
         menu_cmd = FakeCommand('menu', platforms=[Platform.DISCORD])
-        registry = _patch_registry(mocker, [menu_cmd])
-        registry.get_by_name.return_value = menu_cmd
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, [menu_cmd])
 
         bot._register_handlers()
 
@@ -228,9 +212,7 @@ class TestRegisterHandlers:
 
     @pytest.mark.anyio
     async def test_skips_start_alias_when_no_menu_command(self, mocker):
-        registry = _patch_registry(mocker, [])
-        registry.get_by_name.return_value = None
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, [])
 
         bot._register_handlers()
 
@@ -240,8 +222,7 @@ class TestRegisterHandlers:
 class TestRegisterJoinHandler:
     @pytest.mark.anyio
     async def test_routes_bot_membership_changes_to_the_join_handler(self, mocker):
-        _patch_registry(mocker, [])
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, [])
         handle = mocker.patch.object(bot._join_handler, 'handle', mocker.AsyncMock())
         bot._register_handlers()
         add_handler_calls = cast('Any', bot._app.add_handler).call_args_list
@@ -260,7 +241,6 @@ class TestMakeCallback:
     @pytest.mark.anyio
     async def test_callback_delegates_to_handler(self, mocker):
         bot = _make_bot(mocker)
-        _patch_registry(mocker, [])
         handle_mock = mocker.patch.object(bot._handler, 'handle', mocker.AsyncMock())
 
         callback = bot._make_callback(bot._handler.handle)
@@ -275,10 +255,6 @@ class TestMakeCallback:
 
 class TestPublishCommandMenu:
     @pytest.fixture
-    def bot(self, mocker):
-        return _make_bot(mocker)
-
-    @pytest.fixture
     def commands(self):
         return [
             FakeCommand('oi', platforms=[Platform.TELEGRAM]),
@@ -289,8 +265,8 @@ class TestPublishCommandMenu:
         ]
 
     @pytest.mark.anyio
-    async def test_publishes_every_command_a_chat_can_run(self, bot, commands, mocker):
-        _patch_registry(mocker, commands)
+    async def test_publishes_every_command_a_chat_can_run(self, commands, mocker):
+        bot = _make_bot(mocker, commands)
 
         await bot._publish_command_menu()
 
@@ -299,7 +275,7 @@ class TestPublishCommandMenu:
         assert [c.command for c in published] == ['oi', 'hentai', 'config']
 
     @pytest.mark.anyio
-    async def test_publishes_one_entry_per_command_without_aliases(self, bot, mocker):
+    async def test_publishes_one_entry_per_command_without_aliases(self, mocker):
         commands = [
             FakeCommand(
                 'figurinha',
@@ -308,7 +284,7 @@ class TestPublishCommandMenu:
                 description='gera sticker',
             ),
         ]
-        _patch_registry(mocker, commands)
+        bot = _make_bot(mocker, commands)
 
         await bot._publish_command_menu()
 
@@ -316,8 +292,8 @@ class TestPublishCommandMenu:
         assert [(c.command, c.description) for c in published] == [('figurinha', 'gera sticker')]
 
     @pytest.mark.anyio
-    async def test_api_failure_is_logged_and_swallowed(self, bot, commands, mocker):
-        _patch_registry(mocker, commands)
+    async def test_api_failure_is_logged_and_swallowed(self, commands, mocker):
+        bot = _make_bot(mocker, commands)
         bot._app.bot.set_my_commands.side_effect = TelegramError('rate limited')
 
         await bot._publish_command_menu()

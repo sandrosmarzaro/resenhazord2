@@ -3,12 +3,9 @@
 import ast
 import json
 import re
-from typing import Self
 
 import httpx
 import structlog
-
-from bot.settings import Settings
 
 logger = structlog.get_logger()
 
@@ -29,21 +26,9 @@ def _error(message: str) -> OpggMcpError:
 
 
 class OpggClient:
-    _instance: 'OpggClient | None' = None
-    _initialized: bool = False
-
-    def __new__(cls) -> Self:
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-        return cls._instance  # type: ignore[return-value]
-
-    def __init__(self) -> None:
-        if self._initialized:
-            return
-        self._initialized = True
+    def __init__(self, mcp_url: str) -> None:
         self._session_id: str | None = None
-        settings = Settings()
-        self._mcp_url = settings.opgg_mcp_url
+        self._mcp_url = mcp_url
 
     async def get_champion_analysis(self, champion_name: str) -> dict:
         """Fetch champion analysis including builds, runes, and spells."""
@@ -247,6 +232,3 @@ class OpggClient:
         if is_quoted:
             return text[1:-1]
         return text
-
-
-opgg_client = OpggClient()

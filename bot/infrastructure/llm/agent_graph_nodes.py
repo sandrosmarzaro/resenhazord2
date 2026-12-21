@@ -76,10 +76,12 @@ class AgentGraphNodes:
         selector: ExampleSelector,
         mapper: LLMCommandMapper,
         translator: AgentResponseTranslator,
+        feedback: AgentFeedback,
     ) -> None:
         self._selector = selector
         self._mapper = mapper
         self._translator = translator
+        self._feedback = feedback
         self._ask_again = self._reply_node(self._DENIAL)
 
     def nodes(self) -> dict[str, Node]:
@@ -127,17 +129,17 @@ class AgentGraphNodes:
 
     def _execute(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
         decision = self._decision(state)
-        AgentFeedback.executed(state.get('examples', []), decision.outcome, decision.command)
+        self._feedback.executed(state.get('examples', []), decision.outcome, decision.command)
         return self._finish(decision, self._run(config, decision.command), Conversation())
 
     def _execute_proposed(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
         command = self.conversation_of(state).proposed_command
-        AgentFeedback.executed(state.get('examples', []), AgentOutcome.CONFIRMED, command)
+        self._feedback.executed(state.get('examples', []), AgentOutcome.CONFIRMED, command)
         result = self._run(config, command)
         return self._finish(AgentDecision(AgentOutcome.CONFIRMED), result, Conversation())
 
     def _deny(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
-        AgentFeedback.denied(self.conversation_of(state), self._data(config).text)
+        self._feedback.denied(self.conversation_of(state), self._data(config).text)
         return cast('dict[str, Any]', self._ask_again(state, config))
 
     def _reply_node(self, spec: _ReplySpec) -> Node:

@@ -5,6 +5,7 @@ from opentelemetry.trace import StatusCode
 
 from bot.domain.commands.base import Platform
 from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.telemetry_redactor import TelemetryRedactor
 from bot.infrastructure.trail_capture import TrailLogProcessor, TrailSpanProcessor
 from tests.factories.command_data import GroupCommandDataFactory
@@ -28,14 +29,14 @@ def data():
 
 
 async def _spans(tracer, data, emit) -> list[dict]:
-    async with CommandTrail.open(data) as trail:
+    async with CommandTrail.open(data, ExecutionStore(None)) as trail:
         emit(tracer)
         spans, _ = trail.spans.drain()
     return spans
 
 
 async def _logs(data, emit) -> list[dict]:
-    async with CommandTrail.open(data) as trail:
+    async with CommandTrail.open(data, ExecutionStore(None)) as trail:
         emit()
         logs, _ = trail.logs.drain()
     return logs
