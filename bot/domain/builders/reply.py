@@ -3,7 +3,6 @@ from typing import Self
 
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import (
-    AudioBufferContent,
     AudioContent,
     BotMessage,
     Buffer,
@@ -70,10 +69,10 @@ class Reply:
         return self._build(content)
 
     def audio(self, url: str, mimetype: str = 'audio/mp4') -> BotMessage:
-        return self._build(AudioContent(url=url, view_once=True, mimetype=mimetype))
+        return self._build(AudioContent(Url(url), view_once=True, mimetype=mimetype))
 
     def audio_buffer(self, data: bytes, mimetype: str = 'audio/mp4') -> BotMessage:
-        return self._build(AudioBufferContent(data=data, mimetype=mimetype))
+        return self._build(AudioContent(Buffer(data), mimetype=mimetype))
 
     def sticker(
         self, data: bytes, pack: str = '', author: str = '', *, audio: bytes | None = None
@@ -89,7 +88,6 @@ class Reply:
         | ImageContent
         | VideoContent
         | AudioContent
-        | AudioBufferContent
         | StickerContent
         | RawContent,
     ) -> BotMessage:

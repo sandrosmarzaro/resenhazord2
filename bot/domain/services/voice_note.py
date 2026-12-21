@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from bot.domain.exceptions import VoiceNoteError
-from bot.domain.models.message import AudioBufferContent, AudioContent, BotMessage
+from bot.domain.models.message import AudioContent, BotMessage, Buffer, Url
 from bot.infrastructure.child_process import run_process
 from bot.infrastructure.http_client import HttpClient
 
@@ -43,14 +43,14 @@ class VoiceNote:
     @classmethod
     async def for_status(cls, message: BotMessage) -> BotMessage:
         content = message.content
-        if not message.group_status or not isinstance(content, AudioContent | AudioBufferContent):
+        if not message.group_status or not isinstance(content, AudioContent):
             return message
-        audio = (
-            content.data
-            if isinstance(content, AudioBufferContent)
-            else await HttpClient.get_buffer(content.url)
-        )
-        message.content = AudioBufferContent(data=await cls._encode(audio), mimetype=cls.MIMETYPE)
+        match content.source:
+            case Buffer(data=data):
+                audio = data
+            case Url(url=url):
+                audio = await HttpClient.get_buffer(url)
+        message.content = AudioContent(Buffer(await cls._encode(audio)), mimetype=cls.MIMETYPE)
         return message
 
     @classmethod

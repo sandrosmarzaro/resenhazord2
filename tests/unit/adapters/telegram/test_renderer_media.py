@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
+from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
@@ -91,19 +91,21 @@ class TestVideoFile:
 
 class TestAudio:
     def test_url_audio(self, renderer):
-        outbounds = render(renderer, AudioContent(url='https://x/y.mp3'))
+        outbounds = render(renderer, AudioContent(Url('https://x/y.mp3')))
 
         assert outbounds[0].kind == TelegramKind.AUDIO
         assert outbounds[0].url == 'https://x/y.mp3'
 
     def test_audio_buffer_default_is_audio(self, renderer):
-        outbounds = render(renderer, AudioBufferContent(data=b'bytes'))
+        outbounds = render(renderer, AudioContent(Buffer(b'bytes')))
 
         assert outbounds[0].kind == TelegramKind.AUDIO
         assert outbounds[0].filename == 'audio.mp3'
 
     def test_audio_ogg_buffer_is_voice(self, renderer):
-        outbounds = render(renderer, AudioBufferContent(data=b'bytes', type='audio_ogg'))
+        outbounds = render(
+            renderer, AudioContent(Buffer(b'bytes'), mimetype='audio/ogg; codecs=opus')
+        )
 
         assert outbounds[0].kind == TelegramKind.VOICE
         assert outbounds[0].filename == 'audio.ogg'

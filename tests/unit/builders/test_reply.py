@@ -111,7 +111,7 @@ class TestReplyAudio:
         msg = Reply.to(data).audio('https://example.com/audio.mp3')
 
         assert isinstance(msg.content, AudioContent)
-        assert msg.content.url == 'https://example.com/audio.mp3'
+        assert msg.content.source.url == 'https://example.com/audio.mp3'
         assert msg.content.view_once is True
         assert msg.content.mimetype == 'audio/mp4'
 

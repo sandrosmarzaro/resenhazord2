@@ -9,7 +9,7 @@ from aiohttp.test_utils import TestServer
 from structlog.testing import capture_logs
 
 from bot.adapters.discord.renderer import DiscordResponseRenderer
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
+from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
@@ -174,7 +174,7 @@ class TestRenderVideoFile:
 
 class TestRenderAudio:
     def test_url_as_text(self, renderer):
-        msg = make_message(AudioContent(url='https://example.com/audio.mp3'))
+        msg = make_message(AudioContent(Url('https://example.com/audio.mp3')))
 
         reply = renderer.render(msg)
 
@@ -184,13 +184,20 @@ class TestRenderAudio:
 
 class TestRenderAudioBuffer:
     def test_creates_file(self, renderer):
-        msg = make_message(AudioBufferContent(data=b'fake-audio'))
+        msg = make_message(AudioContent(Buffer(b'fake-audio')))
 
         reply = renderer.render(msg)
 
         assert reply.file is not None
         assert reply.file.filename == 'audio.mp4'
         assert reply.text is None
+
+    def test_an_mpeg_buffer_is_an_mp3_file(self, renderer):
+        msg = make_message(AudioContent(Buffer(b'fake-audio'), mimetype='audio/mpeg'))
+
+        reply = renderer.render(msg)
+
+        assert reply.file.filename == 'audio.mp3'
 
 
 class TestRenderAsync:
@@ -220,7 +227,9 @@ class TestRenderAsync:
             return_value=mock_session,
         )
 
-        msg = make_message(AudioContent(url='https://example.com/audio.mp3', mimetype='audio/mpeg'))
+        msg = make_message(
+            AudioContent(Url('https://example.com/audio.mp3'), mimetype='audio/mpeg')
+        )
 
         reply = await renderer.render_async(msg)
 
@@ -242,7 +251,7 @@ class TestRenderAsync:
             return_value=mock_session,
         )
 
-        msg = make_message(AudioContent(url='https://example.com/audio.mp3'))
+        msg = make_message(AudioContent(Url('https://example.com/audio.mp3')))
 
         reply = await renderer.render_async(msg)
 
@@ -260,7 +269,7 @@ class TestRenderAsync:
             return_value=mock_session,
         )
 
-        msg = make_message(AudioContent(url='https://example.com/audio.mp3'))
+        msg = make_message(AudioContent(Url('https://example.com/audio.mp3')))
 
         reply = await renderer.render_async(msg)
 
@@ -268,7 +277,7 @@ class TestRenderAsync:
         assert 'https://example.com/audio.mp3' in reply.text
 
     def test_audio_content_isinstance_check(self, renderer):
-        content = AudioContent(url='https://example.com/audio.mp3', mimetype='audio/mpeg')
+        content = AudioContent(Url('https://example.com/audio.mp3'), mimetype='audio/mpeg')
         assert isinstance(content, AudioContent)
 
 
@@ -409,7 +418,7 @@ class TestRenderAudioTimeout:
         )
         url = str(stalled_server.make_url('/audio.mp3'))
 
-        reply = await renderer.render_async(make_message(AudioContent(url=url)))
+        reply = await renderer.render_async(make_message(AudioContent(Url(url))))
 
         assert reply.text == f'🎵 {url}'
 
@@ -449,7 +458,7 @@ class TestRenderAudioLogs:
     async def _render_logs(self, renderer, server, path: str) -> list[dict]:
         url = str(server.make_url(path).with_query(q=self.TTS_TEXT))
         with capture_logs() as logs:
-            await renderer.render_async(make_message(AudioContent(url=url)))
+            await renderer.render_async(make_message(AudioContent(Url(url))))
         return [log for log in logs if log['event'].startswith('discord_audio_')]
 
     @pytest.mark.anyio
@@ -515,7 +524,7 @@ class TestRenderAudioLogs:
         url = 'http://[broken/preview.mp3'
 
         with capture_logs() as logs:
-            reply = await renderer.render_async(make_message(AudioContent(url=url)))
+            reply = await renderer.render_async(make_message(AudioContent(Url(url))))
 
         assert reply.text == f'🎵 {url}'
         assert {'host': None, 'error_type': 'InvalidUrlClientError'}.items() <= logs[-1].items()

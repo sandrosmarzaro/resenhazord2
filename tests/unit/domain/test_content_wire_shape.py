@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
+from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import Buffer, SpooledFile, Url
@@ -92,25 +92,25 @@ class TestWireShape:
                 '{"type": "image_buffer", "view_once": false, "caption": "Gato"}',
             ),
             (
-                AudioContent(url='https://x/a.mp3'),
+                AudioContent(Url('https://x/a.mp3')),
                 (
                     '{"type": "audio", "url": "https://x/a.mp3", "view_once": true,'
                     ' "mimetype": "audio/mp4"}'
                 ),
             ),
             (
-                AudioContent(url='https://x/a.mp3', view_once=False, mimetype='audio/mpeg'),
+                AudioContent(Url('https://x/a.mp3'), view_once=False, mimetype='audio/mpeg'),
                 (
                     '{"type": "audio", "url": "https://x/a.mp3", "view_once": false,'
                     ' "mimetype": "audio/mpeg"}'
                 ),
             ),
             (
-                AudioBufferContent(data=b'mp3'),
+                AudioContent(Buffer(b'mp3')),
                 '{"type": "audio_buffer", "mimetype": "audio/mp4"}',
             ),
             (
-                AudioBufferContent(data=b'ogg', mimetype='audio/ogg; codecs=opus'),
+                AudioContent(Buffer(b'ogg'), mimetype='audio/ogg; codecs=opus'),
                 '{"type": "audio_buffer", "mimetype": "audio/ogg; codecs=opus"}',
             ),
         ],

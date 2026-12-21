@@ -1,13 +1,7 @@
 import pytest
 
 from bot.domain.commands.group_status import GroupStatusCommand
-from bot.domain.models.message import (
-    AudioBufferContent,
-    Buffer,
-    ImageContent,
-    TextContent,
-    VideoContent,
-)
+from bot.domain.models.message import AudioContent, Buffer, ImageContent, TextContent, VideoContent
 from bot.domain.services.voice_note import VoiceNote
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
@@ -96,7 +90,7 @@ class TestMedia:
 
         [message] = await command.run(quoting('audio'))
 
-        assert message.content == AudioBufferContent(data=b'ogg', mimetype=VoiceNote.MIMETYPE)
+        assert message.content == AudioContent(Buffer(b'ogg'), mimetype=VoiceNote.MIMETYPE)
 
 
 class TestRefusals:

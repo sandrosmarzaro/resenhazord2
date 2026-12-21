@@ -3,7 +3,7 @@ import pytest
 import respx
 
 from bot.application.message_preprocess import preprocess_for_telegram, preprocess_messages
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
+from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.video_content import VideoContent
@@ -33,10 +33,11 @@ class TestPreprocessMessages:
         with respx.mock() as mock:
             mock.get(AUDIO_URL).respond(200, content=b'mp3-bytes')
 
-            result = await preprocess_messages([_msg(AudioContent(url=AUDIO_URL))])
+            result = await preprocess_messages([_msg(AudioContent(Url(AUDIO_URL)))])
 
-        assert isinstance(result[0].content, AudioBufferContent)
-        assert result[0].content.data == b'mp3-bytes'
+        assert isinstance(result[0].content, AudioContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'mp3-bytes'
 
     @pytest.mark.anyio
     async def test_passes_through_unrelated_content_untouched(self):
@@ -131,7 +132,7 @@ class TestDownloadFailures:
         with respx.mock() as mock:
             mock.get(AUDIO_URL).mock(side_effect=httpx.ConnectError('boom'))
 
-            result = await preprocess_messages([_msg(AudioContent(url=AUDIO_URL))])
+            result = await preprocess_messages([_msg(AudioContent(Url(AUDIO_URL)))])
 
         assert isinstance(result[0].content, AudioContent)
 

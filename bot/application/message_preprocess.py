@@ -6,7 +6,7 @@ import httpx
 import structlog
 
 from bot.data.browser_headers import BROWSER_HEADERS
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
+from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, Url
 from bot.domain.models.contents.raw_content import RawContent
@@ -19,7 +19,6 @@ logger = structlog.get_logger()
 
 class _AudioBufferDefaults:
     MIMETYPE: ClassVar[str] = 'audio/mpeg'
-    TYPE: ClassVar[str] = 'audio_mp3'
 
 
 async def preprocess_messages(messages: Iterable[BotMessage]) -> list[BotMessage]:
@@ -55,17 +54,13 @@ async def _gather_preprocessed(
 
 async def _preprocess(message: BotMessage) -> BotMessage:
     content = message.content
-    if isinstance(content, AudioContent):
-        buffer = await _download(content.url)
-        if buffer is None:
-            return message
-        new_content = AudioBufferContent(
-            data=buffer,
-            mimetype=_AudioBufferDefaults.MIMETYPE,
-            type=_AudioBufferDefaults.TYPE,
-        )
-        return BotMessage(jid=message.jid, content=new_content)
     match content:
+        case AudioContent(source=Url(url=url)):
+            buffer = await _download(url)
+            if buffer is None:
+                return message
+            new_content = AudioContent(Buffer(buffer), mimetype=_AudioBufferDefaults.MIMETYPE)
+            return BotMessage(jid=message.jid, content=new_content)
         case ImageContent(source=Url(url=url)):
             buffer = await _download(url, headers=BROWSER_HEADERS)
             if buffer is None:

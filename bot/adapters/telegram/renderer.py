@@ -4,7 +4,7 @@ from typing import ClassVar
 import structlog
 
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
+from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, SpooledFile, Url
 from bot.domain.models.contents.raw_content import RawContent
@@ -20,7 +20,7 @@ logger = structlog.get_logger()
 class TelegramResponseRenderer:
     MAX_TEXT_LENGTH: ClassVar[int] = 4096
     MAX_CAPTION_LENGTH: ClassVar[int] = 1024
-    VOICE_AUDIO_TYPE: ClassVar[str] = 'audio_ogg'
+    VOICE_MIMETYPE: ClassVar[str] = 'audio/ogg; codecs=opus'
     UNSUPPORTED_MESSAGE: ClassVar[str] = 'Este tipo de conteudo ainda nao e suportado no Telegram.'
     RENDER_MAP: ClassVar[frozendict[type, str]] = frozendict(
         {
@@ -28,7 +28,6 @@ class TelegramResponseRenderer:
             ImageContent: '_render_image',
             VideoContent: '_render_video',
             AudioContent: '_render_audio',
-            AudioBufferContent: '_render_audio_buffer',
             StickerContent: '_render_sticker',
             RawContent: '_render_raw',
         }
@@ -74,16 +73,16 @@ class TelegramResponseRenderer:
         return self._with_caption(media, content.caption)
 
     def _render_audio(self, content: AudioContent, chat_id: int) -> list[TelegramOutbound]:
-        return [TelegramOutbound(kind=TelegramKind.AUDIO, chat_id=chat_id, url=content.url)]
-
-    def _render_audio_buffer(
-        self, content: AudioBufferContent, chat_id: int
-    ) -> list[TelegramOutbound]:
-        kind = TelegramKind.VOICE if content.type == self.VOICE_AUDIO_TYPE else TelegramKind.AUDIO
-        filename = 'audio.ogg' if kind == TelegramKind.VOICE else 'audio.mp3'
-        return [
-            TelegramOutbound(kind=kind, chat_id=chat_id, buffer=content.data, filename=filename)
-        ]
+        match content.source:
+            case Url(url=url):
+                return [TelegramOutbound(kind=TelegramKind.AUDIO, chat_id=chat_id, url=url)]
+            case Buffer(data=data):
+                voice = content.mimetype == self.VOICE_MIMETYPE
+                kind = TelegramKind.VOICE if voice else TelegramKind.AUDIO
+                filename = 'audio.ogg' if voice else 'audio.mp3'
+                return [
+                    TelegramOutbound(kind=kind, chat_id=chat_id, buffer=data, filename=filename)
+                ]
 
     def _render_sticker(self, content: StickerContent, chat_id: int) -> list[TelegramOutbound]:
         return [
