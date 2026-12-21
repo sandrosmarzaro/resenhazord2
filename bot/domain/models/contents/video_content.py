@@ -1,6 +1,7 @@
 import base64
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 
 @dataclass
@@ -13,9 +14,7 @@ class VideoContent:
     # The upstream's preview image: WhatsApp's thumbnail is drawn from it, not the video.
     thumbnail_url: str | None = None
 
-    @property
-    def has_buffer(self) -> bool:
-        return False
+    buffer: ClassVar[None] = None
 
     def to_dict(self) -> dict:
         d: dict = {'type': self.type, 'url': self.url, 'view_once': self.view_once}
@@ -35,10 +34,6 @@ class VideoBufferContent:
     mentions: list[str] | None = None
     type: str = 'video_buffer'
     jpeg_thumbnail: bytes | None = None
-
-    @property
-    def has_buffer(self) -> bool:
-        return True
 
     @property
     def buffer(self) -> bytes:
@@ -70,9 +65,7 @@ class VideoFileContent:
     type: str = 'video_buffer'
     jpeg_thumbnail: bytes | None = None
 
-    @property
-    def has_buffer(self) -> bool:
-        return False
+    buffer: ClassVar[None] = None
 
     def to_dict(self) -> dict:
         d: dict = {'type': self.type, 'view_once': self.view_once}

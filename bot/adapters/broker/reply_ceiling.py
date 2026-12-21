@@ -82,10 +82,9 @@ class ReplyCeiling:
         content = message.content
         limit = WHATSAPP_MEDIA_LIMITS.get(content.type)
         # A spooled download has no buffer: its download kept it under the limit on disk.
-        if limit is None or not content.has_buffer:
+        if limit is None or content.buffer is None:
             return False
-        # has_buffer guarantees .buffer exists but the union can't be narrowed on it.
-        return len(content.buffer) > limit  # type: ignore[union-attr]
+        return len(content.buffer) > limit
 
     @classmethod
     async def _link(
@@ -98,8 +97,8 @@ class ReplyCeiling:
             if content.path not in spooled:
                 spooled[content.path] = await links.publish(content.path)
             return spooled[content.path]
-        buffer = content.buffer  # type: ignore[union-attr]
-        if len(buffer) < cls.REFERENCE_FROM_BYTES:
+        buffer = content.buffer
+        if buffer is None or len(buffer) < cls.REFERENCE_FROM_BYTES:
             return None
         return await links.publish(buffer)
 

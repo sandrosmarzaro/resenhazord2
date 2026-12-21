@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import ClassVar
 
 
 @dataclass
@@ -8,9 +9,7 @@ class ImageContent:
     view_once: bool = True
     type: str = 'image'
 
-    @property
-    def has_buffer(self) -> bool:
-        return False
+    buffer: ClassVar[None] = None
 
     def to_dict(self) -> dict:
         d: dict = {'type': self.type, 'url': self.url, 'view_once': self.view_once}
@@ -25,10 +24,6 @@ class ImageBufferContent:
     caption: str | None = None
     view_once: bool = True
     type: str = 'image_buffer'
-
-    @property
-    def has_buffer(self) -> bool:
-        return True
 
     @property
     def buffer(self) -> bytes:

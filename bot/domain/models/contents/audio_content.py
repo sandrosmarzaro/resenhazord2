@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import ClassVar
 
 
 @dataclass
@@ -8,9 +9,7 @@ class AudioContent:
     mimetype: str = 'audio/mp4'
     type: str = 'audio'
 
-    @property
-    def has_buffer(self) -> bool:
-        return False
+    buffer: ClassVar[None] = None
 
     def to_dict(self) -> dict:
         return {
@@ -26,10 +25,6 @@ class AudioBufferContent:
     data: bytes
     mimetype: str = 'audio/mp4'
     type: str = 'audio_buffer'
-
-    @property
-    def has_buffer(self) -> bool:
-        return True
 
     @property
     def buffer(self) -> bytes:
