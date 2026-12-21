@@ -73,7 +73,7 @@ export default class ReplyConsumer {
     }
 
     this.inFlight.resolve(envelope.id);
-    if (command) await TypingIndicator.stop(command.jid);
+    if (command) await TypingIndicator.stop(this.whatsapp, command.jid);
   }
 
   private async deliverOne(

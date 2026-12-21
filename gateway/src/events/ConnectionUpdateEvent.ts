@@ -1,7 +1,7 @@
 import { isBoom } from '@hapi/boom';
 import { DisconnectReason } from '@whiskeysockets/baileys';
 import type { BaileysEventMap } from '@whiskeysockets/baileys';
-import Resenhazord2 from '../models/Resenhazord2.js';
+import type WhatsAppSession from '../models/WhatsAppSession.js';
 import ConnectionWatchdog from '../infra/ConnectionWatchdog.js';
 import ConnectionState from '../infra/ConnectionState.js';
 import { Sentry } from '../infra/Sentry.js';
@@ -24,7 +24,10 @@ export default class ConnectionUpdateEvent {
   static isReconnecting = false;
   static reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-  static async run(update: BaileysEventMap['connection.update']): Promise<void> {
+  static async run(
+    update: BaileysEventMap['connection.update'],
+    session: WhatsAppSession,
+  ): Promise<void> {
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
@@ -32,14 +35,14 @@ export default class ConnectionUpdateEvent {
     }
 
     if (connection === 'close') {
-      await ConnectionUpdateEvent.handleClose(lastDisconnect);
+      await ConnectionUpdateEvent.handleClose(lastDisconnect, session);
     } else if (connection === 'connecting') {
       logger.debug({ event: 'connecting' });
     } else if (connection === 'open') {
       ConnectionWatchdog.disarm();
       // Called first, it marks the socket open before any await, so a close landing
       // meanwhile wins; awaited last, its registration doesn't delay the health marker.
-      const consuming = Resenhazord2.startConsumers();
+      const consuming = session.consumers.start();
       await ConnectionState.markOpen();
       logger.info({ event: 'connection_opened' });
       await consuming;
@@ -54,13 +57,14 @@ export default class ConnectionUpdateEvent {
 
   private static async handleClose(
     lastDisconnect: BaileysEventMap['connection.update']['lastDisconnect'],
+    session: WhatsAppSession,
   ): Promise<void> {
     if (ConnectionUpdateEvent.reconnectTimer) {
       clearTimeout(ConnectionUpdateEvent.reconnectTimer);
       ConnectionUpdateEvent.reconnectTimer = null;
     }
 
-    Resenhazord2.socketClosed();
+    session.consumers.socketClosed();
     await ConnectionState.markClosed();
 
     const error = lastDisconnect?.error;
@@ -83,7 +87,7 @@ export default class ConnectionUpdateEvent {
       reconnectAttempts: ConnectionUpdateEvent.reconnectAttempts,
     });
 
-    if (ConnectionUpdateEvent.isUnpaired(statusCode)) {
+    if (ConnectionUpdateEvent.isUnpaired(statusCode, session)) {
       logger.warn({ event: 'session_unpaired', statusCode });
       // Terminal: nothing reconnects until a human scans a new QR, so page instead of warn.
       Sentry.captureMessage(
@@ -92,7 +96,7 @@ export default class ConnectionUpdateEvent {
       );
       ConnectionWatchdog.disable();
       ConnectionUpdateEvent.reset();
-      await Resenhazord2.stopConsumers();
+      await session.consumers.stop();
       return;
     }
 
@@ -104,11 +108,11 @@ export default class ConnectionUpdateEvent {
       ConnectionUpdateEvent.RECONNECTABLE_REASONS.has(statusCode);
 
     if (shouldReconnect) {
-      await ConnectionUpdateEvent.scheduleReconnect();
+      await ConnectionUpdateEvent.scheduleReconnect(session);
     } else {
       logger.warn({ event: 'reconnect_skipped', statusCode });
       ConnectionUpdateEvent.reset();
-      await Resenhazord2.stopConsumers();
+      await session.consumers.stop();
     }
   }
 
@@ -116,18 +120,17 @@ export default class ConnectionUpdateEvent {
   // (`getCodeFromWSError`, `getErrorCodeFromStreamError`), so that code alone never proves
   // the pairing died — only the stored credentials do. Trusting it left prod mute for 26h
   // on 2026-07-24 after a transient "Expected 101 status code" from web.whatsapp.com.
-  // `me` is what Baileys itself checks to log in; `registered` stays false for QR pairings.
-  private static isUnpaired(statusCode: number | null): boolean {
+  private static isUnpaired(statusCode: number | null, session: WhatsAppSession): boolean {
     if (statusCode === DisconnectReason.loggedOut) {
       return true;
     }
     if (statusCode !== DisconnectReason.badSession) {
       return false;
     }
-    return !Resenhazord2.auth_state?.state.creds.me;
+    return !session.isPaired();
   }
 
-  static async scheduleReconnect(): Promise<void> {
+  static async scheduleReconnect(session: WhatsAppSession): Promise<void> {
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
       logger.error({ event: 'max_reconnect_attempts_reached', max: this.maxReconnectAttempts });
       Sentry.captureMessage(
@@ -135,7 +138,7 @@ export default class ConnectionUpdateEvent {
         'fatal',
       );
       this.reset();
-      await Resenhazord2.stopConsumers();
+      await session.consumers.stop();
       return;
     }
 
@@ -161,14 +164,14 @@ export default class ConnectionUpdateEvent {
       try {
         logger.info({ event: 'reconnecting' });
 
-        await Resenhazord2.cleanup?.();
+        await session.cleanup();
 
-        await Resenhazord2.connectToWhatsApp();
+        await session.connect();
       } catch (error) {
         Sentry.captureException(error, { extra: { attempt: this.reconnectAttempts } });
         logger.error({ event: 'reconnect_failed', error: (error as Error).message });
 
-        await this.scheduleReconnect();
+        await this.scheduleReconnect(session);
       } finally {
         this.isReconnecting = false;
       }

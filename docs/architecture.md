@@ -439,11 +439,9 @@ execution records `,bug` reads ([bug-reports.md](bug-reports.md)); tests default
 `register_all_commands` builds the `GraphAgentOrchestrator` and returns it, and the
 FastAPI lifespan injects it into the WhatsApp handler (wrapped in `ThrottledAgent`),
 Discord and Telegram.
-TypeScript: `CommandFactory`, `MongoDBConnection`, `AxiosClient`.
+TypeScript: `MongoDBConnection`, `AxiosClient`.
 
 **Always use existing singletons.** Never instantiate `httpx.AsyncClient`,
 `axios`, or `new MongoClient()` directly. Singletons centralize retry logic,
 timeout defaults, and Sentry breadcrumbs.
 
-`CommandFactory` (TS) has `reset()` for reconnection: a new Baileys adapter
-creates a new factory instance.

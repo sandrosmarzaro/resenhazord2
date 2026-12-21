@@ -1,5 +1,6 @@
 import { Sentry } from './src/infra/Sentry.js';
-import Resenhazord2 from './src/models/Resenhazord2.js';
+import WhatsAppSession from './src/models/WhatsAppSession.js';
+import RabbitBroker from './src/infra/RabbitBroker.js';
 import MongoDBConnection from './src/infra/MongoDBConnection.js';
 import logger from './src/infra/Logger.js';
 import { handleUnhandledRejection } from './src/infra/handleUnhandledRejection.js';
@@ -20,9 +21,11 @@ process.on('uncaughtException', (err) => {
 
 process.on('unhandledRejection', handleUnhandledRejection);
 
+const session = new WhatsAppSession(new RabbitBroker());
+
 const shutdown = async () => {
   logger.info({ event: 'shutdown' });
-  await Resenhazord2.cleanup();
+  await session.cleanup();
   await MongoDBConnection.close();
   process.exit(0);
 };
@@ -30,4 +33,4 @@ const shutdown = async () => {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-await Resenhazord2.connectToWhatsApp();
+await session.connect();
