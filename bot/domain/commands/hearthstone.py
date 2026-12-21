@@ -7,8 +7,8 @@ import anyio
 import structlog
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, CommandConfig, Flag, ParsedCommand, Platform
-from bot.domain.commands.card_booster import CardBoosterCommand, CardItem
+from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
+from bot.domain.commands.card_booster import BoosterConfig, CardItem, booster_reply
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
@@ -17,7 +17,8 @@ from bot.infrastructure.http_client import HttpClient
 logger = structlog.get_logger()
 
 
-class HearthstoneCommand(CardBoosterCommand):
+class HearthstoneCommand(Command):
+    BOOSTER_CONFIG = BoosterConfig()
     API_URL = 'https://us.api.blizzard.com/hearthstone/cards?locale=pt_BR'
     TOKEN_URL = 'https://oauth.battle.net/token'
     BOLD_RE = re.compile(r'</?b>')
@@ -48,7 +49,12 @@ class HearthstoneCommand(CardBoosterCommand):
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         if 'booster' in parsed.flags:
-            return await self._run_booster(data, parsed)
+            return await booster_reply(
+                data,
+                self._fetch_booster_items,
+                config=self.BOOSTER_CONFIG,
+                upstream=self.config.name,
+            )
 
         token = await self._get_access_token()
         if not token:

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MessageUpsertEvent from '../../../src/events/MessageUpsertEvent.js';
 import CommandHandler from '../../../src/handlers/CommandHandler.js';
-import Resenhazord2 from '../../../src/models/Resenhazord2.js';
+import WhatsAppSession from '../../../src/models/WhatsAppSession.js';
+import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
 import logger from '../../../src/infra/Logger.js';
 import { Sentry } from '../../../src/infra/Sentry.js';
 import { stickerAudioStore } from '../../../src/cache/index.js';
@@ -11,6 +12,7 @@ import type WhatsAppPort from '../../../src/ports/WhatsAppPort.js';
 
 describe('MessageUpsertEvent', () => {
   let whatsapp: WhatsAppPort;
+  let session: WhatsAppSession;
   let handleCommand: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -18,7 +20,8 @@ describe('MessageUpsertEvent', () => {
       readMessages: vi.fn().mockResolvedValue(undefined),
       muteChat: vi.fn().mockResolvedValue(undefined),
     });
-    Resenhazord2.adapter = whatsapp;
+    session = new WhatsAppSession(createMockBrokerPort());
+    session.adapter = whatsapp;
     MessageUpsertEvent.reset();
     handleCommand = vi.spyOn(CommandHandler, 'run').mockResolvedValue();
   });
@@ -32,9 +35,12 @@ describe('MessageUpsertEvent', () => {
       const first = WAMessageFactory.build();
       const second = WAMessageFactory.build();
 
-      await MessageUpsertEvent.run({ type: 'append', messages: [first, second] });
+      await MessageUpsertEvent.run({ type: 'append', messages: [first, second] }, session);
 
-      expect(handleCommand.mock.calls).toEqual([[first], [second]]);
+      expect(handleCommand.mock.calls).toEqual([
+        [first, session.broker],
+        [second, session.broker],
+      ]);
     });
 
     it('reports a failed command and still handles the rest of the batch', async () => {
@@ -42,12 +48,15 @@ describe('MessageUpsertEvent', () => {
       handleCommand.mockRejectedValueOnce(error);
       const second = WAMessageFactory.build();
 
-      await MessageUpsertEvent.run({
-        type: 'append',
-        messages: [WAMessageFactory.build(), second],
-      });
+      await MessageUpsertEvent.run(
+        {
+          type: 'append',
+          messages: [WAMessageFactory.build(), second],
+        },
+        session,
+      );
 
-      expect(handleCommand).toHaveBeenLastCalledWith(second);
+      expect(handleCommand).toHaveBeenLastCalledWith(second, session.broker);
       expect(Sentry.captureException).toHaveBeenCalledWith(error);
     });
 
@@ -56,7 +65,10 @@ describe('MessageUpsertEvent', () => {
       const closure = { code: 1006, message: 'abnormal closure' };
       handleCommand.mockRejectedValueOnce(closure);
 
-      await MessageUpsertEvent.run({ type: 'append', messages: [WAMessageFactory.build()] });
+      await MessageUpsertEvent.run(
+        { type: 'append', messages: [WAMessageFactory.build()] },
+        session,
+      );
 
       expect(warn).toHaveBeenCalledWith({
         event: 'websocket_abnormal_closure',
@@ -71,7 +83,7 @@ describe('MessageUpsertEvent', () => {
       const group = WAMessageFactory.transient({ isGroup: true }).build();
       const direct = WAMessageFactory.build();
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [group, direct] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [group, direct] }, session);
 
       expect(whatsapp.readMessages).toHaveBeenCalledWith([group.key, direct.key]);
     });
@@ -80,13 +92,16 @@ describe('MessageUpsertEvent', () => {
       const own = WAMessageFactory.build({ key: { remoteJid: 'u@s.whatsapp.net', fromMe: true } });
       const status = WAMessageFactory.build({ key: { remoteJid: 'status@broadcast' } });
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [own, status] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [own, status] }, session);
 
       expect(whatsapp.readMessages).not.toHaveBeenCalled();
     });
 
     it('leaves history sync unread', async () => {
-      await MessageUpsertEvent.run({ type: 'append', messages: [WAMessageFactory.build()] });
+      await MessageUpsertEvent.run(
+        { type: 'append', messages: [WAMessageFactory.build()] },
+        session,
+      );
 
       expect(whatsapp.readMessages).not.toHaveBeenCalled();
     });
@@ -96,9 +111,9 @@ describe('MessageUpsertEvent', () => {
       vi.mocked(whatsapp.readMessages).mockRejectedValue(new Error('offline'));
       const message = WAMessageFactory.build();
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [message] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [message] }, session);
 
-      expect(handleCommand).toHaveBeenCalledWith(message);
+      expect(handleCommand).toHaveBeenCalledWith(message, session.broker);
       await vi.waitFor(() =>
         expect(warn).toHaveBeenCalledWith({
           event: 'read_receipt_failed',
@@ -116,13 +131,13 @@ describe('MessageUpsertEvent', () => {
       });
 
     it('leaves a group status unread', async () => {
-      await MessageUpsertEvent.run({ type: 'notify', messages: [groupStatus()] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [groupStatus()] }, session);
 
       expect(whatsapp.readMessages).not.toHaveBeenCalled();
     });
 
     it('never handles a group status as a command', async () => {
-      await MessageUpsertEvent.run({ type: 'notify', messages: [groupStatus()] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [groupStatus()] }, session);
 
       expect(handleCommand).not.toHaveBeenCalled();
     });
@@ -130,9 +145,9 @@ describe('MessageUpsertEvent', () => {
     it('still handles the group messages that arrive alongside it', async () => {
       const message = WAMessageFactory.build({ key: { remoteJid: 'group@g.us' } });
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [groupStatus(), message] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [groupStatus(), message] }, session);
 
-      expect(handleCommand).toHaveBeenCalledWith(message);
+      expect(handleCommand).toHaveBeenCalledWith(message, session.broker);
       expect(whatsapp.readMessages).toHaveBeenCalledWith([message.key]);
     });
   });
@@ -144,7 +159,7 @@ describe('MessageUpsertEvent', () => {
       const second = WAMessageFactory.build({ key: { remoteJid: group, participant: 'b@lid' } });
       const direct = WAMessageFactory.build({ key: { remoteJid: 'u@s.whatsapp.net' } });
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [first, second, direct] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [first, second, direct] }, session);
 
       expect(vi.mocked(whatsapp.muteChat).mock.calls).toEqual([[group], ['u@s.whatsapp.net']]);
     });
@@ -152,8 +167,8 @@ describe('MessageUpsertEvent', () => {
     it('mutes a chat only once', async () => {
       const message = () => WAMessageFactory.build({ key: { remoteJid: 'group@g.us' } });
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [message()] });
-      await MessageUpsertEvent.run({ type: 'notify', messages: [message()] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [message()] }, session);
+      await MessageUpsertEvent.run({ type: 'notify', messages: [message()] }, session);
 
       expect(whatsapp.muteChat).toHaveBeenCalledOnce();
     });
@@ -163,11 +178,11 @@ describe('MessageUpsertEvent', () => {
       vi.mocked(whatsapp.muteChat).mockRejectedValueOnce(new Error('offline'));
       const message = () => WAMessageFactory.build({ key: { remoteJid: 'group@g.us' } });
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [message()] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [message()] }, session);
       await vi.waitFor(() =>
         expect(warn).toHaveBeenCalledWith({ event: 'chat_mute_failed', error: 'Error: offline' }),
       );
-      await MessageUpsertEvent.run({ type: 'notify', messages: [message()] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [message()] }, session);
 
       expect(whatsapp.muteChat).toHaveBeenCalledTimes(2);
     });
@@ -175,8 +190,11 @@ describe('MessageUpsertEvent', () => {
     it('leaves status updates and history sync alone', async () => {
       const status = WAMessageFactory.build({ key: { remoteJid: 'status@broadcast' } });
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [status] });
-      await MessageUpsertEvent.run({ type: 'append', messages: [WAMessageFactory.build()] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [status] }, session);
+      await MessageUpsertEvent.run(
+        { type: 'append', messages: [WAMessageFactory.build()] },
+        session,
+      );
 
       expect(whatsapp.muteChat).not.toHaveBeenCalled();
     });
@@ -191,7 +209,7 @@ describe('MessageUpsertEvent', () => {
         message: { audioStickerMessage: { message: { stickerMessage: { audioMessage: audio } } } },
       });
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [sticker] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [sticker] }, session);
 
       expect(save).toHaveBeenCalledWith(sticker.key, audio);
     });
@@ -205,7 +223,7 @@ describe('MessageUpsertEvent', () => {
         message: { stickerMessage: { audioMessage: audio } },
       });
 
-      await MessageUpsertEvent.run({ type: 'append', messages: [own] });
+      await MessageUpsertEvent.run({ type: 'append', messages: [own] }, session);
 
       expect(save).toHaveBeenCalledWith(own.key, audio);
     });
@@ -214,7 +232,7 @@ describe('MessageUpsertEvent', () => {
       const save = vi.spyOn(stickerAudioStore, 'save').mockResolvedValue();
       const sticker = WAMessageFactory.build({ message: { stickerMessage: { url: 'x' } } });
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [sticker] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [sticker] }, session);
 
       expect(save).not.toHaveBeenCalled();
     });
@@ -226,9 +244,9 @@ describe('MessageUpsertEvent', () => {
         message: { audioStickerMessage: { message: { stickerMessage: { audioMessage: audio } } } },
       });
 
-      await MessageUpsertEvent.run({ type: 'notify', messages: [sticker] });
+      await MessageUpsertEvent.run({ type: 'notify', messages: [sticker] }, session);
 
-      expect(handleCommand).toHaveBeenCalledWith(sticker);
+      expect(handleCommand).toHaveBeenCalledWith(sticker, session.broker);
       await vi.waitFor(() =>
         expect(warn).toHaveBeenCalledWith({
           event: 'sticker_audio_save_failed',

@@ -1,12 +1,19 @@
 import type { BaileysEventMap, GroupMetadata } from '@whiskeysockets/baileys';
-import Resenhazord2 from '../models/Resenhazord2.js';
+import groupMetadataCache from '../cache/index.js';
+import type WhatsAppSession from '../models/WhatsAppSession.js';
 
 // Baileys reports the bot being added to a group as groups.upsert, not as a
 // group-participants.update 'add'.
 export default class GroupsUpsertEvent {
-  static async run(groups: BaileysEventMap['groups.upsert']): Promise<void> {
+  static async run(
+    groups: BaileysEventMap['groups.upsert'],
+    session: WhatsAppSession,
+  ): Promise<void> {
+    for (const group of groups) {
+      await groupMetadataCache.set(group.id, group);
+    }
     for (const group of groups.filter(GroupsUpsertEvent.isChat)) {
-      await Resenhazord2.groupEventPublisher.publish({ id: group.id, action: 'joined' });
+      await session.groupEvents.publish({ id: group.id, action: 'joined' });
     }
   }
 
