@@ -36,6 +36,8 @@ services:
       - certs:/certs:ro
     # The core's own cap (compose.core.yml), so the soak watches the same ceiling.
     mem_limit: 640m
+    # Logical CPUs, 0 for no limit. The core node's share is in docs/load-testing.md.
+    cpus: ${LOAD_CPUS:-0}
     depends_on:
       stub:
         condition: service_healthy
