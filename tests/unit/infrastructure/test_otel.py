@@ -142,7 +142,8 @@ class TestInitOtel:
 
 
 @pytest.fixture
-def exported_logs(mocker, otel_settings):
+def exported_logs(mocker, monkeypatch, otel_settings):
+    monkeypatch.setenv('LOG_LEVEL', 'INFO')
     for name in (
         'trace.set_tracer_provider',
         'metrics.set_meter_provider',
