@@ -1,5 +1,4 @@
 import json
-import uuid
 import zlib
 from typing import Any, ClassVar
 
@@ -13,14 +12,17 @@ logger = structlog.get_logger()
 class ExecutionStore:
     """Execution records in Redis, found again by any reply message they produced.
 
-    One compressed record per command and one pointer per reply, all expiring together.
+    The compressed record lives under the command's first reply, and each further reply
+    points to that key, all expiring together.
     Every command writes one, so the retention is short: the Redis plan is 30 MB and
     shared with the agent checkpointer and the inboxes.
     """
 
     RETENTION_SECONDS: ClassVar[int] = 3 * 86_400
-    _RECORD_PREFIX: ClassVar[str] = 'execution'
     _REPLY_PREFIX: ClassVar[str] = 'execution_reply'
+    # A key to follow, and never how a zlib stream starts. It also matches the
+    # execution:<uuid> keys that held every record before it moved under the reply.
+    _POINTER_PREFIX: ClassVar[bytes] = b'execution'
 
     def __init__(self, redis: Redis | None) -> None:
         self._redis = redis
@@ -30,13 +32,14 @@ class ExecutionStore:
     ) -> None:
         if self._redis is None or not message_ids:
             return
-        record_key = f'{self._RECORD_PREFIX}:{uuid.uuid4().hex}'
+        record_key, *pointers = [
+            self._reply_key(platform, chat, message_id) for message_id in message_ids
+        ]
         try:
             async with self._redis.pipeline(transaction=False) as pipeline:
                 pipeline.set(record_key, self._encode(record), ex=self.RETENTION_SECONDS)
-                for message_id in message_ids:
-                    reply_key = self._reply_key(platform, chat, message_id)
-                    pipeline.set(reply_key, record_key, ex=self.RETENTION_SECONDS)
+                for pointer in pointers:
+                    pipeline.set(pointer, record_key, ex=self.RETENTION_SECONDS)
                 await pipeline.execute()
         except RedisError as error:
             # The reply is already out; a missing record only costs a later ,bug.
@@ -45,10 +48,9 @@ class ExecutionStore:
     async def find(self, platform: str, chat: str, message_id: str) -> dict[str, Any] | None:
         if self._redis is None:
             return None
-        record_key = await self._redis.get(self._reply_key(platform, chat, message_id))
-        if record_key is None:
-            return None
-        encoded = await self._redis.get(record_key)
+        encoded = await self._redis.get(self._reply_key(platform, chat, message_id))
+        if encoded is not None and encoded.startswith(self._POINTER_PREFIX):
+            encoded = await self._redis.get(encoded)
         return None if encoded is None else json.loads(zlib.decompress(encoded))
 
     @classmethod
