@@ -35,6 +35,14 @@ main phase, so a quick check of the whole path takes half a minute.
 LOAD_RATE=10 LOAD_DURATION=20s uv run task load:steady
 ```
 
+`LOAD_CPUS` caps the bot container at that many logical CPUs, as `docker run --cpus` does.
+Unset, the bot has the whole host. [The knee on the core node](#the-knee-on-the-core-node)
+explains the values that stand in for the core.
+
+```sh
+LOAD_CPUS=0.25 LOAD_RATE=80 LOAD_DURATION=5m uv run task load:ramp
+```
+
 While a run is going, the RabbitMQ management UI at <http://localhost:15673> (guest/guest)
 shows the depth of `commands.quorum`. The task prints the bot container's memory before
 and after the run.
@@ -135,6 +143,55 @@ command as lost.
 
 Past the knee the `commands.quorum` policy (100 messages, oldest dropped) bounds the wait
 in the queue, so overload shows up as lost commands more than as latency.
+
+## The knee on the core node
+
+An estimate, measured on 2026-12-22 on a dev machine (Ryzen 7 5700X3D, 16 threads) with
+the pure mix. No load test runs against the node itself.
+
+The core is an `E2.1.Micro`, which Oracle describes as
+[1/8 of an OCPU "with the ability to use additional CPU resources"](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm).
+One OCPU is one physical core, or two logical CPUs, so two caps bracket the node:
+
+- `LOAD_CPUS=0.25` is the baseline, 1/8 of two logical CPUs.
+- `LOAD_CPUS=2` is a full burst, the whole OCPU. Oracle guarantees no burst, and its page on
+  [burstable instances](https://docs.oracle.com/en-us/iaas/Content/Compute/References/burstable-instances.htm)
+  says this shape cannot burst at all. Plan with the baseline.
+
+| Cap | Scenario | Lost | p95 | p99 | Answered |
+|---|---|---|---|---|---|
+| 0.25 | ramp to 200/s, 5m | 62.5% | 1.51 s | 1.83 s | **levels off at about 40/s** |
+| 0.25 | ramp to 80/s, 5m | 22.4% | 1.78 s | 2.06 s | **levels off at about 40/s** |
+| 0.25 | steady 30/s, 3m | 0% | 774 ms | 1.00 s | all |
+| 0.25 | steady 35/s, 3m | 0% | 683 ms | 883 ms | all |
+| 0.25 | steady 40/s, 3m | 0% | 980 ms | 1.14 s | all, throttled in 86% of CPU periods |
+| 2 | ramp to 600/s, 5m | 50.8% | 422 ms | 541 ms | **levels off at about 175/s** |
+| 2 | ramp to 300/s, 5m | 14.9% | 424 ms | 512 ms | **levels off at about 175/s** |
+| 2 | steady 150/s, 3m | 0% | 301 ms | 377 ms | all |
+| 2 | steady 180/s, 3m | 1.1% | 494 ms | 550 ms | 32,057 of 32,401 |
+| none | ramp to 600/s, 5m | 49.9% | 398 ms | 513 ms | **levels off at about 175/s** |
+
+A command costs 5 to 6 ms of CPU. The bot is one Python process and stays
+at one logical CPU when saturated, so the full burst and no cap give the same knee.
+
+Telemetry is most of that cost. The first load test (#593) put the uncapped knee at 420 to
+460/s, before the stack exported OpenTelemetry. One uncapped ramp with the exporter off
+levelled off at 430 to 490/s, at 2 ms per command. The core exports telemetry in production,
+so the table keeps it on.
+
+What to keep in mind when reading these numbers:
+
+- The node's EPYC core is older and slower than the dev machine's, so the real knee is
+  likely lower than the table at either cap.
+- The cap covers the bot alone. On the node, Alloy and the OS share the same CPU, and Redis,
+  Mongo and the broker are across a network.
+- Docker throttles in 100 ms periods, which adds latency of its own at 0.25. Oracle's
+  hypervisor schedules differently, so trust the rate more than the p95.
+- Startup stays out of the results. At 0.25 the bot takes about 15 s to turn healthy
+  instead of 5 s, and k6 publishes only after the bot consumes its queue.
+- Other work ran on the machine. While a ramp was past its knee the host was 8% to 21% busy
+  at the median, with one-second peaks up to 58%. Each capped ramp ran twice and the pairs
+  agree within 3%. The uncapped ramp and the one without telemetry ran once each.
 
 ## Thresholds
 
