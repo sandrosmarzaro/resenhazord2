@@ -73,6 +73,13 @@ dev = [
 # Supply-chain cooldown: resolve only releases at least 7 days old (docs/security.md).
 exclude-newer = "7 days"
 
+# CVE fixes younger than the window, admitted up to the day after the fix release.
+# Drop an entry once the window passes it.
+[tool.uv.exclude-newer-package]
+urllib3 = "2026-12-16T00:00:00Z"
+starlette = "2026-12-19T00:00:00Z"
+linkify-it-py = "2026-12-18T00:00:00Z"
+
 [tool.taskipy.tasks]
 test = "pytest"
 "test:py" = "pytest -v"
