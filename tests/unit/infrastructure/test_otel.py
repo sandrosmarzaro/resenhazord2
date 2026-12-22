@@ -181,13 +181,16 @@ class TestExportedLogs:
         [record] = exported_logs()
 
         assert record.severity_text == 'INFO'
-        assert record.body.items() >= {
-            'event': 'command_completed',
-            'command': 'oi',
-            'error_type': None,
-            'level': 'info',
-            'logger': 'bot.test',
-        }.items()
+        assert (
+            record.body.items()
+            >= {
+                'event': 'command_completed',
+                'command': 'oi',
+                'error_type': None,
+                'level': 'info',
+                'logger': 'bot.test',
+            }.items()
+        )
         assert record.attributes.keys() == {
             'code.file.path',
             'code.function.name',
