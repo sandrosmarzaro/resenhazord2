@@ -52,8 +52,9 @@ RUN apk upgrade --no-cache \
     libsodium \
     ttf-dejavu \
     font-noto-emoji \
-    # yt-dlp solves YouTube's n challenge in JavaScript.
-    nodejs \
+    # yt-dlp solves YouTube's n challenge in JavaScript. The floor (CVE-2026-143945) also
+    # changes this layer's text, so the gha build cache can't hand back an older nodejs.
+    'nodejs>=26.15.1-r0' \
     && addgroup -S nonroot && adduser -S -G nonroot nonroot
 
 COPY --from=builder /app /app
