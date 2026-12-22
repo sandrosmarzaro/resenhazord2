@@ -404,7 +404,9 @@ Commands raise `BotError` subclasses from `bot/domain/exceptions.py`:
 - `CommandError` — general execution error.
 - `MediaNotFoundError` — expected media is missing.
 - `ValidationError` — invalid user input.
-- `ExternalServiceError` — external API failure.
+- `ExternalServiceError` — external API failure. `Command.run` raises it for a 5xx,
+  timeout or connect error that escapes the command, so the broker's retry ladder
+  runs it again.
 - `DownloadError` — yt-dlp or download pipeline failure.
 
 `CommandConsumer` (WhatsApp), `DiscordInteractionHandler` (Discord), and
