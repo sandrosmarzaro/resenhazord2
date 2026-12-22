@@ -27,6 +27,10 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      # The runtime stage's `apk upgrade` only runs when its layer is rebuilt, and the gha
+      # cache keys that layer on a pinned base digest and unchanged RUN text, so a cached
+      # one ships stale Alpine packages forever (#576). Rebuild that stage every release;
+      # the dependency stages stay cached.
       - name: Build and push TS bot
         uses: docker/build-push-action@v7
         with:
@@ -35,6 +39,7 @@ jobs:
           push: true
           tags: ghcr.io/sandrosmarzaro/resenhazord2:latest
           cache-from: type=gha,scope=ts
+          no-cache-filters: production
           cache-to: type=gha,mode=max,scope=ts
 
       - name: Build and push Python core
@@ -45,6 +50,7 @@ jobs:
           push: true
           tags: ghcr.io/sandrosmarzaro/resenhazord2:python
           cache-from: type=gha,scope=py
+          no-cache-filters: production
           cache-to: type=gha,mode=max,scope=py
 
   # Deploy — two explicit jobs, one per node (ADR 0006). They run in parallel;
