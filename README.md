@@ -88,6 +88,7 @@ vulnerabilities are reported privately as described in [SECURITY.md](SECURITY.md
 | Branching and releases | [docs/git-flow.md](docs/git-flow.md) |
 | Logging, Sentry and OpenTelemetry | [docs/logging.md](docs/logging.md) |
 | Dashboards and alerts | [docs/observability-dashboards.md](docs/observability-dashboards.md) |
+| Load testing with k6 | [docs/load-testing.md](docs/load-testing.md) |
 | Bot reply formatting | [docs/response-conventions.md](docs/response-conventions.md) |
 | External API integration | [docs/api-integration.md](docs/api-integration.md) |
 | Command parser regex safety | [docs/security.md](docs/security.md) |
