@@ -128,10 +128,10 @@ a spike to 20/s. `LOAD_RATE` still overrides them.
 
 `errors` makes the stub answer 20% of the requests with a 503 and hold 5% for 35 s, past
 the bot's 30 s read timeout. `LOAD_ERROR_RATE` and `LOAD_TIMEOUT_RATE` set the shares.
-`HttpClient` retries a GET that answers 503 or times out three more times before a
-command sees it, so most injected errors show up as latency: a GET that hangs every time
-holds its command for about two minutes, and the consumer's four prefetch slots with it. The collector waits out the whole ladder, 2m35s, before it counts a
-command as lost.
+`HttpClient` retries a GET that answers 503 three more times before a command sees it,
+so most injected 503s show up as latency. A read timeout is not retried: a GET that hangs
+fails after one 30 s read and frees its prefetch slot. The collector waits out the whole
+ladder, 2m35s, before it counts a command as lost.
 
 Past the knee the `commands.quorum` policy (100 messages, oldest dropped) bounds the wait
 in the queue, so overload shows up as lost commands more than as latency.
