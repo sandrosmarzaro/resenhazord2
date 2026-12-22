@@ -1,0 +1,23 @@
+{
+  "id": 25,
+  "name": "pikachu",
+  "height": 4,
+  "weight": 60,
+  "types": [{ "slot": 1, "type": { "name": "electric", "url": "https://pokeapi.co/api/v2/type/13/" } }],
+  "stats": [
+    { "base_stat": 35, "effort": 0, "stat": { "name": "hp" } },
+    { "base_stat": 55, "effort": 0, "stat": { "name": "attack" } },
+    { "base_stat": 40, "effort": 0, "stat": { "name": "defense" } },
+    { "base_stat": 50, "effort": 0, "stat": { "name": "special-attack" } },
+    { "base_stat": 50, "effort": 0, "stat": { "name": "special-defense" } },
+    { "base_stat": 90, "effort": 2, "stat": { "name": "speed" } }
+  ],
+  "sprites": {
+    "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png",
+    "other": {
+      "official-artwork": {
+        "front_default": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png"
+      }
+    }
+  }
+}

@@ -18,6 +18,16 @@ uv run task load:spike
 uv run task load:soak
 ```
 
+The same scenarios run the [external-API mix](#the-external-api-mix), plus an
+error-injection run.
+
+```sh
+uv run task load:api:steady
+uv run task load:api:ramp
+uv run task load:api:spike
+uv run task load:api:errors
+```
+
 `LOAD_RATE` sets the peak in commands per second and `LOAD_DURATION` the length of the
 main phase, so a quick check of the whole path takes half a minute.
 
@@ -31,11 +41,19 @@ and after the run.
 
 ## What runs
 
-`load/compose.yml` starts RabbitMQ, Redis, Mongo, Postgres and the core bot built from
-the repo `Dockerfile`. It has no `env_file`, because the repo `.env` points at the
-production Mongo, and every connection URL is written out in the file. The bot keeps the
-core's 640 MiB memory cap, and Discord, Telegram, Sentry and OpenTelemetry stay off
-because their variables are unset.
+`load/compose.yml` starts RabbitMQ, Redis, Mongo, Postgres, the API stub, an OpenTelemetry
+collector and the core bot built from the repo `Dockerfile`. It has no `env_file`,
+because the repo `.env` points at the production Mongo, and every connection URL is
+written out in the file. The bot keeps the core's 640 MiB memory cap, sends reply media
+by reference as production does, and Discord, Telegram and Sentry stay off because their
+variables are unset.
+
+The bot is attached only to the `load` network, which compose creates with
+`internal: true`. That network has no route out of Docker, so the bot can reach the
+stack and nothing else: a host the stub doesn't answer fails to resolve, and a bare IP
+fails to connect. A command the mix doesn't cover fails loudly in the run and never
+reaches a real API. RabbitMQ and k6 join the default network too, for the management UI
+and the Grafana remote write.
 
 k6 runs from `load/Dockerfile`, a k6 v2.3.0 build with the
 [xk6-k9-amqp](https://github.com/mvolejnik/xk6-k9-amqp) extension. It takes the
@@ -48,9 +66,49 @@ single reader polling a quorum queue falls behind the bot. Each reply carries th
 envelope id as its correlation id, and the id holds the publish time, which gives the
 round trip.
 
-The commands are `,d20`, `,menu`, `,oi`, `,mateus`, `,jackpot`, `,lua` and `,borges`. None
-calls an external API or WhatsApp, and `,borges` writes its counter to Mongo.
-External-API commands and `,dl` are left for later ([#592](https://github.com/sandrosmarzaro/resenhazord2/issues/592)).
+The `pure` mix, the default, sends `,d20`, `,menu`, `,oi`, `,mateus`, `,jackpot`, `,lua`
+and `,borges`. None calls an external API or WhatsApp, and `,borges` writes its counter
+to Mongo.
+
+## The external-API mix
+
+The `api` mix (`load/mixes.js`) sends one command per HTTP client path, all answered by
+the stub in `load/stub/`. None of them touches a real API.
+
+| Command | Weight | Path |
+|---|---|---|
+| `,alcorão` | 7 | a JSON GET, answered with text |
+| `,pokémon` | 7 | a JSON GET, then an image download sent inline |
+| `,pokémon team` | 2 | six JSON GETs, six image downloads in parallel and a Pillow grid |
+| `,screener eua`, `,screener eua semana` | 1 each | a JSON POST whose failure goes through the retry ladder, and a Pillow heatmap |
+| `,dl` of a 5 s and a 30 s clip | 1 each | yt-dlp, then ffmpeg for the thumbnail, in the exclusive lane |
+
+`,screener` keeps each heatmap for five minutes, so it reaches the stub once per market
+and period in that window, and the ladder sees it mostly at the start of a run. It is
+still the only command outside the NSFW ones whose HTTP failure raises
+`ExternalServiceError` and enters the ladder: the others catch the failure and answer
+with a text of their own, or let it through as an unexpected error. A failed `,dl` raises
+`DownloadError`, which skips the ladder and goes straight to `commands.dlq`.
+
+The stub (`load/stub/server.py`) runs in the core image, which already has Starlette,
+Pillow, cryptography and ffmpeg. Compose gives it the real API hosts as network aliases,
+so the bot resolves `pokeapi.co` and the rest to the stub with no code or settings
+change. At startup it makes a CA and a certificate for those hosts, and hands only the CA
+certificate to the bot through a volume. `SSL_CERT_FILE` points httpx at it.
+`HTTPS_PROXY` would not work: `HttpClient` passes its own retry transport, and httpx reads
+proxy variables only when it builds the transport itself.
+
+yt-dlp verifies TLS against certifi's bundle and ignores `SSL_CERT_FILE`, so `,dl` fetches
+its clips from `http://media.load.test`. The generic extractor downloads the mp4
+directly, and ffmpeg draws the thumbnail as for any video reply. The stub makes the clips
+with ffmpeg at startup, so the repo holds no media. Each `,dl` reply is a link to the
+spooled file, not the video, and the collector reads it like any other.
+
+The fixtures in `load/stub/fixtures/` are shaped from the code and its tests, not
+captured from the APIs. Every response waits 50 to 250 ms, as a real API would.
+
+A reply counts as an error when it is not of the type the command answers with on
+success: a `,pokémon` that answers a text failed.
 
 ## Scenarios
 
@@ -63,6 +121,17 @@ whether or not the bot keeps up.
 | `ramp` | 1/s climbing to the peak | 200/s over 10m | the knee, where replies/s stops following commands/s |
 | `spike` | rest, one group floods, rest | 100/s for 1m, 1m recovery | the backlog, what the queue cap drops and the recovery |
 | `soak` | constant rate | 5/s for 1h | memory growth under the 640 MiB cap |
+| `errors` | constant rate | 10/s for 5m | retries, the ladder and the DLQ while the stub fails calls |
+
+The api mix runs each scenario at a fifth of these rates: 2/s steady, a ramp to 40/s and
+a spike to 20/s. `LOAD_RATE` still overrides them.
+
+`errors` makes the stub answer 20% of the requests with a 503 and hold 5% for 35 s, past
+the bot's 30 s read timeout. `LOAD_ERROR_RATE` and `LOAD_TIMEOUT_RATE` set the shares.
+`HttpClient` retries a GET that answers 503 or times out three more times before a
+command sees it, so most injected errors show up as latency: a GET that hangs every time
+holds its command for about two minutes, and the consumer's four prefetch slots with it. The collector waits out the whole ladder, 2m35s, before it counts a
+command as lost.
 
 Past the knee the `commands.quorum` policy (100 messages, oldest dropped) bounds the wait
 in the queue, so overload shows up as lost commands more than as latency.
@@ -76,6 +145,7 @@ The thresholds follow the SLOs behind the burn-rate alerts
   when it is empty or carries the unexpected-error text, and so does every command whose
   reply never came back.
 - `round_trip` p95 and p99 under 10s, the latency SLO of 90% of commands under 10s.
+  The SLO leaves `,dl` out, so its round trip goes to `dl_round_trip`, with no threshold.
 
 A scenario that crosses a threshold makes k6 exit with code 99. A ramp past the knee is
 expected to fail the error threshold.
@@ -95,6 +165,9 @@ and a `load_scenario` label. These are the series to watch.
 | `k6_round_trip_p95`, `k6_round_trip_p99`, `k6_round_trip_max` | round trip from publish to reply, in seconds |
 | `k6_command_errors_rate` | share of commands that failed or never came back |
 | `k6_commands_published_total`, `k6_replies_received_total` | commands sent and replies read |
+| `k6_dl_round_trip_p95` | round trip of `,dl`, in seconds |
+| `k6_lane_wait_avg`, `k6_lane_wait_p95` | the core's `command_lane_wait_milliseconds`, in seconds |
+| `k6_core_retries`, `k6_core_dead_letters`, `k6_dlq_depth` | retries scheduled, commands dead-lettered and the `commands.dlq` depth at the end |
 
 The knee of a ramp is where these two lines part.
 
@@ -103,6 +176,10 @@ sum(rate(k6_commands_published_total{testid="ramp-20261222T031500Z"}[30s]))
 sum(rate(k6_replies_received_total{testid="ramp-20261222T031500Z"}[30s]))
 ```
 
-The local bot exports no telemetry, so its memory comes from the task output or from
-`docker stats` during a soak. That keeps load-test runs out of the production
-`service_name="bot"` series and away from the alert rules.
+The local bot sends its OpenTelemetry to a collector inside the stack, never to Grafana
+Cloud, which keeps load-test runs out of the production `service_name="bot"` series and
+away from the alert rules. At the end of a run k6 reads the collector's Prometheus
+endpoint and records the lane wait, the retries and the dead letters as the gauges above.
+The lane wait p95 is interpolated from the histogram buckets, so it is only as fine as
+they are: a p95 under 10 ms means the lane was free. The bot's memory comes from
+the task output or from `docker stats` during a soak.

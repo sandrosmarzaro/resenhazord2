@@ -1,0 +1,20 @@
+{
+  "code": 200,
+  "status": "OK",
+  "data": [
+    {
+      "number": 1,
+      "text": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+      "edition": { "identifier": "ar.alafasy", "language": "ar" },
+      "surah": { "number": 1, "name": "سُورَةُ ٱلْفَاتِحَةِ", "englishName": "Al-Faatiha" },
+      "numberInSurah": 1
+    },
+    {
+      "number": 1,
+      "text": "Em nome de Deus, o Clemente, o Misericordioso.",
+      "edition": { "identifier": "pt.elhayek", "language": "pt" },
+      "surah": { "number": 1, "name": "سُورَةُ ٱلْفَاتِحَةِ", "englishName": "Al-Faatiha" },
+      "numberInSurah": 1
+    }
+  ]
+}

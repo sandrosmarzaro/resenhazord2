@@ -2,21 +2,45 @@
 # broker, Redis, Mongo and Postgres, driven by k6 in place of the gateway. No env_file:
 # the repo env file points at the production Mongo, so every URL below is spelled out.
 # Only the remote write credentials are read from it, by scripts/load_test.sh.
+#
+# The bot sits on the internal network alone, which has no route out: a host the stub
+# doesn't answer fails to resolve instead of reaching the real API.
+networks:
+  load:
+    internal: true
+
 services:
   bot:
     build:
       context: ..
       dockerfile: Dockerfile
+    image: resenhazord2-load-core
     init: true
+    networks: [load]
     environment:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       MONGODB_URI: mongodb://mongo:27017/
       MONGODB_DB_NAME: resenhazord2_load
       DATABASE_URL: postgresql+asyncpg://load:load@postgres:5432/load
       REDIS_URL: redis://redis:6379/0
+      # httpx trusts the stub's CA through it. yt-dlp reads certifi instead, which is
+      # why the media it downloads comes over plain HTTP.
+      SSL_CERT_FILE: /certs/ca.pem
+      # Media replies by reference, as in production: a ,dl reply carries a link.
+      MEDIA_BASE_URL: http://bot:8000
+      MEDIA_URL_SECRET: load-test-media-links-not-a-real-secret
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: bot-load
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+    volumes:
+      - certs:/certs:ro
     # The core's own cap (compose.core.yml), so the soak watches the same ceiling.
     mem_limit: 640m
     depends_on:
+      stub:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
       rabbitmq:
         condition: service_healthy
       mongo:
@@ -31,8 +55,47 @@ services:
       timeout: 5s
       retries: 12
 
+  # The third-party APIs the external-API mix calls, under their real names.
+  stub:
+    # The core image: Python, Starlette, Pillow, cryptography and ffmpeg are all there.
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: resenhazord2-load-core
+    # Root, to write the CA into the fresh volume and bind 80 and 443.
+    user: "0"
+    init: true
+    networks:
+      load:
+        aliases:
+          - api.alquran.cloud
+          - pokeapi.co
+          - raw.githubusercontent.com
+          - scanner.tradingview.com
+          - media.load.test
+    command: ["python", "/stub/server.py"]
+    environment:
+      STUB_ERROR_RATE: ${LOAD_ERROR_RATE:-0}
+      STUB_TIMEOUT_RATE: ${LOAD_TIMEOUT_RATE:-0}
+    volumes:
+      - ./stub:/stub:ro
+      - certs:/certs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.142.0
+    networks: [load]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+
   rabbitmq:
     image: rabbitmq:3.13-management
+    networks: [load, default]
     # The management UI shows the queue depths during a run.
     ports:
       - "127.0.0.1:15673:15672"
@@ -43,6 +106,7 @@ services:
       retries: 12
 
   mongo:
+    networks: [load]
     image: mongo:7
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
@@ -51,6 +115,7 @@ services:
       retries: 12
 
   postgres:
+    networks: [load]
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: load
@@ -63,6 +128,7 @@ services:
       retries: 12
 
   redis:
+    networks: [load]
     image: redis:7-alpine
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -72,7 +138,10 @@ services:
 
   k6:
     build: .
+    # default for the Grafana Cloud remote write.
+    networks: [load, default]
     environment:
+      LOAD_MIX: ${LOAD_MIX:-pure}
       LOAD_RATE: ${LOAD_RATE:-}
       LOAD_DURATION: ${LOAD_DURATION:-}
       K6_PROMETHEUS_RW_SERVER_URL: ${GRAFANA_PROM_URL:-}
@@ -82,3 +151,7 @@ services:
     depends_on:
       bot:
         condition: service_healthy
+
+volumes:
+  # The stub's CA certificate, made fresh on every run.
+  certs:
