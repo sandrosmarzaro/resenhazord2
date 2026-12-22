@@ -643,3 +643,14 @@ class TestConnectFailure:
 
         with pytest.raises(BrokerConnectionError):
             await broker.connect('amqp://guest:guest@127.0.0.1:1/')
+
+    @pytest.mark.anyio
+    async def test_consuming_before_connecting_raises(self):
+        broker = RabbitBroker()
+
+        with pytest.raises(RuntimeError, match='connect'):
+            await broker.consume('never_connected_q', _echo_delivery)
+
+
+async def _echo_delivery(_: Delivery) -> None:
+    return None
