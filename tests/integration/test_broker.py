@@ -17,6 +17,7 @@ from bot.data.broker_topology import (
     DEAD_LETTER_QUEUE,
     DEFAULT_EXCHANGE,
     EVENTS_EXCHANGE,
+    EXCLUSIVE_COMMANDS_QUEUE,
     REPLIES_DEAD_LETTER_QUEUE,
     REPLIES_QUORUM_QUEUE,
     WHATSAPP_COMMAND_KEY,
@@ -356,6 +357,11 @@ class TestDeliveryLimit:
             ((COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
             ((DEFAULT_EXCHANGE, COMMANDS_QUEUE), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
             (
+                (DEFAULT_EXCHANGE, EXCLUSIVE_COMMANDS_QUEUE),
+                EXCLUSIVE_COMMANDS_QUEUE,
+                DEAD_LETTER_QUEUE,
+            ),
+            (
                 (DEFAULT_EXCHANGE, REPLIES_QUORUM_QUEUE),
                 REPLIES_QUORUM_QUEUE,
                 REPLIES_DEAD_LETTER_QUEUE,
@@ -494,6 +500,30 @@ class TestRetryLadder:
         waits = zip(handler.waits(), STEP_SECONDS, strict=False)
         assert all(wait >= step for wait, step in waits)
         assert [json.loads(body)['id'] for body in dead_letters] == ['down']
+
+    @pytest.mark.anyio
+    async def test_a_rejected_exclusive_command_comes_back_to_the_commands_queue(
+        self, broker, ladder_rabbitmq_url
+    ):
+        returned = asyncio.Event()
+        captured: list[bytes] = []
+        await broker.consume(COMMANDS_QUEUE, _record(captured, returned))
+
+        async with await aio_pika.connect(ladder_rabbitmq_url) as connection:
+            channel = await connection.channel()
+            exclusive = await channel.get_queue(EXCLUSIVE_COMMANDS_QUEUE)
+            await exclusive.consume(_reject)
+            await broker.publish(DEFAULT_EXCHANGE, EXCLUSIVE_COMMANDS_QUEUE, b'dl')
+
+            async with asyncio.timeout(10):
+                await returned.wait()
+
+        assert captured == [b'dl']
+
+
+async def _reject(message: aio_pika.abc.AbstractIncomingMessage) -> None:
+    # What aio_pika does when the consume callback raises.
+    await message.reject(requeue=False)
 
 
 async def _crash_before_the_ack(message: aio_pika.abc.AbstractIncomingMessage) -> None:
