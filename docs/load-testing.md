@@ -128,8 +128,9 @@ a spike to 20/s. `LOAD_RATE` still overrides them.
 
 `errors` makes the stub answer 20% of the requests with a 503 and hold 5% for 35 s, past
 the bot's 30 s read timeout. `LOAD_ERROR_RATE` and `LOAD_TIMEOUT_RATE` set the shares.
-`HttpClient` retries a 503 three times before a command sees it, so most injected errors
-show up as latency. The collector waits out the whole ladder, 2m35s, before it counts a
+`HttpClient` retries a GET that answers 503 or times out three more times before a
+command sees it, so most injected errors show up as latency: a GET that hangs every time
+holds its command for about two minutes, and the consumer's four prefetch slots with it. The collector waits out the whole ladder, 2m35s, before it counts a
 command as lost.
 
 Past the knee the `commands.quorum` policy (100 messages, oldest dropped) bounds the wait
@@ -179,5 +180,6 @@ The local bot sends its OpenTelemetry to a collector inside the stack, never to 
 Cloud, which keeps load-test runs out of the production `service_name="bot"` series and
 away from the alert rules. At the end of a run k6 reads the collector's Prometheus
 endpoint and records the lane wait, the retries and the dead letters as the gauges above.
-The lane wait p95 is interpolated from the histogram buckets. The bot's memory comes from
+The lane wait p95 is interpolated from the histogram buckets, so it is only as fine as
+they are: a p95 under 10 ms means the lane was free. The bot's memory comes from
 the task output or from `docker stats` during a soak.
