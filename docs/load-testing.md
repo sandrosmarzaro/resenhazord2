@@ -157,26 +157,32 @@ One OCPU is one physical core, or two logical CPUs, so two caps bracket the node
   [burstable instances](https://docs.oracle.com/en-us/iaas/Content/Compute/References/burstable-instances.htm)
   says this shape cannot burst at all. Plan with the baseline.
 
-| Cap | Scenario | Lost | p95 | p99 | Answered |
+| Cap | Scenario, 60 s each | Lost | p95 | p99 | Answered |
 |---|---|---|---|---|---|
-| 0.25 | ramp to 200/s, 5m | 62.5% | 1.51 s | 1.83 s | **levels off at about 40/s** |
-| 0.25 | ramp to 80/s, 5m | 22.4% | 1.78 s | 2.06 s | **levels off at about 40/s** |
-| 0.25 | steady 30/s, 3m | 0% | 774 ms | 1.00 s | all |
-| 0.25 | steady 35/s, 3m | 0% | 683 ms | 883 ms | all |
-| 0.25 | steady 40/s, 3m | 0% | 980 ms | 1.14 s | all, throttled in 86% of CPU periods |
-| 2 | ramp to 600/s, 5m | 50.8% | 422 ms | 541 ms | **levels off at about 175/s** |
-| 2 | ramp to 300/s, 5m | 14.9% | 424 ms | 512 ms | **levels off at about 175/s** |
-| 2 | steady 150/s, 3m | 0% | 301 ms | 377 ms | all |
-| 2 | steady 180/s, 3m | 1.1% | 494 ms | 550 ms | 32,057 of 32,401 |
-| none | ramp to 600/s, 5m | 49.9% | 398 ms | 513 ms | **levels off at about 175/s** |
+| 0.25 | steady 200/s, two runs | 55.6%, 55.3% | 580 ms | 763 ms | **levels off at 87 to 90/s** |
+| 0.25 | steady 60/s | 0% | 19 ms | 61 ms | all |
+| 0.25 | steady 70/s | 0% | 55 ms | 97 ms | all |
+| 2 | steady 600/s | 42.7% | 178 ms | 204 ms | **levels off at 343/s** |
+| 2 | steady 250/s | 0% | 25 ms | 41 ms | all |
+| 2 | steady 300/s | 0% | 59 ms | 129 ms | all |
+| none | steady 600/s, two runs | 42.6%, 42.6% | 178 ms | 204 ms | **levels off at 340 to 343/s** |
 
-A command costs 5 to 6 ms of CPU. The bot is one Python process and stays
+A command costs 2.8 to 2.9 ms of CPU. The bot is one Python process and stays
 at one logical CPU when saturated, so the full burst and no cap give the same knee.
 
-Telemetry is most of that cost. The first load test (#593) put the uncapped knee at 420 to
-460/s, before the stack exported OpenTelemetry. One uncapped ramp with the exporter off
-levelled off at 430 to 490/s, at 2 ms per command. The core exports telemetry in production,
-so the table keeps it on.
+About 0.9 ms of that is OpenTelemetry. The core exports it in production, so the table
+keeps it on. An empty `LOAD_OTLP_ENDPOINT` turns it off for a run. Two runs per row, at
+100/s for the CPU, 600/s uncapped and 200/s at 0.25 for the knees:
+
+| Bot | CPU per command | Knee, uncapped | Knee at 0.25 |
+|---|---|---|---|
+| before [#606](https://github.com/sandrosmarzaro/resenhazord2/issues/606) | 5.26, 5.45 ms | 181, 183/s | 45, 45/s |
+| now | 2.90, 2.93 ms | 340, 343/s | 87, 90/s |
+| OpenTelemetry off | 1.99, 2.05 ms | 476, 478/s | 132, 135/s |
+
+Most of the difference was protobuf. It has no musl wheel, so the Alpine image ran its
+pure-Python encoder, and the export threads held the GIL against the event loop. The
+`Dockerfile` now builds the C extension.
 
 What to keep in mind when reading these numbers:
 
@@ -188,9 +194,8 @@ What to keep in mind when reading these numbers:
   hypervisor schedules differently, so trust the rate more than the p95.
 - Startup stays out of the results. At 0.25 the bot takes about 15 s to turn healthy
   instead of 5 s, and k6 publishes only after the bot consumes its queue.
-- Other work ran on the machine. While a ramp was past its knee the host was 8% to 21% busy
-  at the median, with one-second peaks up to 58%. Each capped ramp ran twice and the pairs
-  agree within 3%. The uncapped ramp and the one without telemetry ran once each.
+- Other work ran on the machine. The host was 4% to 14% busy at the median, load test
+  included.
 
 ## Thresholds
 
