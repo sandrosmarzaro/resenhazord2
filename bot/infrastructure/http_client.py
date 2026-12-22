@@ -14,6 +14,9 @@ class ResponseTooLargeError(Exception):
 class HttpClient:
     _client: httpx.AsyncClient | None = None
     _TIMEOUT = httpx.Timeout(30.0, connect=5.0)
+    # httpx-retries' default also retries read timeouts, so one hanging upstream would
+    # hold its command for four 30 s reads. A read timeout fails at once instead.
+    _RETRYABLE_ERRORS = (httpx.ConnectTimeout, httpx.NetworkError, httpx.RemoteProtocolError)
 
     @classmethod
     def client(cls) -> httpx.AsyncClient:
@@ -22,6 +25,7 @@ class HttpClient:
                 total=3,
                 backoff_factor=0.5,
                 status_forcelist=[502, 503, 504],
+                retry_on_exceptions=cls._RETRYABLE_ERRORS,
             )
             transport = RetryTransport(retry=retry)
             cls._client = httpx.AsyncClient(
