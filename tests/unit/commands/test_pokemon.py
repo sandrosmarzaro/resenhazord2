@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from bot.domain.commands.pokemon import PokemonCommand
+from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.message import Buffer, ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -195,3 +196,43 @@ class TestTeamMode:
         assert '*1.*' in caption
         assert 'Pikachu' in caption
         assert '⚡' in caption
+
+
+class TestUpstreamFailure:
+    @pytest.mark.anyio
+    async def test_server_error_raises_external_service_error(self, command, pokemon_route):
+        data = GroupCommandDataFactory.build(text=',pokémon')
+        pokemon_route.mock(return_value=httpx.Response(500))
+
+        with pytest.raises(ExternalServiceError):
+            await command.run(data)
+
+    @pytest.mark.anyio
+    async def test_team_server_error_raises_external_service_error(self, command, pokemon_route):
+        data = GroupCommandDataFactory.build(text=',pokémon team')
+        pokemon_route.mock(return_value=httpx.Response(500))
+
+        with pytest.raises(ExternalServiceError):
+            await command.run(data)
+
+    @pytest.mark.anyio
+    async def test_team_image_server_error_raises_external_service_error(
+        self, command, pokemon_route, respx_mock
+    ):
+        data = GroupCommandDataFactory.build(text=',pokémon team')
+        pokemon_route.mock(return_value=httpx.Response(200, json=TestPokemon.MOCK_POKEMON))
+        respx_mock.get(url__startswith='https://raw.githubusercontent.com/').mock(
+            return_value=httpx.Response(500)
+        )
+
+        with pytest.raises(ExternalServiceError):
+            await command.run(data)
+
+    @pytest.mark.anyio
+    async def test_team_client_error_keeps_the_booster_reply(self, command, pokemon_route):
+        data = GroupCommandDataFactory.build(text=',pokémon team')
+        pokemon_route.mock(return_value=httpx.Response(404))
+
+        messages = await command.run(data)
+
+        assert messages[0].content.text == 'Ops, não consegui montar o booster agora! 🃏'

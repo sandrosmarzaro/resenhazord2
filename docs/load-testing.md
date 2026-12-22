@@ -83,12 +83,11 @@ the stub in `load/stub/`. None of them touches a real API.
 | `,screener eua`, `,screener eua semana` | 1 each | a JSON POST whose failure goes through the retry ladder, and a Pillow heatmap |
 | `,dl` of a 5 s and a 30 s clip | 1 each | yt-dlp, then ffmpeg for the thumbnail, in the exclusive lane |
 
+A 5xx, timeout or connect error that outlasts `HttpClient`'s own retries reaches the
+command as an `ExternalServiceError` and enters the retry ladder, on every command here.
 `,screener` keeps each heatmap for five minutes, so it reaches the stub once per market
-and period in that window, and the ladder sees it mostly at the start of a run. It is
-still the only command outside the NSFW ones whose HTTP failure raises
-`ExternalServiceError` and enters the ladder: the others catch the failure and answer
-with a text of their own, or let it through as an unexpected error. A failed `,dl` raises
-`DownloadError`, which skips the ladder and goes straight to `commands.dlq`.
+and period in that window, and the ladder sees it mostly at the start of a run. A failed
+`,dl` raises `DownloadError`, which skips the ladder and goes straight to `commands.dlq`.
 
 The stub (`load/stub/server.py`) runs in the core image, which already has Starlette,
 Pillow, cryptography and ffmpeg. Compose gives it the real API hosts as network aliases,

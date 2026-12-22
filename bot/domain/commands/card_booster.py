@@ -11,6 +11,7 @@ from bot.domain.builders.reply import Reply
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.card_grid_builder import build_card_grid
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 from bot.infrastructure.work import Work
 
@@ -63,6 +64,8 @@ async def booster_reply(
 
         caption = '\n\n'.join(f'*{i + 1}.* {item.label}' for i, item in enumerate(items))
         return [Reply.to(data).image_buffer(grid_buffer, caption)]
-    except Exception:
+    except Exception as error:
+        if is_transient(error):
+            raise
         logger.exception('upstream_failed', upstream=upstream)
         return [Reply.to(data).text('Ops, não consegui montar o booster agora! 🃏')]

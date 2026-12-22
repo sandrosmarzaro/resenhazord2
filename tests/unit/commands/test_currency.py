@@ -5,6 +5,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.domain.commands.currency import CurrencyCommand
+from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -141,11 +142,11 @@ class TestExecute:
         assert text == 'Valor inválido! Manda um número positivo 🙂'
 
     @pytest.mark.anyio
-    async def test_raises_on_api_failure(self, command, respx_mock, coingecko):
+    async def test_a_server_error_is_retried(self, command, respx_mock, coingecko):
         data = GroupCommandDataFactory.build(text=',moeda 100')
         respx_mock.get(API_URL).mock(return_value=httpx.Response(500))
 
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(ExternalServiceError):
             await command.run(data)
 
 
