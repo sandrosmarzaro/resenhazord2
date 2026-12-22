@@ -36,7 +36,6 @@ resenhazord2/
       adapters/BaileysAdapter.ts Implements WhatsAppPort against a Baileys WASocket
       cache/                     Layered GroupMetadata cache (Memory + Redis)
       infra/Sentry.ts            @sentry/bun initialization
-      parsers/CommandParser.ts   Mirror of Python parser for early filtering
       bridge/                    Broker forwarder, publisher, consumers, RPC server
       ports/WhatsAppPort.ts      TS interface the gateway serves over wa_actions/wa_rpc
   docs/
@@ -185,9 +184,6 @@ names / flags / options are replaced with `.` so `,pokémon` and `,pokemon` both
 `CommandRegistry` (`bot/application/command_registry.py`) is the list of
 registered `Command` instances and selects the first match. `register_all_commands`
 builds the one the bot uses.
-
-The TS gateway mirrors the parser (`gateway/src/parsers/CommandParser.ts`) for
-early filtering before forwarding to Python.
 
 ## Agentic Command Mapping
 
