@@ -526,6 +526,38 @@ class TestConcurrency:
 
         assert fast_done.is_set()
 
+    @pytest.mark.anyio
+    async def test_a_queue_of_one_runs_its_messages_one_at_a_time(self, rabbitmq_url):
+        release = asyncio.Event()
+        started: list[bytes] = []
+        first_started = asyncio.Event()
+        other_done = asyncio.Event()
+
+        async def lane(delivery: Delivery) -> None:
+            started.append(delivery.body)
+            first_started.set()
+            await release.wait()
+
+        async def other(_: Delivery) -> None:
+            other_done.set()
+
+        broker = RabbitBroker()
+        await broker.connect(rabbitmq_url)
+        await broker.consume('lane_q', lane, prefetch=1)
+        await broker.consume('beside_lane_q', other)
+        await broker.publish(DEFAULT_EXCHANGE, 'lane_q', b'first')
+        await broker.publish(DEFAULT_EXCHANGE, 'lane_q', b'second')
+        await broker.publish(DEFAULT_EXCHANGE, 'beside_lane_q', b'other')
+
+        async with asyncio.timeout(10):
+            await first_started.wait()
+            await other_done.wait()
+        held = list(started)
+        release.set()
+        await broker.close()
+
+        assert held == [b'first']
+
 
 class TestGracefulDrain:
     @pytest.mark.anyio
