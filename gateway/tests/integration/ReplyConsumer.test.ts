@@ -51,23 +51,31 @@ describe('ReplyConsumer on a real broker', () => {
     const broker = new RabbitBroker();
     await broker.connect(url);
     let growth = Infinity;
+    // The spooled file is gone once the send returns, so its size is read inside the mock.
+    // A failed read rejects the mock, which RabbitBroker.dispatch swallows: await it here.
+    let sentSize: Promise<number> | undefined;
     const before = inMemory();
     const whatsapp = createMockWhatsAppPort({
       sendMessage: vi.fn(async (_jid, content) => {
         growth = inMemory() - before;
-        const sent = await stat((content as { video: { url: string } }).video.url);
-        expect(sent.size).toBe(video.length);
+        sentSize = stat((content as { video: { url: string } }).video.url).then(({ size }) => size);
+        await sentSize;
         return undefined;
       }),
     });
     await publish(url, envelope('by-ref', { type: 'video_buffer', url: server.url }));
 
     await new ReplyConsumer(broker, whatsapp, new InFlightCommands()).start();
-    await vi.waitFor(() => expect(whatsapp.sendMessage).toHaveBeenCalled(), { timeout: 20_000 });
+    await vi.waitFor(() => expect(sentSize).toBeDefined(), { timeout: 20_000 });
+    const size = await sentSize;
 
     await broker.close();
     await server.close();
-    expect(growth).toBeLessThan(8 * 1024 * 1024);
+    expect(size).toBe(video.length);
+    // Inline delivery holds the video ~4 times (base64 body, JSON, decoded buffer), about
+    // 190 MiB. 16 MiB still proves streaming and leaves room for the GC noise that pushed
+    // an 8 MiB bound to 9.4 MB in CI (#477).
+    expect(growth).toBeLessThan(16 * 1024 * 1024);
   });
 });
 
