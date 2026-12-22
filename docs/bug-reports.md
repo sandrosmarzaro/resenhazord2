@@ -30,11 +30,16 @@ opened by the platform around the command and its reply. While it is open:
   (`message_id` in the reply payload, in Baileys' `3EB0…` format), so the core knows it
   before the gateway sends. Discord and Telegram return the id from the send call.
 
-On close the trail becomes one zlib-compressed record in Redis under
-`execution:<uuid>`, with a pointer `execution_reply:<platform>:<chat>:<message id>` per
-reply. Both expire after `ExecutionStore.RETENTION_SECONDS` (3 days). The Redis plan's
-30 MB is shared with the agent checkpointer and the inboxes, and every command writes a
-record, so the retention stays short.
+On close the trail becomes one compressed record in Redis under
+`execution_reply:<platform>:<chat>:<message id>`, the command's first reply. Each
+further reply holds that key as a pointer. All expire after
+`ExecutionStore.RETENTION_SECONDS` (3 days). The Redis plan's 30 MB is shared with the
+agent checkpointer and the inboxes, and every command writes a record, so the retention
+stays short.
+
+A record is compressed against the text every record shares (`EXECUTION_DICTIONARY`,
+`bot/data/execution_dictionary.py`), and can only be read with that same text. To change
+it, add a second dictionary and read with both until the old records expire.
 
 The capture is bounded: at most 64 spans and 64 log lines per command, and 1 024
 entries across every open command (`TelemetryBuffer`). An entry past a cap is counted

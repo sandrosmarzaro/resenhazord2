@@ -6,6 +6,8 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from bot.data.execution_dictionary import EXECUTION_DICTIONARY
+
 logger = structlog.get_logger()
 
 
@@ -51,7 +53,7 @@ class ExecutionStore:
         encoded = await self._redis.get(self._reply_key(platform, chat, message_id))
         if encoded is not None and encoded.startswith(self._POINTER_PREFIX):
             encoded = await self._redis.get(encoded)
-        return None if encoded is None else json.loads(zlib.decompress(encoded))
+        return None if encoded is None else self._decode(encoded)
 
     @classmethod
     def _reply_key(cls, platform: str, chat: str, message_id: str) -> str:
@@ -60,4 +62,11 @@ class ExecutionStore:
 
     @staticmethod
     def _encode(record: dict[str, Any]) -> bytes:
-        return zlib.compress(json.dumps(record, default=str).encode())
+        text = json.dumps(record, default=str, separators=(',', ':'))
+        stream = zlib.compressobj(zdict=EXECUTION_DICTIONARY)
+        return stream.compress(text.encode()) + stream.flush()
+
+    @staticmethod
+    def _decode(encoded: bytes) -> dict[str, Any]:
+        # A stream says whether it needs the dictionary, so a plain one reads too.
+        return json.loads(zlib.decompressobj(zdict=EXECUTION_DICTIONARY).decompress(encoded))
