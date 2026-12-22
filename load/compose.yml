@@ -29,7 +29,7 @@ services:
       # Media replies by reference, as in production: a ,dl reply carries a link.
       MEDIA_BASE_URL: http://bot:8000
       MEDIA_URL_SECRET: load-test-media-links-not-a-real-secret
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${LOAD_OTLP_ENDPOINT-http://otel-collector:4318}
       OTEL_SERVICE_NAME: bot-load
       OTEL_METRIC_EXPORT_INTERVAL: "5000"
     volumes:
