@@ -8,5 +8,5 @@ COPY --from=builder /tmp/k6 /usr/local/bin/k6
 RUN adduser -D nonroot
 USER nonroot
 WORKDIR /load
-COPY run.sh command_path.js scenarios.js ./
+COPY run.sh command_path.js mixes.js scenarios.js ./
 ENTRYPOINT ["sh", "run.sh"]

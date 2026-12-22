@@ -112,6 +112,10 @@ mutate = "mutmut run"
 "load:ramp" = "bash scripts/load_test.sh ramp"
 "load:spike" = "bash scripts/load_test.sh spike"
 "load:soak" = "bash scripts/load_test.sh soak"
+"load:api:steady" = "bash scripts/load_test.sh steady api"
+"load:api:ramp" = "bash scripts/load_test.sh ramp api"
+"load:api:spike" = "bash scripts/load_test.sh spike api"
+"load:api:errors" = "bash scripts/load_test.sh errors api"
 
 
 [tool.zuban]

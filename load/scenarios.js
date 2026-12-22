@@ -1,7 +1,9 @@
 // How each scenario publishes commands, as arrival rates: the gateway forwards a message
 // whenever someone sends it, however far behind the bot is. LOAD_RATE (commands per
 // second at the peak) and LOAD_DURATION (the main phase) override the defaults.
-const peak = (fallback) => Number(__ENV.LOAD_RATE || fallback);
+// The api mix waits on APIs and the ,dl lane, so its defaults are a fifth of the pure ones.
+const API_SHARE = __ENV.LOAD_MIX === "api" ? 0.2 : 1;
+const peak = (fallback) => Number(__ENV.LOAD_RATE || fallback * API_SHARE);
 const main = (fallback) => __ENV.LOAD_DURATION || fallback;
 
 const VUS = { preAllocatedVUs: 5, maxVUs: 100, timeUnit: "1s" };
@@ -35,6 +37,14 @@ export const SCENARIOS = {
       { target: RESTING_RATE, duration: "5s" },
       { target: RESTING_RATE, duration: "1m" },
     ],
+    ...VUS,
+  },
+  // The steady rate while the stub fails or hangs a share of the API calls
+  // (LOAD_ERROR_RATE, LOAD_TIMEOUT_RATE): the retries, the ladder and the DLQ under load.
+  errors: {
+    executor: "constant-arrival-rate",
+    rate: peak(10),
+    duration: main("5m"),
     ...VUS,
   },
   // A modest rate held for an hour, for memory growth on the bot's 640 MiB cap.
