@@ -334,11 +334,11 @@ class TestPahealFallback:
             await command.run(data)
 
     @pytest.mark.anyio
-    async def test_raises_on_an_http_error(self, command, posts_route):
+    async def test_a_server_error_is_retried(self, command, posts_route):
         data = GroupCommandDataFactory.build(text=',rule 34')
         posts_route.mock(return_value=httpx.Response(500))
 
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(ExternalServiceError):
             await command.run(data)
 
     @pytest.mark.anyio

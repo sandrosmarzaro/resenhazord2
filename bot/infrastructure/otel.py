@@ -7,6 +7,7 @@ exporter needs the per-signal path (`/v1/traces` etc.) spelled out when the
 endpoint is passed explicitly rather than read from the environment.
 """
 
+import copy
 import logging
 import re
 from typing import TYPE_CHECKING, cast
@@ -124,7 +125,20 @@ def _init_logs(endpoint: str, headers: dict[str, str], resource: Resource) -> No
     # Bridge stdlib logging (where structlog emits) into the OTel logs pipeline, so
     # every log ships to Loki as a structured record with the active trace's id
     # attached — logs and traces cross-link in Grafana. Sentry stays untouched.
-    logging.getLogger().addHandler(LoggingHandler(logger_provider=provider))
+    handler = LoggingHandler(logger_provider=provider)
+    handler.addFilter(_without_structlog_internals)
+    logging.getLogger().addHandler(handler)
+
+
+def _without_structlog_internals(record: logging.LogRecord) -> logging.LogRecord:
+    # structlog leaves its logger and method name on the record for the console formatter.
+    # The bridge would export them as attributes, and the logger is an object OTel can't
+    # encode: it warned once per line, which printed and shipped a second log each time.
+    # A copy, because the console handler shares the record.
+    exported = copy.copy(record)
+    for name in ('_logger', '_name'):
+        vars(exported).pop(name, None)
+    return exported
 
 
 def _parse_headers(raw: str) -> dict[str, str]:

@@ -2,6 +2,7 @@ import httpx
 import pytest
 
 from bot.domain.commands.quran import QuranCommand
+from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -137,3 +138,35 @@ class TestRun:
         await command.run(data)
 
         mock_randint.assert_called_once_with(1, 6236)
+
+
+class TestUpstreamFailure:
+    @pytest.mark.anyio
+    async def test_server_error_raises_external_service_error(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', alcorão')
+        respx_mock.get(url__startswith='https://api.alquran.cloud/v1/ayah/').mock(
+            return_value=httpx.Response(500)
+        )
+
+        with pytest.raises(ExternalServiceError):
+            await command.run(data)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('error', [httpx.ReadTimeout('slow'), httpx.ConnectError('down')])
+    async def test_network_failure_raises_external_service_error(self, command, mocker, error):
+        data = GroupCommandDataFactory.build(text=', alcorão')
+        # Mocked on our client: through respx, the client's own retry backoff would sleep.
+        mocker.patch('bot.domain.commands.quran.HttpClient.get', side_effect=error)
+
+        with pytest.raises(ExternalServiceError):
+            await command.run(data)
+
+    @pytest.mark.anyio
+    async def test_client_error_is_not_retried(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', alcorão')
+        respx_mock.get(url__startswith='https://api.alquran.cloud/v1/ayah/').mock(
+            return_value=httpx.Response(404)
+        )
+
+        with pytest.raises(httpx.HTTPStatusError):
+            await command.run(data)

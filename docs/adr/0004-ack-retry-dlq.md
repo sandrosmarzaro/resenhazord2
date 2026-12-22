@@ -71,6 +71,36 @@ The lane is decided per run by `Command.is_exclusive(data)`, which returns that 
 default. `,stic` overrides it: a run that downloads a link takes the lane, a run on
 attached media does not ([#436](https://github.com/sandrosmarzaro/resenhazord2/issues/436)).
 
+## Amended 2026-12-22: an exclusive queue
+
+The lane above was an `asyncio.Lock` inside the commands consumer, so a `,dl` waiting
+for it still held one of the four prefetch slots. Two or three queued downloads starved
+every other command: the external-API load test measured p95 12.8 s at 4 commands/s with
+`,dl` in the mix, against 1.2 s without
+([#595](https://github.com/sandrosmarzaro/resenhazord2/issues/595)).
+
+Exclusive commands now run from their own queue, `commands.exclusive`, consumed at
+prefetch 1 on a channel of its own. When the commands consumer matches a run that
+`Command.is_exclusive(data)` marks, it publishes the envelope there by queue name, with a
+confirm, and acks; it sends no reply and does not mark the command answered. The
+exclusive consumer runs the whole envelope again, agent mapping included, and holds its
+one slot until the reply is published, as the lock did. `command_lane_wait` now times the
+wait in that queue, from a `handed_off_at` stamp in the envelope.
+
+Only the core publishes to the new queue, because only the core knows which runs are
+exclusive (`,stic` decides per run, and the agent can map free text to `,dl`). The
+gateway keeps publishing every command with `command.whatsapp`, so the gateway never
+holds a list of exclusive commands. Both nodes declare the queue, and declaring it is
+additive, so the change is expand only and the deploy order does not matter. Rolling the
+core back to a release before #595 would leave anything still in `commands.exclusive`
+unconsumed until the core comes forward again.
+
+`commands.exclusive` takes the commands queue's arguments (quorum, delivery limit 3, DLX
+`resenhazord.dlx`) and its `commands-bounded` policy. A rejection dead-letters with the
+key `commands.exclusive`, which `resenhazord.retry` binds to the first ladder step. Every
+way back (a ladder step expiring, `dlq:replay`) lands in `commands.quorum`, which moves
+the command over again.
+
 ## Amended 2026-11-27: the ladder as built
 
 The decision above is implemented

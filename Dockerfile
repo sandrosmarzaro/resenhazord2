@@ -8,6 +8,9 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /bin/
 ENV UV_COMPILE_BYTECODE=1
 ENV UV_LINK_MODE=copy
 ENV UV_PYTHON_DOWNLOADS=0
+# protobuf publishes no musl wheel, so on Alpine uv takes the pure-Python one, and encoding
+# telemetry then costs more CPU than running the command (#606). Build its C extension.
+ENV UV_NO_BINARY_PACKAGE=protobuf
 
 RUN apk add --no-cache \
     gcc \

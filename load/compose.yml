@@ -29,13 +29,15 @@ services:
       # Media replies by reference, as in production: a ,dl reply carries a link.
       MEDIA_BASE_URL: http://bot:8000
       MEDIA_URL_SECRET: load-test-media-links-not-a-real-secret
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${LOAD_OTLP_ENDPOINT-http://otel-collector:4318}
       OTEL_SERVICE_NAME: bot-load
       OTEL_METRIC_EXPORT_INTERVAL: "5000"
     volumes:
       - certs:/certs:ro
     # The core's own cap (compose.core.yml), so the soak watches the same ceiling.
     mem_limit: 640m
+    # Logical CPUs, 0 for no limit. The core node's share is in docs/load-testing.md.
+    cpus: ${LOAD_CPUS:-0}
     depends_on:
       stub:
         condition: service_healthy

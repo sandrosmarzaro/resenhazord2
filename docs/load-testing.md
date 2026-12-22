@@ -35,6 +35,14 @@ main phase, so a quick check of the whole path takes half a minute.
 LOAD_RATE=10 LOAD_DURATION=20s uv run task load:steady
 ```
 
+`LOAD_CPUS` caps the bot container at that many logical CPUs, as `docker run --cpus` does.
+Unset, the bot has the whole host. [The knee on the core node](#the-knee-on-the-core-node)
+explains the values that stand in for the core.
+
+```sh
+LOAD_CPUS=0.25 LOAD_RATE=80 LOAD_DURATION=5m uv run task load:ramp
+```
+
 While a run is going, the RabbitMQ management UI at <http://localhost:15673> (guest/guest)
 shows the depth of `commands.quorum`. The task prints the bot container's memory before
 and after the run.
@@ -83,12 +91,11 @@ the stub in `load/stub/`. None of them touches a real API.
 | `,screener eua`, `,screener eua semana` | 1 each | a JSON POST whose failure goes through the retry ladder, and a Pillow heatmap |
 | `,dl` of a 5 s and a 30 s clip | 1 each | yt-dlp, then ffmpeg for the thumbnail, in the exclusive lane |
 
+A 5xx, timeout or connect error that outlasts `HttpClient`'s own retries reaches the
+command as an `ExternalServiceError` and enters the retry ladder, on every command here.
 `,screener` keeps each heatmap for five minutes, so it reaches the stub once per market
-and period in that window, and the ladder sees it mostly at the start of a run. It is
-still the only command outside the NSFW ones whose HTTP failure raises
-`ExternalServiceError` and enters the ladder: the others catch the failure and answer
-with a text of their own, or let it through as an unexpected error. A failed `,dl` raises
-`DownloadError`, which skips the ladder and goes straight to `commands.dlq`.
+and period in that window, and the ladder sees it mostly at the start of a run. A failed
+`,dl` raises `DownloadError`, which skips the ladder and goes straight to `commands.dlq`.
 
 The stub (`load/stub/server.py`) runs in the core image, which already has Starlette,
 Pillow, cryptography and ffmpeg. Compose gives it the real API hosts as network aliases,
@@ -135,6 +142,60 @@ ladder, 2m35s, before it counts a command as lost.
 
 Past the knee the `commands.quorum` policy (100 messages, oldest dropped) bounds the wait
 in the queue, so overload shows up as lost commands more than as latency.
+
+## The knee on the core node
+
+An estimate, measured on 2026-12-22 on a dev machine (Ryzen 7 5700X3D, 16 threads) with
+the pure mix. No load test runs against the node itself.
+
+The core is an `E2.1.Micro`, which Oracle describes as
+[1/8 of an OCPU "with the ability to use additional CPU resources"](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm).
+One OCPU is one physical core, or two logical CPUs, so two caps bracket the node:
+
+- `LOAD_CPUS=0.25` is the baseline, 1/8 of two logical CPUs.
+- `LOAD_CPUS=2` is a full burst, the whole OCPU. Oracle guarantees no burst, and its page on
+  [burstable instances](https://docs.oracle.com/en-us/iaas/Content/Compute/References/burstable-instances.htm)
+  says this shape cannot burst at all. Plan with the baseline.
+
+| Cap | Scenario, 60 s each | Lost | p95 | p99 | Answered |
+|---|---|---|---|---|---|
+| 0.25 | steady 200/s, two runs | 55.6%, 55.3% | 580 ms | 763 ms | **levels off at 87 to 90/s** |
+| 0.25 | steady 60/s | 0% | 19 ms | 61 ms | all |
+| 0.25 | steady 70/s | 0% | 55 ms | 97 ms | all |
+| 2 | steady 600/s | 42.7% | 178 ms | 204 ms | **levels off at 343/s** |
+| 2 | steady 250/s | 0% | 25 ms | 41 ms | all |
+| 2 | steady 300/s | 0% | 59 ms | 129 ms | all |
+| none | steady 600/s, two runs | 42.6%, 42.6% | 178 ms | 204 ms | **levels off at 340 to 343/s** |
+
+A command costs 2.8 to 2.9 ms of CPU. The bot is one Python process and stays
+at one logical CPU when saturated, so the full burst and no cap give the same knee.
+
+About 0.9 ms of that is OpenTelemetry. The core exports it in production, so the table
+keeps it on. An empty `LOAD_OTLP_ENDPOINT` turns it off for a run. Two runs per row, at
+100/s for the CPU, 600/s uncapped and 200/s at 0.25 for the knees:
+
+| Bot | CPU per command | Knee, uncapped | Knee at 0.25 |
+|---|---|---|---|
+| before [#606](https://github.com/sandrosmarzaro/resenhazord2/issues/606) | 5.26, 5.45 ms | 181, 183/s | 45, 45/s |
+| now | 2.90, 2.93 ms | 340, 343/s | 87, 90/s |
+| OpenTelemetry off | 1.99, 2.05 ms | 476, 478/s | 132, 135/s |
+
+Most of the difference was protobuf. It has no musl wheel, so the Alpine image ran its
+pure-Python encoder, and the export threads held the GIL against the event loop. The
+`Dockerfile` now builds the C extension.
+
+What to keep in mind when reading these numbers:
+
+- The node's EPYC core is older and slower than the dev machine's, so the real knee is
+  likely lower than the table at either cap.
+- The cap covers the bot alone. On the node, Alloy and the OS share the same CPU, and Redis,
+  Mongo and the broker are across a network.
+- Docker throttles in 100 ms periods, which adds latency of its own at 0.25. Oracle's
+  hypervisor schedules differently, so trust the rate more than the p95.
+- Startup stays out of the results. At 0.25 the bot takes about 15 s to turn healthy
+  instead of 5 s, and k6 publishes only after the bot consumes its queue.
+- Other work ran on the machine. The host was 4% to 14% busy at the median, load test
+  included.
 
 ## Thresholds
 

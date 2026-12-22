@@ -105,9 +105,10 @@ until the owner deletes `replies`, and to no queue after that. The owner deleted
 so replies return to `reply.whatsapp` ([ADR 0004](./0004-ack-retry-dlq.md), "Amended
 2026-12-02: replies").
 
-The `,dl` exclusive lane (`asyncio.Lock` in `CommandConsumer`) is unchanged. A routing
-key could send `,dl` to its own queue later, but the gateway would have to know which
-commands are exclusive, which only the core knows today.
+Exclusive commands run from their own queue, `commands.exclusive`, since #595. The
+gateway still publishes every command with `command.whatsapp`: whether a run is exclusive
+is decided by the core (`Command.is_exclusive(data)`, after agent mapping), so the core
+moves it there itself ([ADR 0004](./0004-ack-retry-dlq.md), "Amended 2026-12-22").
 
 ## Considered options
 

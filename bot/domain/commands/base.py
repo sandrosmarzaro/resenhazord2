@@ -15,6 +15,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage, MediaContent
 from bot.domain.parsers.command_parser import CommandParser
 from bot.domain.services.voice_note import VoiceNote
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.command_run import CommandRun
 
 logger = structlog.get_logger()
@@ -112,6 +113,9 @@ class Command(ABC):
     _OUTCOME: ClassVar[str] = 'command.outcome'
     _MS_PER_SECOND: ClassVar[int] = 1000
     STATUS_ONLY_IN_GROUPS: ClassVar[str] = 'O *status* só funciona em grupo do WhatsApp! 📸'
+    UPSTREAM_UNAVAILABLE: ClassVar[str] = (
+        'O serviço desse comando não respondeu, tenta de novo daqui a pouco! ⏳'
+    )
 
     def __init__(self, whatsapp: WhatsAppPort | None = None) -> None:
         self._whatsapp = whatsapp
@@ -193,7 +197,17 @@ class Command(ABC):
         parsed = self.parser.parse(data.text)
         if Flag.STATUS in parsed.flags and not self._in_whatsapp_group(data):
             return [Reply.to(data).text(self.STATUS_ONLY_IN_GROUPS)]
-        messages = self._apply_flags(data, parsed, await self.execute(data, parsed))
+        try:
+            executed = await self.execute(data, parsed)
+        except Exception as error:
+            if not is_transient(error):
+                raise
+            # Raised as the error the broker's retry ladder answers. Only the type in
+            # the detail: an httpx message carries the URL, query secrets and all.
+            raise ExternalServiceError(
+                self.UPSTREAM_UNAVAILABLE, detail=type(error).__name__
+            ) from error
+        messages = self._apply_flags(data, parsed, executed)
         return [await VoiceNote.for_status(message) for message in messages]
 
     @staticmethod

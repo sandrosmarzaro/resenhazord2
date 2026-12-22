@@ -51,6 +51,7 @@ class PokemonCommand(Command):
         items: list[CardItem] = []
         for pokemon_id in ids:
             response = await HttpClient.get(f'{self.BASE_URL}{pokemon_id}')
+            response.raise_for_status()
             pokemon = response.json()
             name = pokemon['name'].capitalize()
             types = self._format_types(pokemon['types'])
@@ -61,6 +62,7 @@ class PokemonCommand(Command):
     async def _run_single(self, data: CommandData) -> list[BotMessage]:
         pokemon_id = random.randint(1, self.MAX_POKEMON_ID)
         response = await HttpClient.get(f'{self.BASE_URL}{pokemon_id}')
+        response.raise_for_status()
         pokemon = response.json()
 
         name = pokemon['name'].capitalize()

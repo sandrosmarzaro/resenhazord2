@@ -21,14 +21,14 @@ names captured from Alloy (see the table below). The alerts are versioned too (b
 
 | Signal | Metric | Labels of interest |
 |---|---|---|
-| Command rate/errors | `traces_span_metrics_calls_total` | `command_outcome` (success/bot_error/external_error/unexpected_error), `span_name` (`command.handle`), `service_name` |
+| Command rate/errors | `traces_span_metrics_calls_total` | `command_outcome` (success/bot_error/external_error/unexpected_error, and handed_off when the commands consumer moves an exclusive command to `commands.exclusive`, which runs it again under its own span), `span_name` (`command.handle`), `service_name` |
 | Command latency | `traces_span_metrics_duration_milliseconds_bucket` / `_sum` / `_count` | same |
 | Command run (every platform) | `traces_span_metrics_calls_total` / `_duration_milliseconds_bucket` with `span_name="command.run"` | `command_name`, `platform` (whatsapp/discord/telegram), `chat_type` (group/private), `command_outcome`, `status_code` (`STATUS_CODE_ERROR` for external and unexpected failures) |
 | Span self time | `span_self_time_milliseconds_bucket` / `_sum` / `_count` | `span_name`, `work_kind` (io/cpu/fire_and_forget) |
 | Upstream calls | `traces_span_metrics_calls_total` / `_duration_milliseconds_bucket` with `span_kind="SPAN_KIND_CLIENT"` | `server_address` (the host, set by the httpx request hook), `http_status_code`, `status_code` |
 | Caught upstream failures | `upstream_failures_total` | `upstream` (the name each `upstream_failed` log passes, e.g. `espn`, `google-translate`) |
-| Deliveries in flight | `command_in_flight` | none; prefetch caps it at 4 |
-| `,dl` lane wait | `command_lane_wait_milliseconds_bucket` | none |
+| Deliveries in flight | `command_in_flight` | none; prefetch caps it at 4 for `commands.quorum` and 1 for `commands.exclusive` |
+| `,dl` lane wait | `command_lane_wait_milliseconds_bucket` | none; the time an exclusive command waited in `commands.exclusive` |
 | Event loop lag | `event_loop_lag_milliseconds_bucket` | none; one sample a second |
 | Bot process | `process_memory_rss_bytes`, `process_cpu_time_seconds_total` | `service_name` |
 | Gateway memory | `process_memory_rss_bytes`, `process_memory_heap_{used,total}_bytes`, `process_memory_external_bytes`, `process_memory_array_buffers_bytes` | `service_name="whatsapp"`; exported OTLP-direct from the edge every 60s, see [Gateway memory](#gateway-memory) |
@@ -66,9 +66,9 @@ sum by (command_outcome) (rate(traces_span_metrics_calls_total{span_name="comman
 
 ### RED — error ratio
 ```promql
-sum(rate(traces_span_metrics_calls_total{span_name="command.handle", command_outcome!="success"}[5m]))
+sum(rate(traces_span_metrics_calls_total{span_name="command.handle", command_outcome!~"success|handed_off"}[5m]))
 /
-sum(rate(traces_span_metrics_calls_total{span_name="command.handle"}[5m]))
+sum(rate(traces_span_metrics_calls_total{span_name="command.handle", command_outcome!="handed_off"}[5m]))
 ```
 
 ### RED — p95 latency (ms)
