@@ -90,8 +90,27 @@ class TestRegisterMentioned:
         assert messages[0].content.mentions == [ALICE, BOB]
 
     @pytest.mark.anyio
-    async def test_rejects_a_mention_without_a_date(self, command, book):
+    async def test_registers_today_for_a_mention_without_a_date(self, command, book):
+        data = _group(',niver @5511999990001', mentioned_jids=[ALICE])
+
+        messages = await command.run(data)
+
+        book.register.assert_awaited_once_with(data.jid, [Birthday(ALICE, day=23, month=10)])
+        assert '23/10' in messages[0].content.text
+
+    @pytest.mark.anyio
+    async def test_registers_today_only_for_the_mention_without_a_date(self, command, book):
         data = _group(',niver @5511999990001 01/12 @123456789012345', mentioned_jids=[ALICE, BOB])
+
+        await command.run(data)
+
+        book.register.assert_awaited_once_with(
+            data.jid, [Birthday(ALICE, day=1, month=12), Birthday(BOB, day=23, month=10)]
+        )
+
+    @pytest.mark.anyio
+    async def test_rejects_text_after_a_mention_that_is_not_a_date(self, command, book):
+        data = _group(',niver @5511999990001 amanhã', mentioned_jids=[ALICE])
 
         messages = await command.run(data)
 
