@@ -12,6 +12,7 @@ import json
 import os
 import random
 import subprocess
+from http import HTTPStatus
 from pathlib import Path
 
 import uvicorn
@@ -44,6 +45,10 @@ LATENCY_MS = (50, 250)
 CLIPS = {'short.mp4': ('640x360', 5), 'long.mp4': ('854x480', 30)}
 ARTWORK_SIDE = 475
 CERT_DAYS = 2
+CERT_BACKDATE = dt.timedelta(minutes=5)
+HTTPS_PORT = 443
+HTTP_PORT = 80
+MS_PER_SECOND = 1000
 
 
 def _json(name: str) -> dict:
@@ -86,7 +91,7 @@ async def tradingview_scan(request: Request) -> Response:
 async def media(request: Request) -> Response:
     name = request.path_params['name']
     if name not in CLIPS:
-        return Response(status_code=404)
+        return Response(status_code=HTTPStatus.NOT_FOUND)
     return FileResponse(WORK / name, media_type='video/mp4')
 
 
@@ -104,14 +109,15 @@ class Faults:
         if scope['type'] != 'http' or scope['path'] == '/health':
             await self._app(scope, receive, send)
             return
-        await asyncio.sleep(random.uniform(*LATENCY_MS) / 1000)
+        await asyncio.sleep(random.uniform(*LATENCY_MS) / MS_PER_SECOND)
         roll = random.random()
         if roll < ERROR_RATE:
-            await JSONResponse({'error': 'injected'}, status_code=503)(scope, receive, send)
+            failure = JSONResponse({'error': 'injected'}, HTTPStatus.SERVICE_UNAVAILABLE)
+            await failure(scope, receive, send)
             return
         if roll < ERROR_RATE + TIMEOUT_RATE:
             await asyncio.sleep(HANG_SECONDS)
-            await Response(status_code=504)(scope, receive, send)
+            await Response(status_code=HTTPStatus.GATEWAY_TIMEOUT)(scope, receive, send)
             return
         await self._app(scope, receive, send)
 
@@ -154,7 +160,9 @@ def _key_usage(**granted: bool) -> x509.KeyUsage:
     return x509.KeyUsage(**{usage: granted.get(usage, False) for usage in usages})
 
 
-def _certificate(subject: str, key, issuer, issuer_key, *, ca: bool) -> x509.Certificate:
+def _certificate(subject: str, key, issuer, issuer_key) -> x509.Certificate:
+    # No issuer: a self-signed CA.
+    ca = issuer is None
     now = dt.datetime.now(dt.UTC)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, subject)])
     builder = (
@@ -163,7 +171,7 @@ def _certificate(subject: str, key, issuer, issuer_key, *, ca: bool) -> x509.Cer
         .issuer_name(issuer.subject if issuer else name)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(now - dt.timedelta(minutes=5))
+        .not_valid_before(now - CERT_BACKDATE)
         .not_valid_after(now + dt.timedelta(days=CERT_DAYS))
         .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
@@ -190,9 +198,9 @@ def _certificate(subject: str, key, issuer, issuer_key, *, ca: bool) -> x509.Cer
 
 def _write_certificates() -> tuple[Path, Path]:
     ca_key = ec.generate_private_key(ec.SECP384R1())
-    ca = _certificate('resenhazord2 load test CA', ca_key, None, ca_key, ca=True)
+    ca = _certificate('resenhazord2 load test CA', ca_key, None, ca_key)
     server_key = ec.generate_private_key(ec.SECP384R1())
-    server = _certificate('load stub', server_key, ca, ca_key, ca=False)
+    server = _certificate('load stub', server_key, ca, ca_key)
     # Only the CA certificate leaves this container; the keys stay in its /tmp.
     CERTS.mkdir(parents=True, exist_ok=True)
     (CERTS / 'ca.pem').write_bytes(ca.public_bytes(serialization.Encoding.PEM))
@@ -232,12 +240,12 @@ async def serve(key_file: Path, cert_file: Path) -> None:
     https = uvicorn.Config(
         APP,
         host='0.0.0.0',
-        port=443,
+        port=HTTPS_PORT,
         ssl_keyfile=str(key_file),
         ssl_certfile=str(cert_file),
         log_level='warning',
     )
-    http = uvicorn.Config(APP, host='0.0.0.0', port=80, log_level='warning')
+    http = uvicorn.Config(APP, host='0.0.0.0', port=HTTP_PORT, log_level='warning')
     await asyncio.gather(uvicorn.Server(https).serve(), uvicorn.Server(http).serve())
 
 
