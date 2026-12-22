@@ -1,0 +1,24 @@
+# Takes the load-test bot's OTLP and exposes its metrics for k6 to read at the end of a
+# run (docs/load-testing.md). Traces and logs are dropped: they only need somewhere to go.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+  nop:
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      exporters: [nop]
+    logs:
+      receivers: [otlp]
+      exporters: [nop]
