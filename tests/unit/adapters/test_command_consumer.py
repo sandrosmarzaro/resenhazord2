@@ -879,13 +879,14 @@ class TestExclusiveQueue:
     @pytest.mark.anyio
     async def test_times_how_long_the_moved_command_waited_for_its_turn(self, mocker):
         lane_wait = mocker.patch('bot.infrastructure.metrics._lane_wait')
+        clock = mocker.patch('bot.adapters.broker.command_consumer.time')
+        clock.time.side_effect = [100.0, 102.5]
         broker, _ = await self._consumer(_LaneCommand(exclusive=True))
         await broker.deliver(COMMANDS, _envelope('dl'))
 
         await broker.deliver(EXCLUSIVE, self._moved(broker)[0])
 
-        (wait,) = [call.args[0] for call in lane_wait.record.call_args_list]
-        assert wait >= 0
+        lane_wait.record.assert_called_once_with(2500.0)
 
     @pytest.mark.anyio
     async def test_other_commands_never_wait_for_a_turn(self, mocker):
