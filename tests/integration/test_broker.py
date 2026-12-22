@@ -561,11 +561,12 @@ class TestConcurrency:
         release = asyncio.Event()
         started: list[bytes] = []
         first_started = asyncio.Event()
+        second_started = asyncio.Event()
         other_done = asyncio.Event()
 
         async def lane(delivery: Delivery) -> None:
             started.append(delivery.body)
-            first_started.set()
+            (second_started if len(started) > 1 else first_started).set()
             await release.wait()
 
         async def other(_: Delivery) -> None:
@@ -584,9 +585,11 @@ class TestConcurrency:
             await other_done.wait()
         held = list(started)
         release.set()
+        async with asyncio.timeout(10):
+            await second_started.wait()
         await broker.close()
 
-        assert held == [b'first']
+        assert (held, started) == ([b'first'], [b'first', b'second'])
 
 
 class TestGracefulDrain:
