@@ -19,10 +19,10 @@ Never use nested quantifiers inside repeating groups (e.g. `(?:@\d+\s*)*`). The 
 
 ```python
 # Bad — nested quantifiers cause ReDoS
-args_pattern=r'^(?:@\d+\s*)*$'
+args_pattern = r'^(?:@\d+\s*)*$'
 
 # Good — no nested overlap
-args_pattern=r'^(?:@\d+(?:\s+@\d+)*)?$'
+args_pattern = r'^(?:@\d+(?:\s+@\d+)*)?$'
 ```
 
 The outer `?` handles the optional/empty case. `\s+` between mentions eliminates ambiguity with the surrounding `\s*` injected by the parser.
