@@ -8,6 +8,7 @@ from testcontainers.rabbitmq import RabbitMqContainer
 from bot.data.broker_topology import (
     COMMANDS_QUEUE,
     COMMANDS_QUEUE_ARGUMENTS,
+    EXCLUSIVE_COMMANDS_QUEUE,
     REPLIES_DEAD_LETTER_QUEUE,
 )
 
@@ -41,9 +42,10 @@ async def channel(container):
 
 class TestCommandsQueue:
     @pytest.mark.anyio
-    async def test_a_full_queue_drops_the_oldest_command(self, channel):
+    @pytest.mark.parametrize('name', [COMMANDS_QUEUE, EXCLUSIVE_COMMANDS_QUEUE])
+    async def test_a_full_queue_drops_the_oldest_command(self, channel, name):
         queue = await channel.declare_queue(
-            COMMANDS_QUEUE, durable=True, arguments=dict(COMMANDS_QUEUE_ARGUMENTS)
+            name, durable=True, arguments=dict(COMMANDS_QUEUE_ARGUMENTS)
         )
         for number in range(COMMANDS_MAX_LENGTH + 1):
             message = aio_pika.Message(str(number).encode())

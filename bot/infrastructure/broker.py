@@ -50,8 +50,6 @@ class RabbitBroker:
             await self._publish_channel.initialize()
             self._consume_channel = self._consume_connection.channel()
             await self._consume_channel.initialize()
-            # Up to four commands run at once, so a slow ,dl no longer holds every chat's
-            # reply; exclusive commands (CommandConfig.exclusive) still run one at a time.
             await self._consume_channel.set_qos(prefetch_count=self.PREFETCH_COUNT)
             # Declare the topology once here, never on the publish hot path: a declare RPC
             # issued from inside a consume callback wedges the channel's next
@@ -68,8 +66,15 @@ class RabbitBroker:
         )
         await self._publish(exchange, routing_key, message)
 
-    async def consume(self, queue: str, handler: MessageHandler) -> None:
-        channel = self._active(self._consume_channel)
+    async def consume(
+        self, queue: str, handler: MessageHandler, prefetch: int = PREFETCH_COUNT
+    ) -> None:
+        # Up to four commands run at once, so a slow one no longer holds every chat's reply.
+        # A channel per consumer, as its prefetch is the channel's: the exclusive queue's
+        # single slot must not cap the commands consumer beside it (#595).
+        channel = self._active(self._consume_connection).channel()
+        await channel.initialize()
+        await channel.set_qos(prefetch_count=prefetch)
         arguments = self._topology.arguments(queue)
         declared = await channel.declare_queue(queue, durable=True, arguments=arguments)
         tag = await declared.consume(self._make_callback(handler))
@@ -151,13 +156,11 @@ class RabbitBroker:
             logger.warning('rpc_cleanup_timeout', queue=queue.name)
 
     @staticmethod
-    def _active(
-        channel: aio_pika.abc.AbstractRobustChannel | None,
-    ) -> aio_pika.abc.AbstractRobustChannel:
-        if channel is None:
+    def _active[Link](link: Link | None) -> Link:
+        if link is None:
             message = 'Broker channel not connected; call connect() first'
             raise RuntimeError(message)
-        return channel
+        return link
 
     def _make_callback(self, handler: MessageHandler):
         async def on_message(message: aio_pika.abc.AbstractIncomingMessage) -> None:

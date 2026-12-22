@@ -12,6 +12,7 @@ class MockBrokerPort:
         self.rpc_response: bytes = b'{}'
         self.rpc_never_replies = False
         self._handlers: dict[str, MessageHandler] = {}
+        self.prefetches: dict[str, int | None] = {}
 
     async def connect(self, url: str) -> None:
         self.connected_urls.append(url)
@@ -28,8 +29,11 @@ class MockBrokerPort:
         self.published.append((exchange, routing_key, body))
         self.correlation_ids.append(correlation_id)
 
-    async def consume(self, queue: str, handler: MessageHandler) -> None:
+    async def consume(
+        self, queue: str, handler: MessageHandler, prefetch: int | None = None
+    ) -> None:
         self._handlers[queue] = handler
+        self.prefetches[queue] = prefetch
 
     async def close(self) -> None:
         return None

@@ -12,6 +12,9 @@ TOPIC_EXCHANGES = (COMMANDS_EXCHANGE, EVENTS_EXCHANGE, RETRY_EXCHANGE)
 DEAD_LETTER_EXCHANGE = 'resenhazord.dlx'
 
 COMMANDS_QUEUE = 'commands.quorum'
+# The core moves each exclusive command here and runs them one at a time, so a ,dl waiting
+# its turn holds no slot of the commands consumer (#595). Only the core publishes to it.
+EXCLUSIVE_COMMANDS_QUEUE = 'commands.exclusive'
 DEAD_LETTER_QUEUE = 'commands.dlq'
 # Replies go through a quorum queue for its delivery limit (#437), as commands do. A reply
 # that kills the gateway before its ack comes back on every restart; past the limit the
@@ -68,6 +71,7 @@ REPLIES_QUORUM_QUEUE_ARGUMENTS: frozendict[str, int | str] = frozendict(
 DURABLE_QUEUES: frozendict[str, frozendict[str, int | str]] = frozendict(
     {
         COMMANDS_QUEUE: COMMANDS_QUEUE_ARGUMENTS,
+        EXCLUSIVE_COMMANDS_QUEUE: COMMANDS_QUEUE_ARGUMENTS,
         REPLIES_QUORUM_QUEUE: REPLIES_QUORUM_QUEUE_ARGUMENTS,
         REPLIES_DEAD_LETTER_QUEUE: frozendict(),
         'wa_actions': frozendict(),
@@ -91,6 +95,8 @@ BINDINGS = (
     # through the commands exchange, as the gateway publishes, or the quorum queue's name
     # through the default exchange, as dlq:replay publishes for good. Either starts the ladder.
     (RETRY_EXCHANGE, COMMANDS_QUEUE, RETRY_LADDER[0]),
+    # The core moves an exclusive command by queue name, so a rejected one carries that key.
+    (RETRY_EXCHANGE, EXCLUSIVE_COMMANDS_QUEUE, RETRY_LADDER[0]),
     (RETRY_EXCHANGE, COMMAND_ROUTING_PATTERN, RETRY_LADDER[0]),
     (RETRY_EXCHANGE, LADDER_TO_30S, RETRY_LADDER[1]),
     (RETRY_EXCHANGE, LADDER_TO_2M, RETRY_LADDER[2]),

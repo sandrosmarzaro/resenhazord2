@@ -98,8 +98,12 @@ keeps them equal). Two durable topic exchanges are bound to the existing queues:
 | `resenhazord.events` | `group.#` | `group_events` |
 | `resenhazord.events` | `reply.whatsapp` | `replies.quorum` |
 
-The core runs commands from `commands.quorum`, a quorum queue with a delivery limit of 3.
-Its dead letters go to `resenhazord.dlx`, a headers exchange that routes by death reason
+The core runs commands from `commands.quorum`, a quorum queue with a delivery limit of 3,
+at prefetch 4. The core moves an exclusive run (`CommandConfig.exclusive`, or `,stic` on
+a link) to `commands.exclusive`, a quorum queue with the same arguments that it consumes
+at prefetch 1, so a download waiting its turn holds none of the four slots. The gateway
+never publishes there ([ADR 0004](./adr/0004-ack-retry-dlq.md), "Amended 2026-12-22").
+Both queues dead-letter to `resenhazord.dlx`, a headers exchange that routes by death reason
 ([ADR 0004](./adr/0004-ack-retry-dlq.md)):
 
 | Reason | Goes to |

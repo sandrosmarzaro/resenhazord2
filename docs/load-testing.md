@@ -130,7 +130,7 @@ a spike to 20/s. `LOAD_RATE` still overrides them.
 the bot's 30 s read timeout. `LOAD_ERROR_RATE` and `LOAD_TIMEOUT_RATE` set the shares.
 `HttpClient` retries a GET that answers 503 or times out three more times before a
 command sees it, so most injected errors show up as latency: a GET that hangs every time
-holds its command for about two minutes, and the consumer's four prefetch slots with it. The collector waits out the whole ladder, 2m35s, before it counts a
+holds its command for about two minutes, and one of the consumer's four prefetch slots with it. The collector waits out the whole ladder, 2m35s, before it counts a
 command as lost.
 
 Past the knee the `commands.quorum` policy (100 messages, oldest dropped) bounds the wait

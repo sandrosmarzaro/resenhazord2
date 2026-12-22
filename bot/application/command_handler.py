@@ -87,8 +87,8 @@ class CommandHandler:
         if rejection is not None:
             return rejection
 
-        # Only a command that will run reaches the hook, so a rejected ,dl never waits
-        # for the consumer's exclusive lane.
+        # Only a command that will run reaches the hook, so a rejected ,dl is answered
+        # here and never moves to the consumer's exclusive queue.
         if on_match:
             await on_match(command, data)
 

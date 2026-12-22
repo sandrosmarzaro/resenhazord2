@@ -17,6 +17,7 @@ from bot.data.broker_topology import (
     DEAD_LETTER_QUEUE,
     DEFAULT_EXCHANGE,
     EVENTS_EXCHANGE,
+    EXCLUSIVE_COMMANDS_QUEUE,
     REPLIES_DEAD_LETTER_QUEUE,
     REPLIES_QUORUM_QUEUE,
     WHATSAPP_COMMAND_KEY,
@@ -356,6 +357,11 @@ class TestDeliveryLimit:
             ((COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
             ((DEFAULT_EXCHANGE, COMMANDS_QUEUE), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
             (
+                (DEFAULT_EXCHANGE, EXCLUSIVE_COMMANDS_QUEUE),
+                EXCLUSIVE_COMMANDS_QUEUE,
+                DEAD_LETTER_QUEUE,
+            ),
+            (
                 (DEFAULT_EXCHANGE, REPLIES_QUORUM_QUEUE),
                 REPLIES_QUORUM_QUEUE,
                 REPLIES_DEAD_LETTER_QUEUE,
@@ -495,6 +501,30 @@ class TestRetryLadder:
         assert all(wait >= step for wait, step in waits)
         assert [json.loads(body)['id'] for body in dead_letters] == ['down']
 
+    @pytest.mark.anyio
+    async def test_a_rejected_exclusive_command_comes_back_to_the_commands_queue(
+        self, broker, ladder_rabbitmq_url
+    ):
+        returned = asyncio.Event()
+        captured: list[bytes] = []
+        await broker.consume(COMMANDS_QUEUE, _record(captured, returned))
+
+        async with await aio_pika.connect(ladder_rabbitmq_url) as connection:
+            channel = await connection.channel()
+            exclusive = await channel.get_queue(EXCLUSIVE_COMMANDS_QUEUE)
+            await exclusive.consume(_reject)
+            await broker.publish(DEFAULT_EXCHANGE, EXCLUSIVE_COMMANDS_QUEUE, b'dl')
+
+            async with asyncio.timeout(10):
+                await returned.wait()
+
+        assert captured == [b'dl']
+
+
+async def _reject(message: aio_pika.abc.AbstractIncomingMessage) -> None:
+    # What aio_pika does when the consume callback raises.
+    await message.reject(requeue=False)
+
 
 async def _crash_before_the_ack(message: aio_pika.abc.AbstractIncomingMessage) -> None:
     # A core that dies before its ack hands the command back the same way.
@@ -525,6 +555,41 @@ class TestConcurrency:
         await broker.close()
 
         assert fast_done.is_set()
+
+    @pytest.mark.anyio
+    async def test_a_queue_of_one_runs_its_messages_one_at_a_time(self, rabbitmq_url):
+        release = asyncio.Event()
+        started: list[bytes] = []
+        first_started = asyncio.Event()
+        second_started = asyncio.Event()
+        other_done = asyncio.Event()
+
+        async def lane(delivery: Delivery) -> None:
+            started.append(delivery.body)
+            (second_started if len(started) > 1 else first_started).set()
+            await release.wait()
+
+        async def other(_: Delivery) -> None:
+            other_done.set()
+
+        broker = RabbitBroker()
+        await broker.connect(rabbitmq_url)
+        await broker.consume('lane_q', lane, prefetch=1)
+        await broker.consume('beside_lane_q', other)
+        await broker.publish(DEFAULT_EXCHANGE, 'lane_q', b'first')
+        await broker.publish(DEFAULT_EXCHANGE, 'lane_q', b'second')
+        await broker.publish(DEFAULT_EXCHANGE, 'beside_lane_q', b'other')
+
+        async with asyncio.timeout(10):
+            await first_started.wait()
+            await other_done.wait()
+        held = list(started)
+        release.set()
+        async with asyncio.timeout(10):
+            await second_started.wait()
+        await broker.close()
+
+        assert (held, started) == ([b'first'], [b'first', b'second'])
 
 
 class TestGracefulDrain:
@@ -578,3 +643,14 @@ class TestConnectFailure:
 
         with pytest.raises(BrokerConnectionError):
             await broker.connect('amqp://guest:guest@127.0.0.1:1/')
+
+    @pytest.mark.anyio
+    async def test_consuming_before_connecting_raises(self):
+        broker = RabbitBroker()
+
+        with pytest.raises(RuntimeError, match='connect'):
+            await broker.consume('never_connected_q', _echo_delivery)
+
+
+async def _echo_delivery(_: Delivery) -> None:
+    return None
