@@ -1,7 +1,7 @@
 // Load test of the broker command path (docs/load-testing.md). The publish scenario
 // sends CommandData envelopes as the gateway does; the collect scenario drains the
 // replies and times each one against the publish timestamp carried in its id.
-import { check, fail, sleep } from "k6";
+import { fail, sleep } from "k6";
 import exec from "k6/execution";
 import { Counter, Rate, Trend } from "k6/metrics";
 import k9amqp from "k6/x/k9amqp";
@@ -131,7 +131,8 @@ export function publish() {
       push_name: "k6",
     },
   };
-  const response = client.publish(
+  // A failed publish throws, and the collector counts the command as lost.
+  client.publish(
     { exchange: COMMANDS_EXCHANGE, key: WHATSAPP_COMMAND_KEY },
     {
       content_type: "application/json",
@@ -139,7 +140,6 @@ export function publish() {
       body: JSON.stringify(envelope),
     },
   );
-  check(response, { published: (published) => !published.error });
   commandsPublished.add(1);
 }
 
@@ -159,29 +159,36 @@ function record(delivery, seen) {
   roundTrip.add(Date.now() - sentAt);
   commandErrors.add(failed(delivery.body));
   repliesReceived.add(1);
-  return seq;
 }
 
-export function collect() {
-  const started = Date.now();
-  const publishEnd = started + PUBLISH_MS;
+function drain() {
+  const publishEnd = Date.now() + PUBLISH_MS;
   const seen = new Set();
-  let highest = -1;
-  let lastReply = started;
+  let lastReply = Date.now();
   while (Date.now() < publishEnd + DRAIN_MS) {
     const response = client.get({ queue: REPLIES_QUEUE, auto_ack: true });
     if (response.ok) {
-      highest = Math.max(highest, record(response.delivery, seen));
+      record(response.delivery, seen);
       lastReply = Date.now();
       continue;
     }
     if (Date.now() > publishEnd && Date.now() - lastReply > IDLE_MS) break;
     sleep(POLL_SECONDS);
   }
-  // A gap in the sequence is a command that never came back: dropped by the queue cap,
-  // dead-lettered, or still stuck when the drain gave up.
-  const lost = highest + 1 - seen.size;
+  // Every publish has ended by now, and this iteration is the only one still running.
+  // A command without a reply was dropped by the queue cap, dead-lettered, or still
+  // stuck when the drain gave up.
+  const lost = exec.instance.iterationsCompleted - seen.size;
   for (let i = 0; i < lost; i++) commandErrors.add(true);
+}
+
+export function collect() {
+  try {
+    drain();
+  } catch (error) {
+    // The replies read so far could still pass the thresholds.
+    exec.test.fail(`the collector stopped: ${error}`);
+  }
 }
 
 export function teardown() {
