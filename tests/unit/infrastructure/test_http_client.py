@@ -57,6 +57,34 @@ class TestTimeouts:
         assert timeout.connect < timeout.read
 
 
+class TestRetries:
+    URL = 'https://api.example.com/slow'
+
+    @pytest.fixture
+    def anyio_backend(self):
+        # httpx-retries backs off with asyncio.sleep, so a retry only runs on asyncio.
+        return 'asyncio'
+
+    @pytest.mark.anyio
+    async def test_does_not_retry_a_read_timeout(self, respx_mock):
+        route = respx_mock.get(self.URL).mock(side_effect=httpx.ReadTimeout('hung'))
+
+        with pytest.raises(httpx.ReadTimeout):
+            await HttpClient.get(self.URL)
+
+        assert route.call_count == 1
+
+    @pytest.mark.anyio
+    async def test_retries_a_connect_error(self, respx_mock):
+        route = respx_mock.get(self.URL).mock(
+            side_effect=[httpx.ConnectError('refused'), httpx.Response(200)]
+        )
+
+        response = await HttpClient.get(self.URL)
+
+        assert (response.status_code, route.call_count) == (httpx.codes.OK, 2)
+
+
 class TestDownload:
     URL = 'https://media.example.com/video.mp4'
 
