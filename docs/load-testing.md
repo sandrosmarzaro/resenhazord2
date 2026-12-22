@@ -7,8 +7,9 @@ local stack and never in CI.
 
 ## Run a scenario
 
-Docker is the only requirement. Each task builds the images, starts the stack, applies
-the production queue policies, runs one scenario and removes the stack with its volumes.
+Docker and uv are the only requirements. Each task builds the images, starts the stack,
+applies the production queue policies, runs one scenario and removes the stack with its
+volumes. Every run uses the same compose project, so a Docker host takes one at a time.
 
 ```sh
 uv run task load:steady
