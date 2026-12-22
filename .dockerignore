@@ -12,6 +12,7 @@ README.md
 .pytest_cache
 .ruff_cache
 tests
+load
 .env
 .mypy_cache
 mutants
