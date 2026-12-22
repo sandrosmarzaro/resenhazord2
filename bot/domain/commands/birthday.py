@@ -24,10 +24,13 @@ class ImpossibleDateError(InvalidBirthdayError):
 
 class BirthdayCommand(Command):
     DATE: ClassVar[re.Pattern[str]] = re.compile(r'(\d{1,2})/(\d{1,2})')
-    MENTION_WITH_DATE: ClassVar[re.Pattern[str]] = re.compile(r'@(\d+)\s+(\S+)')
+    # The date after a mention is optional: a mention without one is born today.
+    MENTION_WITH_DATE: ClassVar[re.Pattern[str]] = re.compile(r'@(\d+)(?:\s+([^@\s]\S*))?')
     # A leap year accepts 29/02 when validating a date that has no year.
     LEAP_YEAR: ClassVar[int] = 2000
-    USAGE: ClassVar[str] = 'Manda assim: *,niver 21/02* ou *,niver @fulano 01/12* 🤔'
+    USAGE: ClassVar[str] = (
+        'Manda assim: *,niver 21/02*, *,niver @fulano 01/12* ou *,niver @fulano* pra hoje 🤔'
+    )
 
     def __init__(
         self,
@@ -55,7 +58,8 @@ class BirthdayCommand(Command):
     def menu_description(self) -> str:
         return (
             'Cadastra aniversários e parabeniza à meia-noite. *,niver 21/02*, '
-            '*,niver @fulano 01/12*, *,niver* lista, *,niver remove* e *,niver save* no quote.'
+            '*,niver @fulano 01/12*, *,niver @fulano* (hoje), *,niver* lista, *,niver remove* '
+            'e *,niver save* no quote.'
         )
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
@@ -84,7 +88,10 @@ class BirthdayCommand(Command):
         if {number for number, _ in pairs} != by_number.keys():
             raise InvalidBirthdayError(self.USAGE)
         # Every pair is checked, so a repeated mention can't hide a bad date.
-        birthdays = {number: self._birthday(by_number[number], text) for number, text in pairs}
+        birthdays = {
+            number: self._birthday(by_number[number], text or self._today_text())
+            for number, text in pairs
+        }
         return list(birthdays.values())
 
     def _birthday(self, user_jid: str, text: str) -> Birthday:
@@ -96,6 +103,10 @@ class BirthdayCommand(Command):
         except ValueError as error:
             raise ImpossibleDateError(text) from error
         return Birthday(user_jid, day=day, month=month)
+
+    def _today_text(self) -> str:
+        today = self._today()
+        return f'{today.day}/{today.month}'
 
     async def _list(self, data: CommandData) -> list[BotMessage]:
         birthdays = await self._calendar.of_chat(data.jid)
