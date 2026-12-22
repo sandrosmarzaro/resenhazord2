@@ -59,10 +59,17 @@ export default class BrokerConsumers {
     const lease = this.lease;
     if (!this.socketOpen || !lease || this.started) return;
     this.started = true;
+    const consumers = [
+      new ReplyConsumer(this.broker, lease.whatsapp, this.inFlight),
+      new WaActionConsumer(this.broker, lease.whatsapp),
+      new WaRpcConsumer(this.broker, lease.whatsapp),
+    ];
     try {
-      await new ReplyConsumer(this.broker, lease.whatsapp, this.inFlight).start();
-      await new WaActionConsumer(this.broker, lease.whatsapp).start();
-      await new WaRpcConsumer(this.broker, lease.whatsapp).start();
+      for (const consumer of consumers) {
+        // A connection that came back mid-registration belongs to its own run (#580).
+        if (lease !== this.lease) return;
+        await consumer.start();
+      }
       // An unpair that landed mid-registration cancelled only the ones already up.
       if (lease === this.lease && !this.socketOpen) await this.stop();
     } catch (error) {
