@@ -3,7 +3,7 @@ import pytest
 
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.fuck import FuckCommand
-from bot.domain.models.message import TextContent, VideoBufferContent
+from bot.domain.models.message import Buffer, TextContent, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 
@@ -58,8 +58,9 @@ class TestRun:
 
         assert len(messages) == 1
         content = messages[0].content
-        assert isinstance(content, VideoBufferContent)
-        assert content.data == b'isom'
+        assert isinstance(content, VideoContent)
+        assert isinstance(content.source, Buffer)
+        assert content.source.data == b'isom'
         assert content.view_once is True
         assert content.mentions == [sender, mentioned]
         assert 'fudendo' in content.caption
@@ -107,7 +108,7 @@ class TestRun:
 
         [message] = await command.run(data)
 
-        assert message.content.path.parent == tmp_path
+        assert message.content.source.path.parent == tmp_path
 
     @pytest.mark.anyio
     async def test_group_only_rejects_private(self, command):

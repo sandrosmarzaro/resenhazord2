@@ -82,10 +82,10 @@ sys.stdout.buffer.write(asyncio.run(StickerVideo.silent(gif)))
 class TestVoiceNote:
     def test_status_audio_becomes_ogg_opus(self, core_container) -> None:
         snippet = """
-from bot.domain.models.message import AudioBufferContent, BotMessage
+from bot.domain.models.message import AudioContent, BotMessage, Buffer
 from bot.domain.services.voice_note import VoiceNote
-message = BotMessage('jid', AudioBufferContent(data=clip), group_status=True)
-sys.stdout.buffer.write(asyncio.run(VoiceNote.for_status(message)).content.data)
+message = BotMessage('jid', AudioContent(Buffer(clip)), group_status=True)
+sys.stdout.buffer.write(asyncio.run(VoiceNote.for_status(message)).content.buffer)
 """
 
         audio = run(core_container, snippet)
@@ -96,10 +96,9 @@ sys.stdout.buffer.write(asyncio.run(VoiceNote.for_status(message)).content.data)
 class TestVideoThumbnail:
     def test_video_gets_a_jpeg_thumbnail(self, core_container) -> None:
         snippet = """
-from bot.domain.models.contents.video_content import VideoBufferContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import Buffer, BotMessage, VideoContent
 from bot.domain.services.video_thumbnail import VideoThumbnail
-message = BotMessage('jid', VideoBufferContent(data=clip))
+message = BotMessage('jid', VideoContent(Buffer(clip)))
 asyncio.run(VideoThumbnail.attach(message))
 sys.stdout.buffer.write(message.content.jpeg_thumbnail)
 """

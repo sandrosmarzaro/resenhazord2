@@ -12,14 +12,7 @@ from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.domain.builders.reply import Reply
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
-from bot.domain.models.contents.audio_content import AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, MediaContent
 from bot.domain.parsers.command_parser import CommandParser
 from bot.domain.services.voice_note import VoiceNote
 from bot.infrastructure.command_run import CommandRun
@@ -119,14 +112,6 @@ class Command(ABC):
     _OUTCOME: ClassVar[str] = 'command.outcome'
     _MS_PER_SECOND: ClassVar[int] = 1000
     STATUS_ONLY_IN_GROUPS: ClassVar[str] = 'O *status* só funciona em grupo do WhatsApp! 📸'
-    _VIEW_ONCE_TYPES: ClassVar[tuple[type, ...]] = (
-        ImageContent,
-        ImageBufferContent,
-        VideoContent,
-        VideoBufferContent,
-        VideoFileContent,
-        AudioContent,
-    )
 
     def __init__(self, whatsapp: WhatsAppPort | None = None) -> None:
         self._whatsapp = whatsapp
@@ -246,20 +231,20 @@ class Command(ABC):
         statuses = [
             self._to_status(message)
             for message in messages
-            if isinstance(message.content, self._VIEW_ONCE_TYPES)
+            if isinstance(message.content, MediaContent)
         ]
         return [*(self._to_chat(data, parsed, message) for message in messages), *statuses]
 
     def _to_chat(self, data: CommandData, parsed: ParsedCommand, message: BotMessage) -> BotMessage:
         if Flag.DM in parsed.flags and data.participant:
             message.jid = data.participant
-        if Flag.SHOW in parsed.flags and isinstance(message.content, self._VIEW_ONCE_TYPES):
+        if Flag.SHOW in parsed.flags and isinstance(message.content, MediaContent):
             message.content.view_once = False
         return message
 
     # A copy, so the chat copy keeps its own view-once. Both share the media itself.
     def _to_status(self, message: BotMessage) -> BotMessage:
         status = replace(message, content=replace(message.content), group_status=True)
-        if isinstance(status.content, self._VIEW_ONCE_TYPES):
+        if isinstance(status.content, MediaContent):
             status.content.view_once = False
         return status

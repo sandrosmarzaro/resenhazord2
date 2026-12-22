@@ -8,7 +8,7 @@ from structlog.testing import capture_logs
 from bot.data.hentai_gallery import HentaiGallery
 from bot.domain.commands.hentai import HentaiCommand
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.message import ImageBufferContent
+from bot.domain.models.message import Buffer, ImageContent
 from bot.domain.services.hentai.hitomi_scraper import HitomiScraper
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -170,7 +170,8 @@ class TestHitomi:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_caption_contains_gallery_info(
@@ -223,7 +224,8 @@ class TestNhentai:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_nhentai_caption_info(self, command, nhentai_route, nhentai_cover_route):
@@ -263,7 +265,8 @@ class TestNhentai:
         messages = await command.run(data)
 
         assert nhentai_route.calls[-1].request.url.params['page'] == '1'
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_nhentai_search_excludes_minor_tags(
@@ -314,7 +317,7 @@ class TestEHentai:
 
         messages = await command.run(data)
 
-        assert messages[0].content.data == b'fake-ehentai-cover'
+        assert messages[0].content.source.data == b'fake-ehentai-cover'
 
     @pytest.mark.anyio
     async def test_caption_maps_the_metadata(self, command, ehentai_route, ehentai_cover_route):
@@ -526,7 +529,7 @@ class TestDefaultFallback:
 
         messages = await command.run(data)
 
-        assert messages[0].content.data == b'fake-ehentai-cover'
+        assert messages[0].content.source.data == b'fake-ehentai-cover'
 
     @pytest.mark.anyio
     async def test_falls_back_to_hitomi_on_ehentai_error(
@@ -540,7 +543,7 @@ class TestDefaultFallback:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert messages[0].content.data == b'fake-cover'
+        assert messages[0].content.source.data == b'fake-cover'
         assert [log['upstream'] for log in logs if log['event'] == 'upstream_failed'] == ['ehentai']
 
     @pytest.mark.anyio
@@ -555,7 +558,7 @@ class TestDefaultFallback:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert messages[0].content.data == b'fake-nhentai-cover'
+        assert messages[0].content.source.data == b'fake-nhentai-cover'
         assert [log['upstream'] for log in logs if log['event'] == 'upstream_failed'] == [
             'ehentai',
             'hitomi',
@@ -574,7 +577,8 @@ class TestCoverRetry:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
         assert [log['upstream'] for log in logs if log['event'] == 'upstream_failed'] == ['hentai']
 
 

@@ -7,8 +7,7 @@ import pytest
 from PIL import Image
 
 from bot.domain.exceptions import VideoRemuxError
-from bot.domain.models.contents.video_content import VideoFileContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, SpooledFile, VideoContent
 from bot.domain.services.mp4_remux import Mp4Remux
 from bot.domain.services.video_thumbnail import VideoThumbnail
 
@@ -106,7 +105,7 @@ class TestOnFfmpeg:
         source = _encode(tmp_path / 'source.mp4')
         target = tmp_path / 'video.mp4'
         await Mp4Remux.remux(source, target)
-        message = BotMessage(jid='g@g.us', content=VideoFileContent(target))
+        message = BotMessage(jid='g@g.us', content=VideoContent(SpooledFile(target)))
 
         await VideoThumbnail.attach(message)
 

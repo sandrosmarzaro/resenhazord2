@@ -5,7 +5,7 @@ import pytest
 from bot.data.football import LEAGUES
 from bot.domain.commands.football_player import FootballPlayerCommand
 from bot.domain.models.football import FifaPlayer, PlayerProfile, TmPlayer
-from bot.domain.models.message import ImageBufferContent, TextContent
+from bot.domain.models.message import Buffer, ImageContent, TextContent
 from bot.domain.services.fifa_ratings import FifaRatings
 from bot.domain.services.market_dataset import MarketDataset
 from bot.infrastructure.http_client import HttpClient
@@ -99,7 +99,8 @@ class TestReply:
 
         messages = await command.run(GroupCommandDataFactory.build(text=',jogador'))
 
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
         photo.assert_awaited_once_with(_PHOTO)
 
     @pytest.mark.anyio
@@ -264,7 +265,8 @@ class TestFifaCard:
         messages = await command.run(GroupCommandDataFactory.build(text=',jogador fifa'))
 
         photo.assert_awaited_once_with(_card_url('salah'))
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
         assert messages[0].content.caption == '*Mohamed Salah* — ⭐ 91'
 
     @pytest.mark.anyio

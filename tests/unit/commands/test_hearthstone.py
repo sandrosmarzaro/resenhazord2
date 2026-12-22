@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bot.domain.commands.hearthstone import HearthstoneCommand
-from bot.domain.models.message import ImageBufferContent, ImageContent, TextContent
+from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 OAUTH_URL = 'https://oauth.battle.net/token'
@@ -81,7 +81,7 @@ class TestSingleCard:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, ImageContent)
-        assert messages[0].content.url == MOCK_CARD['image']
+        assert messages[0].content.source.url == MOCK_CARD['image']
 
     @pytest.mark.anyio
     async def test_replaces_html_tags_in_caption(self, command, oauth_route, cards_route):
@@ -261,7 +261,8 @@ class TestBooster:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_booster_caption_has_numbered_cards(

@@ -105,7 +105,7 @@ class TestRun:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, ImageContent)
-        assert '/matrix.jpg' in messages[0].content.url
+        assert '/matrix.jpg' in messages[0].content.source.url
         caption = messages[0].content.caption
         assert caption is not None
         assert 'The Matrix' in caption

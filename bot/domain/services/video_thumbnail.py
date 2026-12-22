@@ -6,11 +6,8 @@ import httpx
 import structlog
 
 from bot.domain.exceptions import VideoThumbnailError
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
+from bot.domain.models.contents.media_source import Buffer, SpooledFile
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.child_process import run_process
 from bot.infrastructure.http_client import HttpClient
@@ -47,7 +44,7 @@ class VideoThumbnail:
     @classmethod
     async def attach(cls, message: BotMessage) -> None:
         content = message.content
-        if not isinstance(content, VideoBufferContent | VideoFileContent | VideoContent):
+        if not isinstance(content, VideoContent):
             return
         try:
             content.jpeg_thumbnail = await cls._draw(content)
@@ -55,13 +52,12 @@ class VideoThumbnail:
             logger.warning('video_thumbnail_failed', error=str(error))
 
     @classmethod
-    async def _draw(
-        cls, content: VideoBufferContent | VideoFileContent | VideoContent
-    ) -> bytes | None:
-        if isinstance(content, VideoFileContent):
-            return await cls._frame_of(content.path)
-        if isinstance(content, VideoBufferContent):
-            return await cls._frame(content.data)
+    async def _draw(cls, content: VideoContent) -> bytes | None:
+        match content.source:
+            case SpooledFile(path=path):
+                return await cls._frame_of(path)
+            case Buffer(data=data):
+                return await cls._frame(data)
         # A URL video has no bytes here, and downloading it all for one frame costs far
         # more than the upstream's preview image.
         if content.thumbnail_url is None:

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bot.domain.commands.pokemon import PokemonCommand
-from bot.domain.models.message import ImageBufferContent
+from bot.domain.models.message import Buffer, ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 
@@ -79,7 +79,8 @@ class TestSinglePokemon:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_downloads_official_artwork(self, command, pokemon_route, pokemon_image_route):
@@ -157,7 +158,8 @@ class TestTeamMode:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_fetches_6_pokemon(self, command, pokemon_route, mocker):

@@ -5,12 +5,13 @@ from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import ArgType, Category, Command, CommandConfig, ParsedCommand
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import (
-    AudioBufferContent,
+    AudioContent,
     BotMessage,
-    ImageBufferContent,
+    Buffer,
+    ImageContent,
     MessageContent,
     TextContent,
-    VideoBufferContent,
+    VideoContent,
 )
 
 type MediaContent = Callable[[bytes, str | None], MessageContent]
@@ -23,13 +24,9 @@ class GroupStatusCommand(Command):
     )
     UNSUPPORTED_MEDIA: ClassVar[str] = 'Status de grupo só aceita imagem, vídeo, áudio ou texto! 😅'
     MEDIA_CONTENTS: ClassVar[dict[str, MediaContent]] = {
-        'image': lambda data, caption: ImageBufferContent(
-            data=data, caption=caption, view_once=False
-        ),
-        'video': lambda data, caption: VideoBufferContent(
-            data=data, caption=caption, view_once=False
-        ),
-        'audio': lambda data, _caption: AudioBufferContent(data=data),
+        'image': lambda data, caption: ImageContent(Buffer(data), caption=caption, view_once=False),
+        'video': lambda data, caption: VideoContent(Buffer(data), caption=caption, view_once=False),
+        'audio': lambda data, _caption: AudioContent(Buffer(data)),
     }
 
     @property

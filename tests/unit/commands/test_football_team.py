@@ -11,7 +11,7 @@ from bot.domain.models.football import (
     TmSquadStats,
     TmStandingRow,
 )
-from bot.domain.models.message import ImageBufferContent, TextContent
+from bot.domain.models.message import Buffer, ImageContent, TextContent
 from bot.domain.services.espn import EspnService
 from bot.domain.services.fifa_ratings import FifaRatings
 from bot.domain.services.market_dataset import MarketDataset
@@ -220,7 +220,8 @@ class TestLeagueTeam:
     async def test_sends_club_badge(self, command, sources, search, pick_first, badge):
         messages = await command.run(GroupCommandDataFactory.build(text=',time pl'))
 
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
         badge.assert_awaited_once_with(_CITY.badge_url)
 
     @pytest.mark.anyio
@@ -346,7 +347,8 @@ class TestFullTeam:
         messages = await command.run(GroupCommandDataFactory.build(text=',time pl full'))
 
         squad.assert_awaited_once_with('GB1')
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
         assert messages[0].content.caption == (
             f'⚽ *Escalação Aleatória* — {_FORMATION.name}\n💰 € {50 * _N_SLOTS},00 mi.\n'
             '📅 Valores da temporada 2025/26'
@@ -422,7 +424,8 @@ class TestFifaTeam:
 
         cards = field.call_args.args[0]
         fetched = [call.args[0] for call in badge.await_args_list]
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
         assert cards == [b'fake-badge'] * _N_SLOTS
         assert all('/player-shields/' in url for url in fetched)
 

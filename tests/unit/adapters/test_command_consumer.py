@@ -18,10 +18,8 @@ from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Command, CommandConfig, Platform
 from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError, ValidationError
 from bot.domain.models.command_data import CommandData
-from bot.domain.models.contents.image_content import ImageBufferContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import VideoBufferContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, Buffer, ImageContent, VideoContent
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.media_links import MediaLinks
@@ -130,7 +128,7 @@ class TestDispatch:
     async def test_publishes_large_media_by_reference_once_links_are_on(self, mocker, tmp_path):
         broker = MockBrokerPort()
         links = MediaLinks(base_url='http://core', secret=b's' * 32, spool=tmp_path)
-        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'i' * 10 * 1024 * 1024))
+        image = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'i' * 10 * 1024 * 1024)))
         handler = mocker.AsyncMock()
         handler.handle.return_value = [image]
         consumer = CommandConsumer(broker, handler, ExecutionStore(None), media_links=links)
@@ -145,7 +143,7 @@ class TestDispatch:
     @pytest.mark.anyio
     async def test_swaps_a_reply_too_large_for_the_gateway_for_a_notice(self, mocker):
         broker = MockBrokerPort()
-        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'i' * 18 * 1024 * 1024))
+        image = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'i' * 18 * 1024 * 1024)))
         handler = mocker.AsyncMock()
         handler.handle.return_value = [image]
         consumer = CommandConsumer(broker, handler, ExecutionStore(None))
@@ -169,7 +167,7 @@ class TestMediaReply:
     @pytest.mark.anyio
     async def test_inlines_buffer_content_as_base64(self, mocker):
         broker = MockBrokerPort()
-        message = BotMessage(jid='g@g.us', content=ImageBufferContent(b'\x01\x02\x03'))
+        message = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'\x01\x02\x03')))
         handler = mocker.AsyncMock()
         handler.handle.return_value = [message]
         consumer = CommandConsumer(broker, handler, ExecutionStore(None))
@@ -192,7 +190,9 @@ class TestMediaReply:
             return_value=process,
         )
         handler = mocker.AsyncMock()
-        handler.handle.return_value = [BotMessage(jid='g@g.us', content=VideoBufferContent(b'mp4'))]
+        handler.handle.return_value = [
+            BotMessage(jid='g@g.us', content=VideoContent(Buffer(b'mp4')))
+        ]
         consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
@@ -966,7 +966,7 @@ class TestQueueContract:
         handler = mocker.AsyncMock()
         handler.handle.return_value = [
             BotMessage(jid='g@g.us', content=TextContent('pong')),
-            BotMessage(jid='g@g.us', content=ImageBufferContent(b'\x01\x02\x03', caption='oi')),
+            BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'\x01\x02\x03'), caption='oi')),
         ]
         await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
@@ -1094,7 +1094,7 @@ class TestReplyIds:
 
     @pytest.mark.anyio
     async def test_a_media_reply_is_remembered_by_its_caption(self, mocker, store):
-        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'\x01', caption='oi'))
+        image = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'\x01'), caption='oi'))
 
         _, [reply] = await self._replies(mocker, [image], store=store)
 
@@ -1103,7 +1103,7 @@ class TestReplyIds:
 
     @pytest.mark.anyio
     async def test_a_media_reply_without_caption_is_remembered_by_its_type(self, mocker, store):
-        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'\x01'))
+        image = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'\x01')))
 
         _, [reply] = await self._replies(mocker, [image], store=store)
 

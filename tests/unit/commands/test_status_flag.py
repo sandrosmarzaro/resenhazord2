@@ -148,7 +148,7 @@ class TestStatusKeepsChat:
     async def test_both_copies_share_one_video(self, video_command):
         chat, status = await video_command.run(GroupCommandDataFactory.build(text=',video status'))
 
-        assert status.content.data is chat.content.data
+        assert status.content.source.data is chat.content.source.data
         assert status.content.caption == chat.content.caption == 'legenda'
 
     @pytest.mark.anyio

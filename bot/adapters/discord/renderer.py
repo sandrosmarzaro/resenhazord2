@@ -7,17 +7,14 @@ import aiohttp
 import discord
 import structlog
 
-from bot.data.discord import BUFFER_EXTENSIONS
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.data.discord import AUDIO_EXTENSIONS, BUFFER_EXTENSIONS
+from bot.domain.models.contents.audio_content import AudioContent
+from bot.domain.models.contents.image_content import ImageContent
+from bot.domain.models.contents.media_source import Buffer, Url
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage, MessageContent
 
 logger = structlog.get_logger()
@@ -40,12 +37,8 @@ class DiscordResponseRenderer:
         {
             TextContent: '_render_text',
             ImageContent: '_render_image',
-            ImageBufferContent: '_render_image_buffer',
             VideoContent: '_render_video',
-            VideoBufferContent: '_render_video_buffer',
-            VideoFileContent: '_render_video_file',
             AudioContent: '_render_audio',
-            AudioBufferContent: '_render_audio_buffer',
             StickerContent: '_render_unsupported',
             RawContent: '_render_raw',
         }
@@ -59,8 +52,9 @@ class DiscordResponseRenderer:
     async def render_async(self, message: BotMessage) -> DiscordReply:
         content = message.content
         logger.info('discord_render_async', content_type=type(content).__name__)
-        if isinstance(content, AudioContent):
-            return await self._render_audio_async(content)
+        match content:
+            case AudioContent(source=Url(url=url)):
+                return await self._render_audio_async(content, url)
         return self.render(message)
 
     async def render_many_async(self, messages: list[BotMessage]) -> list[DiscordReply]:
@@ -77,53 +71,53 @@ class DiscordResponseRenderer:
         embed = discord.Embed()
         if content.caption:
             embed.description = content.caption
-        embed.set_image(url=content.url)
-        return DiscordReply(embed=embed)
-
-    def _render_image_buffer(self, content: ImageBufferContent) -> DiscordReply:
-        ext = BUFFER_EXTENSIONS.get(content.type, 'png')
-        filename = f'image.{ext}'
-        file = discord.File(io.BytesIO(content.data), filename=filename)
-        embed = discord.Embed()
-        if content.caption:
-            embed.description = content.caption
-        embed.set_image(url=f'attachment://{filename}')
-        return DiscordReply(embed=embed, file=file)
+        match content.source:
+            case Url(url=url):
+                embed.set_image(url=url)
+                return DiscordReply(embed=embed)
+            case buffer:
+                filename = f'image.{BUFFER_EXTENSIONS.get(content.type, "png")}'
+                embed.set_image(url=f'attachment://{filename}')
+                file = discord.File(io.BytesIO(buffer.data), filename)
+                return DiscordReply(embed=embed, file=file)
 
     def _render_video(self, content: VideoContent) -> DiscordReply:
-        text = content.url
-        if content.caption:
-            text = f'{content.caption}\n\n{content.url}'
-        return DiscordReply(text=text)
-
-    def _render_video_buffer(self, content: VideoBufferContent) -> DiscordReply:
-        ext = BUFFER_EXTENSIONS.get(content.type, 'mp4')
-        filename = f'video.{ext}'
-        file = discord.File(io.BytesIO(content.data), filename=filename)
-        return DiscordReply(text=content.caption or None, file=file)
-
-    def _render_video_file(self, content: VideoFileContent) -> DiscordReply:
-        # discord.py opens the file here and streams it on upload, so the core never holds
-        # the video (#462). The spool entry goes at once: the open handle keeps it readable,
-        # and the disk frees it once discord.py closes the handle, sent or not.
-        file = discord.File(content.path, filename='video.mp4')
-        content.path.unlink()
+        match content.source:
+            case Url(url=url):
+                text = f'{content.caption}\n\n{url}' if content.caption else url
+                return DiscordReply(text=text)
+            case Buffer(data=data):
+                ext = BUFFER_EXTENSIONS.get(content.type, 'mp4')
+                file = discord.File(io.BytesIO(data), filename=f'video.{ext}')
+            case spooled:
+                # discord.py opens the file here and streams it on upload, so the core never
+                # holds the video (#462). The spool entry goes at once: the open handle keeps
+                # it readable, and the disk frees it once discord.py closes the handle, sent
+                # or not.
+                file = discord.File(spooled.path, filename='video.mp4')
+                spooled.path.unlink()
         return DiscordReply(text=content.caption or None, file=file)
 
     def _render_audio(self, content: AudioContent) -> DiscordReply:
-        return DiscordReply(text=content.url)
+        match content.source:
+            case Url(url=url):
+                return DiscordReply(text=url)
+            case buffer:
+                ext = AUDIO_EXTENSIONS.get(content.mimetype, 'mp4')
+                file = discord.File(io.BytesIO(buffer.data), filename=f'audio.{ext}')
+                return DiscordReply(file=file)
 
-    async def _render_audio_async(self, content: AudioContent) -> DiscordReply:
+    async def _render_audio_async(self, content: AudioContent, url: str) -> DiscordReply:
         # The host only: a TTS URL carries the user's text in its query string (#502).
         # A provider's broken URL still reaches aiohttp, which refuses it into the fallback.
         try:
-            host = urlsplit(content.url).hostname
+            host = urlsplit(url).hostname
         except ValueError:
             host = None
         try:
             async with (
                 aiohttp.ClientSession() as session,
-                session.get(content.url, timeout=self.AUDIO_DOWNLOAD_TIMEOUT) as resp,
+                session.get(url, timeout=self.AUDIO_DOWNLOAD_TIMEOUT) as resp,
             ):
                 if resp.status == self.HTTP_OK:
                     data = await resp.read()
@@ -139,13 +133,7 @@ class DiscordResponseRenderer:
             # The type, not the message: aiohttp puts the request URL in some (#502).
             error_type = type(error).__name__
             logger.warning('discord_audio_download_failed', host=host, error_type=error_type)
-        return DiscordReply(text=f'🎵 {content.url}')
-
-    def _render_audio_buffer(self, content: AudioBufferContent) -> DiscordReply:
-        ext = BUFFER_EXTENSIONS.get(content.type, 'mp4')
-        filename = f'audio.{ext}'
-        file = discord.File(io.BytesIO(content.data), filename=filename)
-        return DiscordReply(file=file)
+        return DiscordReply(text=f'🎵 {url}')
 
     def _render_raw(self, content: RawContent) -> DiscordReply:
         raw = content.content

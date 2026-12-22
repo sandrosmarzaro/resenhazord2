@@ -116,7 +116,7 @@ class TestStaticSticker:
         assert len(messages) == 1
         assert messages[0].content.type == 'image_buffer'
         assert messages[0].content.view_once is False
-        img = Image.open(io.BytesIO(messages[0].content.data))
+        img = Image.open(io.BytesIO(messages[0].content.source.data))
         assert img.format == 'PNG'
 
     @pytest.mark.anyio
@@ -152,7 +152,11 @@ class TestAnimatedSticker:
 
         frames = silent.await_args.args[0]
         content = messages[0].content
-        assert (frames[:6], content.data, content.gif_playback) == (b'GIF89a', b'silent-mp4', True)
+        assert (frames[:6], content.source.data, content.gif_playback) == (
+            b'GIF89a',
+            b'silent-mp4',
+            True,
+        )
 
     @pytest.mark.anyio
     async def test_converts_to_gif_video(self, command, mock_whatsapp):
@@ -209,7 +213,11 @@ class TestAudioSticker:
         messages = await command.run(self._quoting())
 
         content = messages[0].content
-        assert (content.type, content.data, content.gif_playback) == ('video_buffer', b'mp4', False)
+        assert (content.type, content.source.data, content.gif_playback) == (
+            'video_buffer',
+            b'mp4',
+            False,
+        )
 
     @pytest.mark.anyio
     async def test_loops_the_animation_under_the_audio(self, command, render):
@@ -236,7 +244,10 @@ class TestAudioSticker:
         messages = await command.run(self._quoting(text=',extrair mute'))
 
         render.assert_not_awaited()
-        assert (messages[0].content.data, messages[0].content.gif_playback) == (b'silent-mp4', True)
+        assert (messages[0].content.source.data, messages[0].content.gif_playback) == (
+            b'silent-mp4',
+            True,
+        )
 
 
 def _padded_webp(*, animated: bool) -> bytes:
@@ -313,13 +324,13 @@ class TestTransparentPadding:
 
         messages = await command.run(self._quoting(output.getvalue()))
 
-        assert Image.open(io.BytesIO(messages[0].content.data)).size == (20, 10)
+        assert Image.open(io.BytesIO(messages[0].content.source.data)).size == (20, 10)
 
     @pytest.mark.anyio
     async def test_trims_the_padding_off_a_still(self, command):
         messages = await command.run(self._quoting(_padded_webp(animated=False)))
 
-        assert Image.open(io.BytesIO(messages[0].content.data)).size == (6, 10)
+        assert Image.open(io.BytesIO(messages[0].content.source.data)).size == (6, 10)
 
 
 class TestConversionError:

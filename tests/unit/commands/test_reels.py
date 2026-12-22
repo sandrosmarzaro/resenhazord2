@@ -6,7 +6,7 @@ import pytest
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.reels import ReelsCommand
 from bot.domain.exceptions import DownloadError
-from bot.domain.models.message import VideoBufferContent
+from bot.domain.models.message import Buffer, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 DOWNLOAD_FAILED = 'Não consegui baixar um reels agora, tenta de novo! 😅'
@@ -100,8 +100,9 @@ class TestRun:
 
         messages = await command.run(data)
 
-        assert isinstance(messages[0].content, VideoBufferContent)
-        assert messages[0].content.data == b'video-bytes'
+        assert isinstance(messages[0].content, VideoContent)
+        assert isinstance(messages[0].content.source, Buffer)
+        assert messages[0].content.source.data == b'video-bytes'
         assert messages[0].content.caption == 'Video by drexlee'
 
     @pytest.mark.anyio
@@ -113,7 +114,7 @@ class TestRun:
         chat, status = await command.run(data)
 
         assert (chat.group_status, status.group_status) == (False, True)
-        assert status.content.data == chat.content.data == b'video-bytes'
+        assert status.content.source.data == chat.content.source.data == b'video-bytes'
 
     @pytest.mark.anyio
     async def test_opens_the_page_as_a_browser_navigation(self, command, feed_page, yt_dlp):
@@ -207,4 +208,4 @@ class TestByReference:
 
         [message] = await command.run(data)
 
-        assert message.content.path.read_bytes() == b'video-bytes'
+        assert message.content.source.path.read_bytes() == b'video-bytes'

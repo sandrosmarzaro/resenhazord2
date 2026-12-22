@@ -11,10 +11,10 @@ from bot.application.message_preprocess import preprocess_messages
 from bot.domain.commands.base import ArgType, Command, CommandConfig, CommandScope, OptionDef
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.audio_content import AudioContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, Buffer, Url
 from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.execution_store import ExecutionStore
 
@@ -105,7 +105,7 @@ class TestHandle:
         interaction = make_interaction(mocker)
         strategy = make_strategy(
             mocker,
-            [BotMessage(jid='111', content=ImageContent(url='https://example.com/img.jpg'))],
+            [BotMessage(jid='111', content=ImageContent(Url('https://example.com/img.jpg')))],
         )
         registry.get_strategy.return_value = strategy
         mock_response = mocker.MagicMock()
@@ -450,15 +450,16 @@ class TestPreprocessMessages:
             return_value=mock_response,
         )
         messages = [
-            BotMessage(jid=self.JID, content=AudioContent(url='https://tts.example.com/audio'))
+            BotMessage(jid=self.JID, content=AudioContent(Url('https://tts.example.com/audio')))
         ]
 
         result = await preprocess_messages(messages)
 
         assert len(result) == 1
-        assert isinstance(result[0].content, AudioBufferContent)
-        assert result[0].content.data == b'audio-bytes'
-        assert result[0].content.type == 'audio_mp3'
+        assert isinstance(result[0].content, AudioContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'audio-bytes'
+        assert result[0].content.mimetype == 'audio/mpeg'
 
     @pytest.mark.anyio
     async def test_http_image_downloads_and_converts(self, mocker):
@@ -471,15 +472,16 @@ class TestPreprocessMessages:
         messages = [
             BotMessage(
                 jid=self.JID,
-                content=ImageContent(url='http://gatherer.wizards.com/img.jpg', caption='cap'),
+                content=ImageContent(Url('http://gatherer.wizards.com/img.jpg'), caption='cap'),
             )
         ]
 
         result = await preprocess_messages(messages)
 
         assert len(result) == 1
-        assert isinstance(result[0].content, ImageBufferContent)
-        assert result[0].content.data == b'image-bytes'
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'image-bytes'
         assert result[0].content.caption == 'cap'
 
     @pytest.mark.anyio
@@ -491,14 +493,15 @@ class TestPreprocessMessages:
             return_value=mock_response,
         )
         messages = [
-            BotMessage(jid=self.JID, content=ImageContent(url='https://example.com/img.jpg'))
+            BotMessage(jid=self.JID, content=ImageContent(Url('https://example.com/img.jpg')))
         ]
 
         result = await preprocess_messages(messages)
 
         assert len(result) == 1
-        assert isinstance(result[0].content, ImageBufferContent)
-        assert result[0].content.data == b'image-bytes'
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'image-bytes'
 
     @pytest.mark.anyio
     async def test_text_content_passes_through(self, mocker):
@@ -515,7 +518,7 @@ class TestPreprocessMessages:
             'bot.application.message_preprocess.HttpClient.get',
             side_effect=httpx.ConnectError('network error'),
         )
-        original = BotMessage(jid=self.JID, content=AudioContent(url='https://broken.com/audio'))
+        original = BotMessage(jid=self.JID, content=AudioContent(Url('https://broken.com/audio')))
         result = await preprocess_messages([original])
 
         assert result[0] is original
@@ -691,7 +694,7 @@ class TestExecutionRecord:
     async def test_a_file_reply_is_remembered_by_its_kind(
         self, handler, port, mocker, store, registry
     ):
-        message = BotMessage(jid='111', content=AudioBufferContent(data=b'\x01'))
+        message = BotMessage(jid='111', content=AudioContent(Buffer(b'\x01')))
         registry.get_strategy.return_value = make_strategy(mocker, [message])
 
         await handler.handle(port, make_interaction(mocker))

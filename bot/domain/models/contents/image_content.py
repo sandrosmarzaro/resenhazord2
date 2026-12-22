@@ -1,41 +1,24 @@
 from dataclasses import dataclass
 
+from bot.domain.models.contents.media_source import Buffer, Url
+
 
 @dataclass
 class ImageContent:
-    url: str
+    source: Url | Buffer
     caption: str | None = None
     view_once: bool = True
-    type: str = 'image'
 
     @property
-    def has_buffer(self) -> bool:
-        return False
+    def type(self) -> str:
+        return 'image' + self.source.TYPE_SUFFIX
+
+    @property
+    def buffer(self) -> bytes | None:
+        return self.source.buffer
 
     def to_dict(self) -> dict:
-        d: dict = {'type': self.type, 'url': self.url, 'view_once': self.view_once}
-        if self.caption:
-            d['caption'] = self.caption
-        return d
-
-
-@dataclass
-class ImageBufferContent:
-    data: bytes
-    caption: str | None = None
-    view_once: bool = True
-    type: str = 'image_buffer'
-
-    @property
-    def has_buffer(self) -> bool:
-        return True
-
-    @property
-    def buffer(self) -> bytes:
-        return self.data
-
-    def to_dict(self) -> dict:
-        d: dict = {'type': self.type, 'view_once': self.view_once}
+        d: dict = {'type': self.type, **self.source.to_dict(), 'view_once': self.view_once}
         if self.caption:
             d['caption'] = self.caption
         return d

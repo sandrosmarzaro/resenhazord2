@@ -7,8 +7,9 @@ import structlog
 
 from bot.adapters.broker.command_envelope import CommandEnvelope
 from bot.data.whatsapp_media import WHATSAPP_MEDIA_LIMITS
+from bot.domain.models.contents.media_source import SpooledFile
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import VideoFileContent
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.trace_propagation import inject_trace_context
@@ -82,10 +83,9 @@ class ReplyCeiling:
         content = message.content
         limit = WHATSAPP_MEDIA_LIMITS.get(content.type)
         # A spooled download has no buffer: its download kept it under the limit on disk.
-        if limit is None or not content.has_buffer:
+        if limit is None or content.buffer is None:
             return False
-        # has_buffer guarantees .buffer exists but the union can't be narrowed on it.
-        return len(content.buffer) > limit  # type: ignore[union-attr]
+        return len(content.buffer) > limit
 
     @classmethod
     async def _link(
@@ -94,12 +94,13 @@ class ReplyCeiling:
         content = message.content
         if links is None or content.type not in WHATSAPP_MEDIA_LIMITS:
             return None
-        if isinstance(content, VideoFileContent):
-            if content.path not in spooled:
-                spooled[content.path] = await links.publish(content.path)
-            return spooled[content.path]
-        buffer = content.buffer  # type: ignore[union-attr]
-        if len(buffer) < cls.REFERENCE_FROM_BYTES:
+        match content:
+            case VideoContent(source=SpooledFile(path=path)):
+                if path not in spooled:
+                    spooled[path] = await links.publish(path)
+                return spooled[path]
+        buffer = content.buffer
+        if buffer is None or len(buffer) < cls.REFERENCE_FROM_BYTES:
             return None
         return await links.publish(buffer)
 

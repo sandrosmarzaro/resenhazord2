@@ -9,17 +9,13 @@ from aiohttp.test_utils import TestServer
 from structlog.testing import capture_logs
 
 from bot.adapters.discord.renderer import DiscordResponseRenderer
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.audio_content import AudioContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
+from bot.domain.models.message import BotMessage, Buffer, SpooledFile, Url
 
 
 def make_message(content) -> BotMessage:
@@ -62,7 +58,7 @@ class TestRenderText:
 
 class TestRenderImage:
     def test_sets_embed_image_url(self, renderer):
-        msg = make_message(ImageContent(url='https://example.com/img.jpg'))
+        msg = make_message(ImageContent(Url('https://example.com/img.jpg')))
 
         reply = renderer.render(msg)
 
@@ -72,14 +68,14 @@ class TestRenderImage:
         assert reply.embed.image.url == 'https://example.com/img.jpg'
 
     def test_caption_as_description(self, renderer):
-        msg = make_message(ImageContent(url='https://example.com/img.jpg', caption='My caption'))
+        msg = make_message(ImageContent(Url('https://example.com/img.jpg'), caption='My caption'))
 
         reply = renderer.render(msg)
 
         assert reply.embed.description == 'My caption'
 
     def test_no_caption_no_description(self, renderer):
-        msg = make_message(ImageContent(url='https://example.com/img.jpg'))
+        msg = make_message(ImageContent(Url('https://example.com/img.jpg')))
 
         reply = renderer.render(msg)
 
@@ -88,7 +84,7 @@ class TestRenderImage:
 
 class TestRenderImageBuffer:
     def test_creates_file_and_embed(self, renderer):
-        msg = make_message(ImageBufferContent(data=b'fake-image'))
+        msg = make_message(ImageContent(Buffer(b'fake-image')))
 
         reply = renderer.render(msg)
 
@@ -98,7 +94,7 @@ class TestRenderImageBuffer:
         assert reply.embed.image.url == 'attachment://image.png'
 
     def test_caption_as_description(self, renderer):
-        msg = make_message(ImageBufferContent(data=b'img', caption='A caption'))
+        msg = make_message(ImageContent(Buffer(b'img'), caption='A caption'))
 
         reply = renderer.render(msg)
 
@@ -107,7 +103,7 @@ class TestRenderImageBuffer:
 
 class TestRenderVideo:
     def test_url_as_text(self, renderer):
-        msg = make_message(VideoContent(url='https://example.com/video.mp4'))
+        msg = make_message(VideoContent(Url('https://example.com/video.mp4')))
 
         reply = renderer.render(msg)
 
@@ -116,7 +112,7 @@ class TestRenderVideo:
         assert reply.embed is None
 
     def test_caption_prepended(self, renderer):
-        msg = make_message(VideoContent(url='https://example.com/video.mp4', caption='Watch this'))
+        msg = make_message(VideoContent(Url('https://example.com/video.mp4'), caption='Watch this'))
 
         reply = renderer.render(msg)
 
@@ -125,7 +121,7 @@ class TestRenderVideo:
 
 class TestRenderVideoBuffer:
     def test_creates_file(self, renderer):
-        msg = make_message(VideoBufferContent(data=b'fake-video'))
+        msg = make_message(VideoContent(Buffer(b'fake-video')))
 
         reply = renderer.render(msg)
 
@@ -133,14 +129,14 @@ class TestRenderVideoBuffer:
         assert reply.file.filename == 'video.mp4'
 
     def test_caption_as_text(self, renderer):
-        msg = make_message(VideoBufferContent(data=b'video', caption='Caption'))
+        msg = make_message(VideoContent(Buffer(b'video'), caption='Caption'))
 
         reply = renderer.render(msg)
 
         assert reply.text == 'Caption'
 
     def test_no_caption_no_text(self, renderer):
-        msg = make_message(VideoBufferContent(data=b'video'))
+        msg = make_message(VideoContent(Buffer(b'video')))
 
         reply = renderer.render(msg)
 
@@ -157,7 +153,7 @@ class TestRenderVideoFile:
     def test_uploads_the_spooled_file_without_reading_it(self, renderer, spooled, mocker):
         read = mocker.spy(Path, 'read_bytes')
 
-        reply = renderer.render(make_message(VideoFileContent(spooled, caption='Caption')))
+        reply = renderer.render(make_message(VideoContent(SpooledFile(spooled), caption='Caption')))
 
         read.assert_not_called()
         assert (reply.text, reply.file.filename, reply.file.fp.name) == (
@@ -170,7 +166,7 @@ class TestRenderVideoFile:
     def test_removes_the_file_from_the_spool_while_the_upload_still_reads_it(
         self, renderer, spooled
     ):
-        reply = renderer.render(make_message(VideoFileContent(spooled)))
+        reply = renderer.render(make_message(VideoContent(SpooledFile(spooled))))
 
         assert (spooled.exists(), reply.file.fp.read()) == (False, b'spooled-video')
         reply.file.close()
@@ -178,7 +174,7 @@ class TestRenderVideoFile:
 
 class TestRenderAudio:
     def test_url_as_text(self, renderer):
-        msg = make_message(AudioContent(url='https://example.com/audio.mp3'))
+        msg = make_message(AudioContent(Url('https://example.com/audio.mp3')))
 
         reply = renderer.render(msg)
 
@@ -188,13 +184,20 @@ class TestRenderAudio:
 
 class TestRenderAudioBuffer:
     def test_creates_file(self, renderer):
-        msg = make_message(AudioBufferContent(data=b'fake-audio'))
+        msg = make_message(AudioContent(Buffer(b'fake-audio')))
 
         reply = renderer.render(msg)
 
         assert reply.file is not None
         assert reply.file.filename == 'audio.mp4'
         assert reply.text is None
+
+    def test_an_mpeg_buffer_is_an_mp3_file(self, renderer):
+        msg = make_message(AudioContent(Buffer(b'fake-audio'), mimetype='audio/mpeg'))
+
+        reply = renderer.render(msg)
+
+        assert reply.file.filename == 'audio.mp3'
 
 
 class TestRenderAsync:
@@ -224,7 +227,9 @@ class TestRenderAsync:
             return_value=mock_session,
         )
 
-        msg = make_message(AudioContent(url='https://example.com/audio.mp3', mimetype='audio/mpeg'))
+        msg = make_message(
+            AudioContent(Url('https://example.com/audio.mp3'), mimetype='audio/mpeg')
+        )
 
         reply = await renderer.render_async(msg)
 
@@ -246,7 +251,7 @@ class TestRenderAsync:
             return_value=mock_session,
         )
 
-        msg = make_message(AudioContent(url='https://example.com/audio.mp3'))
+        msg = make_message(AudioContent(Url('https://example.com/audio.mp3')))
 
         reply = await renderer.render_async(msg)
 
@@ -264,7 +269,7 @@ class TestRenderAsync:
             return_value=mock_session,
         )
 
-        msg = make_message(AudioContent(url='https://example.com/audio.mp3'))
+        msg = make_message(AudioContent(Url('https://example.com/audio.mp3')))
 
         reply = await renderer.render_async(msg)
 
@@ -272,7 +277,7 @@ class TestRenderAsync:
         assert 'https://example.com/audio.mp3' in reply.text
 
     def test_audio_content_isinstance_check(self, renderer):
-        content = AudioContent(url='https://example.com/audio.mp3', mimetype='audio/mpeg')
+        content = AudioContent(Url('https://example.com/audio.mp3'), mimetype='audio/mpeg')
         assert isinstance(content, AudioContent)
 
 
@@ -351,7 +356,7 @@ class TestRenderMany:
     def test_mixed_content_types(self, renderer):
         messages = [
             make_message(TextContent(text='caption')),
-            make_message(ImageBufferContent(data=b'img')),
+            make_message(ImageContent(Buffer(b'img'))),
         ]
 
         replies = renderer.render_many(messages)
@@ -413,7 +418,7 @@ class TestRenderAudioTimeout:
         )
         url = str(stalled_server.make_url('/audio.mp3'))
 
-        reply = await renderer.render_async(make_message(AudioContent(url=url)))
+        reply = await renderer.render_async(make_message(AudioContent(Url(url))))
 
         assert reply.text == f'🎵 {url}'
 
@@ -453,7 +458,7 @@ class TestRenderAudioLogs:
     async def _render_logs(self, renderer, server, path: str) -> list[dict]:
         url = str(server.make_url(path).with_query(q=self.TTS_TEXT))
         with capture_logs() as logs:
-            await renderer.render_async(make_message(AudioContent(url=url)))
+            await renderer.render_async(make_message(AudioContent(Url(url))))
         return [log for log in logs if log['event'].startswith('discord_audio_')]
 
     @pytest.mark.anyio
@@ -519,7 +524,7 @@ class TestRenderAudioLogs:
         url = 'http://[broken/preview.mp3'
 
         with capture_logs() as logs:
-            reply = await renderer.render_async(make_message(AudioContent(url=url)))
+            reply = await renderer.render_async(make_message(AudioContent(Url(url))))
 
         assert reply.text == f'🎵 {url}'
         assert {'host': None, 'error_type': 'InvalidUrlClientError'}.items() <= logs[-1].items()
