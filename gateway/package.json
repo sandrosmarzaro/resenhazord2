@@ -38,7 +38,7 @@
     "@opentelemetry/semantic-conventions": "^1.43.0",
     "@sentry/bun": "^10.59.0",
     "@upstash/redis": "^1.38.0",
-    "@whiskeysockets/baileys": "7.0.0-rc13",
+    "@whiskeysockets/baileys": "7.0.2",
     "amqplib": "^2.0.1",
     "axios": "^1.20.0",
     "axios-retry": "^4.5.0",
@@ -83,6 +83,6 @@
     "source-map-js": "^1.2.2"
   },
   "patchedDependencies": {
-    "@whiskeysockets/baileys@7.0.0-rc13": "patches/@whiskeysockets%2Fbaileys@7.0.0-rc13.patch"
+    "@whiskeysockets/baileys@7.0.2": "patches/@whiskeysockets%2Fbaileys@7.0.2.patch"
   }
 }
