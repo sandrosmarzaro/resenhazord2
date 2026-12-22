@@ -26,6 +26,7 @@ from bot.infrastructure.media_links import MediaLinks
 from tests.fixtures.mock_broker import MockBrokerPort
 
 COMMANDS = CommandConsumer.COMMANDS_QUEUE
+EXCLUSIVE = CommandConsumer.EXCLUSIVE_QUEUE
 
 
 def _envelope(
@@ -790,96 +791,120 @@ class _LinkLaneCommand(_LaneCommand):
 
 
 class _LaneHandler:
-    """Records how many replies were already out when each command started running."""
+    """Matches every text to one command and records the texts it ran."""
 
-    def __init__(self, broker: MockBrokerPort, command: Command) -> None:
-        self._broker = broker
+    def __init__(self, command: Command) -> None:
         self._command = command
-        self.replies_out_at_start: dict[str, int] = {}
+        self.ran: list[str] = []
 
     async def handle(self, data, *, on_match):
-        await on_match(self._command, data)
-        self.replies_out_at_start[data.text] = len(self._broker.published)
-        await asyncio.sleep(0)  # simulated work: lets the other delivery interleave
-        if data.text == 'boom':
-            message = 'falhou'
-            raise BotError(message)
+        if on_match:
+            await on_match(self._command, data)
+        self.ran.append(data.text)
         return []
 
 
-class TestExclusiveLane:
+class TestExclusiveQueue:
     @pytest.fixture
     def anyio_backend(self):
         return 'asyncio'
 
-    async def _deliver_together(self, broker: MockBrokerPort, *texts: str) -> None:
-        await asyncio.gather(*(broker.deliver(COMMANDS, _envelope(text)) for text in texts))
-
-    @pytest.mark.anyio
-    async def test_exclusive_commands_run_one_at_a_time_until_replied(self, mocker):
+    @staticmethod
+    async def _consumer(command: Command, **options) -> tuple[MockBrokerPort, _LaneHandler]:
         broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=True))
-        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+        handler = _LaneHandler(command)
+        await CommandConsumer(broker, handler, ExecutionStore(None), **options).start()
+        return broker, handler
 
-        await self._deliver_together(broker, 'first', 'second')
-
-        assert handler.replies_out_at_start == {'first': 0, 'second': 1}
-
-    @pytest.mark.anyio
-    async def test_other_commands_run_side_by_side(self, mocker):
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=False))
-        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
-
-        await self._deliver_together(broker, 'first', 'second')
-
-        assert handler.replies_out_at_start == {'first': 0, 'second': 0}
+    @staticmethod
+    def _moved(broker: MockBrokerPort) -> list[bytes]:
+        return [body for _, routing_key, body in broker.published if routing_key == EXCLUSIVE]
 
     @pytest.mark.anyio
-    async def test_times_the_wait_for_the_lane_of_each_exclusive_command(self, mocker):
+    async def test_moves_an_exclusive_command_to_its_own_queue_without_running_it(self):
+        broker, handler = await self._consumer(_LaneCommand(exclusive=True))
+
+        await broker.deliver(COMMANDS, _envelope('dl'))
+
+        assert broker.published[0][:2] == ('', EXCLUSIVE)
+        assert handler.ran == []
+
+    @pytest.mark.anyio
+    async def test_the_moved_command_keeps_its_envelope(self):
+        broker, _ = await self._consumer(_LaneCommand(exclusive=True))
+
+        await broker.deliver(COMMANDS, _envelope('dl', message_id='MSG-1'))
+
+        moved = json.loads(self._moved(broker)[0])
+        del moved['handed_off_at']
+        assert moved == json.loads(_envelope('dl', message_id='MSG-1'))
+
+    @pytest.mark.anyio
+    async def test_runs_the_moved_command_from_its_queue_and_replies(self, mocker):
+        broker, handler = await self._consumer(
+            _LaneCommand(exclusive=True), inbox=RedisCommandInbox(FakeRedis())
+        )
+        await broker.deliver(COMMANDS, _envelope('dl', message_id='MSG-1'))
+
+        await broker.deliver(EXCLUSIVE, self._moved(broker)[0])
+
+        assert handler.ran == ['dl']
+        assert _routing_keys(broker) == [EXCLUSIVE, 'reply.whatsapp']
+
+    @pytest.mark.anyio
+    async def test_other_commands_run_from_the_commands_queue(self):
+        broker, handler = await self._consumer(_LaneCommand(exclusive=False))
+
+        await broker.deliver(COMMANDS, _envelope('ping'))
+
+        assert handler.ran == ['ping']
+        assert _routing_keys(broker) == ['reply.whatsapp']
+
+    @pytest.mark.anyio
+    async def test_a_command_moves_only_for_the_runs_that_need_it(self):
+        broker, handler = await self._consumer(_LinkLaneCommand(exclusive=False))
+
+        await broker.deliver(COMMANDS, _envelope('link'))
+        await broker.deliver(COMMANDS, _envelope('media'))
+
+        assert handler.ran == ['media']
+        assert _routing_keys(broker) == [EXCLUSIVE, 'reply.whatsapp']
+
+    @pytest.mark.anyio
+    async def test_consumes_the_exclusive_queue_one_command_at_a_time(self):
+        broker, _ = await self._consumer(_LaneCommand(exclusive=True))
+
+        assert broker.prefetches == {COMMANDS: None, EXCLUSIVE: 1}
+
+    @pytest.mark.anyio
+    async def test_times_how_long_the_moved_command_waited_for_its_turn(self, mocker):
         lane_wait = mocker.patch('bot.infrastructure.metrics._lane_wait')
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=True))
-        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+        broker, _ = await self._consumer(_LaneCommand(exclusive=True))
+        await broker.deliver(COMMANDS, _envelope('dl'))
 
-        await self._deliver_together(broker, 'first', 'second')
+        await broker.deliver(EXCLUSIVE, self._moved(broker)[0])
 
-        waits = [call.args[0] for call in lane_wait.record.call_args_list]
-        assert len(waits) == 2
-        assert all(wait >= 0 for wait in waits)
+        (wait,) = [call.args[0] for call in lane_wait.record.call_args_list]
+        assert wait >= 0
 
     @pytest.mark.anyio
-    async def test_other_commands_never_wait_for_the_lane(self, mocker):
+    async def test_other_commands_never_wait_for_a_turn(self, mocker):
         lane_wait = mocker.patch('bot.infrastructure.metrics._lane_wait')
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=False))
-        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+        broker, _ = await self._consumer(_LaneCommand(exclusive=False))
 
-        await self._deliver_together(broker, 'first', 'second')
+        await broker.deliver(COMMANDS, _envelope('ping'))
 
         lane_wait.record.assert_not_called()
 
     @pytest.mark.anyio
-    async def test_a_command_takes_the_lane_only_for_the_runs_that_need_it(self):
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LinkLaneCommand(exclusive=False))
-        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+    async def test_tags_the_span_of_the_move_as_handed_off(self, mocker):
+        tracer = mocker.patch('bot.adapters.broker.command_consumer._tracer')
+        span = tracer.start_as_current_span.return_value.__enter__.return_value
+        broker, _ = await self._consumer(_LaneCommand(exclusive=True))
 
-        await self._deliver_together(broker, 'link-1', 'link-2', 'media')
+        await broker.deliver(COMMANDS, _envelope('dl'))
 
-        started = handler.replies_out_at_start
-        assert (started['link-1'], started['media']) == (0, 0)
-        assert started['link-2'] > 0
-
-    @pytest.mark.anyio
-    async def test_a_failed_exclusive_command_frees_the_lane(self, mocker):
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=True))
-        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
-
-        await self._deliver_together(broker, 'boom', 'second')
-
-        assert handler.replies_out_at_start == {'boom': 0, 'second': 1}
+        span.set_attribute.assert_called_once_with('command.outcome', 'handed_off')
 
 
 _TRACE_ID = '0af7651916cd43dd8448eb211c80319c'

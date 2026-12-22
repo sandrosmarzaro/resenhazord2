@@ -58,7 +58,8 @@ def record_upstream_failure(upstream: str) -> None:
 
 
 # Saturation of the broker consumer: deliveries held at once (prefetch caps it at
-# 4) and how long an exclusive command (,dl) queued for its lane.
+# 4 for commands, 1 for the exclusive queue) and how long an exclusive command (,dl)
+# waited in its queue.
 _in_flight = _meter.create_up_down_counter(
     'command.in_flight', unit='1', description='Command deliveries being processed'
 )
