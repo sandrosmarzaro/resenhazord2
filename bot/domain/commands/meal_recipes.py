@@ -5,6 +5,7 @@ from bot.domain.commands.base import Category, Command, CommandConfig, Flag, Par
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.translator import Translator
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -30,7 +31,9 @@ class MealRecipesCommand(Command):
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:
             return await self._fetch_and_build(data)
-        except Exception:
+        except Exception as error:
+            if is_transient(error):
+                raise
             logger.exception('upstream_failed', upstream='themealdb')
             return [Reply.to(data).text('Ops, não achei essa receita agora! 🍽️')]
 

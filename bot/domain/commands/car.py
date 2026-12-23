@@ -9,6 +9,7 @@ from bot.domain.commands.base import Category, Command, CommandConfig, Flag, Par
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.car_image_finder import CarImageFinder
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.fipe_client import FipeClient
 from bot.infrastructure.wikimedia_client import WikimediaClient
 
@@ -52,6 +53,8 @@ class CarCommand(Command):
             buffer = await WikimediaClient.download(thumb)
             return [Reply.to(data).image_buffer(buffer, caption)]
         except httpx.HTTPError as error:
+            if is_transient(error):
+                raise
             logger.warning('upstream_failed', upstream='parallelum/wikipedia', error=str(error))
             return [Reply.to(data).text(self.NOT_FOUND_MESSAGE)]
         except Exception:

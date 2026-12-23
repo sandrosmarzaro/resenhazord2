@@ -8,6 +8,7 @@ from bot.domain.commands.base import Category, Command, CommandConfig, Flag, Par
 from bot.domain.commands.card_booster import BoosterConfig, CardItem, booster_reply
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -70,7 +71,9 @@ class ClashRoyaleCommand(Command):
             ]
 
             return [Reply.to(data).image(image_url, '\n'.join(lines))]
-        except Exception:
+        except Exception as error:
+            if is_transient(error):
+                raise
             logger.exception('upstream_failed', upstream='royaleapi')
             return [
                 Reply.to(data).text(

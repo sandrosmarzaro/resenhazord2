@@ -19,6 +19,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -58,7 +59,9 @@ class LotteryCommand(Command):
             if region != self.DEFAULT_REGION:
                 return [await self._region_draw(data, region, arg)]
             return await self._rio_draw(data, arg)
-        except Exception:
+        except Exception as error:
+            if is_transient(error):
+                raise
             logger.exception('upstream_failed', upstream='eojogodobicho')
             return [
                 Reply.to(data).text(

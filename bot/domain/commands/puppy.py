@@ -15,6 +15,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -63,6 +64,8 @@ class PuppyCommand(Command):
             if tipo == 'dog':
                 return await self._fetch_dog(data)
             return await self._fetch_cat(data)
-        except Exception:
+        except Exception as error:
+            if is_transient(error):
+                raise
             logger.exception('upstream_failed', upstream='dog.ceo/cataas')
             return [Reply.to(data).text('Ops, não consegui pegar a imagem agora! 🐾')]
