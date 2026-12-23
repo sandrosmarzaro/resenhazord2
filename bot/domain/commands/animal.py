@@ -12,6 +12,7 @@ from bot.domain.commands.base import Category, Command, CommandConfig, Flag, Par
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.translator import Translator
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -59,7 +60,9 @@ class AnimalCommand(Command):
                 headers={'User-Agent': self.USER_AGENT},
             )
             return [Reply.to(data).image_buffer(buffer, caption)]
-        except Exception:
+        except Exception as error:
+            if is_transient(error):
+                raise
             logger.exception('upstream_failed', upstream='wikipedia/github')
             return [Reply.to(data).text('Ops, não achei nenhum bichinho agora! 🐾')]
 

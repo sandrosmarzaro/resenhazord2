@@ -19,6 +19,7 @@ from bot.domain.commands.base import (
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.text import strip_accents
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -64,7 +65,9 @@ class BibleCommand(Command):
             if not reference:
                 return [await self._random(data)]
             return [await self._passage(data, reference)]
-        except httpx.HTTPError:
+        except httpx.HTTPError as error:
+            if is_transient(error):
+                raise
             logger.exception('upstream_failed', upstream='getbible')
             return [
                 Reply.to(data).text(

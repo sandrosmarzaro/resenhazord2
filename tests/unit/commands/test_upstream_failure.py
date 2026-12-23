@@ -1,0 +1,66 @@
+import httpx
+import pytest
+
+from bot.domain.commands.animal import AnimalCommand
+from bot.domain.commands.bible import BibleCommand
+from bot.domain.commands.car import CarCommand
+from bot.domain.commands.clash_royale import ClashRoyaleCommand
+from bot.domain.commands.fipe import FipeCommand
+from bot.domain.commands.league_of_legends import LeagueOfLegendsCommand
+from bot.domain.commands.lottery import LotteryCommand
+from bot.domain.commands.meal_recipes import MealRecipesCommand
+from bot.domain.commands.music import MusicCommand
+from bot.domain.commands.puppy import PuppyCommand
+from bot.domain.exceptions import ExternalServiceError
+from bot.infrastructure.opgg_client import OpggClient
+from tests.factories.command_data import GroupCommandDataFactory
+
+COMMANDS = [
+    pytest.param(AnimalCommand(), ',animal', 'não achei nenhum bichinho', id='animal'),
+    pytest.param(BibleCommand(), ',bíblia', 'fora do ar', id='bíblia'),
+    pytest.param(CarCommand(), ',carro', 'não achei esse carro', id='carro'),
+    pytest.param(ClashRoyaleCommand(), ',cr', 'Erro ao buscar carta', id='cr'),
+    pytest.param(FipeCommand(), ',fipe', 'não consegui consultar a FIPE', id='fipe'),
+    pytest.param(LotteryCommand(), ',bicho', 'Erro ao buscar resultados', id='bicho'),
+    pytest.param(MealRecipesCommand(), ',comida', 'não achei essa receita', id='comida'),
+    pytest.param(MusicCommand(), ',música', 'não consegui buscar música', id='deezer'),
+    pytest.param(MusicCommand(), ',música free', 'não consegui buscar música', id='jamendo'),
+    pytest.param(PuppyCommand(), ',puppy', 'não consegui pegar a imagem', id='puppy'),
+    pytest.param(
+        LeagueOfLegendsCommand(OpggClient('https://mcp-api.op.gg/mcp')),
+        ',lol',
+        'não achei esse campeão',
+        id='lol',
+    ),
+]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(('command', 'text', '_reply'), COMMANDS)
+async def test_a_server_error_is_retried(command, text, _reply, respx_mock):
+    respx_mock.route().mock(return_value=httpx.Response(500))
+    data = GroupCommandDataFactory.build(text=text)
+
+    with pytest.raises(ExternalServiceError):
+        await command.run(data)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(('command', 'text', '_reply'), COMMANDS)
+async def test_a_timeout_is_retried(command, text, _reply, respx_mock):
+    respx_mock.route().mock(side_effect=httpx.ReadTimeout('slow'))
+    data = GroupCommandDataFactory.build(text=text)
+
+    with pytest.raises(ExternalServiceError):
+        await command.run(data)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(('command', 'text', 'reply'), COMMANDS)
+async def test_a_client_error_keeps_the_command_reply(command, text, reply, respx_mock):
+    respx_mock.route().mock(return_value=httpx.Response(404, json={'error': 'gone'}))
+    data = GroupCommandDataFactory.build(text=text)
+
+    messages = await command.run(data)
+
+    assert reply in messages[0].content.text

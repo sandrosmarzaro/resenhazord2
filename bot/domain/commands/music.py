@@ -19,6 +19,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -58,7 +59,9 @@ class MusicCommand(Command):
             if 'free' in parsed.flags:
                 return await self._run_jamendo(data, parsed)
             return await self._run_deezer(data, parsed)
-        except Exception:
+        except Exception as error:
+            if is_transient(error):
+                raise
             logger.exception('upstream_failed', upstream='deezer/jamendo')
             return [Reply.to(data).text('Ops, não consegui buscar música agora! 🎵')]
 
@@ -72,6 +75,7 @@ class MusicCommand(Command):
             f'{self.DEEZER_CHART_URL}/{genre_id}/tracks',
             params={'limit': self.TRACK_LIMIT},
         )
+        res.raise_for_status()
         tracks: list[dict[str, Any]] = res.json().get('data') or []
         if not tracks:
             return [Reply.to(data).text('Não encontrei músicas desse gênero. Tenta outro! 🎵')]
@@ -108,6 +112,7 @@ class MusicCommand(Command):
                 'audioformat': 'mp32',
             },
         )
+        res.raise_for_status()
         tracks: list[dict[str, Any]] = res.json().get('results') or []
         if not tracks:
             return [Reply.to(data).text('Não encontrei músicas desse gênero. Tenta outro! 🎵')]

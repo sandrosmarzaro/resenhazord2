@@ -168,7 +168,7 @@ class TestDeezer:
     @pytest.mark.anyio
     async def test_api_error_returns_error_message(self, command, deezer_route):
         data = GroupCommandDataFactory.build(text=',musica')
-        deezer_route.mock(side_effect=httpx.ConnectError('timeout'))
+        deezer_route.mock(return_value=httpx.Response(403))
 
         messages = await command.run(data)
 
@@ -271,7 +271,7 @@ class TestJamendo:
     @pytest.mark.anyio
     async def test_api_error_returns_error_message(self, command, jamendo_route):
         data = GroupCommandDataFactory.build(text=',musica free')
-        jamendo_route.mock(side_effect=httpx.ConnectError('timeout'))
+        jamendo_route.mock(return_value=httpx.Response(403))
 
         messages = await command.run(data)
 

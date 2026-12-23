@@ -109,7 +109,7 @@ class TestRun:
     @pytest.mark.anyio
     async def test_returns_error_text_on_failure(self, command, respx_mock):
         data = GroupCommandDataFactory.build(text=', puppy dog')
-        respx_mock.get(DOG_API_URL).mock(side_effect=httpx.ConnectError('API down'))
+        respx_mock.get(DOG_API_URL).mock(return_value=httpx.Response(403))
         messages = await command.run(data)
 
         assert len(messages) == 1

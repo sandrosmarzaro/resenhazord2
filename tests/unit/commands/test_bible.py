@@ -206,9 +206,9 @@ class TestBookNames:
 
 class TestErrors:
     @pytest.mark.anyio
-    async def test_api_down_returns_friendly_message(self, command, respx_mock):
+    async def test_client_error_returns_friendly_message(self, command, respx_mock):
         data = GroupCommandDataFactory.build(text=', bíblia')
-        respx_mock.get(CHAPTER_URL).mock(return_value=httpx.Response(500))
+        respx_mock.get(CHAPTER_URL).mock(return_value=httpx.Response(403))
 
         messages = await command.run(data)
 
