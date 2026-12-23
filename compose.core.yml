@@ -19,7 +19,8 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
     # yt-dlp cookies for login-gated sources (Instagram). Place the Netscape-format
     # file at ./secrets/cookies.txt and set YTDLP_COOKIES=/secrets/cookies.txt in .env.
-    # rw lets yt-dlp persist rotated session cookies, extending login validity.
+    # rw lets yt-dlp persist rotated session cookies, extending login validity. The bot's
+    # user must own the folder: sudo chown -R 101:102 secrets (ids set in the Dockerfile).
     volumes:
       - ./secrets:/secrets
     # GET /media/{id} for reply media by reference (#437). Loopback until MEDIA_BIND_ADDR

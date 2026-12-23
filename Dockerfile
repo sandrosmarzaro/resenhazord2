@@ -40,6 +40,10 @@ RUN python -m compileall -q bot migrations
 
 FROM python:3.15.3-alpine3.25@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568 AS production
 
+# The host's ./secrets mount belongs to these ids. Created before any package, so one that
+# adds its own system user can't take them.
+RUN addgroup -S -g 102 nonroot && adduser -S -u 101 -G nonroot nonroot
+
 # upgrade pulls patched busybox and sqlite-libs that the pinned base image predates.
 RUN apk upgrade --no-cache \
     && apk add --no-cache \
@@ -57,8 +61,7 @@ RUN apk upgrade --no-cache \
     font-noto-emoji \
     # yt-dlp solves YouTube's n challenge in JavaScript. The floor (CVE-2026-143945) also
     # changes this layer's text, so the gha build cache can't hand back an older nodejs.
-    'nodejs>=26.15.1-r0' \
-    && addgroup -S nonroot && adduser -S -G nonroot nonroot
+    'nodejs>=26.15.1-r0'
 
 COPY --from=builder /app /app
 
