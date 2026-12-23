@@ -5,14 +5,14 @@ from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import Buffer, SpooledFile, Url
+from bot.domain.models.message import Buffer, MediaUrl, SpooledFile
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 from tests.unit.adapters.telegram.conftest import render
 
 
 class TestImage:
     def test_url_photo_with_caption(self, renderer):
-        outbounds = render(renderer, ImageContent(Url('https://x/y.png'), caption='*cap*'))
+        outbounds = render(renderer, ImageContent(MediaUrl('https://x/y.png'), caption='*cap*'))
 
         assert len(outbounds) == 1
         assert outbounds[0].kind == TelegramKind.PHOTO
@@ -29,7 +29,7 @@ class TestImage:
     def test_caption_overflow_splits(self, renderer):
         caption = 'x' * (renderer.MAX_CAPTION_LENGTH + 1)
 
-        outbounds = render(renderer, ImageContent(Url('https://x/y.png'), caption=caption))
+        outbounds = render(renderer, ImageContent(MediaUrl('https://x/y.png'), caption=caption))
 
         assert len(outbounds) == 2
         assert outbounds[0].kind == TelegramKind.PHOTO
@@ -40,7 +40,7 @@ class TestImage:
     def test_caption_overflow_beyond_text_limit_splits_into_chunks(self, renderer):
         caption = 'x' * (renderer.MAX_TEXT_LENGTH + 1)
 
-        outbounds = render(renderer, ImageContent(Url('https://x/y.png'), caption=caption))
+        outbounds = render(renderer, ImageContent(MediaUrl('https://x/y.png'), caption=caption))
 
         assert [outbound.text for outbound in outbounds[1:]] == [
             'x' * renderer.MAX_TEXT_LENGTH,
@@ -50,7 +50,7 @@ class TestImage:
 
 class TestVideo:
     def test_url_video(self, renderer):
-        outbounds = render(renderer, VideoContent(Url('https://x/y.mp4'), caption='cap'))
+        outbounds = render(renderer, VideoContent(MediaUrl('https://x/y.mp4'), caption='cap'))
 
         assert outbounds[0].kind == TelegramKind.VIDEO
         assert outbounds[0].url == 'https://x/y.mp4'
@@ -91,7 +91,7 @@ class TestVideoFile:
 
 class TestAudio:
     def test_url_audio(self, renderer):
-        outbounds = render(renderer, AudioContent(Url('https://x/y.mp3')))
+        outbounds = render(renderer, AudioContent(MediaUrl('https://x/y.mp3')))
 
         assert outbounds[0].kind == TelegramKind.AUDIO
         assert outbounds[0].url == 'https://x/y.mp3'

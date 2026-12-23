@@ -8,7 +8,7 @@ import structlog
 from bot.data.browser_headers import BROWSER_HEADERS
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
-from bot.domain.models.contents.media_source import Buffer, Url
+from bot.domain.models.contents.media_source import Buffer, MediaUrl
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage
@@ -55,13 +55,13 @@ async def _gather_preprocessed(
 async def _preprocess(message: BotMessage) -> BotMessage:
     content = message.content
     match content:
-        case AudioContent(source=Url(url=url)):
+        case AudioContent(source=MediaUrl(url=url)):
             buffer = await _download(url)
             if buffer is None:
                 return message
             new_content = AudioContent(Buffer(buffer), mimetype=_AudioBufferDefaults.MIMETYPE)
             return BotMessage(jid=message.jid, content=new_content)
-        case ImageContent(source=Url(url=url)):
+        case ImageContent(source=MediaUrl(url=url)):
             buffer = await _download(url, headers=BROWSER_HEADERS)
             if buffer is None:
                 return message
@@ -73,7 +73,7 @@ async def _preprocess(message: BotMessage) -> BotMessage:
 async def _preprocess_telegram(message: BotMessage) -> BotMessage:
     content = message.content
     match content:
-        case VideoContent(source=Url(url=url)):
+        case VideoContent(source=MediaUrl(url=url)):
             buffer = await _download(url, headers=BROWSER_HEADERS)
             if buffer is None:
                 return message

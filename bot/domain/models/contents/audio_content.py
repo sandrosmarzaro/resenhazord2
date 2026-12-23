@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 
-from bot.domain.models.contents.media_source import Buffer, Url
+from bot.domain.models.contents.media_source import Buffer, MediaUrl
 
 
 @dataclass
 class AudioContent:
-    source: Url | Buffer
+    source: MediaUrl | Buffer
     view_once: bool = True
     mimetype: str = 'audio/mp4'
 

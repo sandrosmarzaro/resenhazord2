@@ -6,7 +6,7 @@ import pytest
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import Buffer, SpooledFile, Url
+from bot.domain.models.message import Buffer, MediaUrl, SpooledFile
 
 THUMBNAIL = b'\xff\xd8jpeg'
 MENTIONS = ['a@s.whatsapp.net']
@@ -18,12 +18,12 @@ class TestWireShape:
         ('content', 'wire'),
         [
             (
-                VideoContent(Url('https://x/v.mp4')),
+                VideoContent(MediaUrl('https://x/v.mp4')),
                 '{"type": "video", "url": "https://x/v.mp4", "view_once": true}',
             ),
             (
                 VideoContent(
-                    Url('https://x/v.mp4'),
+                    MediaUrl('https://x/v.mp4'),
                     caption='Gato',
                     view_once=False,
                     jpeg_thumbnail=THUMBNAIL,
@@ -73,11 +73,11 @@ class TestWireShape:
                 ),
             ),
             (
-                ImageContent(Url('https://x/i.jpg')),
+                ImageContent(MediaUrl('https://x/i.jpg')),
                 '{"type": "image", "url": "https://x/i.jpg", "view_once": true}',
             ),
             (
-                ImageContent(Url('https://x/i.jpg'), caption='Gato', view_once=False),
+                ImageContent(MediaUrl('https://x/i.jpg'), caption='Gato', view_once=False),
                 (
                     '{"type": "image", "url": "https://x/i.jpg", "view_once": false,'
                     ' "caption": "Gato"}'
@@ -92,14 +92,14 @@ class TestWireShape:
                 '{"type": "image_buffer", "view_once": false, "caption": "Gato"}',
             ),
             (
-                AudioContent(Url('https://x/a.mp3')),
+                AudioContent(MediaUrl('https://x/a.mp3')),
                 (
                     '{"type": "audio", "url": "https://x/a.mp3", "view_once": true,'
                     ' "mimetype": "audio/mp4"}'
                 ),
             ),
             (
-                AudioContent(Url('https://x/a.mp3'), view_once=False, mimetype='audio/mpeg'),
+                AudioContent(MediaUrl('https://x/a.mp3'), view_once=False, mimetype='audio/mpeg'),
                 (
                     '{"type": "audio", "url": "https://x/a.mp3", "view_once": false,'
                     ' "mimetype": "audio/mpeg"}'
@@ -123,12 +123,12 @@ class TestBuffer:
     @pytest.mark.parametrize(
         ('content', 'buffer'),
         [
-            (VideoContent(Url('https://x/v.mp4')), None),
+            (VideoContent(MediaUrl('https://x/v.mp4')), None),
             (VideoContent(Buffer(b'mp4')), b'mp4'),
             (VideoContent(SpooledFile(Path('/spool/abc'))), None),
-            (ImageContent(Url('https://x/i.jpg')), None),
+            (ImageContent(MediaUrl('https://x/i.jpg')), None),
             (ImageContent(Buffer(b'jpg')), b'jpg'),
-            (AudioContent(Url('https://x/a.mp3')), None),
+            (AudioContent(MediaUrl('https://x/a.mp3')), None),
             (AudioContent(Buffer(b'mp3')), b'mp3'),
         ],
     )

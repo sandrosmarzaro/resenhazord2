@@ -10,7 +10,7 @@ from bot.domain.commands.base import Platform
 from bot.domain.exceptions import BotError
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage, Url
+from bot.domain.models.message import BotMessage, MediaUrl
 from bot.infrastructure.execution_store import ExecutionStore
 from tests.factories.command_data import PrivateCommandDataFactory
 from tests.unit.adapters.telegram.conftest import (
@@ -275,7 +275,7 @@ class TestExecutionRecord:
         port.send.side_effect = ['501']
         router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
         strategy = mocker.MagicMock()
-        image = BotMessage(jid='1', content=ImageContent(Url('https://x/y.png')))
+        image = BotMessage(jid='1', content=ImageContent(MediaUrl('https://x/y.png')))
         strategy.run = mocker.AsyncMock(return_value=[image])
         mocker.patch(
             'bot.adapters.telegram.agent_router.preprocess_for_telegram',
