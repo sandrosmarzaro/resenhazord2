@@ -2,6 +2,7 @@ from typing import ClassVar
 
 import httpx
 import pytest
+from structlog.testing import capture_logs
 
 from bot.domain.commands.music import MusicCommand
 from bot.domain.models.message import AudioContent, ImageContent, TextContent
@@ -278,6 +279,25 @@ class TestJamendo:
         assert len(messages) == 1
         assert isinstance(messages[0].content, TextContent)
         assert 'não consegui buscar música' in messages[0].content.text
+
+    @pytest.mark.anyio
+    async def test_a_client_error_logs_the_status_without_the_exception(
+        self, command, jamendo_route
+    ):
+        data = GroupCommandDataFactory.build(text=',musica free')
+        jamendo_route.mock(return_value=httpx.Response(403))
+
+        with capture_logs() as logs:
+            await command.run(data)
+
+        assert [log for log in logs if log['event'] == 'upstream_failed'] == [
+            {
+                'event': 'upstream_failed',
+                'log_level': 'warning',
+                'upstream': 'deezer/jamendo',
+                'status': 403,
+            }
+        ]
 
 
 class TestDuration:

@@ -3,6 +3,7 @@ import unicodedata
 from collections.abc import Iterable
 from typing import Any
 
+import httpx
 import structlog
 
 from bot.data.deezer_genres import DEEZER_GENRES
@@ -59,11 +60,17 @@ class MusicCommand(Command):
             if 'free' in parsed.flags:
                 return await self._run_jamendo(data, parsed)
             return await self._run_deezer(data, parsed)
+        except httpx.HTTPStatusError as error:
+            if is_transient(error):
+                raise
+            # Only the status: the error's message carries the URL, Jamendo's client_id in it.
+            status = error.response.status_code
+            logger.warning('upstream_failed', upstream='deezer/jamendo', status=status)
         except Exception as error:
             if is_transient(error):
                 raise
             logger.exception('upstream_failed', upstream='deezer/jamendo')
-            return [Reply.to(data).text('Ops, não consegui buscar música agora! 🎵')]
+        return [Reply.to(data).text('Ops, não consegui buscar música agora! 🎵')]
 
     async def _run_deezer(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         genre = self._parse_deezer_genre(parsed.rest)
