@@ -2,6 +2,39 @@
 
 <!-- version list -->
 
+## v2.26.0 (2026-12-22)
+
+### Feat
+
+- **commands**: register today for a ,niver mention without a date (#591)
+
+### Fix
+
+- **commands**: let the remaining fallback commands reach the retry ladder (#608)
+- **http**: stop retrying read timeouts so a hanging upstream fails in 30 s (#598)
+- **commands**: send transient upstream failures through the retry ladder (#602)
+- **deps**: bump baileys to 7.0.2 for the noise handshake advisories (#588)
+- **docker**: floor core image nodejs at the cve-2026-143945 fix (#587)
+- **deps**: bump gateway opentelemetry and upstash past aikido highs (#586)
+- **deps**: bump python packages flagged high by aikido (#585)
+- **gateway**: check the broker lease between consumer registrations (#584)
+- **gateway**: stop consumers on non-reconnectable close and exhausted reconnects
+- **broker**: republish retries with a confirm instead of rejecting into the ladder
+- **deps**: patch gateway npm and alpine CVEs
+
+### Refactor
+
+- **models**: one content class per media kind with a source field (#582)
+- **infra**: build the hand-rolled singletons in the composition root (#581)
+- **gateway**: hold the WhatsApp session in an instance (#578)
+- **commands**: pass the booster fetch step instead of subclassing (#577)
+
+### Perf
+
+- **telemetry**: halve what each command leaves in redis (#603)
+- **observability**: cut telemetry CPU per command by 70% (#607)
+- **broker**: run exclusive commands from their own queue (#604)
+
 ## v2.25.2 (2026-12-15)
 
 ### Fix
