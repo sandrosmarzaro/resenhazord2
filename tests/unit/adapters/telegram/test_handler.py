@@ -306,7 +306,7 @@ class TestScopeGating:
         collection = mocker.MagicMock()
         collection.find_one = mocker.AsyncMock(
             side_effect=lambda query: (
-                {'_id': whatsapp_dev} if whatsapp_dev in query['_id']['$in'] else None
+                {'_id': whatsapp_dev} if whatsapp_dev in query['$or'][0]['_id']['$in'] else None
             )
         )
         mocker.patch(

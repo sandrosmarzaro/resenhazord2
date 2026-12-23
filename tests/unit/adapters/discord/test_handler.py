@@ -645,7 +645,7 @@ class TestScopeGating:
         collection = mocker.MagicMock()
         collection.find_one = mocker.AsyncMock(
             side_effect=lambda query: (
-                {'_id': registered} if registered in query['_id']['$in'] else None
+                {'_id': registered} if registered in query['$or'][0]['_id']['$in'] else None
             )
         )
         mocker.patch(
