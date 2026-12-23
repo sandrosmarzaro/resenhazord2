@@ -76,7 +76,7 @@ class TestAdd:
 
         messages = await command.run(data)
 
-        mock_service.add.assert_called_once_with('5511999@s.whatsapp.net')
+        mock_service.add.assert_awaited_once_with(['5511999@s.whatsapp.net'])
         assert 'adicionado' in messages[0].content.text
 
     @pytest.mark.anyio
@@ -100,18 +100,8 @@ class TestAdd:
 
         messages = await command.run(data)
 
-        assert [call.args for call in mock_service.add.await_args_list] == [(PHONE,), (LID,)]
+        mock_service.add.assert_awaited_once_with([PHONE, LID])
         assert messages[0].content.text == '@5527900000003 adicionado como dev 🛠️'
-
-    @pytest.mark.anyio
-    @pytest.mark.usefixtures('lid_group')
-    async def test_add_completes_a_dev_stored_under_one_form(self, command, mock_service):
-        mock_service.add.side_effect = [True, False]
-        data = GroupCommandDataFactory.build(text=', dev add @x', mentioned_jids=[LID])
-
-        messages = await command.run(data)
-
-        assert 'adicionado' in messages[0].content.text
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -128,7 +118,7 @@ class TestAdd:
     ):
         await command.run(data)
 
-        mock_service.add.assert_awaited_once_with(*data.mentioned_jids)
+        mock_service.add.assert_awaited_once_with(data.mentioned_jids)
         mock_whatsapp.group_metadata.assert_not_called()
 
     @pytest.mark.anyio
@@ -151,18 +141,18 @@ class TestRemove:
 
         messages = await command.run(data)
 
-        mock_service.remove.assert_called_once_with('5511999@s.whatsapp.net')
+        mock_service.remove.assert_awaited_once_with(['5511999@s.whatsapp.net'])
         assert 'removido' in messages[0].content.text
 
     @pytest.mark.anyio
     @pytest.mark.usefixtures('lid_group')
     async def test_remove_drops_phone_number_and_lid(self, command, mock_service):
-        mock_service.remove.side_effect = [False, True]
+        mock_service.remove.return_value = True
         data = GroupCommandDataFactory.build(text=', dev remove @x', mentioned_jids=[LID])
 
         messages = await command.run(data)
 
-        assert [call.args for call in mock_service.remove.await_args_list] == [(PHONE,), (LID,)]
+        mock_service.remove.assert_awaited_once_with([PHONE, LID])
         assert messages[0].content.text == '@5527900000003 removido da lista de devs'
 
     @pytest.mark.anyio

@@ -61,9 +61,9 @@ class DevCommand(Command):
             usage = 'Uso: ,dev add <@usuário>' if is_discord else 'Uso: ,dev add @número'
             return [Reply.to(data).text(usage)]
         jids = await self._member_jids(data, jid)
-        added = [await self._service.add(form) for form in jids]
+        added = await self._service.add(jids)
         dev_id = self._format_dev_id(jids[0])
-        if any(added):
+        if added:
             return [Reply.to(data).text(f'{dev_id} adicionado como dev 🛠️')]
         return [Reply.to(data).text(f'{dev_id} já é dev')]
 
@@ -74,9 +74,9 @@ class DevCommand(Command):
             usage = 'Uso: ,dev remove <@usuário>' if is_discord else 'Uso: ,dev remove @número'
             return [Reply.to(data).text(usage)]
         jids = await self._member_jids(data, jid)
-        removed = [await self._service.remove(form) for form in jids]
+        removed = await self._service.remove(jids)
         dev_id = self._format_dev_id(jids[0])
-        if any(removed):
+        if removed:
             return [Reply.to(data).text(f'{dev_id} removido da lista de devs')]
         return [Reply.to(data).text(f'{dev_id} não é dev')]
 
@@ -89,7 +89,7 @@ class DevCommand(Command):
 
     async def _member_jids(self, data: CommandData, jid: str) -> list[str]:
         # A mention can name a LID while the group sends the phone number as sender, and a
-        # DM the other way around, so a dev is stored and removed under both.
+        # DM the other way around, so a dev is stored under both.
         if not self._in_whatsapp_group(data):
             return [jid]
         metadata = await self.whatsapp.group_metadata(data.jid)
