@@ -12,16 +12,10 @@ from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.domain.builders.reply import Reply
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
-from bot.domain.models.contents.audio_content import AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, MediaContent
 from bot.domain.parsers.command_parser import CommandParser
 from bot.domain.services.voice_note import VoiceNote
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.command_run import CommandRun
 
 logger = structlog.get_logger()
@@ -119,13 +113,8 @@ class Command(ABC):
     _OUTCOME: ClassVar[str] = 'command.outcome'
     _MS_PER_SECOND: ClassVar[int] = 1000
     STATUS_ONLY_IN_GROUPS: ClassVar[str] = 'O *status* só funciona em grupo do WhatsApp! 📸'
-    _VIEW_ONCE_TYPES: ClassVar[tuple[type, ...]] = (
-        ImageContent,
-        ImageBufferContent,
-        VideoContent,
-        VideoBufferContent,
-        VideoFileContent,
-        AudioContent,
+    UPSTREAM_UNAVAILABLE: ClassVar[str] = (
+        'O serviço desse comando não respondeu, tenta de novo daqui a pouco! ⏳'
     )
 
     def __init__(self, whatsapp: WhatsAppPort | None = None) -> None:
@@ -208,7 +197,17 @@ class Command(ABC):
         parsed = self.parser.parse(data.text)
         if Flag.STATUS in parsed.flags and not self._in_whatsapp_group(data):
             return [Reply.to(data).text(self.STATUS_ONLY_IN_GROUPS)]
-        messages = self._apply_flags(data, parsed, await self.execute(data, parsed))
+        try:
+            executed = await self.execute(data, parsed)
+        except Exception as error:
+            if not is_transient(error):
+                raise
+            # Raised as the error the broker's retry ladder answers. Only the type in
+            # the detail: an httpx message carries the URL, query secrets and all.
+            raise ExternalServiceError(
+                self.UPSTREAM_UNAVAILABLE, detail=type(error).__name__
+            ) from error
+        messages = self._apply_flags(data, parsed, executed)
         return [await VoiceNote.for_status(message) for message in messages]
 
     @staticmethod
@@ -246,20 +245,20 @@ class Command(ABC):
         statuses = [
             self._to_status(message)
             for message in messages
-            if isinstance(message.content, self._VIEW_ONCE_TYPES)
+            if isinstance(message.content, MediaContent)
         ]
         return [*(self._to_chat(data, parsed, message) for message in messages), *statuses]
 
     def _to_chat(self, data: CommandData, parsed: ParsedCommand, message: BotMessage) -> BotMessage:
         if Flag.DM in parsed.flags and data.participant:
             message.jid = data.participant
-        if Flag.SHOW in parsed.flags and isinstance(message.content, self._VIEW_ONCE_TYPES):
+        if Flag.SHOW in parsed.flags and isinstance(message.content, MediaContent):
             message.content.view_once = False
         return message
 
     # A copy, so the chat copy keeps its own view-once. Both share the media itself.
     def _to_status(self, message: BotMessage) -> BotMessage:
         status = replace(message, content=replace(message.content), group_status=True)
-        if isinstance(status.content, self._VIEW_ONCE_TYPES):
+        if isinstance(status.content, MediaContent):
             status.content.view_once = False
         return status

@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from bot.domain.commands.magic_the_gathering import MagicTheGatheringCommand
-from bot.domain.models.message import ImageBufferContent, ImageContent, TextContent
+from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 MOCK_CARD = {
@@ -71,7 +71,7 @@ class TestSingleCard:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, ImageContent)
-        assert messages[0].content.url == MOCK_CARD['imageUrl']
+        assert messages[0].content.source.url == MOCK_CARD['imageUrl']
 
     @pytest.mark.anyio
     async def test_returns_error_text_on_failure(self, command, cards_route):
@@ -162,7 +162,7 @@ class TestSingleCard:
         respx_mock.get(MOCK_CARD['imageUrl']).mock(return_value=httpx.Response(200))
         messages = await command.run(data)
 
-        assert messages[0].content.url == MOCK_CARD['imageUrl']
+        assert messages[0].content.source.url == MOCK_CARD['imageUrl']
 
     @pytest.mark.anyio
     async def test_skips_card_back_redirect(self, command, cards_route, respx_mock):
@@ -184,7 +184,7 @@ class TestSingleCard:
         respx_mock.get(card_back_url).mock(return_value=httpx.Response(200))
         messages = await command.run(data)
 
-        assert messages[0].content.url == MOCK_CARD['imageUrl']
+        assert messages[0].content.source.url == MOCK_CARD['imageUrl']
 
 
 class TestBooster:
@@ -211,7 +211,8 @@ class TestBooster:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_booster_caption_has_numbered_cards(

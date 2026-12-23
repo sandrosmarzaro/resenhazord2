@@ -68,10 +68,8 @@ class CommandEnvelope:
             )
         if url:
             payload['content']['url'] = url
-        elif message.content.has_buffer:
+        elif (buffer := message.content.buffer) is not None:
             # Small media rides base64-inline in the reply JSON (the WS path sent it as a
             # separate binary frame); the gateway decodes it back in ReplyDeserializer.
-            # has_buffer guarantees .buffer exists but the union can't be narrowed on it.
-            buffer = message.content.buffer  # type: ignore[union-attr]
             payload['content']['buffer_b64'] = base64.b64encode(buffer).decode()
         return payload

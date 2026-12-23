@@ -28,12 +28,13 @@ class CommandTrail:
         'command_trail', default=None
     )
 
-    def __init__(self, data: CommandData, origin: dict[str, Any]) -> None:
+    def __init__(self, data: CommandData, origin: dict[str, Any], store: ExecutionStore) -> None:
         self.spans = TelemetryBuffer()
         self.logs = TelemetryBuffer()
         self.execution: dict[str, Any] | None = None
         self._data = data
         self._origin = origin
+        self._store = store
         self._replies: dict[str, str] = {}
 
     @classmethod
@@ -43,10 +44,15 @@ class CommandTrail:
     @classmethod
     @asynccontextmanager
     async def open(
-        cls, data: CommandData, *, correlation_id: str | None = None, attempt: int = 1
+        cls,
+        data: CommandData,
+        store: ExecutionStore,
+        *,
+        correlation_id: str | None = None,
+        attempt: int = 1,
     ) -> AsyncIterator[CommandTrail]:
         correlation_id = correlation_id or uuid.uuid4().hex
-        trail = cls(data, cls._describe(data, correlation_id, attempt))
+        trail = cls(data, cls._describe(data, correlation_id, attempt), store)
         token = cls._CURRENT.set(trail)
         try:
             # Every Sentry event of the command carries the id the record shows. Each
@@ -78,7 +84,7 @@ class CommandTrail:
             'host': HostGauges.snapshot(),
             'replies': self._replies,
         }
-        await ExecutionStore.instance().save(
+        await self._store.save(
             record, str(self._data.platform), self._data.jid, list(self._replies)
         )
 

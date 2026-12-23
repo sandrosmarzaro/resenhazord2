@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bot.domain.commands.pokemon_tcg import PokemonTCGCommand
-from bot.domain.models.message import ImageBufferContent, TextContent
+from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 
@@ -74,7 +74,8 @@ class TestSingleCard:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_downloads_webp_image(self, command, card_route, image_route):
@@ -130,7 +131,8 @@ class TestSingleCard:
         )
         messages = await command.run(data)
 
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_returns_error_when_all_retries_fail(self, command, card_route):
@@ -169,7 +171,8 @@ class TestSingleCard:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
 
 class TestBooster:
@@ -201,7 +204,8 @@ class TestBooster:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_booster_label_contains_metadata(self, command, card_route, image_route, mocker):

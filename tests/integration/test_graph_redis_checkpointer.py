@@ -9,6 +9,7 @@ from bot.application.example_selector import ExampleSelector
 from bot.application.llm_command_mapper import LLMCommandMapper
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.llm_response import LLMResponse
+from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 
@@ -44,11 +45,12 @@ class TestRedisCheckpointer:
     async def test_confirmation_survives_a_round_trip_through_redis(self):
         thread = f'test-{uuid.uuid4()}@g.us'
         provider = _UnsureProvider()
-        registry = CommandRegistry.instance()
+        registry = CommandRegistry()
         nodes = AgentGraphNodes(
             ExampleSelector(None),
             LLMCommandMapper(registry, provider),
             AgentResponseTranslator(registry),
+            AgentFeedback(registry),
         )
         orchestrator = GraphAgentOrchestrator(nodes, REDIS_URL)
 

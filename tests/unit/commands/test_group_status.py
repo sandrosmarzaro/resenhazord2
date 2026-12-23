@@ -1,12 +1,7 @@
 import pytest
 
 from bot.domain.commands.group_status import GroupStatusCommand
-from bot.domain.models.message import (
-    AudioBufferContent,
-    ImageBufferContent,
-    TextContent,
-    VideoBufferContent,
-)
+from bot.domain.models.message import AudioContent, Buffer, ImageContent, TextContent, VideoContent
 from bot.domain.services.voice_note import VoiceNote
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
@@ -70,7 +65,7 @@ class TestMedia:
         [message] = await command.run(quoting('image', caption='legenda'))
 
         assert (message.content, message.group_status) == (
-            ImageBufferContent(data=b'media', caption='legenda', view_once=False),
+            ImageContent(Buffer(b'media'), caption='legenda', view_once=False),
             True,
         )
 
@@ -84,7 +79,7 @@ class TestMedia:
     async def test_posts_the_quoted_video(self, command):
         [message] = await command.run(quoting('video'))
 
-        assert message.content == VideoBufferContent(data=b'media', view_once=False)
+        assert message.content == VideoContent(Buffer(b'media'), view_once=False)
 
     @pytest.mark.anyio
     async def test_posts_the_quoted_audio_as_an_opus_voice_note(self, command, mock_subprocess):
@@ -95,7 +90,7 @@ class TestMedia:
 
         [message] = await command.run(quoting('audio'))
 
-        assert message.content == AudioBufferContent(data=b'ogg', mimetype=VoiceNote.MIMETYPE)
+        assert message.content == AudioContent(Buffer(b'ogg'), mimetype=VoiceNote.MIMETYPE)
 
 
 class TestRefusals:

@@ -12,6 +12,7 @@ from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
+from bot.infrastructure.execution_store import ExecutionStore
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.fixtures.mock_broker import MockBrokerPort
 
@@ -61,7 +62,7 @@ class DevOnlyCommand(Command):
 
 @pytest.fixture
 def registry():
-    r = CommandRegistry.instance()
+    r = CommandRegistry()
     r.register(PublicCommand())
     r.register(DisabledCommand())
     r.register(DevOnlyCommand())
@@ -497,7 +498,7 @@ class TestUnexpectedFailure:
     async def test_is_logged_once_on_the_consumer_path(self, handler, registry):
         registry.register(FailingCommand(RuntimeError('boom')))
         broker = MockBrokerPort()
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
         envelope = {
             'id': 'corr-1',
             'data': {

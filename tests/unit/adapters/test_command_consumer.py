@@ -18,19 +18,20 @@ from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Command, CommandConfig, Platform
 from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError, ValidationError
 from bot.domain.models.command_data import CommandData
-from bot.domain.models.contents.image_content import ImageBufferContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import VideoBufferContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, Buffer, ImageContent, VideoContent
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.media_links import MediaLinks
 from tests.fixtures.mock_broker import MockBrokerPort
 
 COMMANDS = CommandConsumer.COMMANDS_QUEUE
+EXCLUSIVE = CommandConsumer.EXCLUSIVE_QUEUE
 
 
-def _envelope(text: str, jid: str = 'g@g.us', message_id: str | None = None) -> bytes:
+def _envelope(
+    text: str, jid: str = 'g@g.us', message_id: str | None = None, attempt: int = 1
+) -> bytes:
     payload: dict = {
         'id': 'corr-1',
         'data': {
@@ -39,6 +40,7 @@ def _envelope(text: str, jid: str = 'g@g.us', message_id: str | None = None) -> 
             'sender_jid': 'u@s.whatsapp.net',
             'message_id': message_id,
         },
+        'attempt': attempt,
     }
     return json.dumps(payload).encode()
 
@@ -65,7 +67,7 @@ class TestDispatch:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        consumer = CommandConsumer(broker, handler)
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
@@ -85,7 +87,9 @@ class TestDispatch:
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
         links = MediaLinks(base_url='http://core', secret=b's' * 32, spool=tmp_path)
-        consumer = CommandConsumer(broker, handler, None, links if links_on else None)
+        consumer = CommandConsumer(
+            broker, handler, ExecutionStore(None), media_links=links if links_on else None
+        )
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('dl'))
@@ -98,7 +102,7 @@ class TestDispatch:
         message = BotMessage(jid='g@g.us', content=TextContent('pong'))
         handler = mocker.AsyncMock()
         handler.handle.return_value = [message]
-        consumer = CommandConsumer(broker, handler)
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
@@ -114,7 +118,7 @@ class TestDispatch:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = [BotMessage(jid='g@g.us', content=TextContent('pong'))]
-        consumer = CommandConsumer(broker, handler)
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
@@ -125,10 +129,10 @@ class TestDispatch:
     async def test_publishes_large_media_by_reference_once_links_are_on(self, mocker, tmp_path):
         broker = MockBrokerPort()
         links = MediaLinks(base_url='http://core', secret=b's' * 32, spool=tmp_path)
-        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'i' * 10 * 1024 * 1024))
+        image = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'i' * 10 * 1024 * 1024)))
         handler = mocker.AsyncMock()
         handler.handle.return_value = [image]
-        consumer = CommandConsumer(broker, handler, None, links)
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None), media_links=links)
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('dl'))
@@ -140,10 +144,10 @@ class TestDispatch:
     @pytest.mark.anyio
     async def test_swaps_a_reply_too_large_for_the_gateway_for_a_notice(self, mocker):
         broker = MockBrokerPort()
-        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'i' * 18 * 1024 * 1024))
+        image = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'i' * 18 * 1024 * 1024)))
         handler = mocker.AsyncMock()
         handler.handle.return_value = [image]
-        consumer = CommandConsumer(broker, handler)
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('dl'))
@@ -164,10 +168,10 @@ class TestMediaReply:
     @pytest.mark.anyio
     async def test_inlines_buffer_content_as_base64(self, mocker):
         broker = MockBrokerPort()
-        message = BotMessage(jid='g@g.us', content=ImageBufferContent(b'\x01\x02\x03'))
+        message = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'\x01\x02\x03')))
         handler = mocker.AsyncMock()
         handler.handle.return_value = [message]
-        consumer = CommandConsumer(broker, handler)
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
@@ -187,8 +191,10 @@ class TestMediaReply:
             return_value=process,
         )
         handler = mocker.AsyncMock()
-        handler.handle.return_value = [BotMessage(jid='g@g.us', content=VideoBufferContent(b'mp4'))]
-        consumer = CommandConsumer(broker, handler)
+        handler.handle.return_value = [
+            BotMessage(jid='g@g.us', content=VideoContent(Buffer(b'mp4')))
+        ]
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope(',dl'))
@@ -208,12 +214,11 @@ class TestRetry:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('api down')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        assert broker.rejected == [(COMMANDS, _envelope('ping'))]
-        assert broker.published == []
+        assert broker.published == [('', 'commands.retry.5s', _envelope('ping', attempt=2))]
 
     @pytest.mark.anyio
     async def test_unanswered_gateway_rpc_schedules_a_retry(self, mocker):
@@ -227,22 +232,21 @@ class TestRetry:
 
         handler = mocker.AsyncMock()
         handler.handle.side_effect = look_up_group
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
-        assert broker.rejected == [(COMMANDS, _envelope('ping'))]
-        assert broker.published == []
+        assert broker.published == [('', 'commands.retry.5s', _envelope('ping', attempt=2))]
 
     @pytest.mark.anyio
     async def test_retry_logs_the_attempt_that_failed(self, mocker):
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('api down')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         with capture_logs() as logs:
-            await broker.deliver(COMMANDS, _envelope('ping'), attempt=2)
+            await broker.deliver(COMMANDS, _envelope('ping', attempt=2))
 
         scheduled = [log for log in logs if log['event'] == 'command_retry_scheduled']
         assert [(log['attempts'], log['error']) for log in scheduled] == [(2, 'api down')]
@@ -252,31 +256,29 @@ class TestRetry:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('still down')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
-        await broker.deliver(COMMANDS, _envelope('ping'), attempt=CommandConsumer.MAX_ATTEMPTS)
+        await broker.deliver(COMMANDS, _envelope('ping', attempt=CommandConsumer.MAX_ATTEMPTS))
 
         assert _routing_keys(broker) == ['commands.dlq', 'reply.whatsapp']
-        assert broker.rejected == []
 
     @pytest.mark.anyio
     async def test_download_error_skips_the_retry_ladder(self, mocker):
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = DownloadError('video gone')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
         assert _routing_keys(broker) == ['commands.dlq', 'reply.whatsapp']
-        assert broker.rejected == []
 
     @pytest.mark.anyio
     async def test_download_error_dlq_logs_at_warning(self, mocker):
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = DownloadError('video gone')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         with capture_logs() as logs:
             await broker.deliver(COMMANDS, _envelope('ping'))
@@ -291,10 +293,10 @@ class TestRetry:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('still down')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         with capture_logs() as logs:
-            await broker.deliver(COMMANDS, _envelope('ping'), attempt=CommandConsumer.MAX_ATTEMPTS)
+            await broker.deliver(COMMANDS, _envelope('ping', attempt=CommandConsumer.MAX_ATTEMPTS))
 
         assert _exhausted_logs(logs) == [
             {'log_level': 'error', 'attempts': CommandConsumer.MAX_ATTEMPTS, 'error': 'still down'}
@@ -305,7 +307,7 @@ class TestRetry:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ValidationError('bad input')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -322,7 +324,7 @@ class TestErrors:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = BotError('nope')
-        consumer = CommandConsumer(broker, handler)
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
@@ -336,7 +338,7 @@ class TestErrors:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = NotImplementedError('download_media unsupported')
-        consumer = CommandConsumer(broker, handler)
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
@@ -350,7 +352,7 @@ class TestErrors:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = None
-        consumer = CommandConsumer(broker, handler)
+        consumer = CommandConsumer(broker, handler, ExecutionStore(None))
         await consumer.start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
@@ -379,7 +381,7 @@ class TestSentryScope:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = handle
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -390,7 +392,7 @@ class TestSentryScope:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -408,7 +410,7 @@ class TestTracePropagation:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -421,7 +423,7 @@ class TestTracePropagation:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -447,7 +449,7 @@ class TestSpanStatus:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = outcome
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
         await broker.deliver(COMMANDS, _envelope('ping'))
 
     @pytest.mark.anyio
@@ -503,7 +505,7 @@ class TestMetrics:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -515,7 +517,7 @@ class TestMetrics:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = BotError('nope')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -527,7 +529,7 @@ class TestMetrics:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = NotImplementedError('download_media unsupported')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -540,7 +542,7 @@ class TestMetrics:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('api down')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -554,7 +556,7 @@ class TestMetrics:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, _envelope('ping'))
 
@@ -567,9 +569,9 @@ class TestMetrics:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('still down')
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
-        await broker.deliver(COMMANDS, _envelope('ping'), attempt=CommandConsumer.MAX_ATTEMPTS)
+        await broker.deliver(COMMANDS, _envelope('ping', attempt=CommandConsumer.MAX_ATTEMPTS))
 
         dlq.add.assert_called_once_with(1)
 
@@ -588,7 +590,7 @@ class TestRedelivery:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
         body = _envelope('ping', message_id='MSG-1')
 
         await broker.deliver(COMMANDS, body)
@@ -602,11 +604,11 @@ class TestRedelivery:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = [ExternalServiceError('api down'), []]
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
         await broker.deliver(COMMANDS, _envelope('ping', message_id='MSG-1'))
-        _, retry_body = broker.rejected[0]
+        [(_, _, retry_body)] = broker.published
 
-        await broker.deliver(COMMANDS, retry_body, attempt=2)
+        await broker.deliver(COMMANDS, retry_body)
 
         assert handler.handle.await_count == 2
 
@@ -615,7 +617,7 @@ class TestRedelivery:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
         body = _envelope('ping')
 
         await broker.deliver(COMMANDS, body)
@@ -628,7 +630,7 @@ class TestRedelivery:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
 
         await broker.deliver(COMMANDS, _envelope('ping', jid='a@g.us', message_id='MSG-1'))
         await broker.deliver(COMMANDS, _envelope('ping', jid='b@g.us', message_id='MSG-1'))
@@ -640,9 +642,11 @@ class TestRedelivery:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = [ExternalServiceError('still down'), []]
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
         body = _envelope('ping', message_id='MSG-1')
-        await broker.deliver(COMMANDS, body, attempt=CommandConsumer.MAX_ATTEMPTS)
+        await broker.deliver(
+            COMMANDS, _envelope('ping', message_id='MSG-1', attempt=CommandConsumer.MAX_ATTEMPTS)
+        )
         replayed = {**json.loads(body), 'replayed': True}
 
         await broker.deliver(COMMANDS, json.dumps(replayed).encode())
@@ -692,7 +696,7 @@ class TestConcurrentDelivery:
     async def test_same_message_while_running_runs_and_replies_once(self, inbox):
         broker = MockBrokerPort()
         handler = _HeldHandler()
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
         body = _envelope('ping', message_id='MSG-1')
 
         await self._deliver_while_running(broker, handler, body, body)
@@ -704,7 +708,7 @@ class TestConcurrentDelivery:
     async def test_commands_without_message_id_both_run(self, inbox):
         broker = MockBrokerPort()
         handler = _HeldHandler()
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
         body = _envelope('ping')
 
         await self._deliver_while_running(broker, handler, body, body)
@@ -715,7 +719,7 @@ class TestConcurrentDelivery:
     async def test_same_id_in_another_chat_runs_while_the_first_runs(self, inbox):
         broker = MockBrokerPort()
         handler = _HeldHandler()
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
         first = _envelope('ping', jid='a@g.us', message_id='MSG-1')
         second = _envelope('ping', jid='b@g.us', message_id='MSG-1')
 
@@ -727,7 +731,9 @@ class TestConcurrentDelivery:
     async def test_redelivery_after_a_crash_runs_on_the_restarted_consumer(self, inbox):
         crashed_broker = MockBrokerPort()
         crashed_handler = _HeldHandler()
-        await CommandConsumer(crashed_broker, crashed_handler, inbox).start()
+        await CommandConsumer(
+            crashed_broker, crashed_handler, ExecutionStore(None), inbox=inbox
+        ).start()
         body = _envelope('ping', message_id='MSG-1')
         running = asyncio.create_task(crashed_broker.deliver(COMMANDS, body))
         await crashed_handler.started.wait()
@@ -736,7 +742,7 @@ class TestConcurrentDelivery:
         broker = MockBrokerPort()
         handler = _HeldHandler()
         handler.release.set()
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
 
         await broker.deliver(COMMANDS, body)
 
@@ -747,7 +753,7 @@ class TestConcurrentDelivery:
     async def test_message_runs_again_once_a_failed_run_let_it_go(self, inbox):
         broker = MockBrokerPort()
         handler = _HeldHandler()
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
         body = _envelope('ping', message_id='MSG-1')
         running = asyncio.create_task(broker.deliver(COMMANDS, body))
         await handler.started.wait()
@@ -785,96 +791,121 @@ class _LinkLaneCommand(_LaneCommand):
 
 
 class _LaneHandler:
-    """Records how many replies were already out when each command started running."""
+    """Matches every text to one command and records the texts it ran."""
 
-    def __init__(self, broker: MockBrokerPort, command: Command) -> None:
-        self._broker = broker
+    def __init__(self, command: Command) -> None:
         self._command = command
-        self.replies_out_at_start: dict[str, int] = {}
+        self.ran: list[str] = []
 
     async def handle(self, data, *, on_match):
-        await on_match(self._command, data)
-        self.replies_out_at_start[data.text] = len(self._broker.published)
-        await asyncio.sleep(0)  # simulated work: lets the other delivery interleave
-        if data.text == 'boom':
-            message = 'falhou'
-            raise BotError(message)
+        if on_match:
+            await on_match(self._command, data)
+        self.ran.append(data.text)
         return []
 
 
-class TestExclusiveLane:
+class TestExclusiveQueue:
     @pytest.fixture
     def anyio_backend(self):
         return 'asyncio'
 
-    async def _deliver_together(self, broker: MockBrokerPort, *texts: str) -> None:
-        await asyncio.gather(*(broker.deliver(COMMANDS, _envelope(text)) for text in texts))
-
-    @pytest.mark.anyio
-    async def test_exclusive_commands_run_one_at_a_time_until_replied(self, mocker):
+    @staticmethod
+    async def _consumer(command: Command, **options) -> tuple[MockBrokerPort, _LaneHandler]:
         broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=True))
-        await CommandConsumer(broker, handler).start()
+        handler = _LaneHandler(command)
+        await CommandConsumer(broker, handler, ExecutionStore(None), **options).start()
+        return broker, handler
 
-        await self._deliver_together(broker, 'first', 'second')
-
-        assert handler.replies_out_at_start == {'first': 0, 'second': 1}
-
-    @pytest.mark.anyio
-    async def test_other_commands_run_side_by_side(self, mocker):
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=False))
-        await CommandConsumer(broker, handler).start()
-
-        await self._deliver_together(broker, 'first', 'second')
-
-        assert handler.replies_out_at_start == {'first': 0, 'second': 0}
+    @staticmethod
+    def _moved(broker: MockBrokerPort) -> list[bytes]:
+        return [body for _, routing_key, body in broker.published if routing_key == EXCLUSIVE]
 
     @pytest.mark.anyio
-    async def test_times_the_wait_for_the_lane_of_each_exclusive_command(self, mocker):
+    async def test_moves_an_exclusive_command_to_its_own_queue_without_running_it(self):
+        broker, handler = await self._consumer(_LaneCommand(exclusive=True))
+
+        await broker.deliver(COMMANDS, _envelope('dl'))
+
+        assert broker.published[0][:2] == ('', EXCLUSIVE)
+        assert handler.ran == []
+
+    @pytest.mark.anyio
+    async def test_the_moved_command_keeps_its_envelope(self):
+        broker, _ = await self._consumer(_LaneCommand(exclusive=True))
+
+        await broker.deliver(COMMANDS, _envelope('dl', message_id='MSG-1'))
+
+        moved = json.loads(self._moved(broker)[0])
+        del moved['handed_off_at']
+        assert moved == json.loads(_envelope('dl', message_id='MSG-1'))
+
+    @pytest.mark.anyio
+    async def test_runs_the_moved_command_from_its_queue_and_replies(self, mocker):
+        broker, handler = await self._consumer(
+            _LaneCommand(exclusive=True), inbox=RedisCommandInbox(FakeRedis())
+        )
+        await broker.deliver(COMMANDS, _envelope('dl', message_id='MSG-1'))
+
+        await broker.deliver(EXCLUSIVE, self._moved(broker)[0])
+
+        assert handler.ran == ['dl']
+        assert _routing_keys(broker) == [EXCLUSIVE, 'reply.whatsapp']
+
+    @pytest.mark.anyio
+    async def test_other_commands_run_from_the_commands_queue(self):
+        broker, handler = await self._consumer(_LaneCommand(exclusive=False))
+
+        await broker.deliver(COMMANDS, _envelope('ping'))
+
+        assert handler.ran == ['ping']
+        assert _routing_keys(broker) == ['reply.whatsapp']
+
+    @pytest.mark.anyio
+    async def test_a_command_moves_only_for_the_runs_that_need_it(self):
+        broker, handler = await self._consumer(_LinkLaneCommand(exclusive=False))
+
+        await broker.deliver(COMMANDS, _envelope('link'))
+        await broker.deliver(COMMANDS, _envelope('media'))
+
+        assert handler.ran == ['media']
+        assert _routing_keys(broker) == [EXCLUSIVE, 'reply.whatsapp']
+
+    @pytest.mark.anyio
+    async def test_consumes_the_exclusive_queue_one_command_at_a_time(self):
+        broker, _ = await self._consumer(_LaneCommand(exclusive=True))
+
+        assert broker.prefetches == {COMMANDS: None, EXCLUSIVE: 1}
+
+    @pytest.mark.anyio
+    async def test_times_how_long_the_moved_command_waited_for_its_turn(self, mocker):
         lane_wait = mocker.patch('bot.infrastructure.metrics._lane_wait')
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=True))
-        await CommandConsumer(broker, handler).start()
+        clock = mocker.patch('bot.adapters.broker.command_consumer.time')
+        clock.time.side_effect = [100.0, 102.5]
+        broker, _ = await self._consumer(_LaneCommand(exclusive=True))
+        await broker.deliver(COMMANDS, _envelope('dl'))
 
-        await self._deliver_together(broker, 'first', 'second')
+        await broker.deliver(EXCLUSIVE, self._moved(broker)[0])
 
-        waits = [call.args[0] for call in lane_wait.record.call_args_list]
-        assert len(waits) == 2
-        assert all(wait >= 0 for wait in waits)
+        lane_wait.record.assert_called_once_with(2500.0)
 
     @pytest.mark.anyio
-    async def test_other_commands_never_wait_for_the_lane(self, mocker):
+    async def test_other_commands_never_wait_for_a_turn(self, mocker):
         lane_wait = mocker.patch('bot.infrastructure.metrics._lane_wait')
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=False))
-        await CommandConsumer(broker, handler).start()
+        broker, _ = await self._consumer(_LaneCommand(exclusive=False))
 
-        await self._deliver_together(broker, 'first', 'second')
+        await broker.deliver(COMMANDS, _envelope('ping'))
 
         lane_wait.record.assert_not_called()
 
     @pytest.mark.anyio
-    async def test_a_command_takes_the_lane_only_for_the_runs_that_need_it(self):
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LinkLaneCommand(exclusive=False))
-        await CommandConsumer(broker, handler).start()
+    async def test_tags_the_span_of_the_move_as_handed_off(self, mocker):
+        tracer = mocker.patch('bot.adapters.broker.command_consumer._tracer')
+        span = tracer.start_as_current_span.return_value.__enter__.return_value
+        broker, _ = await self._consumer(_LaneCommand(exclusive=True))
 
-        await self._deliver_together(broker, 'link-1', 'link-2', 'media')
+        await broker.deliver(COMMANDS, _envelope('dl'))
 
-        started = handler.replies_out_at_start
-        assert (started['link-1'], started['media']) == (0, 0)
-        assert started['link-2'] > 0
-
-    @pytest.mark.anyio
-    async def test_a_failed_exclusive_command_frees_the_lane(self, mocker):
-        broker = MockBrokerPort()
-        handler = _LaneHandler(broker, _LaneCommand(exclusive=True))
-        await CommandConsumer(broker, handler).start()
-
-        await self._deliver_together(broker, 'boom', 'second')
-
-        assert handler.replies_out_at_start == {'boom': 0, 'second': 1}
+        span.set_attribute.assert_called_once_with('command.outcome', 'handed_off')
 
 
 _TRACE_ID = '0af7651916cd43dd8448eb211c80319c'
@@ -930,7 +961,7 @@ class TestQueueContract:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, json.dumps(_full_envelope()).encode())
 
@@ -961,9 +992,9 @@ class TestQueueContract:
         handler = mocker.AsyncMock()
         handler.handle.return_value = [
             BotMessage(jid='g@g.us', content=TextContent('pong')),
-            BotMessage(jid='g@g.us', content=ImageBufferContent(b'\x01\x02\x03', caption='oi')),
+            BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'\x01\x02\x03'), caption='oi')),
         ]
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         await broker.deliver(COMMANDS, json.dumps(_full_envelope()).encode())
 
@@ -990,28 +1021,30 @@ class TestQueueContract:
         }
 
     @pytest.mark.anyio
-    async def test_retry_rejects_the_delivery_as_received(self, mocker):
+    async def test_retry_republishes_the_envelope_with_the_next_attempt(self, mocker):
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('api down')
-        await CommandConsumer(broker, handler).start()
-        body = json.dumps(_full_envelope()).encode()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+        envelope = {**_full_envelope(), 'attempt': CommandConsumer.MAX_ATTEMPTS - 1}
 
-        await broker.deliver(COMMANDS, body, attempt=CommandConsumer.MAX_ATTEMPTS - 1)
+        await broker.deliver(COMMANDS, json.dumps(envelope).encode())
 
-        assert broker.rejected == [(COMMANDS, body)]
+        [(_, retry_key, retry_body)] = broker.published
+        assert (retry_key, json.loads(retry_body)) == (
+            'commands.retry.30s',
+            {**envelope, 'attempt': CommandConsumer.MAX_ATTEMPTS},
+        )
 
     @pytest.mark.anyio
     async def test_dead_letter_is_the_envelope_as_received_then_the_error_reply(self, mocker):
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('still down')
-        await CommandConsumer(broker, handler).start()
-        envelope = _full_envelope()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+        envelope = {**_full_envelope(), 'attempt': CommandConsumer.MAX_ATTEMPTS}
 
-        await broker.deliver(
-            COMMANDS, json.dumps(envelope).encode(), attempt=CommandConsumer.MAX_ATTEMPTS
-        )
+        await broker.deliver(COMMANDS, json.dumps(envelope).encode())
 
         (dlq_exchange, dlq_key, dlq_body), (reply_exchange, reply_key, reply_body) = (
             broker.published
@@ -1026,7 +1059,7 @@ class TestQueueContract:
         inbox = _RecordingInbox(broker)
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
-        await CommandConsumer(broker, handler, inbox).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None), inbox=inbox).start()
 
         await broker.deliver(COMMANDS, json.dumps(_full_envelope()).encode())
 
@@ -1040,20 +1073,18 @@ class TestReplyIds:
 
     @pytest.fixture
     def store(self):
-        store = ExecutionStore(FakeRedis())
-        ExecutionStore.reset(store)
-        return store
+        return ExecutionStore(FakeRedis())
 
     @staticmethod
     async def _replies(
-        mocker, messages=None, error=None, attempt=3
+        mocker, messages=None, error=None, attempt=3, store=None
     ) -> tuple[MockBrokerPort, list[dict]]:
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = messages
         handler.handle.side_effect = error
-        await CommandConsumer(broker, handler).start()
-        await broker.deliver(COMMANDS, _envelope('ping'), attempt=attempt)
+        await CommandConsumer(broker, handler, store or ExecutionStore(None)).start()
+        await broker.deliver(COMMANDS, _envelope('ping', attempt=attempt))
         bodies = [json.loads(body) for _, key, body in broker.published if key == 'reply.whatsapp']
         return broker, [message for body in bodies for message in body['messages']]
 
@@ -1076,7 +1107,7 @@ class TestReplyIds:
     @pytest.mark.anyio
     async def test_the_record_is_found_by_the_reply_id(self, mocker, store):
         _, [reply] = await self._replies(
-            mocker, [BotMessage(jid='g@g.us', content=TextContent('pong'))]
+            mocker, [BotMessage(jid='g@g.us', content=TextContent('pong'))], store=store
         )
 
         record = await store.find(Platform.WHATSAPP, 'g@g.us', reply['message_id'])
@@ -1089,32 +1120,32 @@ class TestReplyIds:
 
     @pytest.mark.anyio
     async def test_a_media_reply_is_remembered_by_its_caption(self, mocker, store):
-        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'\x01', caption='oi'))
+        image = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'\x01'), caption='oi'))
 
-        _, [reply] = await self._replies(mocker, [image])
+        _, [reply] = await self._replies(mocker, [image], store=store)
 
         record = await store.find(Platform.WHATSAPP, 'g@g.us', reply['message_id'])
         assert record['replies'] == {reply['message_id']: 'oi'}
 
     @pytest.mark.anyio
     async def test_a_media_reply_without_caption_is_remembered_by_its_type(self, mocker, store):
-        image = BotMessage(jid='g@g.us', content=ImageBufferContent(b'\x01'))
+        image = BotMessage(jid='g@g.us', content=ImageContent(Buffer(b'\x01')))
 
-        _, [reply] = await self._replies(mocker, [image])
+        _, [reply] = await self._replies(mocker, [image], store=store)
 
         record = await store.find(Platform.WHATSAPP, 'g@g.us', reply['message_id'])
         assert record['replies'] == {reply['message_id']: 'image_buffer'}
 
     @pytest.mark.anyio
     async def test_an_error_reply_is_recorded_too(self, mocker, store):
-        _, [reply] = await self._replies(mocker, error=BotError('Moeda inválida'))
+        _, [reply] = await self._replies(mocker, error=BotError('Moeda inválida'), store=store)
 
         record = await store.find(Platform.WHATSAPP, 'g@g.us', reply['message_id'])
         assert record['replies'] == {reply['message_id']: 'Moeda inválida'}
 
     @pytest.mark.anyio
     async def test_a_scheduled_retry_stores_nothing(self, mocker, store):
-        await self._replies(mocker, error=ExternalServiceError('api down'), attempt=1)
+        await self._replies(mocker, error=ExternalServiceError('api down'), attempt=1, store=store)
 
         assert await store._redis.keys('*') == []
 
@@ -1124,11 +1155,12 @@ class TestReplyIds:
         handler = mocker.AsyncMock()
         pong = BotMessage(jid='g@g.us', content=TextContent('pong'))
         handler.handle.side_effect = [ExternalServiceError('api down'), [pong]]
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, store).start()
         await broker.deliver(COMMANDS, _envelope('ping'))
-        _, rejected = broker.rejected[0]
+        [(_, _, retry_body)] = broker.published
+        broker.published.clear()
 
-        await broker.deliver(COMMANDS, rejected, attempt=2)
+        await broker.deliver(COMMANDS, retry_body)
 
         [body] = [body for _, key, body in broker.published if key == 'reply.whatsapp']
         [reply] = json.loads(body)['messages']

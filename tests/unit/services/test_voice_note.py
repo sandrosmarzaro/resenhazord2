@@ -2,16 +2,11 @@ import httpx
 import pytest
 
 from bot.domain.exceptions import VoiceNoteError
-from bot.domain.models.message import (
-    AudioBufferContent,
-    AudioContent,
-    BotMessage,
-    ImageBufferContent,
-)
+from bot.domain.models.message import AudioContent, BotMessage, Buffer, ImageContent, MediaUrl
 from bot.domain.services.voice_note import VoiceNote
 
 FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
-VOICE = AudioBufferContent(data=b'ogg', mimetype=VoiceNote.MIMETYPE)
+VOICE = AudioContent(Buffer(b'ogg'), mimetype=VoiceNote.MIMETYPE)
 
 
 def status(content) -> BotMessage:
@@ -23,7 +18,7 @@ class TestForStatus:
     async def test_encodes_status_audio_as_an_opus_voice_note(self, mock_subprocess):
         ffmpeg = mock_subprocess(FFMPEG, calls=[(b'ogg', b'', 0)])
 
-        message = await VoiceNote.for_status(status(AudioBufferContent(data=b'mp3')))
+        message = await VoiceNote.for_status(status(AudioContent(Buffer(b'mp3'))))
 
         args = ffmpeg.call_args.args
         assert message.content == VOICE
@@ -48,7 +43,7 @@ class TestForStatus:
     async def test_opens_only_local_audio_containers(self, mock_subprocess):
         ffmpeg = mock_subprocess(FFMPEG, calls=[(b'ogg', b'', 0)])
 
-        await VoiceNote.for_status(status(AudioBufferContent(data=b'#EXTM3U')))
+        await VoiceNote.for_status(status(AudioContent(Buffer(b'#EXTM3U'))))
 
         args = ffmpeg.call_args.args
         assert args[: args.index('-i')] == (
@@ -69,7 +64,7 @@ class TestForStatus:
         mock_subprocess(FFMPEG, calls=[(b'ogg', b'', 0)])
 
         message = await VoiceNote.for_status(
-            status(AudioContent(url='https://cdn.example.com/song.mp3'))
+            status(AudioContent(MediaUrl('https://cdn.example.com/song.mp3')))
         )
 
         assert message.content == VOICE
@@ -77,7 +72,7 @@ class TestForStatus:
     @pytest.mark.anyio
     async def test_leaves_chat_audio_alone(self, mock_subprocess):
         ffmpeg = mock_subprocess(FFMPEG, calls=[])
-        audio = AudioBufferContent(data=b'mp3')
+        audio = AudioContent(Buffer(b'mp3'))
 
         message = await VoiceNote.for_status(BotMessage(jid='g@g.us', content=audio))
 
@@ -87,7 +82,7 @@ class TestForStatus:
     @pytest.mark.anyio
     async def test_leaves_other_status_media_alone(self, mock_subprocess):
         ffmpeg = mock_subprocess(FFMPEG, calls=[])
-        image = ImageBufferContent(data=b'jpg', view_once=False)
+        image = ImageContent(Buffer(b'jpg'), view_once=False)
 
         message = await VoiceNote.for_status(status(image))
 
@@ -99,7 +94,7 @@ class TestErrors:
     @pytest.mark.anyio
     async def test_raises_when_ffmpeg_cannot_encode(self, mock_subprocess):
         mock_subprocess(FFMPEG, calls=[(b'', b'Invalid data found', 1)])
-        message = status(AudioBufferContent(data=b'not audio'))
+        message = status(AudioContent(Buffer(b'not audio')))
 
         with pytest.raises(VoiceNoteError):
             await VoiceNote.for_status(message)

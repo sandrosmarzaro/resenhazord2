@@ -6,7 +6,7 @@ import aio_pika
 import structlog
 
 from bot.infrastructure.broker_topology import BrokerTopology
-from bot.ports.broker_port import Delivery, DeliveryRejectedError, MessageHandler, RpcHandler
+from bot.ports.broker_port import Delivery, MessageHandler, RpcHandler
 
 logger = structlog.get_logger()
 
@@ -19,7 +19,6 @@ class RabbitBroker:
     PREFETCH_COUNT = 4
     DRAIN_GRACE_SECONDS = 20.0
     RPC_CLEANUP_SECONDS = 5.0
-    REJECTED: ClassVar[str] = 'rejected'
     # Raised by a consumer cancel once the broker is gone: a forced close, or an RPC
     # timeout on a channel whose transport already died.
     BROKER_GONE_ERRORS: ClassVar[tuple[type[Exception], ...]] = (
@@ -51,8 +50,6 @@ class RabbitBroker:
             await self._publish_channel.initialize()
             self._consume_channel = self._consume_connection.channel()
             await self._consume_channel.initialize()
-            # Up to four commands run at once, so a slow ,dl no longer holds every chat's
-            # reply; exclusive commands (CommandConfig.exclusive) still run one at a time.
             await self._consume_channel.set_qos(prefetch_count=self.PREFETCH_COUNT)
             # Declare the topology once here, never on the publish hot path: a declare RPC
             # issued from inside a consume callback wedges the channel's next
@@ -69,11 +66,18 @@ class RabbitBroker:
         )
         await self._publish(exchange, routing_key, message)
 
-    async def consume(self, queue: str, handler: MessageHandler) -> None:
-        channel = self._active(self._consume_channel)
+    async def consume(
+        self, queue: str, handler: MessageHandler, prefetch: int = PREFETCH_COUNT
+    ) -> None:
+        # Up to four commands run at once, so a slow one no longer holds every chat's reply.
+        # A channel per consumer, as its prefetch is the channel's: the exclusive queue's
+        # single slot must not cap the commands consumer beside it (#595).
+        channel = self._active(self._consume_connection).channel()
+        await channel.initialize()
+        await channel.set_qos(prefetch_count=prefetch)
         arguments = self._topology.arguments(queue)
         declared = await channel.declare_queue(queue, durable=True, arguments=arguments)
-        tag = await declared.consume(self._make_callback(queue, handler))
+        tag = await declared.consume(self._make_callback(handler))
         self._consumers.append((declared, tag))
 
     async def rpc_call(self, exchange: str, routing_key: str, body: bytes) -> bytes:
@@ -152,47 +156,25 @@ class RabbitBroker:
             logger.warning('rpc_cleanup_timeout', queue=queue.name)
 
     @staticmethod
-    def _active(
-        channel: aio_pika.abc.AbstractRobustChannel | None,
-    ) -> aio_pika.abc.AbstractRobustChannel:
-        if channel is None:
+    def _active[Link](link: Link | None) -> Link:
+        if link is None:
             message = 'Broker channel not connected; call connect() first'
             raise RuntimeError(message)
-        return channel
+        return link
 
-    def _make_callback(self, queue: str, handler: MessageHandler):
+    def _make_callback(self, handler: MessageHandler):
         async def on_message(message: aio_pika.abc.AbstractIncomingMessage) -> None:
             self._in_flight += 1
             self._idle.clear()
             try:
                 async with message.process():
-                    await handler(Delivery(message.body, self._attempt(message, queue)))
-            except DeliveryRejectedError:
-                # process() already rejected it without requeue.
-                logger.debug('delivery_rejected', queue=queue)
+                    await handler(Delivery(message.body))
             finally:
                 self._in_flight -= 1
                 if self._in_flight == 0:
                     self._idle.set()
 
         return on_message
-
-    @classmethod
-    def _attempt(cls, message: aio_pika.abc.AbstractIncomingMessage, queue: str) -> int:
-        # x-death keeps one entry per (queue, reason) with a count, so this queue's
-        # rejections are the attempts already run. A republished body (a DLQ replay)
-        # carries no headers and starts over.
-        deaths = message.headers.get('x-death')
-        if not isinstance(deaths, list):
-            return 1
-        return 1 + sum(
-            death['count']
-            for death in deaths
-            if isinstance(death, dict)
-            and death['queue'] == queue
-            and death['reason'] == cls.REJECTED
-            and isinstance(death['count'], int)
-        )
 
     @staticmethod
     def _rpc_response(correlation_id: str, future: asyncio.Future[bytes]):

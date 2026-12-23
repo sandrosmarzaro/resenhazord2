@@ -9,7 +9,6 @@ from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.ports.config_store_port import ConfigStorePort
 
 Handler = Callable[[CommandData, WhatsAppPort], Awaitable[BotMessage]]
@@ -27,8 +26,8 @@ class MemberBlocks:
     _LISTED: ClassVar[str] = 'Bloqueados neste grupo: {mentions}'
     _NOBODY: ClassVar[str] = 'Ninguém bloqueado neste grupo. ✅'
 
-    def __init__(self, store: ConfigStorePort | None = None) -> None:
-        self._store = store or CachedConfigStore.instance()
+    def __init__(self, store: ConfigStorePort) -> None:
+        self._store = store
         self._verbs: dict[str, Handler] = {
             'bloquear': self._block,
             'desbloquear': self._unblock,

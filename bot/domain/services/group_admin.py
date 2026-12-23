@@ -5,7 +5,6 @@ from bot.domain.commands.base import Platform
 from bot.domain.dev_key import DevKey
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
-from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.ports.config_store_port import ConfigStorePort
 
 logger = structlog.get_logger()
@@ -14,11 +13,11 @@ logger = structlog.get_logger()
 class GroupAdminService:
     def __init__(
         self,
+        store: ConfigStorePort,
         dev_list: DevListService | None = None,
-        store: ConfigStorePort | None = None,
     ) -> None:
         self._dev_list = dev_list or DevListService()
-        self._store = store or CachedConfigStore.instance()
+        self._store = store
 
     async def is_authorized(self, data: CommandData, whatsapp: WhatsAppPort | None) -> bool:
         if await self.is_admin(data, whatsapp):

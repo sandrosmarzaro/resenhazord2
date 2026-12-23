@@ -3,11 +3,11 @@ import pytest
 import respx
 
 from bot.application.message_preprocess import preprocess_for_telegram, preprocess_messages
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.audio_content import AudioContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
+from bot.domain.models.message import BotMessage, Buffer, MediaUrl
 from bot.infrastructure.http_client import HttpClient
 
 JID = '123@s.whatsapp.net'
@@ -33,14 +33,15 @@ class TestPreprocessMessages:
         with respx.mock() as mock:
             mock.get(AUDIO_URL).respond(200, content=b'mp3-bytes')
 
-            result = await preprocess_messages([_msg(AudioContent(url=AUDIO_URL))])
+            result = await preprocess_messages([_msg(AudioContent(MediaUrl(AUDIO_URL)))])
 
-        assert isinstance(result[0].content, AudioBufferContent)
-        assert result[0].content.data == b'mp3-bytes'
+        assert isinstance(result[0].content, AudioContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'mp3-bytes'
 
     @pytest.mark.anyio
     async def test_passes_through_unrelated_content_untouched(self):
-        video = VideoContent(url=VIDEO_URL)
+        video = VideoContent(MediaUrl(VIDEO_URL))
 
         result = await preprocess_messages([_msg(video)])
 
@@ -54,11 +55,12 @@ class TestPreprocessForTelegram:
             mock.get(VIDEO_URL).respond(200, content=b'mp4-bytes')
 
             result = await preprocess_for_telegram(
-                [_msg(VideoContent(url=VIDEO_URL, caption='cap'))]
+                [_msg(VideoContent(MediaUrl(VIDEO_URL), caption='cap'))]
             )
 
-        assert isinstance(result[0].content, VideoBufferContent)
-        assert result[0].content.data == b'mp4-bytes'
+        assert isinstance(result[0].content, VideoContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'mp4-bytes'
         assert result[0].content.caption == 'cap'
 
     @pytest.mark.anyio
@@ -70,7 +72,8 @@ class TestPreprocessForTelegram:
                 [_msg(RawContent(content={'video': {'url': VIDEO_URL}, 'caption': 'cap'}))]
             )
 
-        assert isinstance(result[0].content, VideoBufferContent)
+        assert isinstance(result[0].content, VideoContent)
+        assert isinstance(result[0].content.source, Buffer)
         assert result[0].content.gif_playback is False
         assert result[0].content.caption == 'cap'
 
@@ -84,7 +87,8 @@ class TestPreprocessForTelegram:
             )
 
         content = result[0].content
-        assert isinstance(content, VideoBufferContent)
+        assert isinstance(content, VideoContent)
+        assert isinstance(content.source, Buffer)
         assert content.gif_playback is True
 
     @pytest.mark.anyio
@@ -96,16 +100,18 @@ class TestPreprocessForTelegram:
                 [_msg(RawContent(content={'image': {'url': IMAGE_URL}}))]
             )
 
-        assert isinstance(result[0].content, ImageBufferContent)
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_still_runs_shared_image_preprocess(self):
         with respx.mock() as mock:
             mock.get(IMAGE_URL).respond(200, content=b'png-bytes')
 
-            result = await preprocess_for_telegram([_msg(ImageContent(url=IMAGE_URL))])
+            result = await preprocess_for_telegram([_msg(ImageContent(MediaUrl(IMAGE_URL)))])
 
-        assert isinstance(result[0].content, ImageBufferContent)
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_raw_without_usable_url_is_preserved(self):
@@ -126,9 +132,27 @@ class TestDownloadFailures:
         with respx.mock() as mock:
             mock.get(AUDIO_URL).mock(side_effect=httpx.ConnectError('boom'))
 
-            result = await preprocess_messages([_msg(AudioContent(url=AUDIO_URL))])
+            result = await preprocess_messages([_msg(AudioContent(MediaUrl(AUDIO_URL)))])
 
-        assert isinstance(result[0].content, AudioContent)
+        assert result[0].content == AudioContent(MediaUrl(AUDIO_URL))
+
+    @pytest.mark.anyio
+    async def test_image_falls_back_to_original(self):
+        with respx.mock() as mock:
+            mock.get(IMAGE_URL).mock(side_effect=httpx.ConnectError('boom'))
+
+            result = await preprocess_messages([_msg(ImageContent(MediaUrl(IMAGE_URL)))])
+
+        assert result[0].content == ImageContent(MediaUrl(IMAGE_URL))
+
+    @pytest.mark.anyio
+    async def test_video_falls_back_to_original(self):
+        with respx.mock() as mock:
+            mock.get(VIDEO_URL).mock(side_effect=httpx.ConnectError('boom'))
+
+            result = await preprocess_for_telegram([_msg(VideoContent(MediaUrl(VIDEO_URL)))])
+
+        assert result[0].content == VideoContent(MediaUrl(VIDEO_URL))
 
     @pytest.mark.anyio
     async def test_raw_falls_back_to_original(self):

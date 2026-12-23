@@ -36,7 +36,6 @@ resenhazord2/
       adapters/BaileysAdapter.ts Implements WhatsAppPort against a Baileys WASocket
       cache/                     Layered GroupMetadata cache (Memory + Redis)
       infra/Sentry.ts            @sentry/bun initialization
-      parsers/CommandParser.ts   Mirror of Python parser for early filtering
       bridge/                    Broker forwarder, publisher, consumers, RPC server
       ports/WhatsAppPort.ts      TS interface the gateway serves over wa_actions/wa_rpc
   docs/
@@ -99,8 +98,12 @@ keeps them equal). Two durable topic exchanges are bound to the existing queues:
 | `resenhazord.events` | `group.#` | `group_events` |
 | `resenhazord.events` | `reply.whatsapp` | `replies.quorum` |
 
-The core runs commands from `commands.quorum`, a quorum queue with a delivery limit of 3.
-Its dead letters go to `resenhazord.dlx`, a headers exchange that routes by death reason
+The core runs commands from `commands.quorum`, a quorum queue with a delivery limit of 3,
+at prefetch 4. The core moves an exclusive run (`CommandConfig.exclusive`, or `,stic` on
+a link) to `commands.exclusive`, a quorum queue with the same arguments that it consumes
+at prefetch 1, so a download waiting its turn holds none of the four slots. The gateway
+never publishes there ([ADR 0004](./adr/0004-ack-retry-dlq.md), "Amended 2026-12-22").
+Both queues dead-letter to `resenhazord.dlx`, a headers exchange that routes by death reason
 ([ADR 0004](./adr/0004-ack-retry-dlq.md)):
 
 | Reason | Goes to |
@@ -182,11 +185,9 @@ Every command extends `Command` (`bot/domain/commands/base.py`):
 the config for `matches()`, and tokenizes the text for `parse()`. Diacritics in
 names / flags / options are replaced with `.` so `,pokémon` and `,pokemon` both match.
 
-`CommandRegistry` (`bot/application/command_registry.py`) is a singleton list of
-registered `Command` instances and selects the first match.
-
-The TS gateway mirrors the parser (`gateway/src/parsers/CommandParser.ts`) for
-early filtering before forwarding to Python.
+`CommandRegistry` (`bot/application/command_registry.py`) is the list of
+registered `Command` instances and selects the first match. `register_all_commands`
+builds the one the bot uses.
 
 ## Agentic Command Mapping
 
@@ -407,7 +408,9 @@ Commands raise `BotError` subclasses from `bot/domain/exceptions.py`:
 - `CommandError` — general execution error.
 - `MediaNotFoundError` — expected media is missing.
 - `ValidationError` — invalid user input.
-- `ExternalServiceError` — external API failure.
+- `ExternalServiceError` — external API failure. `Command.run` raises it for a 5xx,
+  timeout or connect error that escapes the command, so the broker's retry ladder
+  runs it again.
 - `DownloadError` — yt-dlp or download pipeline failure.
 
 `CommandConsumer` (WhatsApp), `DiscordInteractionHandler` (Discord), and
@@ -433,17 +436,17 @@ decorator pattern. Python consumes it transparently through `WhatsAppPort`.
 
 ## Singletons
 
-Python: `CommandRegistry.instance()`, `MongoDBConnection`, `HttpClient`, all
-`configure()`d in `register_all_commands`. `ExecutionStore.instance()` holds the
-execution records `,bug` reads ([bug-reports.md](bug-reports.md)); tests default it off. The agent is not a singleton:
-`register_all_commands` builds the `GraphAgentOrchestrator` and returns it, and the
-FastAPI lifespan injects it into the WhatsApp handler (wrapped in `ThrottledAgent`),
-Discord and Telegram.
-TypeScript: `CommandFactory`, `MongoDBConnection`, `AxiosClient`.
+Python: `MongoDBConnection`, `HttpClient` and `Database`, all `configure()`d in
+`register_all_commands`. Everything else is built once there and injected.
+`register_all_commands` returns a `BotCore` holding the `GraphAgentOrchestrator`, the
+`ExecutionStore` with the execution records `,bug` reads
+([bug-reports.md](bug-reports.md)), the `ConfigService` over the one
+`CachedConfigStore`, and the `CommandRegistry`. The FastAPI lifespan hands the core
+to the WhatsApp handler (agent wrapped in `ThrottledAgent`), Discord and Telegram.
+Tests build their own instances.
+TypeScript: `MongoDBConnection`, `AxiosClient`.
 
 **Always use existing singletons.** Never instantiate `httpx.AsyncClient`,
 `axios`, or `new MongoClient()` directly. Singletons centralize retry logic,
 timeout defaults, and Sentry breadcrumbs.
 
-`CommandFactory` (TS) has `reset()` for reconnection: a new Baileys adapter
-creates a new factory instance.

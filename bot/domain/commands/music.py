@@ -3,6 +3,7 @@ import unicodedata
 from collections.abc import Iterable
 from typing import Any
 
+import httpx
 import structlog
 
 from bot.data.deezer_genres import DEEZER_GENRES
@@ -19,6 +20,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -58,9 +60,17 @@ class MusicCommand(Command):
             if 'free' in parsed.flags:
                 return await self._run_jamendo(data, parsed)
             return await self._run_deezer(data, parsed)
-        except Exception:
+        except httpx.HTTPStatusError as error:
+            if is_transient(error):
+                raise
+            # Only the status: the error's message carries the URL, Jamendo's client_id in it.
+            status = error.response.status_code
+            logger.warning('upstream_failed', upstream='deezer/jamendo', status=status)
+        except Exception as error:
+            if is_transient(error):
+                raise
             logger.exception('upstream_failed', upstream='deezer/jamendo')
-            return [Reply.to(data).text('Ops, não consegui buscar música agora! 🎵')]
+        return [Reply.to(data).text('Ops, não consegui buscar música agora! 🎵')]
 
     async def _run_deezer(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         genre = self._parse_deezer_genre(parsed.rest)
@@ -72,6 +82,7 @@ class MusicCommand(Command):
             f'{self.DEEZER_CHART_URL}/{genre_id}/tracks',
             params={'limit': self.TRACK_LIMIT},
         )
+        res.raise_for_status()
         tracks: list[dict[str, Any]] = res.json().get('data') or []
         if not tracks:
             return [Reply.to(data).text('Não encontrei músicas desse gênero. Tenta outro! 🎵')]
@@ -108,6 +119,7 @@ class MusicCommand(Command):
                 'audioformat': 'mp32',
             },
         )
+        res.raise_for_status()
         tracks: list[dict[str, Any]] = res.json().get('results') or []
         if not tracks:
             return [Reply.to(data).text('Não encontrei músicas desse gênero. Tenta outro! 🎵')]

@@ -4,6 +4,7 @@ import pytest
 import structlog
 
 from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.logging import configure_logging
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -56,7 +57,9 @@ class TestCommandTrail:
     async def test_a_log_line_of_a_command_reaches_its_trail(self):
         configure_logging()
 
-        async with CommandTrail.open(GroupCommandDataFactory(platform='whatsapp')) as trail:
+        async with CommandTrail.open(
+            GroupCommandDataFactory(platform='whatsapp'), ExecutionStore(None)
+        ) as trail:
             structlog.get_logger().info('command_completed', command='moeda')
             logs, _ = trail.logs.drain()
 

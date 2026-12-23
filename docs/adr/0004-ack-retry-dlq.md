@@ -71,6 +71,36 @@ The lane is decided per run by `Command.is_exclusive(data)`, which returns that 
 default. `,stic` overrides it: a run that downloads a link takes the lane, a run on
 attached media does not ([#436](https://github.com/sandrosmarzaro/resenhazord2/issues/436)).
 
+## Amended 2026-12-22: an exclusive queue
+
+The lane above was an `asyncio.Lock` inside the commands consumer, so a `,dl` waiting
+for it still held one of the four prefetch slots. Two or three queued downloads starved
+every other command: the external-API load test measured p95 12.8 s at 4 commands/s with
+`,dl` in the mix, against 1.2 s without
+([#595](https://github.com/sandrosmarzaro/resenhazord2/issues/595)).
+
+Exclusive commands now run from their own queue, `commands.exclusive`, consumed at
+prefetch 1 on a channel of its own. When the commands consumer matches a run that
+`Command.is_exclusive(data)` marks, it publishes the envelope there by queue name, with a
+confirm, and acks; it sends no reply and does not mark the command answered. The
+exclusive consumer runs the whole envelope again, agent mapping included, and holds its
+one slot until the reply is published, as the lock did. `command_lane_wait` now times the
+wait in that queue, from a `handed_off_at` stamp in the envelope.
+
+Only the core publishes to the new queue, because only the core knows which runs are
+exclusive (`,stic` decides per run, and the agent can map free text to `,dl`). The
+gateway keeps publishing every command with `command.whatsapp`, so the gateway never
+holds a list of exclusive commands. Both nodes declare the queue, and declaring it is
+additive, so the change is expand only and the deploy order does not matter. Rolling the
+core back to a release before #595 would leave anything still in `commands.exclusive`
+unconsumed until the core comes forward again.
+
+`commands.exclusive` takes the commands queue's arguments (quorum, delivery limit 3, DLX
+`resenhazord.dlx`) and its `commands-bounded` policy. A rejection dead-letters with the
+key `commands.exclusive`, which `resenhazord.retry` binds to the first ladder step. Every
+way back (a ladder step expiring, `dlq:replay`) lands in `commands.quorum`, which moves
+the command over again.
+
 ## Amended 2026-11-27: the ladder as built
 
 The decision above is implemented
@@ -99,24 +129,26 @@ this topology from the data files of [ADR 0017](./0017-broker-exchanges-and-rout
 - Any other reason is dropped. A full queue's oldest command dies with `maxlen` and is
   gone, as the `commands-bounded` policy intends.
 
-A retryable failure (`ExternalServiceError`) below its attempt cap makes `RetryRouter`
-raise `DeliveryRejectedError`. The broker adapter lets `message.process()` nack it with
-`requeue=false`, so the queue's dead-letter route takes it, and nothing is published. Each
-step returns the command with the next step's key, so the routing key counts the attempts
-and the exchange picks the wait.
+## Amended 2026-12-18: republish with a confirm
 
-The attempt number comes from `x-death`. RabbitMQ keeps one entry per queue and reason
-with a count, and the adapter passes `1 +` the `rejected` count for the consumed queue to
-the handler as `Delivery.attempt`. The envelope has no `attempts` field any more.
+A rejection dead-letters at-most-once: the message leaves `commands.quorum` before the step
+queue confirms it, so a broker restart in between lost the command
+([#524](https://github.com/sandrosmarzaro/resenhazord2/issues/524)). A retryable failure
+(`ExternalServiceError`) below its attempt cap now makes `RetryRouter` publish the envelope
+to its step queue with a publisher confirm, `commands.retry.5s` after the first run and
+`commands.retry.30s` after the second, and only then does the consumer ack. A crash between
+the publish and the ack redelivers the command, and the inbox dedup of
+[ADR 0001](./0001-at-least-once-delivery.md) absorbs the duplicate.
+
+The attempt number rides in the envelope as `attempt`, set by `RetryRouter` on each
+republish and read by the consumer (1 when absent). `dlq:replay` sets it back to 1. The step
+queues are unchanged: each still expires into `commands.quorum` through the DLX.
 
 `MAX_ATTEMPTS` is still 3, so a caught external failure runs at 0 s, 5 s and 35 s and then
 gets the error reply while `RetryRouter` publishes it to `commands.dlq`.
 `DOWNLOAD_MAX_ATTEMPTS` is 1, so a `DownloadError` goes to the DLQ on its first failure.
-A caught failure never reaches the 2 min step, and that is on purpose: the step is the
-broker's safety net, and `MAX_ATTEMPTS` stays 3. Something the code rejects without
-counting, such as a bug that raises `DeliveryRejectedError` on every run, gets a fourth
-run after 2 min and then lands in the DLQ through `retry.dead`. No command loops through
-the ladder forever, whatever the code does.
+The 2 min step and the `rejected` route of the DLX stay declared and are no longer used.
+Removing them is a queue-contract change, left to a later expand/contract release.
 
 `x-delivery-limit` is the poison backstop. A command that kills the core before its ack
 comes back after every restart, and after three returns the broker dead-letters it with

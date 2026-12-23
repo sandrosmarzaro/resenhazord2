@@ -2,7 +2,7 @@ from bot.domain.builders.reply import Reply
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import (
     AudioContent,
-    ImageBufferContent,
+    Buffer,
     ImageContent,
     RawContent,
     StickerContent,
@@ -53,7 +53,7 @@ class TestReplyImage:
         msg = Reply.to(data).image('https://example.com/img.jpg')
 
         assert isinstance(msg.content, ImageContent)
-        assert msg.content.url == 'https://example.com/img.jpg'
+        assert msg.content.source.url == 'https://example.com/img.jpg'
         assert msg.content.view_once is True
 
     def test_include_caption(self):
@@ -70,8 +70,9 @@ class TestReplyImageBuffer:
         buffer = b'fake-image'
         msg = Reply.to(data).image_buffer(buffer, 'cap')
 
-        assert isinstance(msg.content, ImageBufferContent)
-        assert msg.content.data == buffer
+        assert isinstance(msg.content, ImageContent)
+        assert isinstance(msg.content.source, Buffer)
+        assert msg.content.source.data == buffer
         assert msg.content.caption == 'cap'
         assert msg.content.view_once is True
 
@@ -92,7 +93,7 @@ class TestReplyVideo:
         msg = Reply.to(data).video('https://example.com/vid.mp4', 'vid')
 
         assert isinstance(msg.content, VideoContent)
-        assert msg.content.url == 'https://example.com/vid.mp4'
+        assert msg.content.source.url == 'https://example.com/vid.mp4'
         assert msg.content.caption == 'vid'
         assert msg.content.view_once is True
 
@@ -110,7 +111,7 @@ class TestReplyAudio:
         msg = Reply.to(data).audio('https://example.com/audio.mp3')
 
         assert isinstance(msg.content, AudioContent)
-        assert msg.content.url == 'https://example.com/audio.mp3'
+        assert msg.content.source.url == 'https://example.com/audio.mp3'
         assert msg.content.view_once is True
         assert msg.content.mimetype == 'audio/mp4'
 

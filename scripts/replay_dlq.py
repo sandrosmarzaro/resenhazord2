@@ -34,8 +34,8 @@ class DlqReplayer:
             queue = await channel.declare_queue(CommandConsumer.DLQ_QUEUE, durable=True)
             replayed = 0
             while message := await queue.get(fail=False):
-                # A new message without the dead letter's x-death: the ladder starts over.
-                envelope = {**json.loads(message.body), 'replayed': True}
+                # Back to attempt 1: the ladder starts over.
+                envelope = {**json.loads(message.body), 'replayed': True, 'attempt': 1}
                 await channel.default_exchange.publish(
                     aio_pika.Message(
                         json.dumps(envelope).encode(),

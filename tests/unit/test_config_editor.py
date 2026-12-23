@@ -34,7 +34,7 @@ class _Fake(Command):
 
 @pytest.fixture
 def registry():
-    registry = CommandRegistry.instance()
+    registry = CommandRegistry()
     registry.register(_Fake('oi', CommandScope.PUBLIC, Category.RANDOM))
     registry.register(_Fake('hentai', CommandScope.NSFW, Category.OTHER))
     registry.register(_Fake('porno', CommandScope.NSFW, Category.OTHER))

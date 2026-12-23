@@ -137,7 +137,7 @@ expects. Full guide: [docs/api-integration.md](docs/api-integration.md).
 
 ## Security
 
-CommandParser regex safety + `argsPattern` ReDoS prevention:
+CommandParser regex safety + `args_pattern` ReDoS prevention:
 [docs/security.md](docs/security.md).
 
 ## Tooling preference — CLI over MCP

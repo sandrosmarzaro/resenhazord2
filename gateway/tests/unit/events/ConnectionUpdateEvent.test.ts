@@ -1,40 +1,59 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Boom } from '@hapi/boom';
 import { DisconnectReason } from '@whiskeysockets/baileys';
-import type { MongoDBAuthResult } from '../../../src/auth/MongoDBAuthState.js';
 import ConnectionUpdateEvent from '../../../src/events/ConnectionUpdateEvent.js';
 import ConnectionWatchdog from '../../../src/infra/ConnectionWatchdog.js';
 import ConnectionState from '../../../src/infra/ConnectionState.js';
-import Resenhazord2 from '../../../src/models/Resenhazord2.js';
+import WhatsAppSession from '../../../src/models/WhatsAppSession.js';
+import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
 import { Sentry } from '../../../src/infra/Sentry.js';
 import logger from '../../../src/infra/Logger.js';
 
-// Baileys builds a far larger AuthenticationState at runtime; these fixtures carry only
-// the fields that look like they decide whether a pairing still exists.
-function authStateWith(creds: { registered: boolean; me?: { id: string } }): MongoDBAuthResult {
-  return { state: { creds }, saveCreds: vi.fn() } as unknown as MongoDBAuthResult;
+function sessionPaired(paired: boolean): WhatsAppSession {
+  const session = new WhatsAppSession(createMockBrokerPort());
+  vi.spyOn(session, 'isPaired').mockReturnValue(paired);
+  return session;
 }
 
-// QR pairing never sets `registered`; Baileys flips it only in the pairing-code flow.
-const pairedAuthState = () =>
-  authStateWith({ registered: false, me: { id: '5511999999999:1@s.whatsapp.net' } });
-
-const unpairedAuthState = () => authStateWith({ registered: false });
-
 describe('ConnectionUpdateEvent watchdog wiring', () => {
+  let session: WhatsAppSession;
+
   beforeEach(() => {
     ConnectionUpdateEvent.reset();
-    Resenhazord2.auth_state = pairedAuthState();
+    session = sessionPaired(true);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('replaces the socket once the reconnect delay is up', async () => {
+    vi.useFakeTimers();
+    const cleanup = vi.spyOn(session, 'cleanup').mockResolvedValue();
+    const connect = vi.spyOn(session, 'connect').mockResolvedValue();
+
+    await ConnectionUpdateEvent.scheduleReconnect(session);
+    await vi.runOnlyPendingTimersAsync();
+
+    expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(connect.mock.invocationCallOrder[0]);
+  });
+
+  it('schedules another attempt when the reconnect fails', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(session, 'cleanup').mockResolvedValue();
+    vi.spyOn(session, 'connect').mockRejectedValue(new Error('Connection Failure'));
+
+    await ConnectionUpdateEvent.scheduleReconnect(session);
+    await vi.runOnlyPendingTimersAsync();
+
+    expect(ConnectionUpdateEvent.reconnectAttempts).toBe(2);
   });
 
   it('disarms the watchdog once the connection opens', async () => {
     const disarm = vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
 
-    await ConnectionUpdateEvent.run({ connection: 'open' });
+    await ConnectionUpdateEvent.run({ connection: 'open' }, session);
 
     expect(disarm).toHaveBeenCalledOnce();
   });
@@ -42,9 +61,9 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
   it('starts the broker consumers once the connection opens', async () => {
     vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
     vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
-    const startConsumers = vi.spyOn(Resenhazord2, 'startConsumers').mockResolvedValue();
+    const startConsumers = vi.spyOn(session.consumers, 'start').mockResolvedValue();
 
-    await ConnectionUpdateEvent.run({ connection: 'open' });
+    await ConnectionUpdateEvent.run({ connection: 'open' }, session);
 
     expect(startConsumers).toHaveBeenCalledOnce();
   });
@@ -53,10 +72,13 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     const disable = vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
     const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error, date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error, date: new Date() },
+      },
+      session,
+    );
 
     expect(disable).toHaveBeenCalledOnce();
   });
@@ -65,7 +87,7 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
     const markOpen = vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
 
-    await ConnectionUpdateEvent.run({ connection: 'open' });
+    await ConnectionUpdateEvent.run({ connection: 'open' }, session);
 
     expect(markOpen).toHaveBeenCalledOnce();
   });
@@ -73,13 +95,16 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
   // Until the cleanup, a broker that comes back would hand replies to a dead socket.
   it('stops the broker consumers from starting once the connection closes', async () => {
     vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
-    const socketClosed = vi.spyOn(Resenhazord2, 'socketClosed');
+    const socketClosed = vi.spyOn(session.consumers, 'socketClosed');
     const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error, date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error, date: new Date() },
+      },
+      session,
+    );
 
     expect(socketClosed).toHaveBeenCalledOnce();
   });
@@ -87,13 +112,42 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
   // An unpaired socket never reopens on its own, so they would take replies it can't send.
   it('cancels the broker consumers when the session is unpaired', async () => {
     vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
-    const stopConsumers = vi.spyOn(Resenhazord2, 'stopConsumers').mockResolvedValue();
+    const stopConsumers = vi.spyOn(session.consumers, 'stop').mockResolvedValue();
     const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error, date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error, date: new Date() },
+      },
+      session,
+    );
+
+    expect(stopConsumers).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  // Both exits leave the dead socket to the watchdog restart, up to 120 s away.
+  it('cancels the broker consumers when the close code is not reconnectable', async () => {
+    vi.spyOn(ConnectionWatchdog, 'arm').mockImplementation(() => {});
+    const stopConsumers = vi.spyOn(session.consumers, 'stop').mockResolvedValue();
+    const error = new Boom('forbidden', { statusCode: DisconnectReason.forbidden });
+
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error, date: new Date() },
+      },
+      session,
+    );
+
+    expect(stopConsumers).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it('cancels the broker consumers when the reconnect budget runs out', async () => {
+    const stopConsumers = vi.spyOn(session.consumers, 'stop').mockResolvedValue();
+    ConnectionUpdateEvent.reconnectAttempts = ConnectionUpdateEvent.maxReconnectAttempts;
+
+    await ConnectionUpdateEvent.scheduleReconnect(session);
 
     expect(stopConsumers).toHaveBeenCalledExactlyOnceWith();
   });
@@ -102,9 +156,9 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
   it('starts the broker consumers before marking the connection open', async () => {
     vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
     const markOpen = vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
-    const startConsumers = vi.spyOn(Resenhazord2, 'startConsumers').mockResolvedValue();
+    const startConsumers = vi.spyOn(session.consumers, 'start').mockResolvedValue();
 
-    await ConnectionUpdateEvent.run({ connection: 'open' });
+    await ConnectionUpdateEvent.run({ connection: 'open' }, session);
 
     expect(startConsumers.mock.invocationCallOrder[0]).toBeLessThan(
       markOpen.mock.invocationCallOrder[0],
@@ -116,9 +170,9 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     vi.spyOn(ConnectionWatchdog, 'disarm').mockImplementation(() => {});
     const markOpen = vi.spyOn(ConnectionState, 'markOpen').mockResolvedValue();
     const registered = Promise.withResolvers<void>();
-    vi.spyOn(Resenhazord2, 'startConsumers').mockReturnValue(registered.promise);
+    vi.spyOn(session.consumers, 'start').mockReturnValue(registered.promise);
 
-    const opening = ConnectionUpdateEvent.run({ connection: 'open' });
+    const opening = ConnectionUpdateEvent.run({ connection: 'open' }, session);
 
     await vi.waitFor(() => expect(markOpen).toHaveBeenCalledOnce());
     registered.resolve();
@@ -130,10 +184,13 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     const markClosed = vi.spyOn(ConnectionState, 'markClosed').mockResolvedValue();
     const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error, date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error, date: new Date() },
+      },
+      session,
+    );
 
     expect(markClosed).toHaveBeenCalledOnce();
   });
@@ -144,10 +201,13 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     const capture = vi.spyOn(Sentry, 'captureMessage').mockReturnValue('');
     const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error, date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error, date: new Date() },
+      },
+      session,
+    );
 
     expect(capture).toHaveBeenCalledWith(
       'WhatsApp session unpaired; re-pair required before the bot can receive messages',
@@ -160,10 +220,13 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
     vi.spyOn(ConnectionUpdateEvent, 'scheduleReconnect').mockResolvedValue();
     const error = new Boom('connection lost', { statusCode: DisconnectReason.connectionLost });
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error, date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error, date: new Date() },
+      },
+      session,
+    );
 
     expect(arm).toHaveBeenCalledOnce();
   });
@@ -174,10 +237,13 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
       .spyOn(ConnectionUpdateEvent, 'scheduleReconnect')
       .mockResolvedValue();
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error: new Error('socket hang up'), date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error: new Error('socket hang up'), date: new Date() },
+      },
+      session,
+    );
 
     expect(scheduleReconnect).toHaveBeenCalledOnce();
   });
@@ -187,6 +253,8 @@ describe('ConnectionUpdateEvent watchdog wiring', () => {
 // (`getCodeFromWSError`, `getErrorCodeFromStreamError`), so the status code alone never
 // proves the pairing died. Prod sat mute for 26h on 2026-07-24 because of that.
 describe('ConnectionUpdateEvent unclassified 500 close', () => {
+  let session: WhatsAppSession;
+
   beforeEach(() => {
     ConnectionUpdateEvent.reset();
     vi.spyOn(ConnectionState, 'markClosed').mockResolvedValue();
@@ -205,32 +273,38 @@ describe('ConnectionUpdateEvent unclassified 500 close', () => {
     );
 
   it('reconnects while the stored credentials are still paired', async () => {
-    Resenhazord2.auth_state = pairedAuthState();
+    session = sessionPaired(true);
     const disable = vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
     const scheduleReconnect = vi
       .spyOn(ConnectionUpdateEvent, 'scheduleReconnect')
       .mockResolvedValue();
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error: transportError(), date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error: transportError(), date: new Date() },
+      },
+      session,
+    );
 
     expect(scheduleReconnect).toHaveBeenCalledOnce();
     expect(disable).not.toHaveBeenCalled();
   });
 
   it('gives up once the stored credentials confirm the pairing is gone', async () => {
-    Resenhazord2.auth_state = unpairedAuthState();
+    session = sessionPaired(false);
     const disable = vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
     const scheduleReconnect = vi
       .spyOn(ConnectionUpdateEvent, 'scheduleReconnect')
       .mockResolvedValue();
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error: transportError(), date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error: transportError(), date: new Date() },
+      },
+      session,
+    );
 
     expect(disable).toHaveBeenCalledOnce();
     expect(scheduleReconnect).not.toHaveBeenCalled();
@@ -240,11 +314,12 @@ describe('ConnectionUpdateEvent unclassified 500 close', () => {
 // WhatsApp closes the stream naming the stanza it never got acked; Baileys keeps that
 // node only in the Boom's `data`, and its own logger is silent.
 describe('ConnectionUpdateEvent stream error detail', () => {
+  let session: WhatsAppSession;
   const ackNode = { tag: 'ack', attrs: { class: 'message', type: 'text', id: '3EB0ABC' } };
 
   beforeEach(() => {
     ConnectionUpdateEvent.reset();
-    Resenhazord2.auth_state = pairedAuthState();
+    session = sessionPaired(true);
     vi.spyOn(ConnectionState, 'markClosed').mockResolvedValue();
     vi.spyOn(ConnectionWatchdog, 'arm').mockImplementation(() => {});
     vi.spyOn(ConnectionUpdateEvent, 'scheduleReconnect').mockResolvedValue();
@@ -262,10 +337,13 @@ describe('ConnectionUpdateEvent stream error detail', () => {
       data: ackNode,
     });
 
-    await ConnectionUpdateEvent.run({
-      connection: 'close',
-      lastDisconnect: { error, date: new Date() },
-    });
+    await ConnectionUpdateEvent.run(
+      {
+        connection: 'close',
+        lastDisconnect: { error, date: new Date() },
+      },
+      session,
+    );
 
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'connection_closed', errorData: ackNode }),

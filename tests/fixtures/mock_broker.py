@@ -1,18 +1,18 @@
 import asyncio
 
-from bot.ports.broker_port import Delivery, DeliveryRejectedError, MessageHandler
+from bot.ports.broker_port import Delivery, MessageHandler
 
 
 class MockBrokerPort:
     def __init__(self) -> None:
         self.published: list[tuple[str, str, bytes]] = []
         self.correlation_ids: list[str | None] = []
-        self.rejected: list[tuple[str, bytes]] = []
         self.connected_urls: list[str] = []
         self.rpc_calls: list[tuple[str, str, bytes]] = []
         self.rpc_response: bytes = b'{}'
         self.rpc_never_replies = False
         self._handlers: dict[str, MessageHandler] = {}
+        self.prefetches: dict[str, int | None] = {}
 
     async def connect(self, url: str) -> None:
         self.connected_urls.append(url)
@@ -29,14 +29,14 @@ class MockBrokerPort:
         self.published.append((exchange, routing_key, body))
         self.correlation_ids.append(correlation_id)
 
-    async def consume(self, queue: str, handler: MessageHandler) -> None:
+    async def consume(
+        self, queue: str, handler: MessageHandler, prefetch: int | None = None
+    ) -> None:
         self._handlers[queue] = handler
+        self.prefetches[queue] = prefetch
 
     async def close(self) -> None:
         return None
 
-    async def deliver(self, queue: str, body: bytes, attempt: int = 1) -> None:
-        try:
-            await self._handlers[queue](Delivery(body, attempt))
-        except DeliveryRejectedError:
-            self.rejected.append((queue, body))
+    async def deliver(self, queue: str, body: bytes) -> None:
+        await self._handlers[queue](Delivery(body))

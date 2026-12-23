@@ -83,7 +83,7 @@ class TestRun:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, ImageContent)
-        assert messages[0].content.url == 'https://flags.restcountries.com/v5/w160/br.png'
+        assert messages[0].content.source.url == 'https://flags.restcountries.com/v5/w160/br.png'
         caption = messages[0].content.caption
         assert caption is not None
         assert 'Brasil' in caption
@@ -165,7 +165,7 @@ class TestRun:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == 'https://flags.restcountries.com/v5/w160/br.png'
+        assert messages[0].content.source.url == 'https://flags.restcountries.com/v5/w160/br.png'
 
     @pytest.mark.anyio
     async def test_returns_error_on_deprecated_200_body(self, command, respx_mock):

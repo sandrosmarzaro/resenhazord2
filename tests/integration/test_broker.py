@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import itertools
+import json
 import time
 
 import aio_pika
@@ -8,6 +9,7 @@ import pytest
 from aio_pika.robust_queue import RobustQueue
 from testcontainers.rabbitmq import RabbitMqContainer
 
+from bot.adapters.broker.retry_router import RetryRouter
 from bot.data.broker_topology import (
     COMMANDS_EXCHANGE,
     COMMANDS_QUEUE,
@@ -15,14 +17,16 @@ from bot.data.broker_topology import (
     DEAD_LETTER_QUEUE,
     DEFAULT_EXCHANGE,
     EVENTS_EXCHANGE,
+    EXCLUSIVE_COMMANDS_QUEUE,
     REPLIES_DEAD_LETTER_QUEUE,
     REPLIES_QUORUM_QUEUE,
     WHATSAPP_COMMAND_KEY,
     WHATSAPP_REPLY_KEY,
 )
+from bot.domain.exceptions import ExternalServiceError
 from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
-from bot.ports.broker_port import Delivery, DeliveryRejectedError
+from bot.ports.broker_port import Delivery
 from tests.fixtures.short_ladder import short_ladder
 
 # What the nodes declared before the exchanges existed (ADR 0004): the topology must
@@ -353,6 +357,11 @@ class TestDeliveryLimit:
             ((COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
             ((DEFAULT_EXCHANGE, COMMANDS_QUEUE), COMMANDS_QUEUE, DEAD_LETTER_QUEUE),
             (
+                (DEFAULT_EXCHANGE, EXCLUSIVE_COMMANDS_QUEUE),
+                EXCLUSIVE_COMMANDS_QUEUE,
+                DEAD_LETTER_QUEUE,
+            ),
+            (
                 (DEFAULT_EXCHANGE, REPLIES_QUORUM_QUEUE),
                 REPLIES_QUORUM_QUEUE,
                 REPLIES_DEAD_LETTER_QUEUE,
@@ -427,21 +436,25 @@ def ladder_rabbitmq_url():
         yield _url(container)
 
 
-class _RejectingHandler:
-    """Rejects the first `rejections` deliveries, recording each attempt and when it ran."""
+class _FailingHandler:
+    """Fails its first `failures` runs through the RetryRouter, recording each attempt."""
 
-    def __init__(self, rejections: int) -> None:
-        self._rejections = rejections
+    def __init__(self, broker: RabbitBroker, failures: int) -> None:
+        self._failures = failures
+        self._retries = RetryRouter(broker, DEAD_LETTER_QUEUE)
         self.attempts: list[int] = []
         self.times: list[float] = []
-        self.accepted = asyncio.Event()
+        self.ran_twice = asyncio.Event()
 
     async def __call__(self, delivery: Delivery) -> None:
-        self.attempts.append(delivery.attempt)
+        envelope = json.loads(delivery.body)
+        attempt = envelope.get('attempt', 1)
+        self.attempts.append(attempt)
         self.times.append(time.monotonic())
-        if len(self.attempts) <= self._rejections:
-            raise DeliveryRejectedError
-        self.accepted.set()
+        if len(self.attempts) == len(('first', 'second')):
+            self.ran_twice.set()
+        if len(self.attempts) <= self._failures:
+            await self._retries.route(envelope, ExternalServiceError('down'), attempt)
 
     def waits(self) -> list[float]:
         return [later - earlier for earlier, later in itertools.pairwise(self.times)]
@@ -457,36 +470,60 @@ class TestRetryLadder:
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(('exchange', 'routing_key'), COMMAND_ROUTES)
-    async def test_a_rejected_command_waits_its_step_then_comes_back(
+    async def test_a_failed_command_waits_its_step_then_comes_back(
         self, broker, exchange, routing_key
     ):
-        handler = _RejectingHandler(rejections=1)
+        handler = _FailingHandler(broker, failures=1)
         await broker.consume(COMMANDS_QUEUE, handler)
 
-        await broker.publish(exchange, routing_key, b'flaky')
+        await broker.publish(exchange, routing_key, json.dumps({'id': 'flaky'}).encode())
         async with asyncio.timeout(10):
-            await handler.accepted.wait()
+            await handler.ran_twice.wait()
 
-        assert handler.attempts == [1, 2]
+        assert handler.attempts[:2] == [1, 2]
         assert handler.waits()[0] >= STEP_SECONDS[0]
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(('exchange', 'routing_key'), COMMAND_ROUTES)
-    async def test_each_rejection_waits_longer_until_the_dlq(self, broker, exchange, routing_key):
+    async def test_each_failure_waits_longer_until_the_dlq(self, broker, exchange, routing_key):
         dead = asyncio.Event()
         dead_letters: list[bytes] = []
         await broker.consume(DEAD_LETTER_QUEUE, _record(dead_letters, dead))
-        handler = _RejectingHandler(rejections=len(STEP_SECONDS) + 1)
+        handler = _FailingHandler(broker, failures=RetryRouter.MAX_ATTEMPTS)
         await broker.consume(COMMANDS_QUEUE, handler)
 
-        await broker.publish(exchange, routing_key, b'down')
+        await broker.publish(exchange, routing_key, json.dumps({'id': 'down'}).encode())
         async with asyncio.timeout(10):
             await dead.wait()
 
-        assert handler.attempts == [1, 2, 3, 4]
-        waits = zip(handler.waits(), STEP_SECONDS, strict=True)
+        assert handler.attempts == [1, 2, RetryRouter.MAX_ATTEMPTS]
+        waits = zip(handler.waits(), STEP_SECONDS, strict=False)
         assert all(wait >= step for wait, step in waits)
-        assert dead_letters == [b'down']
+        assert [json.loads(body)['id'] for body in dead_letters] == ['down']
+
+    @pytest.mark.anyio
+    async def test_a_rejected_exclusive_command_comes_back_to_the_commands_queue(
+        self, broker, ladder_rabbitmq_url
+    ):
+        returned = asyncio.Event()
+        captured: list[bytes] = []
+        await broker.consume(COMMANDS_QUEUE, _record(captured, returned))
+
+        async with await aio_pika.connect(ladder_rabbitmq_url) as connection:
+            channel = await connection.channel()
+            exclusive = await channel.get_queue(EXCLUSIVE_COMMANDS_QUEUE)
+            await exclusive.consume(_reject)
+            await broker.publish(DEFAULT_EXCHANGE, EXCLUSIVE_COMMANDS_QUEUE, b'dl')
+
+            async with asyncio.timeout(10):
+                await returned.wait()
+
+        assert captured == [b'dl']
+
+
+async def _reject(message: aio_pika.abc.AbstractIncomingMessage) -> None:
+    # What aio_pika does when the consume callback raises.
+    await message.reject(requeue=False)
 
 
 async def _crash_before_the_ack(message: aio_pika.abc.AbstractIncomingMessage) -> None:
@@ -518,6 +555,41 @@ class TestConcurrency:
         await broker.close()
 
         assert fast_done.is_set()
+
+    @pytest.mark.anyio
+    async def test_a_queue_of_one_runs_its_messages_one_at_a_time(self, rabbitmq_url):
+        release = asyncio.Event()
+        started: list[bytes] = []
+        first_started = asyncio.Event()
+        second_started = asyncio.Event()
+        other_done = asyncio.Event()
+
+        async def lane(delivery: Delivery) -> None:
+            started.append(delivery.body)
+            (second_started if len(started) > 1 else first_started).set()
+            await release.wait()
+
+        async def other(_: Delivery) -> None:
+            other_done.set()
+
+        broker = RabbitBroker()
+        await broker.connect(rabbitmq_url)
+        await broker.consume('lane_q', lane, prefetch=1)
+        await broker.consume('beside_lane_q', other)
+        await broker.publish(DEFAULT_EXCHANGE, 'lane_q', b'first')
+        await broker.publish(DEFAULT_EXCHANGE, 'lane_q', b'second')
+        await broker.publish(DEFAULT_EXCHANGE, 'beside_lane_q', b'other')
+
+        async with asyncio.timeout(10):
+            await first_started.wait()
+            await other_done.wait()
+        held = list(started)
+        release.set()
+        async with asyncio.timeout(10):
+            await second_started.wait()
+        await broker.close()
+
+        assert (held, started) == ([b'first'], [b'first', b'second'])
 
 
 class TestGracefulDrain:
@@ -571,3 +643,14 @@ class TestConnectFailure:
 
         with pytest.raises(BrokerConnectionError):
             await broker.connect('amqp://guest:guest@127.0.0.1:1/')
+
+    @pytest.mark.anyio
+    async def test_consuming_before_connecting_raises(self):
+        broker = RabbitBroker()
+
+        with pytest.raises(RuntimeError, match='connect'):
+            await broker.consume('never_connected_q', _echo_delivery)
+
+
+async def _echo_delivery(_: Delivery) -> None:
+    return None

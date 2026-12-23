@@ -13,10 +13,6 @@ class StickerContent:
     type: str = 'sticker'
 
     @property
-    def has_buffer(self) -> bool:
-        return True
-
-    @property
     def buffer(self) -> bytes:
         return self.data
 

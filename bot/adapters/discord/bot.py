@@ -12,9 +12,9 @@ from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
 from bot.adapters.discord.handler import DiscordInteractionHandler
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
+from bot.application.bot_core import BotCore
 from bot.domain.commands.base import Platform
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
-from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 
 logger = structlog.get_logger()
 
@@ -27,15 +27,15 @@ class DiscordBot:
     RECONNECT_INITIAL_DELAY_SECS: ClassVar[float] = 5.0
     RECONNECT_MAX_DELAY_SECS: ClassVar[float] = 300.0
 
-    def __init__(self, guild_id: str, agent: AgentOrchestratorPort) -> None:
+    def __init__(self, guild_id: str, core: BotCore) -> None:
         self._guild = discord.Object(id=int(guild_id))
         intents = discord.Intents(guilds=True, messages=True, message_content=True)
         self._client = discord.Client(intents=intents)
         self._tree = app_commands.CommandTree(self._client)
-        self._handler = DiscordInteractionHandler()
+        self._handler = DiscordInteractionHandler(core)
         self._renderer = DiscordResponseRenderer()
-        self._router = DiscordAgentRouter(agent, self._renderer)
-        self._registrar = DiscordSlashRegistrar(self._tree, self._handler)
+        self._router = DiscordAgentRouter(core, self._renderer)
+        self._registrar = DiscordSlashRegistrar(self._tree, self._handler, core.registry)
         self._welcome = DiscordGuildWelcome()
         self._connection: asyncio.Task[None] | None = None
         self._setup_events()

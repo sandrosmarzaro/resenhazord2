@@ -4,16 +4,13 @@ from typing import ClassVar
 import structlog
 
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.audio_content import AudioContent
+from bot.domain.models.contents.image_content import ImageContent
+from bot.domain.models.contents.media_source import Buffer, MediaUrl
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.contents.video_content import (
-    VideoBufferContent,
-    VideoContent,
-    VideoFileContent,
-)
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage, MessageContent
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 
@@ -23,18 +20,14 @@ logger = structlog.get_logger()
 class TelegramResponseRenderer:
     MAX_TEXT_LENGTH: ClassVar[int] = 4096
     MAX_CAPTION_LENGTH: ClassVar[int] = 1024
-    VOICE_AUDIO_TYPE: ClassVar[str] = 'audio_ogg'
+    VOICE_MIMETYPE: ClassVar[str] = 'audio/ogg; codecs=opus'
     UNSUPPORTED_MESSAGE: ClassVar[str] = 'Este tipo de conteudo ainda nao e suportado no Telegram.'
     RENDER_MAP: ClassVar[frozendict[type, str]] = frozendict(
         {
             TextContent: '_render_text',
             ImageContent: '_render_image',
-            ImageBufferContent: '_render_image_buffer',
             VideoContent: '_render_video',
-            VideoBufferContent: '_render_video_buffer',
-            VideoFileContent: '_render_video_file',
             AudioContent: '_render_audio',
-            AudioBufferContent: '_render_audio_buffer',
             StickerContent: '_render_sticker',
             RawContent: '_render_raw',
         }
@@ -55,48 +48,46 @@ class TelegramResponseRenderer:
         return self._text_chunks(content.text, chat_id)
 
     def _render_image(self, content: ImageContent, chat_id: int) -> list[TelegramOutbound]:
-        media = TelegramOutbound(kind=TelegramKind.PHOTO, chat_id=chat_id, url=content.url)
-        return self._with_caption(media, content.caption)
-
-    def _render_image_buffer(
-        self, content: ImageBufferContent, chat_id: int
-    ) -> list[TelegramOutbound]:
-        media = TelegramOutbound(
-            kind=TelegramKind.PHOTO, chat_id=chat_id, buffer=content.data, filename='image.png'
-        )
+        match content.source:
+            case MediaUrl(url=url):
+                media = TelegramOutbound(kind=TelegramKind.PHOTO, chat_id=chat_id, url=url)
+            case buffer:
+                media = TelegramOutbound(
+                    kind=TelegramKind.PHOTO,
+                    chat_id=chat_id,
+                    buffer=buffer.data,
+                    filename='image.png',
+                )
         return self._with_caption(media, content.caption)
 
     def _render_video(self, content: VideoContent, chat_id: int) -> list[TelegramOutbound]:
-        media = TelegramOutbound(kind=TelegramKind.VIDEO, chat_id=chat_id, url=content.url)
-        return self._with_caption(media, content.caption)
-
-    def _render_video_buffer(
-        self, content: VideoBufferContent, chat_id: int
-    ) -> list[TelegramOutbound]:
         kind = TelegramKind.ANIMATION if content.gif_playback else TelegramKind.VIDEO
-        media = TelegramOutbound(
-            kind=kind, chat_id=chat_id, buffer=content.data, filename='video.mp4'
-        )
-        return self._with_caption(media, content.caption)
-
-    def _render_video_file(self, content: VideoFileContent, chat_id: int) -> list[TelegramOutbound]:
-        kind = TelegramKind.ANIMATION if content.gif_playback else TelegramKind.VIDEO
-        media = TelegramOutbound(
-            kind=kind, chat_id=chat_id, filename='video.mp4', path=content.path
-        )
+        match content.source:
+            case MediaUrl(url=url):
+                media = TelegramOutbound(kind=TelegramKind.VIDEO, chat_id=chat_id, url=url)
+            case Buffer(data=data):
+                media = TelegramOutbound(
+                    kind=kind, chat_id=chat_id, buffer=data, filename='video.mp4'
+                )
+            case spooled:
+                media = TelegramOutbound(
+                    kind=kind, chat_id=chat_id, filename='video.mp4', path=spooled.path
+                )
         return self._with_caption(media, content.caption)
 
     def _render_audio(self, content: AudioContent, chat_id: int) -> list[TelegramOutbound]:
-        return [TelegramOutbound(kind=TelegramKind.AUDIO, chat_id=chat_id, url=content.url)]
-
-    def _render_audio_buffer(
-        self, content: AudioBufferContent, chat_id: int
-    ) -> list[TelegramOutbound]:
-        kind = TelegramKind.VOICE if content.type == self.VOICE_AUDIO_TYPE else TelegramKind.AUDIO
-        filename = 'audio.ogg' if kind == TelegramKind.VOICE else 'audio.mp3'
-        return [
-            TelegramOutbound(kind=kind, chat_id=chat_id, buffer=content.data, filename=filename)
-        ]
+        match content.source:
+            case MediaUrl(url=url):
+                return [TelegramOutbound(kind=TelegramKind.AUDIO, chat_id=chat_id, url=url)]
+            case buffer:
+                voice = content.mimetype == self.VOICE_MIMETYPE
+                kind = TelegramKind.VOICE if voice else TelegramKind.AUDIO
+                filename = 'audio.ogg' if voice else 'audio.mp3'
+                return [
+                    TelegramOutbound(
+                        kind=kind, chat_id=chat_id, buffer=buffer.data, filename=filename
+                    )
+                ]
 
     def _render_sticker(self, content: StickerContent, chat_id: int) -> list[TelegramOutbound]:
         return [

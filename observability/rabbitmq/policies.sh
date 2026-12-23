@@ -9,8 +9,9 @@ set -e
 rabbitmqctl -q await_startup
 
 # Past 100 commands or 64 MiB the oldest is dropped: in a backlog an old command has
-# lost its moment, and the cap stays under the 256 MiB memory watermark.
-rabbitmqctl -q set_policy --apply-to queues commands-bounded '^commands\.quorum$' \
+# lost its moment. Each of the two queues gets the cap, and both stay under the 256 MiB
+# memory watermark with the dead-letter queues below.
+rabbitmqctl -q set_policy --apply-to queues commands-bounded '^commands\.(quorum|exclusive)$' \
   '{"max-length":100,"max-length-bytes":67108864,"overflow":"drop-head"}'
 
 # The classic replies queue is gone since the replies contract (ADR 0004), and so is

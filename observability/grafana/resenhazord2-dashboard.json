@@ -76,7 +76,7 @@
         {
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
-          "expr": "(sum(rate(traces_span_metrics_calls_total{span_name=\"command.handle\", command_outcome!=\"success\"}[5m])) or vector(0)) / clamp_min(sum(rate(traces_span_metrics_calls_total{span_name=\"command.handle\"}[5m])) or vector(0), 0.0001)"
+          "expr": "(sum(rate(traces_span_metrics_calls_total{span_name=\"command.handle\", command_outcome!~\"success|handed_off\"}[5m])) or vector(0)) / clamp_min(sum(rate(traces_span_metrics_calls_total{span_name=\"command.handle\", command_outcome!=\"handed_off\"}[5m])) or vector(0), 0.0001)"
         }
       ]
     },
@@ -1076,7 +1076,7 @@
       "id": 40,
       "type": "timeseries",
       "title": ",dl lane wait (p50 / p95, 1h)",
-      "description": "Time an exclusive command waited for the lane another one held.",
+      "description": "Time an exclusive command waited in commands.exclusive for its turn.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 139 },
       "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
       "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },

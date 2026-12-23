@@ -6,7 +6,7 @@ import pytest
 from bot.data.market_map import DAY, IBOVESPA, MONTH, SP500, WEEK
 from bot.domain.commands.screener import ScreenerCommand
 from bot.domain.models.market_map import MarketSnapshot, MarketTile
-from bot.domain.models.message import ImageBufferContent, TextContent
+from bot.domain.models.message import Buffer, ImageContent, TextContent
 from bot.domain.services.market_map.market_heatmap import MarketHeatmap
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -43,7 +43,8 @@ async def _run(command: ScreenerCommand, text: str):
 async def _caption(command: ScreenerCommand, heatmap, snapshot: MarketSnapshot) -> str:
     heatmap.return_value = (snapshot, IMAGE)
     content = await _run(command, ',screener')
-    assert isinstance(content, ImageBufferContent)
+    assert isinstance(content, ImageContent)
+    assert isinstance(content.source, Buffer)
     return content.caption or ''
 
 
@@ -98,8 +99,9 @@ class TestReply:
     async def test_sends_the_map(self, command, heatmap):
         content = await _run(command, ',screener')
 
-        assert isinstance(content, ImageBufferContent)
-        assert content.data == IMAGE
+        assert isinstance(content, ImageContent)
+        assert isinstance(content.source, Buffer)
+        assert content.source.data == IMAGE
 
     @pytest.mark.anyio
     async def test_titles_the_market_and_period(self, command, heatmap):

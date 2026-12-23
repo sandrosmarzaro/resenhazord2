@@ -22,10 +22,9 @@ from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.join_handler import TelegramJoinHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
-from bot.application.command_registry import CommandRegistry
+from bot.application.bot_core import BotCore
 from bot.domain.commands.base import Command, CommandScope, Platform
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
-from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.ports.telegram_port import TelegramPort
 
 _UPDATER_LOGGER = logging.getLogger('telegram.ext.Updater')
@@ -53,7 +52,7 @@ class TelegramBot:
         self,
         token: str,
         bot_username: str,
-        agent: AgentOrchestratorPort,
+        core: BotCore,
     ) -> None:
         self._app = (
             Application.builder()
@@ -63,8 +62,9 @@ class TelegramBot:
             .media_write_timeout(self.MEDIA_WRITE_TIMEOUT_SECONDS)
             .build()
         )
-        router = TelegramAgentRouter(TelegramResponseRenderer(), agent)
-        self._handler = TelegramUpdateHandler(bot_username, router)
+        self._registry = core.registry
+        router = TelegramAgentRouter(TelegramResponseRenderer(), core)
+        self._handler = TelegramUpdateHandler(bot_username, router, core)
         self._join_handler = TelegramJoinHandler()
         self._original_updater_level = _UPDATER_LOGGER.level
 
@@ -92,7 +92,7 @@ class TelegramBot:
 
     def _register_handlers(self) -> None:
         callback = self._make_callback(self._handler.handle)
-        for command in CommandRegistry.instance().get_all():
+        for command in self._registry.get_all():
             if not Platform.supports(command.config.platforms, Platform.TELEGRAM):
                 continue
             self._add_command(command.config.name, callback)
@@ -110,7 +110,7 @@ class TelegramBot:
         self._app.add_handler(CommandHandler(telegram_name, callback))
 
     def _register_start_alias(self, callback: TelegramCallback) -> None:
-        menu = CommandRegistry.instance().get_by_name(self.MENU_COMMAND)
+        menu = self._registry.get_by_name(self.MENU_COMMAND)
         if menu is None or not Platform.supports(menu.config.platforms, Platform.TELEGRAM):
             return
         self._handler.register_name(self.START_COMMAND, f',{self.MENU_COMMAND}')
@@ -141,7 +141,7 @@ class TelegramBot:
                 command=self._normalize_name(command.config.name),
                 description=command.menu_description[: self.DESCRIPTION_MAX_LENGTH],
             )
-            for command in CommandRegistry.instance().get_all()
+            for command in self._registry.get_all()
             if self._is_menu_eligible(command)
         ]
         try:

@@ -9,8 +9,7 @@ from structlog.testing import capture_logs
 
 from bot.adapters.broker.reply_ceiling import ReplyCeiling
 from bot.domain.models.contents.sticker_content import StickerContent
-from bot.domain.models.contents.video_content import VideoBufferContent, VideoFileContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, Buffer, SpooledFile, VideoContent
 from bot.infrastructure.media_links import MediaLinks
 
 MIB = 1024 * 1024
@@ -29,7 +28,7 @@ def links(tmp_path) -> MediaLinks:
 def _video(size: int, *, group_status: bool = False) -> BotMessage:
     return BotMessage(
         jid='g@g.us',
-        content=VideoBufferContent(b'v' * size),
+        content=VideoContent(Buffer(b'v' * size)),
         quoted_message_id='ORIG_1',
         expiration=86_400,
         group_status=group_status,
@@ -98,7 +97,7 @@ class TestStatusCopy:
         [message] = reply['messages']
         assert ('group_status' in message, len(message['content']['buffer_b64'])) == (
             False,
-            len(base64.b64encode(chat.content.data)),
+            len(base64.b64encode(chat.content.source.data)),
         )
 
     @pytest.mark.anyio
@@ -156,7 +155,7 @@ class TestSpooledDownload:
     def download(self, tmp_path) -> BotMessage:
         video = tmp_path / 'download.mp4'
         video.write_bytes(b'v' * 1024)
-        return BotMessage(jid='g@g.us', content=VideoFileContent(video, caption='Gato'))
+        return BotMessage(jid='g@g.us', content=VideoContent(SpooledFile(video), caption='Gato'))
 
     @pytest.mark.anyio
     async def test_links_the_file_without_reading_it(self, links, download, mocker):

@@ -17,6 +17,6 @@ class TestMediaByReference:
         assert settings.media_by_reference is False
 
     def test_stays_off_without_a_base_url(self):
-        settings = _settings(media_url_secret='s' * 32)
+        settings = _settings(media_base_url='', media_url_secret='s' * 32)
 
         assert settings.media_by_reference is False

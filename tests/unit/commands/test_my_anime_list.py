@@ -109,7 +109,7 @@ class TestRun:
         messages = await command.run(data)
 
         assert isinstance(messages[0].content, ImageContent)
-        assert messages[0].content.url == 'https://example.com/naruto.jpg'
+        assert messages[0].content.source.url == 'https://example.com/naruto.jpg'
         assert messages[0].content.caption == (
             '*Naruto*\n\n'
             '🎥 220x \t📅 2002\n'

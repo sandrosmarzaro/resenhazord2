@@ -94,7 +94,7 @@ class TestRule34Source:
         messages = await command.run(data)
 
         assert isinstance(messages[0].content, ImageContent)
-        assert messages[0].content.url == RULE34_IMAGE_URL
+        assert messages[0].content.source.url == RULE34_IMAGE_URL
         assert messages[0].content.caption == 'Aqui está a imagem que você pediu 🤗'
         assert not posts_route.called
 
@@ -105,7 +105,7 @@ class TestRule34Source:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == RULE34_IMAGE_URL
+        assert messages[0].content.source.url == RULE34_IMAGE_URL
 
     @pytest.mark.anyio
     async def test_captcha_falls_back_quietly(self, command, page_route, posts_route):
@@ -115,7 +115,7 @@ class TestRule34Source:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
         assert [log['event'] for log in _own(logs)] == ['rule34_fallback']
         assert logs[0]['reason'] == 'captcha'
 
@@ -127,7 +127,7 @@ class TestRule34Source:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
         assert [(log['event'], log['upstream']) for log in _own(logs)] == [
             ('upstream_failed', 'rule34')
         ]
@@ -151,7 +151,7 @@ class TestRule34Source:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
         assert logs[0]['reason'] == 'minor_tags'
 
     @pytest.mark.anyio
@@ -163,7 +163,7 @@ class TestRule34Source:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert messages[0].content.url == RULE34_IMAGE_URL
+        assert messages[0].content.source.url == RULE34_IMAGE_URL
         assert _own(logs) == []
         assert not posts_route.called
 
@@ -175,7 +175,7 @@ class TestRule34Source:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert messages[0].content.url == RULE34_IMAGE_URL
+        assert messages[0].content.source.url == RULE34_IMAGE_URL
         assert [log['event'] for log in _own(logs)] == ['rule34_sent_without_tags']
         assert not posts_route.called
 
@@ -198,7 +198,7 @@ class TestRule34Source:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
         assert logs[0]['reason'] == 'no_image'
 
     @pytest.mark.anyio
@@ -211,7 +211,7 @@ class TestRule34Source:
         with capture_logs() as logs:
             messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
         assert logs[0]['reason'] == 'no_image'
 
 
@@ -228,7 +228,7 @@ class TestPahealFallback:
         messages = await command.run(data)
 
         assert isinstance(messages[0].content, ImageContent)
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
         assert messages[0].content.caption == 'Aqui está a imagem que você pediu 🤗'
 
     @pytest.mark.anyio
@@ -251,7 +251,7 @@ class TestPahealFallback:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
 
     @pytest.mark.anyio
     async def test_accepts_an_uppercase_extension(self, command, posts_route):
@@ -260,7 +260,7 @@ class TestPahealFallback:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -278,7 +278,7 @@ class TestPahealFallback:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -303,7 +303,7 @@ class TestPahealFallback:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
 
     @pytest.mark.anyio
     async def test_checks_the_file_name_too(self, command, posts_route):
@@ -314,7 +314,7 @@ class TestPahealFallback:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
 
     @pytest.mark.anyio
     async def test_reads_tags_with_an_escaped_apostrophe(self, command, posts_route):
@@ -323,7 +323,7 @@ class TestPahealFallback:
 
         messages = await command.run(data)
 
-        assert messages[0].content.url == POST_URL
+        assert messages[0].content.source.url == POST_URL
 
     @pytest.mark.anyio
     async def test_raises_when_no_post_qualifies(self, command, posts_route):
@@ -334,11 +334,11 @@ class TestPahealFallback:
             await command.run(data)
 
     @pytest.mark.anyio
-    async def test_raises_on_an_http_error(self, command, posts_route):
+    async def test_a_server_error_is_retried(self, command, posts_route):
         data = GroupCommandDataFactory.build(text=',rule 34')
         posts_route.mock(return_value=httpx.Response(500))
 
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(ExternalServiceError):
             await command.run(data)
 
     @pytest.mark.anyio

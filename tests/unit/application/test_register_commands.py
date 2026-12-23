@@ -27,9 +27,9 @@ class TestAgentWiring:
     def test_returns_the_graph_orchestrator(self, monkeypatch: pytest.MonkeyPatch, factories):
         monkeypatch.setenv('REDIS_URL', '')
 
-        agent = register_all_commands(Settings())
+        core = register_all_commands(Settings())
 
-        assert isinstance(agent, GraphAgentOrchestrator)
+        assert isinstance(core.agent, GraphAgentOrchestrator)
 
     def test_builds_the_llm_provider_from_the_keys(
         self, monkeypatch: pytest.MonkeyPatch, factories
@@ -80,7 +80,7 @@ class TestTokenBudgetWiring:
         monkeypatch.setenv('AGENT_BUDGET_ENFORCE', 'true')
         monkeypatch.setenv('OWNER_JIDS', 'owner@s.whatsapp.net, owner@lid')
 
-        build_agent_graph(CommandRegistry.instance(), Settings(), 'redis://localhost')
+        build_agent_graph(CommandRegistry(), Settings(), 'redis://localhost')
 
         policy = TokenBudgetPolicy(
             1000, 5000, enforce=True, owners=frozenset({'owner@s.whatsapp.net', 'owner@lid'})
@@ -91,7 +91,7 @@ class TestTokenBudgetWiring:
         mocker.patch.object(register_commands, 'GraphAgentOrchestrator')
         from_url = mocker.patch.object(register_commands.TokenBudget, 'from_url')
 
-        build_agent_graph(CommandRegistry.instance(), Settings(), None)
+        build_agent_graph(CommandRegistry(), Settings(), None)
 
         from_url.assert_not_called()
 
@@ -101,8 +101,8 @@ class TestBugReportWiring:
     async def _bug_reply(monkeypatch, token: str, redis_url: str) -> str:
         monkeypatch.setenv('GITHUB_ISSUES_TOKEN', token)
         monkeypatch.setenv('REDIS_URL', redis_url)
-        register_all_commands(Settings())
-        command = CommandRegistry.instance().get_by_name('bug')
+        registry = register_all_commands(Settings()).registry
+        command = registry.get_by_name('bug')
         data = GroupCommandDataFactory.build(text=',bug', platform=Platform.WHATSAPP)
         [message] = await command.run(data)
         return message.content.text
@@ -133,8 +133,8 @@ class TestMediaSpoolWiring:
     async def test_download_commands_take_the_platform_cap_with_a_spool(
         self, factories, mock_ytdlp, tmp_path
     ):
-        register_all_commands(Settings(), media_spool=tmp_path)
-        command = CommandRegistry.instance().get_by_name('dl')
+        registry = register_all_commands(Settings(), media_spool=tmp_path).registry
+        command = registry.get_by_name('dl')
         data = GroupCommandDataFactory.build(
             text=',dl https://x.com/i/status/1', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
         )
@@ -148,8 +148,8 @@ class TestMediaSpoolWiring:
     @pytest.mark.parametrize(('name', 'text'), [('porno', ',porno pes'), ('fuck', ',fuck @1')])
     @pytest.mark.anyio
     async def test_redgifs_videos_land_in_the_spool(self, factories, mocker, tmp_path, name, text):
-        register_all_commands(Settings(), media_spool=tmp_path)
-        command = CommandRegistry.instance().get_by_name(name)
+        registry = register_all_commands(Settings(), media_spool=tmp_path).registry
+        command = registry.get_by_name(name)
         media = RedGifsMedia(url='https://media.redgifs.com/Clip-mobile.mp4', is_video=True)
         mocker.patch.object(RedGifs, 'random_media', return_value=media)
         download = mocker.patch.object(RedGifs, 'download', return_value=tmp_path / 'video')

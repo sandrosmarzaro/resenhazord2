@@ -1,12 +1,18 @@
+import logging
+
 import httpx
 import pytest
+import structlog
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.logging import configure_logging
 from bot.infrastructure.otel import _parse_headers, init_otel
 from bot.settings import Settings
 from tests.factories.command_data import GroupCommandDataFactory
@@ -111,7 +117,9 @@ class TestInitOtel:
         init_otel(otel_settings, mocker.Mock())
         provider = otel_globals['trace.set_tracer_provider'].call_args.args[0]
 
-        async with CommandTrail.open(GroupCommandDataFactory(platform='whatsapp')) as trail:
+        async with CommandTrail.open(
+            GroupCommandDataFactory(platform='whatsapp'), ExecutionStore(None)
+        ) as trail:
             provider.get_tracer('test').start_span('command.run').end()
             spans, _ = trail.spans.drain()
 
@@ -131,6 +139,71 @@ class TestInitOtel:
         init_otel(otel_settings, mocker.Mock())
 
         root.addHandler.assert_called_once_with(otel_globals['LoggingHandler'].return_value)
+
+
+@pytest.fixture
+def exported_logs(mocker, monkeypatch, otel_settings):
+    monkeypatch.setenv('LOG_LEVEL', 'INFO')
+    for name in (
+        'trace.set_tracer_provider',
+        'metrics.set_meter_provider',
+        'FastAPIInstrumentor',
+        'HTTPXClientInstrumentor',
+        'AioPikaInstrumentor',
+        'OTLPSpanExporter',
+        'OTLPMetricExporter',
+    ):
+        mocker.patch(f'bot.infrastructure.otel.{name}')
+    exporter = InMemoryLogRecordExporter()
+    mocker.patch('bot.infrastructure.otel.OTLPLogExporter', return_value=exporter)
+    install = mocker.patch('bot.infrastructure.otel.set_logger_provider')
+    root = logging.getLogger()
+    handlers = root.handlers[:]
+    configure_logging()
+    init_otel(otel_settings, mocker.Mock())
+    provider = install.call_args.args[0]
+    provider.force_flush()
+    exporter.clear()
+
+    def flush():
+        provider.force_flush()
+        return [exported.log_record for exported in exporter.get_finished_logs()]
+
+    yield flush
+    provider.shutdown()
+    root.handlers[:] = handlers
+    structlog.reset_defaults()
+
+
+class TestExportedLogs:
+    def test_a_structlog_line_ships_once_with_its_fields(self, exported_logs):
+        structlog.get_logger('bot.test').info('command_completed', command='oi', error_type=None)
+
+        [record] = exported_logs()
+
+        assert record.severity_text == 'INFO'
+        assert (
+            record.body.items()
+            >= {
+                'event': 'command_completed',
+                'command': 'oi',
+                'error_type': None,
+                'level': 'info',
+                'logger': 'bot.test',
+            }.items()
+        )
+        assert record.attributes.keys() == {
+            'code.file.path',
+            'code.function.name',
+            'code.line.number',
+        }
+
+    def test_a_plain_stdlib_line_still_ships(self, exported_logs):
+        logging.getLogger('bot.test').warning('disk %s', 'full')
+
+        [record] = exported_logs()
+
+        assert record.body == 'disk full'
 
 
 class TestHttpxSpans:

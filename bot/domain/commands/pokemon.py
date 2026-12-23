@@ -4,8 +4,8 @@ import structlog
 
 from bot.data.pokemon_type_emojis import POKEMON_TYPE_EMOJIS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, CommandConfig, Flag, ParsedCommand, Platform
-from bot.domain.commands.card_booster import BoosterConfig, CardBoosterCommand, CardItem
+from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
+from bot.domain.commands.card_booster import BoosterConfig, CardItem, booster_reply
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.http_client import HttpClient
@@ -13,7 +13,7 @@ from bot.infrastructure.http_client import HttpClient
 logger = structlog.get_logger()
 
 
-class PokemonCommand(CardBoosterCommand):
+class PokemonCommand(Command):
     BASE_URL = 'https://pokeapi.co/api/v2/pokemon/'
     MAX_POKEMON_ID = 1025
     BOOSTER_CONFIG = BoosterConfig(
@@ -38,7 +38,12 @@ class PokemonCommand(CardBoosterCommand):
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         if 'team' in parsed.flags:
-            return await self._run_booster(data, parsed)
+            return await booster_reply(
+                data,
+                self._fetch_booster_items,
+                config=self.BOOSTER_CONFIG,
+                upstream=self.config.name,
+            )
         return await self._run_single(data)
 
     async def _fetch_booster_items(self) -> list[CardItem]:
@@ -46,6 +51,7 @@ class PokemonCommand(CardBoosterCommand):
         items: list[CardItem] = []
         for pokemon_id in ids:
             response = await HttpClient.get(f'{self.BASE_URL}{pokemon_id}')
+            response.raise_for_status()
             pokemon = response.json()
             name = pokemon['name'].capitalize()
             types = self._format_types(pokemon['types'])
@@ -56,6 +62,7 @@ class PokemonCommand(CardBoosterCommand):
     async def _run_single(self, data: CommandData) -> list[BotMessage]:
         pokemon_id = random.randint(1, self.MAX_POKEMON_ID)
         response = await HttpClient.get(f'{self.BASE_URL}{pokemon_id}')
+        response.raise_for_status()
         pokemon = response.json()
 
         name = pokemon['name'].capitalize()

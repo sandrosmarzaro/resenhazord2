@@ -35,55 +35,53 @@ def _stub_agent(mocker, *, text: str):
     return agent
 
 
-def _stub_strategy(mocker, *, run_returns):
+@pytest.fixture
+def registry(mocker):
+    registry = mocker.MagicMock()
+    registry.get_strategy.return_value = None
+    return registry
+
+
+def _core(mocker, agent, registry):
+    return mocker.Mock(agent=agent, registry=registry)
+
+
+def _stub_strategy(mocker, registry, *, run_returns):
     strategy_mock = mocker.MagicMock()
     strategy_mock.run = mocker.AsyncMock(return_value=run_returns)
-    mocker.patch(
-        'bot.adapters.discord.agent_router.CommandRegistry.instance',
-        return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy_mock)),
-    )
+    registry.get_strategy.return_value = strategy_mock
     return strategy_mock
-
-
-def _stub_no_strategy(mocker):
-    mocker.patch(
-        'bot.adapters.discord.agent_router.CommandRegistry.instance',
-        return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=None)),
-    )
 
 
 class TestBuiltinPrefix:
     @pytest.mark.anyio
-    async def test_clarify_prefix_replies_message(self, mocker, message):
+    async def test_clarify_prefix_replies_message(self, mocker, message, registry):
         agent = _stub_agent(mocker, text=',clarify:IA indisponível. Use o menu')
-        _stub_no_strategy(mocker)
         msg = message('oi')
 
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
         await router.handle_dm(msg)
 
         msg.reply.assert_called()
         assert 'IA indisponível' in msg.reply.call_args[0][0]
 
     @pytest.mark.anyio
-    async def test_suggest_prefix_replies_suggestion(self, mocker, message):
+    async def test_suggest_prefix_replies_suggestion(self, mocker, message, registry):
         agent = _stub_agent(mocker, text=',suggest:Tente usar ,time')
-        _stub_no_strategy(mocker)
         msg = message('oi')
 
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
         await router.handle_dm(msg)
 
         msg.reply.assert_called()
         assert 'Tente' in msg.reply.call_args[0][0]
 
     @pytest.mark.anyio
-    async def test_clarify_prefix_suppresses_mentions(self, mocker, message):
+    async def test_clarify_prefix_suppresses_mentions(self, mocker, message, registry):
         agent = _stub_agent(mocker, text=',clarify:check @everyone')
-        _stub_no_strategy(mocker)
         msg = message('oi')
 
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
         await router.handle_dm(msg)
 
         allowed = msg.reply.call_args[1]['allowed_mentions']
@@ -92,12 +90,11 @@ class TestBuiltinPrefix:
         assert allowed.roles is False
 
     @pytest.mark.anyio
-    async def test_suggest_prefix_suppresses_mentions(self, mocker, message):
+    async def test_suggest_prefix_suppresses_mentions(self, mocker, message, registry):
         agent = _stub_agent(mocker, text=',suggest:try @here')
-        _stub_no_strategy(mocker)
         msg = message('oi')
 
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
         await router.handle_dm(msg)
 
         allowed = msg.reply.call_args[1]['allowed_mentions']
@@ -108,12 +105,12 @@ class TestBuiltinPrefix:
 
 class TestHandleDm:
     @pytest.mark.anyio
-    async def test_runs_agent_then_strategy(self, mocker, message):
+    async def test_runs_agent_then_strategy(self, mocker, message, registry):
         agent = _stub_agent(mocker, text=',table br g4')
-        strategy_mock = _stub_strategy(mocker, run_returns=[])
+        strategy_mock = _stub_strategy(mocker, registry, run_returns=[])
         msg = message('me mande o g4 do Brasileirão')
 
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
         await router.handle_dm(msg)
 
         agent.run.assert_called_once()
@@ -125,12 +122,11 @@ class TestHandleDm:
         assert 'resposta' in msg.reply.call_args[0][0]
 
     @pytest.mark.anyio
-    async def test_unknown_command_replies_not_recognized(self, mocker, message):
+    async def test_unknown_command_replies_not_recognized(self, mocker, message, registry):
         agent = _stub_agent(mocker, text=',foo')
-        _stub_no_strategy(mocker)
         msg = message('foo bar baz')
 
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
         await router.handle_dm(msg)
 
         msg.reply.assert_called()
@@ -139,12 +135,12 @@ class TestHandleDm:
 
 class TestHandleMention:
     @pytest.mark.anyio
-    async def test_mention_dispatches_with_group_flag(self, mocker, message):
+    async def test_mention_dispatches_with_group_flag(self, mocker, message, registry):
         agent = _stub_agent(mocker, text=',d20')
-        _stub_strategy(mocker, run_returns=[])
+        _stub_strategy(mocker, registry, run_returns=[])
         msg = message('<@bot> roll', guild_id=456)
 
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
         await router.handle_mention(msg)
 
         executor_call_data = agent.run.call_args.args[0]
@@ -153,16 +149,12 @@ class TestHandleMention:
 
 class TestDispatchException:
     @pytest.mark.anyio
-    async def test_generic_exception_replies_error(self, mocker, message):
+    async def test_generic_exception_replies_error(self, mocker, message, registry):
         agent = mocker.MagicMock()
         agent.run = mocker.AsyncMock(side_effect=RuntimeError('boom'))
-        mocker.patch(
-            'bot.adapters.discord.agent_router.CommandRegistry.instance',
-            return_value=mocker.MagicMock(),
-        )
         msg = message('test')
 
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
         await router._dispatch(msg, mocker.MagicMock())
 
         msg.reply.assert_called()
@@ -171,10 +163,10 @@ class TestDispatchException:
 
 class TestRunPipeline:
     @pytest.mark.anyio
-    async def test_renders_and_sends_non_empty_messages(self, mocker, message):
+    async def test_renders_and_sends_non_empty_messages(self, mocker, message, registry):
         agent = _stub_agent(mocker, text=',pub')
         bot_msg = BotMessage(jid='test', content=TextContent(text='hello'))
-        _stub_strategy(mocker, run_returns=[bot_msg])
+        _stub_strategy(mocker, registry, run_returns=[bot_msg])
 
         renderer_mock = mocker.MagicMock()
         renderer_mock.render_async = mocker.AsyncMock(
@@ -183,7 +175,7 @@ class TestRunPipeline:
         msg = message('test')
         data = CommandData(text=',pub', jid='1', sender_jid='2', is_group=False, platform='discord')
 
-        router = DiscordAgentRouter(agent, renderer=renderer_mock)
+        router = DiscordAgentRouter(_core(mocker, agent, registry), renderer=renderer_mock)
         await router._run_pipeline(msg, data)
 
         renderer_mock.render_async.assert_called_once_with(bot_msg)
@@ -250,20 +242,22 @@ class TestGroupData:
 
 class TestReplyMediaCap:
     @pytest.mark.anyio
-    async def test_caps_a_guild_reply_at_the_guilds_upload_limit(self, mocker, message):
+    async def test_caps_a_guild_reply_at_the_guilds_upload_limit(self, mocker, message, registry):
         msg = message('<@bot> dl', guild_id=123)
         msg.guild.filesize_limit = 50 * 1024 * 1024
         agent = _stub_agent(mocker, text='')
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
 
         await router.handle_mention(msg)
 
         assert agent.run.await_args.args[0].reply_media_max_bytes == msg.guild.filesize_limit
 
     @pytest.mark.anyio
-    async def test_caps_a_dm_reply_at_discords_default_upload_limit(self, mocker, message):
+    async def test_caps_a_dm_reply_at_discords_default_upload_limit(
+        self, mocker, message, registry
+    ):
         agent = _stub_agent(mocker, text='')
-        router = DiscordAgentRouter(agent)
+        router = DiscordAgentRouter(_core(mocker, agent, registry))
 
         await router.handle_dm(message('dl'))
 

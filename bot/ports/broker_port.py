@@ -6,12 +6,6 @@ from typing import Protocol
 @dataclass(frozen=True)
 class Delivery:
     body: bytes
-    # Counts this run: 1, plus each time this queue already rejected the message.
-    attempt: int = 1
-
-
-class DeliveryRejectedError(Exception):
-    """Rejects the delivery without requeue, so the queue's dead-letter route takes it."""
 
 
 MessageHandler = Callable[[Delivery], Awaitable[None]]
@@ -27,7 +21,8 @@ class BrokerPort(Protocol):
         self, exchange: str, routing_key: str, body: bytes, correlation_id: str | None = None
     ) -> None: ...
 
-    async def consume(self, queue: str, handler: MessageHandler) -> None: ...
+    # prefetch caps the deliveries the handler holds at once; omitted, the adapter's default.
+    async def consume(self, queue: str, handler: MessageHandler, prefetch: int = ...) -> None: ...
 
     async def rpc_call(self, exchange: str, routing_key: str, body: bytes) -> bytes: ...
 

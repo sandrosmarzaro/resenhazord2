@@ -31,26 +31,15 @@ class AnotherCommand(Command):
 
 
 class TestCommandRegistry:
-    def test_singleton(self):
-        r1 = CommandRegistry.instance()
-        r2 = CommandRegistry.instance()
-        assert r1 is r2
-
-    def test_reset(self):
-        r1 = CommandRegistry.instance()
-        CommandRegistry.reset()
-        r2 = CommandRegistry.instance()
-        assert r1 is not r2
-
     def test_register_and_get_strategy(self):
-        registry = CommandRegistry.instance()
+        registry = CommandRegistry()
         registry.register(FakeCommand())
 
         assert registry.get_strategy(',fake') is not None
         assert registry.get_strategy(',unknown') is None
 
     def test_get_strategy_returns_first_match(self):
-        registry = CommandRegistry.instance()
+        registry = CommandRegistry()
         cmd1 = FakeCommand()
         cmd2 = AnotherCommand()
         registry.register(cmd1)
@@ -60,7 +49,7 @@ class TestCommandRegistry:
         assert registry.get_strategy(',another') is cmd2
 
     def test_get_all(self):
-        registry = CommandRegistry.instance()
+        registry = CommandRegistry()
         cmd1 = FakeCommand()
         cmd2 = AnotherCommand()
         registry.register(cmd1)
@@ -74,21 +63,21 @@ class TestCommandRegistry:
 
 class TestGetByName:
     def test_returns_command_for_canonical_name(self):
-        registry = CommandRegistry.instance()
+        registry = CommandRegistry()
         cmd = FakeCommand()
         registry.register(cmd)
 
         assert registry.get_by_name('fake') is cmd
 
     def test_lookup_is_case_insensitive(self):
-        registry = CommandRegistry.instance()
+        registry = CommandRegistry()
         cmd = FakeCommand()
         registry.register(cmd)
 
         assert registry.get_by_name('FAKE') is cmd
 
     def test_returns_none_for_unknown_name(self):
-        registry = CommandRegistry.instance()
+        registry = CommandRegistry()
         registry.register(FakeCommand())
 
         assert registry.get_by_name('missing') is None
@@ -96,7 +85,7 @@ class TestGetByName:
 
 class TestStrategyFastPath:
     def test_leading_token_lookup_returns_match_via_index(self, mocker):
-        registry = CommandRegistry.instance()
+        registry = CommandRegistry()
         fake = FakeCommand()
         another = AnotherCommand()
         registry.register(fake)
@@ -112,8 +101,7 @@ class TestMultiWordAliasMatching:
         from bot.application.register_commands import register_all_commands
         from bot.settings import Settings
 
-        register_all_commands(Settings())
-        registry = CommandRegistry.instance()
+        registry = register_all_commands(Settings()).registry
 
         cmd = registry.get_by_name('rule 34')
         assert cmd is not None

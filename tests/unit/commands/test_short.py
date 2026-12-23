@@ -9,7 +9,7 @@ from structlog.testing import capture_logs
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.short import ShortCommand
 from bot.domain.exceptions import DownloadError
-from bot.domain.models.message import TextContent, VideoBufferContent
+from bot.domain.models.message import Buffer, TextContent, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 MERGED_FORMAT = 'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]'
@@ -186,8 +186,9 @@ class TestRun:
 
         messages = await command.run(data)
 
-        assert isinstance(messages[0].content, VideoBufferContent)
-        assert messages[0].content.data == b'video-bytes'
+        assert isinstance(messages[0].content, VideoContent)
+        assert isinstance(messages[0].content.source, Buffer)
+        assert messages[0].content.source.data == b'video-bytes'
         assert messages[0].content.caption == 'gato caindo na água 3000x · Redpilled Doomer'
 
     @pytest.mark.anyio
@@ -197,7 +198,7 @@ class TestRun:
         chat, status = await command.run(data)
 
         assert (chat.group_status, status.group_status) == (False, True)
-        assert status.content.data == chat.content.data == b'video-bytes'
+        assert status.content.source.data == chat.content.source.data == b'video-bytes'
 
     @pytest.mark.anyio
     async def test_searches_shorts_about_the_term(self, command, yt_dlp):
@@ -364,7 +365,7 @@ class TestUnavailableShort:
         [message] = await command.run(data)
 
         downloaded = yt_dlp.downloaded()
-        assert message.content.data == b'video-bytes'
+        assert message.content.source.data == b'video-bytes'
         assert len(set(downloaded)) == len(downloaded) == 2
 
     @pytest.mark.anyio
@@ -427,4 +428,4 @@ class TestByReference:
 
         [message] = await command.run(data)
 
-        assert message.content.path.read_bytes() == b'video-bytes'
+        assert message.content.source.path.read_bytes() == b'video-bytes'

@@ -12,6 +12,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.conversation import Conversation
 from bot.domain.models.llm_response import LLMResponse
 from bot.domain.models.retrieved_example import RetrievedExample
+from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.ports.llm_provider_port import LLMProviderError
@@ -40,12 +41,15 @@ def clock(mocker):
     return clock
 
 
-def _orchestrator(provider, *, retriever=None, redis_url: str | None = None, budget=None):
-    registry = CommandRegistry.instance()
+def _orchestrator(
+    provider, *, retriever=None, redis_url: str | None = None, budget=None, registry=None
+):
+    registry = registry or CommandRegistry()
     nodes = AgentGraphNodes(
         ExampleSelector(retriever),
         LLMCommandMapper(registry, provider, budget=budget),
         AgentResponseTranslator(registry),
+        AgentFeedback(registry),
     )
     return GraphAgentOrchestrator(nodes, redis_url)
 
@@ -184,35 +188,47 @@ class TestConfirmation:
 
 
 class TestRetrievalRecall:
-    @pytest.fixture(autouse=True)
-    def _score(self):
-        CommandRegistry.instance().register(ScoreCommand())
+    @pytest.fixture
+    def registry(self):
+        registry = CommandRegistry()
+        registry.register(ScoreCommand())
+        return registry
 
     @pytest.mark.anyio
-    async def test_an_executed_command_among_the_examples_is_a_hit(self, provider, clock, mocker):
+    async def test_an_executed_command_among_the_examples_is_a_hit(
+        self, provider, clock, mocker, registry
+    ):
         record = mocker.patch(f'{_FEEDBACK_MODULE}.record_agent_retrieval')
         _replies(provider, _command())
-        orchestrator = _orchestrator(provider, retriever=_retriever(mocker, ',placar'))
+        orchestrator = _orchestrator(
+            provider, retriever=_retriever(mocker, ',placar'), registry=registry
+        )
 
         await orchestrator.run(_data('placar agora'))
 
         record.assert_called_once_with('command', hit=True)
 
     @pytest.mark.anyio
-    async def test_an_example_spelled_by_an_alias_is_a_hit(self, provider, clock, mocker):
+    async def test_an_example_spelled_by_an_alias_is_a_hit(self, provider, clock, mocker, registry):
         record = mocker.patch(f'{_FEEDBACK_MODULE}.record_agent_retrieval')
         _replies(provider, _command())
-        orchestrator = _orchestrator(provider, retriever=_retriever(mocker, ',score'))
+        orchestrator = _orchestrator(
+            provider, retriever=_retriever(mocker, ',score'), registry=registry
+        )
 
         await orchestrator.run(_data('placar agora'))
 
         record.assert_called_once_with('command', hit=True)
 
     @pytest.mark.anyio
-    async def test_a_command_missing_from_the_examples_is_a_miss(self, provider, clock, mocker):
+    async def test_a_command_missing_from_the_examples_is_a_miss(
+        self, provider, clock, mocker, registry
+    ):
         record = mocker.patch(f'{_FEEDBACK_MODULE}.record_agent_retrieval')
         _replies(provider, _command())
-        orchestrator = _orchestrator(provider, retriever=_retriever(mocker, ',tabela br'))
+        orchestrator = _orchestrator(
+            provider, retriever=_retriever(mocker, ',tabela br'), registry=registry
+        )
 
         await orchestrator.run(_data('placar agora'))
 
@@ -220,11 +236,13 @@ class TestRetrievalRecall:
 
     @pytest.mark.anyio
     async def test_a_confirmed_proposal_is_judged_on_its_own_examples(
-        self, provider, clock, mocker
+        self, provider, clock, mocker, registry
     ):
         record = mocker.patch(f'{_FEEDBACK_MODULE}.record_agent_retrieval')
         _replies(provider, _command(confidence=0.3))
-        orchestrator = _orchestrator(provider, retriever=_retriever(mocker, ',placar'))
+        orchestrator = _orchestrator(
+            provider, retriever=_retriever(mocker, ',placar'), registry=registry
+        )
         await orchestrator.run(_data('placar'))
 
         await orchestrator.run(_data('sim'))

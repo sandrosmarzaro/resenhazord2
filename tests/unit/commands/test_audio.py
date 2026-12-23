@@ -60,7 +60,7 @@ class TestRun:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, AudioContent)
-        url = messages[0].content.url
+        url = messages[0].content.source.url
         assert 'translate.google.com/translate_tts' in url
         parsed = parse_qs(urlparse(url).query)
         assert parsed['q'] == ['Hello world']
@@ -73,7 +73,7 @@ class TestRun:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, AudioContent)
-        parsed = parse_qs(urlparse(messages[0].content.url).query)
+        parsed = parse_qs(urlparse(messages[0].content.source.url).query)
         assert parsed['tl'] == ['en-us']
 
     @pytest.mark.anyio
@@ -85,7 +85,7 @@ class TestRun:
         assert len(messages) > 1
         for msg in messages:
             assert isinstance(msg.content, AudioContent)
-            assert 'translate.google.com/translate_tts' in msg.content.url
+            assert 'translate.google.com/translate_tts' in msg.content.source.url
 
     @pytest.mark.anyio
     async def test_audio_view_once_is_true(self, command):
@@ -136,7 +136,7 @@ class TestQuotedTextFallback:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, AudioContent)
-        parsed = parse_qs(urlparse(messages[0].content.url).query)
+        parsed = parse_qs(urlparse(messages[0].content.source.url).query)
         assert parsed['q'] == ['Texto da mensagem respondida']
 
     @pytest.mark.anyio
@@ -149,7 +149,7 @@ class TestQuotedTextFallback:
         messages = await command.run(data)
 
         assert isinstance(messages[0].content, AudioContent)
-        parsed = parse_qs(urlparse(messages[0].content.url).query)
+        parsed = parse_qs(urlparse(messages[0].content.source.url).query)
         assert parsed['q'] == ['texto explícito']
 
     @pytest.mark.anyio
@@ -228,7 +228,7 @@ class TestBuildTtsUrl:
 
 
 def spoken_chunks(messages) -> list[str]:
-    return [parse_qs(urlparse(message.content.url).query)['q'][0] for message in messages]
+    return [parse_qs(urlparse(message.content.source.url).query)['q'][0] for message in messages]
 
 
 class TestSpokenChunks:
@@ -259,7 +259,7 @@ class TestSpokenChunks:
 
         messages = await command.run(GroupCommandDataFactory.build(text=f',áudio {text}'))
 
-        params = [parse_qs(urlparse(message.content.url).query) for message in messages]
+        params = [parse_qs(urlparse(message.content.source.url).query) for message in messages]
         assert [(p['idx'][0], p['total'][0]) for p in params] == [
             ('0', '3'),
             ('1', '3'),
@@ -277,7 +277,7 @@ class TestSpokenChunks:
     async def test_requests_the_speech_with_every_tts_parameter(self, command):
         messages = await command.run(GroupCommandDataFactory.build(text=',áudio oi'))
 
-        assert parse_qs(urlparse(messages[0].content.url).query) == {
+        assert parse_qs(urlparse(messages[0].content.source.url).query) == {
             'ie': ['UTF-8'],
             'q': ['oi'],
             'tl': ['pt-br'],

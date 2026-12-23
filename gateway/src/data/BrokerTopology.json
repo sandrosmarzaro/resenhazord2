@@ -7,6 +7,11 @@
       "x-delivery-limit": 3,
       "x-dead-letter-exchange": "resenhazord.dlx"
     },
+    "commands.exclusive": {
+      "x-queue-type": "quorum",
+      "x-delivery-limit": 3,
+      "x-dead-letter-exchange": "resenhazord.dlx"
+    },
     "replies.quorum": {
       "x-queue-type": "quorum",
       "x-delivery-limit": 3,
@@ -63,6 +68,11 @@
     {
       "exchange": "resenhazord.retry",
       "pattern": "commands.quorum",
+      "queue": "commands.retry.5s"
+    },
+    {
+      "exchange": "resenhazord.retry",
+      "pattern": "commands.exclusive",
       "queue": "commands.retry.5s"
     },
     {

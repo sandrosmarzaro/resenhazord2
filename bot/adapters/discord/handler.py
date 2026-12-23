@@ -4,15 +4,13 @@ import discord
 import structlog
 
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
+from bot.application.bot_core import BotCore
 from bot.application.command_gate import CommandGate
-from bot.application.command_registry import CommandRegistry
-from bot.application.config_service import ConfigService
 from bot.application.message_preprocess import preprocess_messages
 from bot.domain.commands.base import Command, CommandConfig, CommandScope, OptionDef, Platform
 from bot.domain.exceptions import BotError
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
-from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.command_trail import CommandTrail
 from bot.infrastructure.metrics import record_rejection
 from bot.ports.discord_port import DiscordPort
@@ -27,13 +25,14 @@ class DiscordInteractionHandler:
 
     def __init__(
         self,
+        core: BotCore,
         renderer: DiscordResponseRenderer | None = None,
-        config_service: ConfigService | None = None,
         dev_list: DevListService | None = None,
     ) -> None:
+        self._registry = core.registry
+        self._executions = core.executions
         self._renderer = renderer or DiscordResponseRenderer()
-        self._config = config_service or ConfigService(CachedConfigStore.instance())
-        self._gate = CommandGate(dev_list or DevListService(), self._config)
+        self._gate = CommandGate(dev_list or DevListService(), core.config)
         self._name_map: dict[str, str] = {}
 
     def register_name(self, discord_name: str, registry_text: str) -> None:
@@ -45,7 +44,7 @@ class DiscordInteractionHandler:
             return
 
         text = self._build_command_text(command_name, kwargs)
-        strategy = CommandRegistry.instance().get_strategy(text)
+        strategy = self._registry.get_strategy(text)
 
         if strategy is None:
             await port.send_message('Comando nao reconhecido.')
@@ -83,7 +82,7 @@ class DiscordInteractionHandler:
     async def _run_and_reply(self, port: DiscordPort, strategy, data, command_name: str) -> None:
         # The trail spans the run and every followup, so the record is stored under the
         # ids of the messages a dev can later point ,bug at.
-        async with CommandTrail.open(data):
+        async with CommandTrail.open(data, self._executions):
             try:
                 messages = await strategy.run(data)
             except BotError as e:
@@ -112,7 +111,7 @@ class DiscordInteractionHandler:
         registry_prefix = self._name_map.get(command_name, f'{self.COMMAND_PREFIX}{command_name}')
         parts = [registry_prefix]
         name = registry_prefix.lstrip(', ')
-        strategy = CommandRegistry.instance().get_by_name(name)
+        strategy = self._registry.get_by_name(name)
         if strategy is not None:
             parts.extend(self._extract_text_parts(strategy, kwargs))
         return ' '.join(parts)
