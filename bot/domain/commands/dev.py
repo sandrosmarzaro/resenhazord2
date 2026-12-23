@@ -9,7 +9,7 @@ from bot.domain.commands.base import (
     ParsedCommand,
     Platform,
 )
-from bot.domain.jid import strip_jid
+from bot.domain.jid import normalize_jid, participant_jids, strip_jid
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.dev_list import DevListService
@@ -19,8 +19,8 @@ class DevCommand(Command):
     JID_PATTERN = re.compile(r'@?(\d+)')
     DISCORD_MENTION_PATTERN = re.compile(r'<@(\d+)>')
 
-    def __init__(self, service: DevListService | None = None) -> None:
-        super().__init__()
+    def __init__(self, service: DevListService | None = None, **kwargs) -> None:
+        super().__init__(**kwargs)
         self._service = service or DevListService()
 
     @property
@@ -60,8 +60,9 @@ class DevCommand(Command):
             is_discord = self._is_discord(data)
             usage = 'Uso: ,dev add <@usuário>' if is_discord else 'Uso: ,dev add @número'
             return [Reply.to(data).text(usage)]
-        added = await self._service.add(jid)
-        dev_id = self._format_dev_id(jid)
+        jids = await self._member_jids(data, jid)
+        added = await self._service.add(jids)
+        dev_id = self._format_dev_id(jids[0])
         if added:
             return [Reply.to(data).text(f'{dev_id} adicionado como dev 🛠️')]
         return [Reply.to(data).text(f'{dev_id} já é dev')]
@@ -72,8 +73,9 @@ class DevCommand(Command):
             is_discord = self._is_discord(data)
             usage = 'Uso: ,dev remove <@usuário>' if is_discord else 'Uso: ,dev remove @número'
             return [Reply.to(data).text(usage)]
-        removed = await self._service.remove(jid)
-        dev_id = self._format_dev_id(jid)
+        jids = await self._member_jids(data, jid)
+        removed = await self._service.remove(jids)
+        dev_id = self._format_dev_id(jids[0])
         if removed:
             return [Reply.to(data).text(f'{dev_id} removido da lista de devs')]
         return [Reply.to(data).text(f'{dev_id} não é dev')]
@@ -84,6 +86,15 @@ class DevCommand(Command):
             return [Reply.to(data).text('Nenhum dev cadastrado.')]
         lines = [f'- {self._format_dev_id(jid)}' for jid in devs]
         return [Reply.to(data).text('🛠️ *Devs* 🛠️\n\n' + '\n'.join(lines))]
+
+    async def _member_jids(self, data: CommandData, jid: str) -> list[str]:
+        # A mention can name a LID while the group sends the phone number as sender, and a
+        # DM the other way around, so a dev is stored under both.
+        if not self._in_whatsapp_group(data):
+            return [jid]
+        metadata = await self.whatsapp.group_metadata(data.jid)
+        members = map(participant_jids, metadata['participants'])
+        return next((forms for forms in members if normalize_jid(jid) in forms), [jid])
 
     def _extract_jid(self, rest: str, data: CommandData) -> str | None:
         if data.mentioned_jids:

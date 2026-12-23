@@ -30,3 +30,9 @@ def normalize_jids(jids: Iterable[str | None]) -> list[str]:
     storing one poisons every later render of that mention group.
     """
     return [normalize_jid(jid) for jid in jids if jid]
+
+
+def participant_jids(entry: dict) -> list[str]:
+    """Every JID naming a group participant, the phone number before the LID."""
+    forms = normalize_jids((entry.get('phoneNumber'), entry['id'], entry.get('lid')))
+    return list(dict.fromkeys(forms))

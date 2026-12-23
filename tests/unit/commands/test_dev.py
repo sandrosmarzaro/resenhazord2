@@ -2,7 +2,10 @@ import pytest
 
 from bot.domain.commands.dev import DevCommand
 from bot.domain.models.message import TextContent
-from tests.factories.command_data import GroupCommandDataFactory
+from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
+
+PHONE = '5527900000003@s.whatsapp.net'
+LID = '123456789012345@lid'
 
 
 @pytest.fixture
@@ -11,8 +14,15 @@ def mock_service(mocker):
 
 
 @pytest.fixture
-def command(mock_service):
-    return DevCommand(service=mock_service)
+def command(mock_service, mock_whatsapp):
+    return DevCommand(service=mock_service, whatsapp=mock_whatsapp)
+
+
+@pytest.fixture
+def lid_group(mock_whatsapp):
+    mock_whatsapp.group_metadata.return_value = {
+        'participants': [{'id': '999@lid'}, {'id': LID, 'phoneNumber': PHONE}]
+    }
 
 
 class TestMatches:
@@ -66,7 +76,7 @@ class TestAdd:
 
         messages = await command.run(data)
 
-        mock_service.add.assert_called_once_with('5511999@s.whatsapp.net')
+        mock_service.add.assert_awaited_once_with(['5511999@s.whatsapp.net'])
         assert 'adicionado' in messages[0].content.text
 
     @pytest.mark.anyio
@@ -80,6 +90,36 @@ class TestAdd:
         messages = await command.run(data)
 
         assert 'já é dev' in messages[0].content.text
+
+    @pytest.mark.anyio
+    @pytest.mark.usefixtures('lid_group')
+    @pytest.mark.parametrize('mentioned', [LID, PHONE])
+    async def test_add_stores_phone_number_and_lid(self, command, mock_service, mentioned):
+        mock_service.add.return_value = True
+        data = GroupCommandDataFactory.build(text=', dev add @x', mentioned_jids=[mentioned])
+
+        messages = await command.run(data)
+
+        mock_service.add.assert_awaited_once_with([PHONE, LID])
+        assert messages[0].content.text == '@5527900000003 adicionado como dev 🛠️'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        'data',
+        [
+            PrivateCommandDataFactory.build(text=', dev add @x', mentioned_jids=[PHONE]),
+            GroupCommandDataFactory.build(
+                text=', dev add @x', platform='discord', mentioned_jids=['discord:42']
+            ),
+        ],
+    )
+    async def test_add_outside_a_whatsapp_group_looks_up_no_member(
+        self, command, mock_service, mock_whatsapp, data
+    ):
+        await command.run(data)
+
+        mock_service.add.assert_awaited_once_with(data.mentioned_jids)
+        mock_whatsapp.group_metadata.assert_not_called()
 
     @pytest.mark.anyio
     async def test_add_no_mention(self, command, mock_service):
@@ -101,8 +141,19 @@ class TestRemove:
 
         messages = await command.run(data)
 
-        mock_service.remove.assert_called_once_with('5511999@s.whatsapp.net')
+        mock_service.remove.assert_awaited_once_with(['5511999@s.whatsapp.net'])
         assert 'removido' in messages[0].content.text
+
+    @pytest.mark.anyio
+    @pytest.mark.usefixtures('lid_group')
+    async def test_remove_drops_phone_number_and_lid(self, command, mock_service):
+        mock_service.remove.return_value = True
+        data = GroupCommandDataFactory.build(text=', dev remove @x', mentioned_jids=[LID])
+
+        messages = await command.run(data)
+
+        mock_service.remove.assert_awaited_once_with([PHONE, LID])
+        assert messages[0].content.text == '@5527900000003 removido da lista de devs'
 
     @pytest.mark.anyio
     async def test_remove_not_dev(self, command, mock_service):
