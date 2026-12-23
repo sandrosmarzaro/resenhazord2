@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from bot.domain.exceptions import VoiceNoteError
-from bot.domain.models.message import AudioContent, BotMessage, Buffer, ImageContent, Url
+from bot.domain.models.message import AudioContent, BotMessage, Buffer, ImageContent, MediaUrl
 from bot.domain.services.voice_note import VoiceNote
 
 FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
@@ -64,7 +64,7 @@ class TestForStatus:
         mock_subprocess(FFMPEG, calls=[(b'ogg', b'', 0)])
 
         message = await VoiceNote.for_status(
-            status(AudioContent(Url('https://cdn.example.com/song.mp3')))
+            status(AudioContent(MediaUrl('https://cdn.example.com/song.mp3')))
         )
 
         assert message.content == VOICE

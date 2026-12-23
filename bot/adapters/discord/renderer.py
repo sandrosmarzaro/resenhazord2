@@ -10,7 +10,7 @@ import structlog
 from bot.data.discord import AUDIO_EXTENSIONS, BUFFER_EXTENSIONS
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
-from bot.domain.models.contents.media_source import Buffer, Url
+from bot.domain.models.contents.media_source import Buffer, MediaUrl
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
@@ -53,7 +53,7 @@ class DiscordResponseRenderer:
         content = message.content
         logger.info('discord_render_async', content_type=type(content).__name__)
         match content:
-            case AudioContent(source=Url(url=url)):
+            case AudioContent(source=MediaUrl(url=url)):
                 return await self._render_audio_async(content, url)
         return self.render(message)
 
@@ -72,7 +72,7 @@ class DiscordResponseRenderer:
         if content.caption:
             embed.description = content.caption
         match content.source:
-            case Url(url=url):
+            case MediaUrl(url=url):
                 embed.set_image(url=url)
                 return DiscordReply(embed=embed)
             case buffer:
@@ -83,7 +83,7 @@ class DiscordResponseRenderer:
 
     def _render_video(self, content: VideoContent) -> DiscordReply:
         match content.source:
-            case Url(url=url):
+            case MediaUrl(url=url):
                 text = f'{content.caption}\n\n{url}' if content.caption else url
                 return DiscordReply(text=text)
             case Buffer(data=data):
@@ -100,7 +100,7 @@ class DiscordResponseRenderer:
 
     def _render_audio(self, content: AudioContent) -> DiscordReply:
         match content.source:
-            case Url(url=url):
+            case MediaUrl(url=url):
                 return DiscordReply(text=url)
             case buffer:
                 ext = AUDIO_EXTENSIONS.get(content.mimetype, 'mp4')

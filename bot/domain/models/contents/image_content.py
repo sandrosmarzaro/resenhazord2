@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 
-from bot.domain.models.contents.media_source import Buffer, Url
+from bot.domain.models.contents.media_source import Buffer, MediaUrl
 
 
 @dataclass
 class ImageContent:
-    source: Url | Buffer
+    source: MediaUrl | Buffer
     caption: str | None = None
     view_once: bool = True
 

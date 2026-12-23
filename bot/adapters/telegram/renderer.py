@@ -6,7 +6,7 @@ import structlog
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
-from bot.domain.models.contents.media_source import Buffer, Url
+from bot.domain.models.contents.media_source import Buffer, MediaUrl
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
@@ -49,7 +49,7 @@ class TelegramResponseRenderer:
 
     def _render_image(self, content: ImageContent, chat_id: int) -> list[TelegramOutbound]:
         match content.source:
-            case Url(url=url):
+            case MediaUrl(url=url):
                 media = TelegramOutbound(kind=TelegramKind.PHOTO, chat_id=chat_id, url=url)
             case buffer:
                 media = TelegramOutbound(
@@ -63,7 +63,7 @@ class TelegramResponseRenderer:
     def _render_video(self, content: VideoContent, chat_id: int) -> list[TelegramOutbound]:
         kind = TelegramKind.ANIMATION if content.gif_playback else TelegramKind.VIDEO
         match content.source:
-            case Url(url=url):
+            case MediaUrl(url=url):
                 media = TelegramOutbound(kind=TelegramKind.VIDEO, chat_id=chat_id, url=url)
             case Buffer(data=data):
                 media = TelegramOutbound(
@@ -77,7 +77,7 @@ class TelegramResponseRenderer:
 
     def _render_audio(self, content: AudioContent, chat_id: int) -> list[TelegramOutbound]:
         match content.source:
-            case Url(url=url):
+            case MediaUrl(url=url):
                 return [TelegramOutbound(kind=TelegramKind.AUDIO, chat_id=chat_id, url=url)]
             case buffer:
                 voice = content.mimetype == self.VOICE_MIMETYPE

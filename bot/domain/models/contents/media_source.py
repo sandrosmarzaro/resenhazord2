@@ -4,7 +4,7 @@ from typing import ClassVar
 
 
 @dataclass(frozen=True)
-class Url:
+class MediaUrl:
     url: str
     TYPE_SUFFIX: ClassVar[str] = ''
     buffer: ClassVar[None] = None

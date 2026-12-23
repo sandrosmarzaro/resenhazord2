@@ -1,12 +1,12 @@
 import base64
 from dataclasses import dataclass
 
-from bot.domain.models.contents.media_source import Buffer, SpooledFile, Url
+from bot.domain.models.contents.media_source import Buffer, MediaUrl, SpooledFile
 
 
 @dataclass
 class VideoContent:
-    source: Url | Buffer | SpooledFile
+    source: MediaUrl | Buffer | SpooledFile
     caption: str | None = None
     view_once: bool = True
     gif_playback: bool = False

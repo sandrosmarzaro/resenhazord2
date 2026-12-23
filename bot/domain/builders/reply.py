@@ -7,11 +7,11 @@ from bot.domain.models.message import (
     BotMessage,
     Buffer,
     ImageContent,
+    MediaUrl,
     RawContent,
     SpooledFile,
     StickerContent,
     TextContent,
-    Url,
     VideoContent,
 )
 
@@ -33,7 +33,7 @@ class Reply:
         return self._build(TextContent(text=text, mentions=mentions))
 
     def image(self, url: str, caption: str | None = None) -> BotMessage:
-        return self._build(ImageContent(Url(url), caption=caption, view_once=True))
+        return self._build(ImageContent(MediaUrl(url), caption=caption, view_once=True))
 
     def image_buffer(
         self, data: bytes, caption: str | None = None, *, view_once: bool = True
@@ -44,7 +44,7 @@ class Reply:
         self, url: str, caption: str | None = None, *, thumbnail_url: str | None = None
     ) -> BotMessage:
         content = VideoContent(
-            Url(url), caption=caption, view_once=True, thumbnail_url=thumbnail_url
+            MediaUrl(url), caption=caption, view_once=True, thumbnail_url=thumbnail_url
         )
         return self._build(content)
 
@@ -69,7 +69,7 @@ class Reply:
         return self._build(content)
 
     def audio(self, url: str, mimetype: str = 'audio/mp4') -> BotMessage:
-        return self._build(AudioContent(Url(url), view_once=True, mimetype=mimetype))
+        return self._build(AudioContent(MediaUrl(url), view_once=True, mimetype=mimetype))
 
     def sticker(
         self, data: bytes, pack: str = '', author: str = '', *, audio: bytes | None = None

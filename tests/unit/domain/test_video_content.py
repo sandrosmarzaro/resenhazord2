@@ -2,19 +2,19 @@ import base64
 from pathlib import Path
 
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import Buffer, SpooledFile, Url
+from bot.domain.models.message import Buffer, MediaUrl, SpooledFile
 
 THUMBNAIL = b'\xff\xd8jpeg'
 
 
 class TestVideoThumbnail:
     def test_url_video_carries_the_thumbnail_as_base64(self):
-        content = VideoContent(Url('https://x/v.mp4'), jpeg_thumbnail=THUMBNAIL)
+        content = VideoContent(MediaUrl('https://x/v.mp4'), jpeg_thumbnail=THUMBNAIL)
 
         assert content.to_dict()['jpeg_thumbnail'] == base64.b64encode(THUMBNAIL).decode()
 
     def test_url_video_without_a_thumbnail_leaves_the_key_out(self):
-        content = VideoContent(Url('https://x/v.mp4'))
+        content = VideoContent(MediaUrl('https://x/v.mp4'))
 
         assert 'jpeg_thumbnail' not in content.to_dict()
 
