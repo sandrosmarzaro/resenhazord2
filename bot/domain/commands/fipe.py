@@ -7,14 +7,13 @@ from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Category, Command, CommandConfig, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
+from bot.domain.transient_errors import is_transient
+from bot.infrastructure.fipe_client import FipeClient
 
 logger = structlog.get_logger()
 
 
 class FipeCommand(Command):
-    FIPE_BASE = 'https://parallelum.com.br/fipe/api/v1/carros/marcas'
-    FIPE_TIMEOUT = 8.0
     MAX_YEAR_RETRIES = 3
     MAX_VALID_YEAR = 2030
 
@@ -33,15 +32,9 @@ class FipeCommand(Command):
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:
             brand = random.choice(FIPE_BRANDS)
-            base = f'{self.FIPE_BASE}/{brand.fipe_code}'
-
-            models_res = await HttpClient.get(f'{base}/modelos', timeout=self.FIPE_TIMEOUT)
-            model = random.choice(models_res.json()['modelos'])
-
-            years_res = await HttpClient.get(
-                f'{base}/modelos/{model["codigo"]}/anos', timeout=self.FIPE_TIMEOUT
-            )
-            details = await self._fetch_details(base, model['codigo'], years_res.json())
+            model = random.choice(await FipeClient.models(brand.fipe_code))
+            years = await FipeClient.years(brand.fipe_code, model['codigo'])
+            details = await self._fetch_details(brand.fipe_code, model['codigo'], years)
 
             if details:
                 year = self._format_year(details['AnoModelo'])
@@ -58,21 +51,21 @@ class FipeCommand(Command):
                 text = f'{brand.emoji} *{brand.name} {model["nome"]}*\n{brand.origin}'
 
             return [Reply.to(data).text(text)]
-        except Exception:
+        except Exception as error:
+            if is_transient(error):
+                raise
             logger.exception('upstream_failed', upstream='parallelum')
             return [Reply.to(data).text('Ops, não consegui consultar a FIPE agora! 🚗')]
 
-    async def _fetch_details(self, base: str, model_code: int, years: list[dict]) -> dict | None:
+    async def _fetch_details(
+        self, brand_code: str, model_code: int, years: list[dict]
+    ) -> dict | None:
         shuffled = years.copy()
         random.shuffle(shuffled)
         for year in shuffled[: self.MAX_YEAR_RETRIES]:
-            res = await HttpClient.get(
-                f'{base}/modelos/{model_code}/anos/{year["codigo"]}',
-                timeout=self.FIPE_TIMEOUT,
-            )
-            data = res.json()
-            if 'error' not in data:
-                return data
+            details = await FipeClient.details(brand_code, model_code, year['codigo'])
+            if 'error' not in details:
+                return details
         return None
 
     @classmethod
