@@ -7,6 +7,7 @@ import pytest
 
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
+from bot.adapters.http.schemas import LoginToken
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import SessionTokens
@@ -140,3 +141,7 @@ class TestLogout:
         )
 
         assert response.status_code == HTTPStatus.FORBIDDEN
+
+
+def test_the_login_token_stays_out_of_the_repr():
+    assert 'abc123' not in repr(LoginToken(token='abc123'))

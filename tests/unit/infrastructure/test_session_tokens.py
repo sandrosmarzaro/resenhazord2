@@ -79,3 +79,7 @@ class TestExpiry:
 
         claims = jwt.decode(token, options={'verify_signature': False})
         assert claims['exp'] == now + 60
+
+
+def test_the_secret_stays_out_of_the_repr():
+    assert 'ssss' not in repr(SessionTokens(SECRET))

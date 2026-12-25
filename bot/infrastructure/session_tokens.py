@@ -23,7 +23,8 @@ class SessionTokens:
     _ALGORITHM: ClassVar[str] = 'HS256'
     _CLAIMS: ClassVar[tuple[str, ...]] = ('sub', 'chat', 'role', 'login_at')
 
-    secret: bytes
+    # Sentry records local variables by their repr.
+    secret: bytes = field(repr=False)
     clock: Callable[[], float] = field(default=time.time)
 
     def issue(self, session: MemberSession) -> str:

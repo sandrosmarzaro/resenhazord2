@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from bot.domain.commands.base import Platform
 from bot.domain.models.member_session import MemberRole
@@ -31,7 +31,7 @@ class PlatformResponse(BaseModel):
 class LoginToken(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    token: str
+    token: str = Field(repr=False)
 
 
 class MeResponse(BaseModel):
