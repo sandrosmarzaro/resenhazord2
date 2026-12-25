@@ -146,7 +146,7 @@ class TestGate:
             core.config.is_enabled.return_value = enabled
             core.config.is_blocked.return_value = blocked
             msg = message('<@bot> manda', guild_id=456)
-            msg.channel.nsfw = channel_nsfw
+            msg.channel.is_nsfw.return_value = channel_nsfw
             await DiscordAgentRouter(core, dev_list=mock_dev_list).handle_mention(msg)
             return strategy, msg
 
