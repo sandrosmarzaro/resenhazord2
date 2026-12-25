@@ -56,7 +56,8 @@ identity provider (OIDC-style). The app never stores a credential.
   `InvalidTokenError` maps to 401.
 - 15-minute `exp` with no refresh token. `POST /v1/auth/renew` swaps a valid member
   cookie for a new one with the same claims until one hour after the login, which a
-  `login_at` claim records. Revocation means waiting for expiry or rotating the secret.
+  `login_at` claim records. A renewed cookie expires at that limit or after 15 minutes,
+  whichever comes first. Revocation means waiting for expiry or rotating the secret.
   A lost admin role outlives its removal by at most one hour. The owner renews by going
   through `/v1/owner/session` again, which Access answers without a new prompt while its
   own session lasts.

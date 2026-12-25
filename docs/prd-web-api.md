@@ -110,7 +110,8 @@ Full rationale in [ADR 0014](./adr/0014-web-api-identity-and-sessions.md).
 1. The panel navigates to `GET /v1/owner/session`. Access gates it with GitHub or
    email OTP.
 2. The API verifies `Cf-Access-Jwt-Assertion` (JWKS + `aud`) and checks
-   `OWNER_EMAILS`, then sets `__Host-owner` and redirects to `/ops`.
+   `OWNER_EMAILS`, then sets `__Host-owner` and redirects to
+   `/ops` on the front's origin (`WEB_ORIGIN`), since the API host serves no pages.
 
 **Every request:** `APIKeyCookie` → decode (`algorithms=['HS256']`,
 `InvalidTokenError` → 401) → scope and role check. State-changing methods also need
@@ -165,10 +166,13 @@ keys, which is an additive queue-contract change. Consumers ship before producer
   confirm.
 - **Anonymization** covers both before insert. No `sender`, no `chat`. Mentions, phone numbers, JIDs, emails and URLs
   become placeholders. The date is kept at day precision.
-- **Retention is 30 days**, enforced lazily: every insert first deletes rows older
-  than 30 days (indexed on `day`). No scheduler.
+- **Retention is 30 days.** A daily background task in the app's lifespan, next to the
+  media sweep, deletes older rows (indexed on `day`), so cleanup doesn't wait for a new
+  insert.
 - **Actions:** approve, correct-and-approve, reject. Approving writes `agent_example`
-  and upserts that one example to Upstash. `agent_examples.py` stays as the seed, and
+  and upserts that one example to Upstash. The upsert goes first, keyed by the item id,
+  and the database commit after it. If either fails the item stays pending, and approving
+  it again is safe. `agent_examples.py` stays as the seed, and
   `index_examples.py` unions both.
 
 ### 7.3 Stats
@@ -178,7 +182,9 @@ keys, which is an additive queue-contract change. Consumers ship before producer
 count twice. `RedisCommandInbox` doesn't cover that: it marks a command done after the
 reply, so a crash between the count and the mark repeats the count. The upsert is gated
 on its own Redis `SET NX usage:<platform>:<chat>:<message_id>` with a one-day TTL. The
-chat is in the key because Telegram message ids repeat across chats.
+chat is in the key because Telegram message ids repeat across chats. A failed upsert
+deletes the key. A crash between the two loses one count, which is acceptable for a
+statistic. Rows older than 13 months go in the same daily cleanup as curation items.
 
 The public ranking sums the same table over all chats and returns command names and
 totals only. A command appears once at least three chats used it, so the page can't
@@ -257,7 +263,8 @@ Deployed with `wrangler pages deploy` on releases, no previews.
    Labyrinth.
 2. **Infra.** `infra/` Terraform on HCP: Cloudflare DNS, tunnel, WAF, rate limit,
    Access; OCI VCN, subnets and security lists (imported). `cloudflared` in
-   `compose.core.yml` with a `mem_limit`, after measuring it on the core.
+   `compose.core.yml` with a `mem_limit`, after measuring it on the core. The tunnel
+   answers 404 to everything until phase 3 protects `GET /v1/ops/platforms`.
 3. **Foundation.** JWT + cookies + `Origin`/CORS, `BaseError` responses, `,login`,
    `/v1/auth/*`, `/v1/me`, `/v1/owner/session`, and the owner `ops` dependency on
    the existing `GET /v1/ops/platforms`. The `web/` skeleton with login and
@@ -296,7 +303,8 @@ Deployed with `wrangler pages deploy` on releases, no previews.
   mandatory, not defense-in-depth garnish.
 - **Zone-shared free limits.** Other projects on `smarzaro.dev` compete for the 5 WAF
   rules and can't get a rate-limit rule.
-- **Neon storage.** Daily aggregation + 30-day retention keep growth bounded.
+- **Neon storage.** Daily aggregation, 13 months of usage and 30 days of curation items
+  keep growth bounded.
   Recheck the free-tier quota after phase 8.
 
 ## 13. Config and secrets
