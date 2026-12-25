@@ -5,7 +5,7 @@ from typing import ClassVar
 
 import jwt
 
-from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.models.member_session import MemberSession
 
 
 class InvalidSessionError(Exception):
@@ -40,7 +40,6 @@ class SessionTokens:
                 audience=self._AUDIENCE,
                 options={'require': ['exp', *self._CLAIMS]},
             )
-            fields = {name: claims[name] for name in self._CLAIMS}
-            return MemberSession(**{**fields, 'role': MemberRole(claims['role'])})
+            return MemberSession.from_claims(claims)
         except (jwt.InvalidTokenError, ValueError) as error:
             raise InvalidSessionError from error

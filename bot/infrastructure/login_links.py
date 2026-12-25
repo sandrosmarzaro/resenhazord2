@@ -5,7 +5,7 @@ from typing import ClassVar
 
 from redis.asyncio import Redis
 
-from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.models.member_session import MemberSession
 
 
 class LoginLinks:
@@ -28,8 +28,7 @@ class LoginLinks:
         stored = await self._redis.getdel(self._key(token))
         if stored is None:
             return None
-        fields = json.loads(stored)
-        return MemberSession(**{**fields, 'role': MemberRole(fields['role'])})
+        return MemberSession.from_claims(json.loads(stored))
 
     def _key(self, token: str) -> str:
         return f'{self._KEY_PREFIX}:{token}'
