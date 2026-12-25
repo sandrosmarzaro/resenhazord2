@@ -53,6 +53,7 @@ class TestReadToolCall:
             'placar(now=other)',
             'placar(',
             'placar(now=b"x")',
+            'placar(now={[]: 1})',
             'a.placar(now=True)',
         ],
     )

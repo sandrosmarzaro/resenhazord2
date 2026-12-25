@@ -149,6 +149,7 @@ class TestForcedToolCall:
             (401, {}),
             (400, {'error': {'code': 'other'}}),
             (400, ['unexpected']),
+            (400, {'error': 'Bad request'}),
             (400, {'error': {'failed_generation': {'reason': 'x'}}}),
         ],
     )

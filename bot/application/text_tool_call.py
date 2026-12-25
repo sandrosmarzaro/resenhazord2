@@ -43,7 +43,7 @@ def _function_call(text: str) -> tuple[str, Any] | None:
         if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
             return None
         return call.func.id, {str(k.arg): _literal(k.value) for k in call.keywords}
-    except SyntaxError, ValueError:
+    except SyntaxError, TypeError, ValueError:
         return None
 
 
