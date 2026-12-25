@@ -1,6 +1,7 @@
 import fakeredis
 import pytest
 
+from bot.adapters.discord.slash_register import DiscordSlashRegistrar
 from bot.domain.commands.login import LoginCommand
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.infrastructure.login_links import LoginLinks
@@ -82,3 +83,6 @@ class TestLink:
 class TestConfig:
     def test_adapters_are_told_to_answer_in_private(self, command):
         assert command.config.private is True
+
+    def test_the_description_fits_a_discord_slash_command(self, command):
+        assert 0 < len(command.menu_description) <= DiscordSlashRegistrar.DESC_MAX_LENGTH
