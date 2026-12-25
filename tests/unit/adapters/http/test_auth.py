@@ -1,0 +1,142 @@
+import time
+from http import HTTPStatus
+
+import fakeredis
+import httpx
+import pytest
+
+from bot.adapters.http.app import app
+from bot.adapters.http.member_auth import MemberAuth
+from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.infrastructure.login_links import LoginLinks
+from bot.infrastructure.session_tokens import SessionTokens
+
+ORIGIN = 'https://panel.test'
+COOKIE = '__Host-member'
+
+
+@pytest.fixture
+def anyio_backend():
+    return 'asyncio'
+
+
+@pytest.fixture
+def auth():
+    app.state.member_auth = MemberAuth(
+        tokens=SessionTokens(b's' * 32),
+        links=LoginLinks(fakeredis.FakeAsyncRedis()),
+        origin=ORIGIN,
+    )
+    yield app.state.member_auth
+    del app.state.member_auth
+
+
+@pytest.fixture
+def session():
+    return MemberSession(
+        sub='5511999990000@s.whatsapp.net',
+        chat='whatsapp:120363@g.us',
+        role=MemberRole.ADMIN,
+        login_at=int(time.time()),
+    )
+
+
+async def _request(method: str, path: str, **options) -> httpx.Response:
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url='https://api.test') as client:
+        return await client.request(method, path, **options)
+
+
+async def _exchange(body: dict, origin: str | None = ORIGIN) -> httpx.Response:
+    headers = {'Origin': origin} if origin else {}
+    return await _request('POST', '/v1/auth/exchange', json=body, headers=headers)
+
+
+class TestExchange:
+    @pytest.mark.anyio
+    async def test_a_login_token_becomes_a_session_cookie(self, auth, session):
+        token = await auth.links.create(session)
+
+        response = await _exchange({'token': token})
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        assert auth.tokens.read(response.cookies[COOKIE]) == session
+
+    @pytest.mark.anyio
+    async def test_the_cookie_is_locked_to_the_api_host(self, auth, session):
+        token = await auth.links.create(session)
+
+        response = await _exchange({'token': token})
+
+        attributes = set(response.headers['set-cookie'].lower().split('; ')[1:])
+        assert attributes == {'httponly', 'max-age=900', 'path=/', 'samesite=strict', 'secure'}
+
+    @pytest.mark.anyio
+    async def test_a_used_token_is_refused(self, auth, session):
+        token = await auth.links.create(session)
+        await _exchange({'token': token})
+
+        response = await _exchange({'token': token})
+
+        assert response.status_code == HTTPStatus.UNAUTHORIZED
+        assert 'set-cookie' not in response.headers
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('origin', [None, 'https://evil.test'])
+    async def test_another_origin_is_refused_and_keeps_the_token(self, auth, session, origin):
+        token = await auth.links.create(session)
+
+        response = await _exchange({'token': token}, origin)
+
+        assert response.status_code == HTTPStatus.FORBIDDEN
+        assert await auth.links.redeem(token) == session
+
+    @pytest.mark.anyio
+    async def test_a_body_carrying_authority_is_refused(self, auth, session):
+        token = await auth.links.create(session)
+
+        response = await _exchange({'token': token, 'role': 'admin'})
+
+        assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+    @pytest.mark.anyio
+    async def test_is_absent_while_the_panel_is_not_configured(self):
+        response = await _exchange({'token': 'x'})
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+class TestMe:
+    @pytest.mark.anyio
+    async def test_shows_the_chat_and_role_of_the_session(self, auth, session):
+        cookie = f'{COOKIE}={auth.tokens.issue(session)}'
+
+        response = await _request('GET', '/v1/me', headers={'Cookie': cookie})
+
+        assert response.status_code == HTTPStatus.OK
+        assert response.json() == {'chat': 'whatsapp:120363@g.us', 'role': 'admin'}
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('headers', [{}, {'Cookie': f'{COOKIE}=forged'}])
+    async def test_needs_a_valid_session(self, auth, headers):
+        response = await _request('GET', '/v1/me', headers=headers)
+
+        assert response.status_code == HTTPStatus.UNAUTHORIZED
+
+
+class TestLogout:
+    @pytest.mark.anyio
+    async def test_clears_the_cookie(self, auth):
+        response = await _request('POST', '/v1/auth/logout', headers={'Origin': ORIGIN})
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        assert f'{COOKIE}=""' in response.headers['set-cookie']
+        assert 'Max-Age=0' in response.headers['set-cookie']
+
+    @pytest.mark.anyio
+    async def test_another_origin_is_refused(self, auth):
+        response = await _request(
+            'POST', '/v1/auth/logout', headers={'Origin': 'https://evil.test'}
+        )
+
+        assert response.status_code == HTTPStatus.FORBIDDEN

@@ -370,6 +370,44 @@ class TestLifespan:
         assert 'media_links_disabled' in [log['event'] for log in logs]
 
     @pytest.mark.anyio
+    async def test_opens_the_panel_once_configured(self, mocker):
+        mocker.patch.object(app.settings, 'redis_url', 'redis://localhost:6379')
+        mocker.patch.object(app.settings, 'jwt_secret', 's' * 32)
+        mocker.patch.object(app.settings, 'web_origin', 'https://panel.test')
+
+        fastapi_app = FastAPI()
+        async with app.lifespan(fastapi_app):
+            assert fastapi_app.state.member_auth.origin == 'https://panel.test'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('missing', ['redis_url', 'jwt_secret', 'web_origin'])
+    async def test_keeps_the_panel_closed_while_unconfigured(self, mocker, missing):
+        configured = {
+            'redis_url': 'redis://localhost:6379',
+            'jwt_secret': 's' * 32,
+            'web_origin': 'https://panel.test',
+        }
+        for name, value in {**configured, missing: ''}.items():
+            mocker.patch.object(app.settings, name, value)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            assert fastapi_app.state.member_auth is None
+
+    @pytest.mark.anyio
+    async def test_keeps_the_panel_closed_when_the_secret_is_too_short(self, mocker):
+        mocker.patch.object(app.settings, 'redis_url', 'redis://localhost:6379')
+        mocker.patch.object(app.settings, 'jwt_secret', 'short')
+        mocker.patch.object(app.settings, 'web_origin', 'https://panel.test')
+        fastapi_app = FastAPI()
+
+        with capture_logs() as logs:
+            async with app.lifespan(fastapi_app):
+                assert fastapi_app.state.member_auth is None
+
+        assert 'member_auth_disabled' in [log['event'] for log in logs]
+
+    @pytest.mark.anyio
     async def test_watches_the_event_loop_lag_until_shutdown(self, mocker):
         started = asyncio.Event()
         stopped = asyncio.Event()
