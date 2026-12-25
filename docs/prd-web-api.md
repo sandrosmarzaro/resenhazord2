@@ -1,13 +1,14 @@
 # PRD — Web API and Panel
 
-**Status:** Draft · **Date:** 2026-09-23 · **Owner:** Sandro
+**Status:** Draft · **Date:** 2026-09-23, revised 2026-12-25 · **Owner:** Sandro
 
 An async FastAPI REST surface on the core node, plus a React panel on Cloudflare
 Pages. It gives group admins, group members and the owner a better interface than
-chat commands for four jobs: group config, WhatsApp re-pair, RAG curation and
-per-group stats. Decisions of record: [ADR 0014](./adr/0014-web-api-identity-and-sessions.md)
+chat commands for five jobs: group config, WhatsApp re-pair and DLQ replay, RAG
+curation, usage stats, and watching who probes the site. Decisions of record: [ADR 0014](./adr/0014-web-api-identity-and-sessions.md)
 (identity), [ADR 0015](./adr/0015-cloudflare-edge-exposure.md) (exposure),
-[ADR 0016](./adr/0016-terraform-hcp-infra.md) (IaC).
+[ADR 0016](./adr/0016-terraform-hcp-infra.md) (IaC),
+[ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md) (scanner decoys).
 
 ## 1. Problem
 
@@ -17,49 +18,57 @@ per-group stats. Decisions of record: [ADR 0014](./adr/0014-web-api-identity-and
   a restart, and scanning an ASCII QR that only goes to the logs
   (`gateway/src/events/ConnectionUpdateEvent.ts`).
 - **RAG examples** are hand-authored in `bot/data/agent_examples.py` and indexed by a
-  script. Agent mappings aren't persisted (only the `agent_mappings_total` counter),
-  so the agent's mistakes never feed back into its examples.
-- **Usage** per group is invisible. No command-level stats are stored, and the
-  span metrics carry only `command.outcome`.
+  script. Denied proposals are logged as `agent_denied` and listed by
+  `uv run task agent:denials`, but turning one into an example is still manual.
+- **Usage** per group is invisible to the group. Grafana charts commands by name,
+  platform and chat type, and nothing is stored per chat.
+- **Dead letters** are replayed with `uv run task dlq:replay`, all or nothing, over SSH.
+- **Probes.** A public domain is scanned for `.env` files and admin panels from its
+  first certificate on. Nothing records what they look for or where they come from.
 
 ## 2. Goals
 
 1. Group admins toggle commands and policy for their chat from a web panel.
 2. The owner re-pairs WhatsApp from the panel with a pairing code, while WhatsApp
    is down.
-3. The owner curates RAG examples from members' suggestions and from low-confidence
-   agent mappings, and approvals go live in Upstash immediately.
-4. Group members see their own chat's command usage. The owner sees the global
-   ranking in Grafana.
+3. The owner curates RAG examples from members' suggestions and from the agent's denied
+   and low-confidence mappings, and approvals go live in Upstash immediately.
+4. Group members see their own chat's command usage. Anyone sees the global command
+   ranking, with no chat in it.
 5. The internet-facing surface is locked down with free-tier tooling only: Tunnel,
    WAF, Access, rate limits, and everything as code.
+6. The owner sees the most probed paths and the countries, regions and networks behind
+   them, and the countries real visitors come from.
+7. The owner reads the DLQ and replays chosen commands from the panel.
 
 ## 3. Non-goals
 
 - **Routes built ahead of need.** Each route exists because a screen calls it.
 - **HTTP as a command platform / machine credentials.** No concrete client, and it
   conflicts with Bot Fight Mode ([ADR 0015](./adr/0015-cloudflare-edge-exposure.md)).
-- **DLQ replay.** The DLQ is terminal by design ([ADR 0004](./adr/0004-ack-retry-dlq.md)).
-  Replaying a command hours after its error reply makes no sense in chat.
-- **Public stats.** Per-group stats need a member JWT. The global ranking is
-  Grafana-only.
-- **Refresh tokens, password accounts, a "my groups" listing.**
-- **Host configuration as code** (Ansible, later).
+- **Public stats per chat.** Per-group stats need a member JWT.
+- **Password accounts and long-lived refresh tokens.**
+- **Attacking back.** Decoys only answer requests sent to our own hosts.
+
+Deferred, each with its own decision when it starts: a "my groups" listing and host
+configuration as code (Ansible).
 
 ## 4. Domain language
 
 - **Member session** — a JWT cookie bound to one chat, carrying `role`
-  (`admin` | `member`), obtained through `,login`.
+  (`admin` | `dev` | `member`), obtained through `,login`.
 - **Owner session** — a JWT cookie with `ops` + `curation` scopes, obtained through
   Cloudflare Access.
 - **Login link** — the single-use `#t=<token>` URL that `,login` sends in private.
 - **Pairing code** — the 8-character WhatsApp link code from `requestPairingCode`.
   _Avoid_: QR.
 - **Curation item** — a pending `(text, command)` pair, from a **suggestion** (a
-  member's proposal) or a **low-confidence mapping** (the agent's uncertain choice,
-  anonymized).
+  member's proposal), a **denied mapping** (the user answered "não") or a
+  **low-confidence mapping** (the agent's uncertain choice). Agent items are anonymized.
 - **Agent example** — an approved `(text, command)` pair, indexed in Upstash.
 - **Usage row** — a daily aggregate `(chat, command, day, count)`.
+- **Decoy** — a path that exists only to be probed, such as `/.env`.
+- **Probe** — one request to a decoy.
 
 ## 5. Architecture
 
@@ -70,15 +79,17 @@ browser ──► resenhazord.smarzaro.dev (Pages, React)
 Cloudflare edge (DDoS, WAF, rate limit, Access on /v1/owner/session)
    │ tunnel
    ▼
-core: cloudflared ─► uvicorn (same process as the bot) ─► Postgres/Neon, Redis, Upstash
+core: cloudflared ─► uvicorn, /v1/* only (the bot's process) ─► Postgres/Neon, Redis, Upstash
                                    │ AMQP events
                                    ▼
 edge: gateway (Baileys) ── pairing code / session state events
 ```
 
 HTTP is one more **driving adapter** (`bot/adapters/http/`), next to the chat
-adapters. Routes call the same ports (`ConfigStorePort`, `ExampleRetrieverPort`)
-and never route through commands. The one shared rule, "which commands are
+adapters. The same uvicorn serves `/media/{id}` to the edge on the private IP and
+`/health` to Docker. The tunnel must reach neither
+([ADR 0015](./adr/0015-cloudflare-edge-exposure.md)). Routes call the same ports
+(`ConfigStorePort`, `ExampleRetrieverPort`) and never route through commands. The one shared rule, "which commands are
 togglable", moves out of `ConfigEditor`'s private methods into a domain service when
 the config route needs it.
 
@@ -92,6 +103,8 @@ Full rationale in [ADR 0014](./adr/0014-web-api-identity-and-sessions.md).
    `/start` fallback).
 2. The front reads `#t=`, calls `POST /v1/auth/exchange`, the token is consumed with
    `GETDEL`, and the API sets the `__Host-member` cookie (JWT, 15 min).
+3. While the panel is open it calls `POST /v1/auth/renew`, which reissues the cookie
+   until one hour after the login. Then it takes a new `,login`.
 
 **Owner flow**
 1. The panel navigates to `GET /v1/owner/session`. Access gates it with GitHub or
@@ -109,15 +122,22 @@ Each is added in the phase whose screen needs it.
 
 | Feature | Routes | Auth |
 |---|---|---|
-| Session | `POST /v1/auth/exchange`, `POST /v1/auth/logout`, `GET /v1/me` | none / any session |
+| Session | `POST /v1/auth/exchange`, `POST /v1/auth/renew`, `POST /v1/auth/logout`, `GET /v1/me` | none for exchange, else any session |
 | Owner session | `GET /v1/owner/session` | Access |
-| Config | `GET /v1/config`, `PUT` + `DELETE /v1/config/overrides/{command}`, `PUT /v1/config/policy` | member, `role=admin` for writes |
+| Config | `GET /v1/config`, `PUT` + `DELETE /v1/config/overrides/{command}`, `PUT /v1/config/policy`, `DELETE /v1/config/blocks/{member}` | member, `admin` or `dev` for writes |
+| Dev access | `PUT /v1/config/dev-admin` | member, `admin`; a `dev` can only turn it off |
 | Re-pair | `GET /v1/ops/whatsapp`, `POST /v1/ops/whatsapp/repair` | owner `ops` |
 | Suggestions | `GET /v1/commands` (autocomplete), `POST /v1/suggestions` | member |
 | Curation | `GET /v1/curation/items`, `POST /v1/curation/items/{id}/approve` (optional corrected `command`), `DELETE /v1/curation/items/{id}` | owner `curation` |
 | Stats | `GET /v1/stats?days=` | member |
+| Public ranking | `GET /v1/public/ranking?days=` | none |
+| Probes and visitors | `GET /v1/ops/traffic?days=` | owner `ops` |
+| Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/replay` | owner `ops` |
 
 The chat always comes from the token, never from the path.
+
+The config screen shows blocked members and can unblock them. Blocking stays in chat,
+because it needs a mention, and it works only in WhatsApp groups.
 
 ### 7.1 Re-pair (event-driven, no RPC)
 
@@ -129,15 +149,21 @@ calls `requestPairingCode(BOT_PHONE_NUMBER)`, then publishes
 Nothing wipes credentials automatically: a transient 401 or a duplicate-socket
 conflict must never erase a good session.
 
-These are **new** routing keys, which is an additive queue-contract change. Consumers
-ship before producers ([git rules](../.claude/rules/git.md)). A Grafana alert on
+The facts go through `resenhazord.events` and the re-pair request through
+`resenhazord.commands`, declared in both topology files
+([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). These are **new** routing
+keys, which is an additive queue-contract change. Consumers ship before producers ([git rules](../.claude/rules/git.md)). A Grafana alert on
 `session_lost` emails the owner.
 
 ### 7.2 Curation
 
-- **Low-confidence mappings** below the execute threshold
-  ([ADR 0009](./adr/0009-confidence-gated-execution.md)) are anonymized before
-  insert. No `sender`, no `chat`. Mentions, phone numbers, JIDs, emails and URLs
+- **Denied mappings** are the strongest signal: the user said the proposal was wrong.
+  The proposed command is kept for context, and approving one requires the corrected
+  command.
+- **Low-confidence mappings** are the ones below the execute threshold
+  ([ADR 0009](./adr/0009-confidence-gated-execution.md)), which the bot asks the user to
+  confirm.
+- **Anonymization** covers both before insert. No `sender`, no `chat`. Mentions, phone numbers, JIDs, emails and URLs
   become placeholders. The date is kept at day precision.
 - **Retention is 30 days**, enforced lazily: every insert first deletes rows older
   than 30 days (indexed on `day`). No scheduler.
@@ -148,25 +174,49 @@ ship before producers ([git rules](../.claude/rules/git.md)). A Grafana alert on
 ### 7.3 Stats
 
 `CommandHandler` upserts `command_usage_daily` with
-`ON CONFLICT DO UPDATE count = count + 1`. It's a counter, so it is gated by a new
-**idempotency inbox**: Redis `SET NX inbox:<message_id>` with a short TTL, per
-`python.md`. This is the first inbox, reusable by future economy features. The
-global ranking comes from adding a `command.name` span attribute and a matching
-`spanmetrics` dimension in Alloy (~46 values, low cardinality).
+`ON CONFLICT DO UPDATE count = count + 1`. It's a counter, so a redelivery must not
+count twice. `RedisCommandInbox` doesn't cover that: it marks a command done after the
+reply, so a crash between the count and the mark repeats the count. The upsert is gated
+on its own Redis `SET NX usage:<platform>:<chat>:<message_id>` with a one-day TTL. The
+chat is in the key because Telegram message ids repeat across chats.
+
+The public ranking sums the same table over all chats and returns command names and
+totals only. A command appears once at least three chats used it, so the page can't
+reveal what one group does. The response is cacheable for an hour.
+
+### 7.4 Probes and visitors
+
+A Worker answers the decoy paths and records each probe in Workers Analytics Engine
+([ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md)). The owner screen shows the top
+paths, countries, regions, networks and user agents, plus requests the WAF or Bot Fight
+Mode stopped, from the `firewallEventsAdaptive` dataset. Visitor countries come from
+`httpRequestsAdaptiveGroups` on the front's host, with decoy paths left out. Those counts
+are sampled and include bots. The core queries Cloudflare and caches the answer in
+Redis, and the API token never reaches the browser.
+
+Oracle's public IPs aren't covered: only SSH answers there, and its attempts stay in
+each host's own log.
+
+### 7.5 Dead letters
+
+`DlqReplayer` moves out of `scripts/replay_dlq.py` so the route and the task share it.
+It gains replay by envelope id, since the owner picks what to run again. The screen shows
+each command's age, because a reply to an old command may surprise the chat.
 
 ## 8. Data model (Alembic)
 
 ```
 command_usage_daily
+  id            uuid pk
   chat_id       uuid  references chat(id) on delete cascade
   command_name  text
   day           date
   count         int   not null
-  primary key (chat_id, command_name, day)
+  unique (chat_id, command_name, day)
 
 curation_item
   id          uuid pk
-  source      text   -- suggestion | low_confidence
+  source      text   -- suggestion | denied | low_confidence
   text        text   -- anonymized
   command     text
   confidence  real   null
@@ -176,14 +226,15 @@ agent_example
   id          uuid pk
   text        text
   command     text
-  created_at  timestamptz
 ```
+
+Every table also has the `created_at` and `updated_at` of the declarative `Base`.
 
 ## 9. Rate limits
 
 | Where | Limit |
 |---|---|
-| Cloudflare (the zone's only free rule) | `/v1/auth/*` + `/v1/owner/*`: 10 req / 10 s per IP, block 10 s |
+| Cloudflare (the zone's only free rule, on every host) | `/v1/auth/*` + `/v1/owner/*`: 10 req / 10 s per IP, block 10 s |
 | `POST /v1/auth/exchange` | 5 / min per IP |
 | `,login` | 3 links / 10 min per person |
 | Config writes | 30 / min per `sub` |
@@ -201,24 +252,31 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 
 ## 11. Phased plan (PRs ≤ 5 production files)
 
-1. **Domain.** Buy `smarzaro.dev` on Cloudflare Registrar (manual).
+1. **Domain (done 2026-12-25).** `smarzaro.dev` is on Cloudflare Registrar. Still to turn
+   on: DNSSEC, Email Routing for `contato@` and `security@`, `security.txt` and AI
+   Labyrinth.
 2. **Infra.** `infra/` Terraform on HCP: Cloudflare DNS, tunnel, WAF, rate limit,
    Access; OCI VCN, subnets and security lists (imported). `cloudflared` in
-   `compose.core.yml`.
+   `compose.core.yml` with a `mem_limit`, after measuring it on the core.
 3. **Foundation.** JWT + cookies + `Origin`/CORS, `BaseError` responses, `,login`,
    `/v1/auth/*`, `/v1/me`, `/v1/owner/session`, and the owner `ops` dependency on
    the existing `GET /v1/ops/platforms`. The `web/` skeleton with login and
    generated types, and gitleaks over `web/dist/` in the deploy job. `/v1/me` goes
    live behind the tunnel.
-4. **Config.** Extract the togglable-commands service, add the config routes and
-   screen.
-5. **Re-pair.** The session events (consumers first), the pairing-code flow on the
+4. **Probes and visitors.** The decoy Worker with its first paths, `/v1/ops/traffic` and
+   the owner screen. It comes early because the data only starts when it ships.
+5. **Config.** Extract the togglable-commands service, add the config routes and
+   screen, with dev access and blocked members.
+6. **Re-pair.** The session events (consumers first), the pairing-code flow on the
    edge, the ops routes and screen, the Grafana alert.
-6. **Curation + suggestions.** Tables, low-confidence capture with anonymization,
+7. **Curation + suggestions.** Tables, denied and low-confidence capture with anonymization,
    routes, screens, the Upstash upsert.
-7. **Stats.** Idempotency inbox, `command_usage_daily`, the route and screen, and
-   `command.name` in spanmetrics plus the Grafana panel.
-8. **OCI instances.** `import {}` with `prevent_destroy`, with a zero-diff plan.
+8. **Stats.** `command_usage_daily` with its idempotency gate, the member screen and the
+   public ranking.
+9. **Dead letters.** Extract `DlqReplayer`, the ops routes and screen.
+10. **Deeper decoys.** Canary tokens, slow answers and the bounded maze
+    ([ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md)).
+11. **OCI instances.** `import {}` with `prevent_destroy`, with a zero-diff plan.
 
 ## 12. Risks and open spikes
 
@@ -227,8 +285,11 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 - **`requestPairingCode` timing.** Baileys needs it on a fresh, unregistered socket
   after the connection opens. Spike this on `/run-local` against a throwaway number
   before building the flow.
-- **`message_id` availability.** The inbox needs it on all three platforms, but
-  `CommandData.message_id` is optional. Check Discord and Telegram populate it.
+- **Core memory.** The container caps already add up to 790 of 954 MiB, and the lowest
+  free memory measured over 30 days was 176 MiB. Measure `cloudflared` under load before
+  the tunnel goes live.
+- **Worker routes in front of Pages.** Confirm a Worker route on the front's hostname
+  runs before the Pages site. If it doesn't, the decoys live on the apex only.
 - **Anonymization is best-effort.** Names typed as plain words survive the scrub,
   which is why there's no sender/chat and 30-day retention.
 - **Same-site siblings.** Any `*.smarzaro.dev` is same-site, so the `Origin` check is
@@ -236,7 +297,7 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 - **Zone-shared free limits.** Other projects on `smarzaro.dev` compete for the 5 WAF
   rules and can't get a rate-limit rule.
 - **Neon storage.** Daily aggregation + 30-day retention keep growth bounded.
-  Recheck the free-tier quota after phase 7.
+  Recheck the free-tier quota after phase 8.
 
 ## 13. Config and secrets
 
@@ -245,7 +306,8 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 | `JWT_SECRET`, `WEB_ORIGIN`, `OWNER_EMAILS` | core `.env` |
 | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | core `.env` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | core `.env` (created by Terraform) |
+| `CLOUDFLARE_ANALYTICS_TOKEN` (read-only analytics), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` | core `.env` |
 | `BOT_PHONE_NUMBER` | edge `.env` |
 | Cloudflare API token, OCI API key | HCP workspace, sensitive |
-| `CLOUDFLARE_API_TOKEN` for Pages deploys | GitHub Actions secret |
+| `CLOUDFLARE_API_TOKEN` for Pages and Worker deploys | GitHub Actions secret |
 | `VITE_API_ORIGIN` (public by design) | `web/` build env |

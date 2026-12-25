@@ -26,8 +26,9 @@ crawlers (Telegram fetches server-side) don't run the JS that redeems it. The fr
 POSTs it to `/v1/auth/exchange`, which sets the session cookie.
 
 The JWT is **bound to that chat**: `sub` (the person), `chat` (`platform:native_id`)
-and `role` (`admin` | `member`). The role is computed at issue time by the existing
-`GroupAdminService`. A second group means a second `,login`. That removes any
+and `role` (`admin` | `dev` | `member`). The role is computed at issue time by the existing
+`GroupAdminService`. `dev` is a trusted dev in a chat that turned `,config dev on`: it
+writes config like an admin and can turn that switch off but not on, as in chat. A second group means a second `,login`. That removes any
 "list my groups" lookup, which would need a per-platform group enumeration, and it
 removes chat ids from URLs, so there is no IDOR surface: routes read the chat from
 the token.
@@ -53,8 +54,12 @@ identity provider (OIDC-style). The app never stores a credential.
 - `pyjwt`, HS256, a single `JWT_SECRET`. Only the core issues and verifies, so there
   is no need for asymmetric keys. `algorithms=['HS256']` is fixed, and every
   `InvalidTokenError` maps to 401.
-- 15-minute `exp` with no refresh token. Revocation means waiting for expiry or
-  rotating the secret. A lost admin role outlives its removal by at most 15 minutes.
+- 15-minute `exp` with no refresh token. `POST /v1/auth/renew` swaps a valid member
+  cookie for a new one with the same claims until one hour after the login, which a
+  `login_at` claim records. Revocation means waiting for expiry or rotating the secret.
+  A lost admin role outlives its removal by at most one hour. The owner renews by going
+  through `/v1/owner/session` again, which Access answers without a new prompt while its
+  own session lasts.
 - Transport is an httpOnly cookie, not `Authorization` + `sessionStorage`: XSS can't
   read it. `__Host-member` and `__Host-owner` are separate, so logging into a group
   never drops the owner session. Attributes: `Secure; HttpOnly; SameSite=Strict;
@@ -97,8 +102,8 @@ nothing.
   should not know about each other, and it still depends on the bot being healthy.
 - **`sessionStorage` + Bearer header.** Rejected: CSP mitigates XSS token theft but
   doesn't prevent it.
-- **Refresh tokens.** Rejected for now (YAGNI). A 15-minute session with a
-  one-click re-login is enough for a settings panel.
+- **Refresh tokens.** Rejected: they need server-side state to revoke. Renewing the
+  short cookie up to a fixed limit covers a long visit without it.
 
 ## Consequences
 

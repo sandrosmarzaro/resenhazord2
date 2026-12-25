@@ -5,9 +5,9 @@ date: 2026-09-23
 
 # 0015 — Expose the API through a Cloudflare Tunnel; front on Pages
 
-The core node is a 954 MiB Oracle Always-Free micro with ~315 MiB free. Today it has
-no public port: uvicorn's 8000 is unpublished and the only published port is Alloy
-on loopback. The web API ([ADR 0014](./0014-web-api-identity-and-sessions.md)) must
+The core node is a 954 MiB Oracle Always-Free micro whose free memory went as low as
+176 MiB over 30 days. Today it has no public HTTP port: uvicorn's 8000 is published on
+the private IP, for the edge to fetch reply media, and Alloy's on loopback. The web API ([ADR 0014](./0014-web-api-identity-and-sessions.md)) must
 be reachable from the internet without turning that box into the thing that absorbs
 an attack.
 
@@ -20,7 +20,10 @@ an attack.
   subdomains stay free for other projects (the blog).
 - **Ingress is a Cloudflare Tunnel.** `cloudflared` runs as a container in
   `compose.core.yml` and dials out to Cloudflare, so no inbound port opens and the
-  Oracle security lists don't change. The API is served by the **existing** uvicorn
+  Oracle security lists don't change. Its ingress forwards only `/v1/*` on the API host
+  and answers everything else with 404, so `/media/{id}`, `/health`, `/docs` and
+  `/openapi.json` stay private even if a WAF rule is wrong. The container gets a
+  `mem_limit`, set after measuring it. The API is served by the **existing** uvicorn
   process. A separate API container would cost 150–250 MiB the node doesn't have.
 - **Front on Cloudflare Pages.** No front bytes touch the VPS. It is deployed by
   `wrangler pages deploy` from `pipeline.yml` on releases only. Branch previews stay
@@ -38,11 +41,13 @@ an attack.
   - Bot Fight Mode on. It can't be bypassed per path, which is why HTTP-as-a-platform
     machine clients are out of scope.
   - Free Managed WAF ruleset.
-  - The 5 custom WAF rules, each scoped by `http.host`: only `/v1/*`; only
-    GET/POST/PUT/DELETE/OPTIONS; `/v1/auth/*` + `/v1/owner/*` from BR only; block AI
-    crawlers; TLS ≥ 1.2 + HSTS.
+  - Three of the 5 custom WAF rules, each scoped by `http.host`: only `/v1/*`; only
+    GET/POST/PUT/DELETE/OPTIONS; `/v1/auth/*` + `/v1/owner/*` from BR only.
+  - AI bot blocking and AI Labyrinth, which are zone settings and use no custom rule.
+  - TLS ≥ 1.2 and HSTS, also zone settings.
   - The single free rate-limit rule: 10 req / 10 s per IP on `/v1/auth/*` +
-    `/v1/owner/*`.
+    `/v1/owner/*`. On the free plan its expression can't match a host, so it covers
+    those paths on every host of the zone.
 - **App-level limits** in Redis per identity (see PRD). The edge stops volume, and
   the app stops abuse by an authenticated identity.
 
@@ -62,8 +67,9 @@ an attack.
 
 - **Free-tier limits are per zone, not per project.** The 5 custom rules and the one
   rate-limit rule are shared with anything else on `smarzaro.dev`, and this project
-  takes the only rate-limit rule. Every rule filters on `http.host` so the blog
-  isn't geo-blocked.
+  takes the only rate-limit rule. Every custom rule filters on `http.host` so the blog
+  isn't geo-blocked. No other project on the zone should use `/v1/auth/*` or
+  `/v1/owner/*`.
 - Bot Fight Mode "may challenge API traffic", so it might hit the SPA's own `fetch`
   calls. If legitimate calls get challenged, turn it off. DDoS protection doesn't
   depend on it.
