@@ -6,6 +6,7 @@ from bot.application.agent_response import AgentResponseTranslator
 from bot.application.command_registry import CommandRegistry
 from bot.application.example_selector import ExampleSelector
 from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.data.agent_examples import AGENT_EXAMPLES
 from bot.domain.commands.score import ScoreCommand
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.models.command_data import CommandData
@@ -16,6 +17,7 @@ from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.ports.llm_provider_port import LLMProviderError
+from tests.fixtures.fake_example_retriever import FakeExampleRetriever
 
 _NODES_MODULE = 'bot.infrastructure.llm.agent_graph_nodes'
 _FEEDBACK_MODULE = 'bot.infrastructure.llm.agent_feedback'
@@ -98,6 +100,17 @@ class TestCommand:
         result = await _orchestrator(provider).run(_data('placar agora'))
 
         assert result.text == ',placar now'
+
+    @pytest.mark.anyio
+    async def test_a_removed_command_says_so_without_the_llm(self, provider, clock):
+        retriever = FakeExampleRetriever()
+        for text, command in AGENT_EXAMPLES:
+            retriever.index(text, command)
+
+        result = await _orchestrator(provider, retriever=retriever).run(_data(',scarra'))
+
+        assert result.text.startswith(f'{CLARIFY_PREFIX}O ,scarra não existe mais')
+        provider.complete.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_near_identical_example_executes_without_the_llm(self, provider, clock, mocker):
