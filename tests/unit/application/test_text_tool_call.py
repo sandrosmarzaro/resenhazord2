@@ -52,6 +52,7 @@ class TestReadToolCall:
             'rm(now=True)',
             'placar(now=other)',
             'placar(',
+            'placar(now=b"x")',
             'a.placar(now=True)',
         ],
     )

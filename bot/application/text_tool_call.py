@@ -13,7 +13,10 @@ def read_tool_call(content: str, tool_names: Collection[str]) -> dict[str, str] 
     name, arguments = _json_call(text) or _function_call(text) or ('', None)
     if name not in tool_names or not isinstance(arguments, dict):
         return None
-    return {'name': name, 'arguments': json.dumps(arguments)}
+    try:
+        return {'name': name, 'arguments': json.dumps(arguments)}
+    except TypeError:  # a Python literal JSON has no form for, such as bytes
+        return None
 
 
 def _json_call(text: str) -> tuple[str, Any] | None:

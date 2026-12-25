@@ -90,7 +90,8 @@ class LangChainProvider:
     @staticmethod
     def _refused_text(error: groq.BadRequestError) -> str:
         body = error.body if isinstance(error.body, dict) else {}
-        return body.get('error', {}).get('failed_generation') or ''
+        text = body.get('error', {}).get('failed_generation')
+        return text if isinstance(text, str) else ''
 
     def _to_response(self, message: AIMessage) -> LLMResponse:
         model_name = message.response_metadata.get('model_name', '')

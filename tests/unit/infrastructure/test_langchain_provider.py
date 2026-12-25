@@ -144,7 +144,12 @@ class TestForcedToolCall:
     @pytest.mark.anyio
     @pytest.mark.parametrize(
         ('status', 'body'),
-        [(401, {}), (400, {'error': {'code': 'other'}}), (400, ['unexpected'])],
+        [
+            (401, {}),
+            (400, {'error': {'code': 'other'}}),
+            (400, ['unexpected']),
+            (400, {'error': {'failed_generation': {'reason': 'x'}}}),
+        ],
     )
     async def test_another_error_goes_to_the_next_model(self, respx_mock, status, body):
         groq = respx_mock.post(_GROQ_URL).respond(status, json=body)
