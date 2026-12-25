@@ -4,6 +4,7 @@ from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.domain.commands.base import Platform
 from bot.domain.dev_key import DevKey
 from bot.domain.models.command_data import CommandData
+from bot.domain.models.member_session import MemberRole
 from bot.domain.services.dev_list import DevListService
 from bot.ports.config_store_port import ConfigStorePort
 
@@ -20,9 +21,14 @@ class GroupAdminService:
         self._store = store
 
     async def is_authorized(self, data: CommandData, whatsapp: WhatsAppPort | None) -> bool:
+        return await self.role(data, whatsapp) is not MemberRole.MEMBER
+
+    async def role(self, data: CommandData, whatsapp: WhatsAppPort | None) -> MemberRole:
         if await self.is_admin(data, whatsapp):
-            return True
-        return await self._is_trusted_dev(data)
+            return MemberRole.ADMIN
+        if await self._is_trusted_dev(data):
+            return MemberRole.DEV
+        return MemberRole.MEMBER
 
     async def is_admin(self, data: CommandData, whatsapp: WhatsAppPort | None) -> bool:
         if not data.is_group:

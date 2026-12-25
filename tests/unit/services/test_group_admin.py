@@ -2,6 +2,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.domain.models.chat_config import ChatConfig
+from bot.domain.models.member_session import MemberRole
 from bot.domain.services.group_admin import GroupAdminService
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
@@ -162,3 +163,23 @@ class TestIsAdmin:
         admin = await service.is_admin(data, whatsapp=None)
 
         assert admin is True
+
+
+class TestRole:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('is_admin', 'config', 'role'),
+        [
+            (True, ChatConfig(dev_admin=True), MemberRole.ADMIN),
+            (False, ChatConfig(dev_admin=True), MemberRole.DEV),
+            (False, ChatConfig(), MemberRole.MEMBER),
+        ],
+    )
+    async def test_the_highest_role_wins(self, mocker, is_admin, config, role):
+        store = mocker.AsyncMock()
+        store.load.return_value = config
+        dev_list = mocker.AsyncMock()
+        dev_list.is_dev.return_value = True
+        data = GroupCommandDataFactory(platform='discord', is_admin=is_admin)
+
+        assert await GroupAdminService(store, dev_list).role(data, None) is role

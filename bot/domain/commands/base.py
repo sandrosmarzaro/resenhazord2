@@ -84,6 +84,9 @@ class CommandConfig:
     platforms: list[Platform] = field(default_factory=lambda: [Platform.WHATSAPP])
     # Runs alone, from match until its reply is published, to bound peak memory.
     exclusive: bool = False
+    # Its reply is only for who asked: each adapter answers in private, and the agent,
+    # whose replies are public, never gets it as a tool.
+    private: bool = False
     # The status flag posts the media to the group status and still sends it to the chat.
     status_keeps_chat: bool = False
 

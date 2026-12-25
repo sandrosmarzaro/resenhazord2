@@ -1,10 +1,12 @@
 import asyncio
+import re
+from dataclasses import replace
 
 import fakeredis
 import pytest
 
 from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.infrastructure.login_links import LoginLinks
+from bot.infrastructure.login_links import LoginLinks, TooManyLinksError
 
 SESSION = MemberSession(
     sub='5511999990000@s.whatsapp.net',
@@ -60,3 +62,30 @@ class TestCreate:
         token = await LoginLinks(redis).create(SESSION)
 
         assert await redis.ttl(f'login:{token}') == 300
+
+    @pytest.mark.anyio
+    async def test_a_token_has_no_character_a_chat_reads_as_formatting(self, redis):
+        token = await LoginLinks(redis).create(SESSION)
+
+        assert re.fullmatch(r'[0-9a-f]{64}', token)
+
+
+class TestLimit:
+    @pytest.mark.anyio
+    async def test_a_fourth_link_in_ten_minutes_is_refused(self, redis):
+        links = LoginLinks(redis)
+        for _ in range(3):
+            await links.create(SESSION)
+
+        with pytest.raises(TooManyLinksError):
+            await links.create(SESSION)
+
+        assert await redis.ttl(f'login_count:{SESSION.sub}') == 600
+
+    @pytest.mark.anyio
+    async def test_another_person_still_gets_a_link(self, redis):
+        links = LoginLinks(redis)
+        for _ in range(3):
+            await links.create(SESSION)
+
+        assert await links.create(replace(SESSION, sub='discord:1'))

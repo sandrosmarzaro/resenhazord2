@@ -120,3 +120,16 @@ class TestSendFollowup:
         interaction.followup.send.assert_called_once_with(
             content='text', embed=embed, file=file, wait=True
         )
+
+
+class TestEphemeral:
+    @pytest.mark.anyio
+    async def test_only_the_person_sees_the_replies(self, adapter, interaction):
+        await adapter.defer(ephemeral=True)
+
+        await adapter.send_followup('segredo')
+
+        interaction.response.defer.assert_awaited_once_with(ephemeral=True)
+        interaction.followup.send.assert_awaited_once_with(
+            content='segredo', ephemeral=True, wait=True
+        )

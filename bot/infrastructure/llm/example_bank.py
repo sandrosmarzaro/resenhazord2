@@ -13,7 +13,8 @@ class _BankBuilder:
 
     @classmethod
     def is_included(cls, command: Command) -> bool:
-        return command.config.scope not in cls.EXCLUDED_SCOPES
+        config = command.config
+        return not config.private and config.scope not in cls.EXCLUDED_SCOPES
 
     @classmethod
     def baseline_for(cls, command: Command) -> list[RetrievedExample]:

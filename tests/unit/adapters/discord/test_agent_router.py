@@ -51,6 +51,7 @@ def _core(mocker, agent, registry):
 
 def _stub_strategy(mocker, registry, *, run_returns):
     strategy_mock = mocker.MagicMock()
+    strategy_mock.config.private = False
     strategy_mock.run = mocker.AsyncMock(return_value=run_returns)
     registry.get_strategy.return_value = strategy_mock
     return strategy_mock
@@ -179,6 +180,20 @@ class TestGate:
         strategy, _ = await run(CommandScope.NSFW)
 
         strategy.run.assert_awaited_once()
+
+
+class TestPrivateCommand:
+    @pytest.mark.anyio
+    async def test_is_never_run_from_a_public_mention(self, mocker, message, registry):
+        strategy = _stub_strategy(mocker, registry, run_returns=[])
+        strategy.config.private = True
+        msg = message('<@bot> login', guild_id=456)
+
+        router = DiscordAgentRouter(_core(mocker, _stub_agent(mocker, text=',login'), registry))
+        await router.handle_mention(msg)
+
+        strategy.run.assert_not_awaited()
+        assert '/' in msg.reply.call_args.args[0]
 
 
 class TestHandleMention:

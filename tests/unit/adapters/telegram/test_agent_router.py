@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 from fakeredis.aioredis import FakeRedis
 from telegram.constants import ChatType
+from telegram.error import Forbidden
 
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
@@ -14,6 +15,8 @@ from bot.domain.models.message import BotMessage, MediaUrl
 from bot.infrastructure.execution_store import ExecutionStore
 from tests.factories.command_data import PrivateCommandDataFactory
 from tests.unit.adapters.telegram.conftest import (
+    DEFAULT_CHAT_ID,
+    DEFAULT_USER_ID,
     make_mention_update,
     make_strategy,
     make_update,
@@ -105,6 +108,32 @@ class TestGroupAgentMention:
 
         executor.run.assert_called_once()
         port.send.assert_called()
+
+
+class TestPrivateCommand:
+    @pytest.mark.anyio
+    async def test_the_reply_goes_to_the_person(self, handler, port, mocker, registry):
+        strategy = make_strategy(mocker, messages=[_ok_message()], private=True)
+        stub_registry(registry, strategy=strategy)
+
+        await handler.handle(port, make_update('/login', chat_type=ChatType.GROUP))
+
+        assert [call.args[0].chat_id for call in port.send.await_args_list] == [DEFAULT_USER_ID]
+
+    @pytest.mark.anyio
+    async def test_a_person_the_bot_cant_write_to_is_told_to_start_it(
+        self, handler, port, mocker, registry
+    ):
+        strategy = make_strategy(mocker, messages=[_ok_message()], private=True)
+        stub_registry(registry, strategy=strategy)
+        port.send.side_effect = [Forbidden("bot can't initiate conversation"), '2']
+
+        await handler.handle(port, make_update('/login', chat_type=ChatType.GROUP))
+
+        fallback = port.send.await_args.args[0]
+        assert fallback.chat_id == DEFAULT_CHAT_ID
+        assert '/start' in fallback.text
+        assert 'pong' not in fallback.text
 
 
 class TestGate:

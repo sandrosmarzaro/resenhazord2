@@ -5,6 +5,7 @@ class DiscordInteractionAdapter:
     def __init__(self, interaction: discord.Interaction) -> None:
         self._interaction = interaction
         self._deferred = False
+        self._ephemeral = False
 
     @property
     def is_deferred(self) -> bool:
@@ -29,8 +30,9 @@ class DiscordInteractionAdapter:
             kwargs['file'] = file
         await self._interaction.response.send_message(**kwargs)
 
-    async def defer(self) -> None:
-        await self._interaction.response.defer()
+    async def defer(self, *, ephemeral: bool = False) -> None:
+        await self._interaction.response.defer(ephemeral=ephemeral)
+        self._ephemeral = ephemeral
         self._deferred = True
 
     async def send_followup(
@@ -47,6 +49,8 @@ class DiscordInteractionAdapter:
             kwargs['embed'] = embed
         if file is not None:
             kwargs['file'] = file
+        if self._ephemeral:
+            kwargs['ephemeral'] = True
         # wait=True makes Discord return the message, whose id a later ,bug quotes.
         message = await self._interaction.followup.send(**kwargs, wait=True)
         return str(message.id)
