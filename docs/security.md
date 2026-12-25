@@ -34,6 +34,10 @@ New releases are held out of resolution for 7 days, giving a compromised release
 - **bun**: `gateway/bunfig.toml` → `[install] minimumReleaseAge = 604800` (native, at resolve; `minimumReleaseAgeExcludes` to exempt).
 - **uv**: `pyproject.toml` → `[tool.uv] exclude-newer = "7 days"` (native, at resolve; `exclude-newer-package` to exempt). Same rule for every package, LangChain/LangGraph/LangSmith included. The `security-py` CI job runs `uv lock --check`, which fails when the lock was resolved with another window (e.g. a `--exclude-newer` override).
 
+## orjson is replaced by meteorjson
+
+`orjson` up to 3.13.0 has unfixed CVEs (out-of-bounds writes in `dumps`, swapped keys in `loads`) and no patched release. discord.py parses every gateway event with it when it is installed, and the Redis checkpointer needs it. `[tool.uv] exclude-dependencies` keeps it out, and `meteorjson[orjson]`, the Trail of Bits fork, answers `import orjson` through an import hook. The fork is maintained until 2027-05-31. Before then, go back to a fixed `orjson` or drop the packages that need it.
+
 ## Aikido — access
 
 Findings come through the official plugin (`aikido@claude-plugins-official`, MCP `@aikidosec/mcp`), not the REST API. Token lives in `.env` as `AIKIDO_MCP_TOKEN`; the MCP reads `AIKIDO_API_KEY` (precedence over browser login). Headless launch: `AIKIDO_API_KEY="$(grep '^AIKIDO_MCP_TOKEN=' .env | cut -d= -f2-)" claude`. MCP attaches at session start — restart after installing.
