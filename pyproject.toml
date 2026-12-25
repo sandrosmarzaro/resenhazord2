@@ -41,6 +41,7 @@ dependencies = [
     "opentelemetry-instrumentation-fastapi>=0.51b0",
     "opentelemetry-instrumentation-httpx>=0.51b0",
     "opentelemetry-instrumentation-aio-pika>=0.51b0",
+    "meteorjson[orjson]>=3.13.0",
 ]
 
 [dependency-groups]
@@ -72,6 +73,9 @@ dev = [
 [tool.uv]
 # Supply-chain cooldown: resolve only releases at least 7 days old (docs/security.md).
 exclude-newer = "7 days"
+# orjson has unfixed memory-safety CVEs and no patched release. meteorjson[orjson] serves its
+# imports instead. Trail of Bits maintains the fork until 2027-05-31, so drop both by then.
+exclude-dependencies = ["orjson"]
 
 # CVE fixes younger than the window, admitted up to the day after the fix release.
 # Drop an entry once the window passes it.
