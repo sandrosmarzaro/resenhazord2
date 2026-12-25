@@ -4,11 +4,12 @@ from structlog.testing import capture_logs
 
 from bot.data.espn_leagues import ScoreboardLeague
 from bot.data.football import LEAGUES
+from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import MatchStatus, TmLiveMatch, TmStandingRow
 from bot.domain.services.espn import EspnService
 
-_STANDINGS_URL = 'https://site.api.espn.com/apis/v2/sports/soccer/bra.1/standings'
-_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard'
+_STANDINGS_URL = 'https://site.web.api.espn.com/apis/v2/sports/soccer/bra.1/standings'
+_SCOREBOARD_URL = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard'
 
 
 def _entry(team: str, rank: int, points: int, goal_diff: int = 0) -> dict:
@@ -162,6 +163,17 @@ class TestFetchScoreboard:
         mocker.patch('bot.domain.services.espn.SCOREBOARD_LEAGUES', (league,))
 
     @pytest.fixture
+    def quiet_league_route(self, respx_mock, leagues, mocker):
+        quiet = ScoreboardLeague(slug='eng.1', name='Premier League', flag='🏴')
+        mocker.patch(
+            'bot.domain.services.espn.SCOREBOARD_LEAGUES',
+            (ScoreboardLeague(slug='bra.1', name='Brasileirão', flag='🇧🇷'), quiet),
+        )
+        return respx_mock.get(_SCOREBOARD_URL.replace('bra.1', 'eng.1')).mock(
+            return_value=httpx.Response(200, json={'events': []})
+        )
+
+    @pytest.fixture
     def scoreboard_route(self, respx_mock, leagues):
         return respx_mock.get(_SCOREBOARD_URL)
 
@@ -227,7 +239,7 @@ class TestFetchScoreboard:
 
     @pytest.mark.anyio
     async def test_a_body_without_json_twice_skips_the_league_saying_what_came(
-        self, scoreboard_route, mocker
+        self, scoreboard_route, quiet_league_route, mocker
     ):
         mocker.patch.object(EspnService, '_NON_JSON_RETRY_DELAY_SECONDS', 0)
         scoreboard_route.mock(
@@ -244,9 +256,19 @@ class TestFetchScoreboard:
         assert logs[0]['error'] == 'non-JSON scoreboard: status=200 type=text/html size=6'
 
     @pytest.mark.anyio
-    async def test_failing_league_is_skipped(self, scoreboard_route):
+    async def test_failing_league_is_skipped(self, scoreboard_route, quiet_league_route):
         scoreboard_route.mock(return_value=httpx.Response(500))
 
         matches = await EspnService.fetch_scoreboard()
 
         assert matches == []
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('status', [403, 500])
+    async def test_every_league_failing_is_an_external_error(self, scoreboard_route, status):
+        scoreboard_route.mock(return_value=httpx.Response(status))
+
+        with pytest.raises(ExternalServiceError) as failure:
+            await EspnService.fetch_scoreboard()
+
+        assert failure.value.user_message == EspnService.UNAVAILABLE_MESSAGE

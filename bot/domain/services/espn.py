@@ -1,4 +1,7 @@
-"""ESPN public soccer API — standings and scoreboards, reachable from datacenter IPs."""
+"""ESPN public soccer API: standings and scoreboards.
+
+The site.web host, because site.api answers 403 to the servers' IPs.
+"""
 
 import asyncio
 from dataclasses import replace
@@ -18,11 +21,11 @@ logger = structlog.get_logger()
 
 class EspnService:
     _STANDINGS_URL: ClassVar[str] = (
-        'https://site.api.espn.com/apis/v2/sports/soccer/{slug}/standings'
+        'https://site.web.api.espn.com/apis/v2/sports/soccer/{slug}/standings'
     )
 
     _SCOREBOARD_URL: ClassVar[str] = (
-        'https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard'
+        'https://site.web.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard'
     )
     _STATES: ClassVar[frozendict[str, MatchStatus]] = frozendict(
         {
@@ -34,6 +37,7 @@ class EspnService:
     _POSTPONED: ClassVar[str] = 'STATUS_POSTPONED'
     _HALFTIME: ClassVar[str] = 'STATUS_HALFTIME'
     _HALFTIME_LABEL: ClassVar[str] = 'Intervalo'
+    UNAVAILABLE_MESSAGE: ClassVar[str] = 'A ESPN não respondeu agora, tenta de novo! ⚽'
     FIRST_STAGE: ClassVar[int] = 1
     _NON_JSON_ATTEMPTS: ClassVar[int] = 2
     _NON_JSON_RETRY_DELAY_SECONDS: ClassVar[float] = 1.0
@@ -52,6 +56,9 @@ class EspnService:
                 )
                 continue
             matches.extend(batch)
+        # An empty list would tell the user that no match is on.
+        if all(isinstance(batch, BaseException) for batch in batches):
+            raise ExternalServiceError(cls.UNAVAILABLE_MESSAGE, detail='every league failed')
         return matches
 
     @classmethod
