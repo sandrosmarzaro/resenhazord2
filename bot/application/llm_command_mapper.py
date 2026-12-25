@@ -22,7 +22,7 @@ from bot.domain.models.retrieved_example import RetrievedExample
 from bot.domain.models.system_prompt import SystemPrompt
 from bot.infrastructure.llm.tools import (
     build_tools_for_prompt,
-    get_command_list_with_descriptions,
+    get_command_list,
 )
 from bot.ports.llm_provider_port import LLMProviderError, LLMProviderPort
 from bot.ports.prompt_registry_port import PromptRegistryError, PromptRegistryPort
@@ -59,7 +59,7 @@ class LLMCommandMapper:
         self._tools = self._with_confidence(commands) + AGENT_META_TOOLS
         self._tool_names = frozenset(tool['function']['name'] for tool in self._tools)
         self._registry = registry
-        self._command_list = get_command_list_with_descriptions(registry)
+        self._command_list = get_command_list(registry)
         self._translator = AgentResponseTranslator(registry)
 
     async def map(self, data: CommandData, examples: list[RetrievedExample]) -> AgentDecision:

@@ -78,12 +78,10 @@ def get_command_names(registry: CommandRegistry) -> list[str]:
     return [cmd.config.name for cmd in registry.get_all()]
 
 
-def get_command_list_with_descriptions(registry: CommandRegistry) -> str:
-    lines = []
-    for cmd in registry.get_all():
-        name = cmd.config.name
-        desc = cmd.menu_description or ''
-        aliases = cmd.config.aliases or []
-        names = f'{name} ({", ".join(aliases)})' if aliases else name
-        lines.append(f'- {names}: {desc}' if desc else f'- {names}')
-    return '\n'.join(lines)
+def get_command_list(registry: CommandRegistry) -> str:
+    # Names and aliases only: each tool already carries its command's description.
+    configs = [command.config for command in registry.get_all()]
+    return ', '.join(
+        f'{config.name} ({", ".join(config.aliases)})' if config.aliases else config.name
+        for config in configs
+    )
