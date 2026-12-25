@@ -37,7 +37,7 @@ class LangChainProvider:
     TOOL_RULE: ClassVar[str] = (
         'Responda SEMPRE chamando uma ferramenta, nunca em texto. Onde os exemplos mostram '
         '",carro status", chame a ferramenta carro com status=true. Preencha confidence com '
-        'a sua certeza.'
+        'a sua certeza, de 0 a 1, de que este é o comando que o usuário quer.'
     )
 
     def __init__(self, models: list[_Model]) -> None:

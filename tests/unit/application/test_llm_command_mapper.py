@@ -166,7 +166,9 @@ class TestToolCalls:
         [tool] = [
             t for t in provider.complete.call_args.args[1] if t['function']['name'] == 'placar'
         ]
-        assert tool['function']['parameters']['required'] == ['confidence']
+        parameters = tool['function']['parameters']
+        assert parameters['required'] == ['confidence']
+        assert parameters['properties']['confidence'] == {'type': 'number'}
 
     @pytest.mark.anyio
     async def test_clarify_carries_the_question(self, mapper, provider):
