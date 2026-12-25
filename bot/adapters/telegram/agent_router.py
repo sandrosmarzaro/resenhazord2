@@ -126,11 +126,19 @@ class TelegramAgentRouter:
     async def _send_in_private(
         self, port: TelegramPort, messages: list, data: CommandData, command_name: str
     ) -> None:
-        # Telegram only lets a bot write to someone who has started it.
-        try:
-            await self._send_messages(port, messages, int(data.sender_jid), command_name)
-        except Forbidden:
-            await self._reply_text(port, int(data.jid), self.START_FIRST_MESSAGE)
+        person, chat_id = int(data.sender_jid), int(data.jid)
+        prepared = await preprocess_for_telegram(messages)
+        for outbound in self._renderer.render_many(prepared, person):
+            try:
+                await port.send(outbound)
+            except Forbidden:
+                # Telegram only lets a bot write to someone who has started it.
+                await self._reply_text(port, chat_id, self.START_FIRST_MESSAGE)
+                return
+            except Exception:
+                logger.exception('telegram_send_failed', command=command_name)
+                await self._reply_text(port, chat_id, self.GENERIC_ERROR_MESSAGE)
+                return
 
     async def _send_messages(
         self,
@@ -143,8 +151,6 @@ class TelegramAgentRouter:
         for outbound in self._renderer.render_many(prepared, chat_id):
             try:
                 message_id = await port.send(outbound)
-            except Forbidden:
-                raise
             except Exception:
                 logger.exception('telegram_send_failed', command=command_name)
                 await self._reply_text(port, chat_id, self.GENERIC_ERROR_MESSAGE)
