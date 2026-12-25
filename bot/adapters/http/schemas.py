@@ -1,6 +1,7 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from bot.domain.commands.base import Platform
+from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformStatus
 
 
@@ -25,3 +26,14 @@ class CommandPayload(BaseModel):
 class PlatformResponse(BaseModel):
     name: Platform
     status: PlatformStatus
+
+
+class LoginToken(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    token: str = Field(repr=False)
+
+
+class MeResponse(BaseModel):
+    chat: str
+    role: MemberRole

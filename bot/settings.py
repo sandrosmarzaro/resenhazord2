@@ -60,6 +60,12 @@ class Settings(BaseSettings):
     # is not the bot's own and private there gets a fresh directory for that run.
     media_spool_dir: str = ''
 
+    # Web panel (ADR 0014). JWT_SECRET (32+ chars) signs the sessions and WEB_ORIGIN is
+    # the front's origin, the only one allowed to write. With either unset, or no
+    # REDIS_URL, the panel's routes answer 404.
+    jwt_secret: str = ''
+    web_origin: str = ''
+
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
     # Empty = no auth; path is in-container, mounted as a secret on the core node.
     ytdlp_cookies: str = ''
@@ -114,6 +120,8 @@ class Settings(BaseSettings):
 
     # A shorter secret would make the media links guessable.
     MIN_MEDIA_SECRET_BYTES: ClassVar[int] = 32
+    # HS256 needs a key at least as long as its hash.
+    MIN_JWT_SECRET_BYTES: ClassVar[int] = 32
 
     @property
     def media_by_reference(self) -> bool:
