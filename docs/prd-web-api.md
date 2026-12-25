@@ -7,7 +7,7 @@ Pages. It gives group admins, group members and the owner a better interface tha
 chat commands for five jobs: group config, WhatsApp re-pair and DLQ replay, RAG
 curation, usage stats, and watching who probes the site. Decisions of record: [ADR 0014](./adr/0014-web-api-identity-and-sessions.md)
 (identity), [ADR 0015](./adr/0015-cloudflare-edge-exposure.md) (exposure),
-[ADR 0016](./adr/0016-terraform-hcp-infra.md) (IaC),
+[ADR 0016](./adr/0016-cloudflare-settings-in-the-dashboard.md) (settings),
 [ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md) (scanner decoys).
 
 ## 1. Problem
@@ -36,7 +36,7 @@ curation, usage stats, and watching who probes the site. Decisions of record: [A
 4. Group members see their own chat's command usage. Anyone sees the global command
    ranking, with no chat in it.
 5. The internet-facing surface is locked down with free-tier tooling only: Tunnel,
-   WAF, Access, rate limits, and everything as code.
+   WAF, Access and rate limits.
 6. The owner sees the most probed paths and the countries, regions and networks behind
    them, and the countries real visitors come from.
 7. The owner reads the DLQ and replays chosen commands from the panel.
@@ -259,17 +259,16 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 
 ## 11. Phased plan (PRs ≤ 5 production files)
 
-1. **Domain (done 2026-12-25).** `smarzaro.dev` is on Cloudflare Registrar. Still to turn
-   on: DNSSEC, Email Routing for `contato@` and `security@`, `security.txt` and AI
-   Labyrinth.
-2. **Infra.** `infra/` Terraform on HCP: Cloudflare DNS, tunnel, WAF, rate limit,
-   Access. `cloudflared` in `compose.core.yml` with a `mem_limit`, after measuring it on the core. The tunnel
-   answers 404 to everything until phase 3 protects `GET /v1/ops/platforms`.
-3. **Foundation.** JWT + cookies + `Origin`/CORS, `BaseError` responses, `,login`,
+1. **Domain (done 2026-12-25).** `smarzaro.dev` is on Cloudflare Registrar, with the
+   settings in [cloudflare.md](./cloudflare.md).
+2. **Foundation.** JWT + cookies + `Origin`/CORS, `BaseError` responses, `,login`,
    `/v1/auth/*`, `/v1/me`, `/v1/owner/session`, and the owner `ops` dependency on
    the existing `GET /v1/ops/platforms`. The `web/` skeleton with login and
-   generated types, and gitleaks over `web/dist/` in the deploy job. `/v1/me` goes
-   live behind the tunnel.
+   generated types. All of it runs on localhost, and nothing is exposed yet.
+3. **Go live.** The WAF, rate-limit and Access settings, then the tunnel, in the order of
+   [cloudflare.md](./cloudflare.md). `cloudflared` in `compose.core.yml` with a
+   `mem_limit`, after measuring it on the core. The Pages deploy job, with gitleaks over
+   `web/dist/`.
 4. **Probes and visitors.** The decoy Worker with its first paths, `/v1/ops/traffic` and
    the owner screen. It comes early because the data only starts when it ships.
 5. **Config.** Extract the togglable-commands service, add the config routes and
@@ -303,8 +302,7 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 - **Zone-shared free limits.** Other projects on `smarzaro.dev` compete for the 5 WAF
   rules and can't get a rate-limit rule.
 - **Neon storage.** Curation items last 30 days, and usage grows slowly but without a
-  limit.
-  Recheck the free-tier quota after phase 8.
+  limit. Recheck the free-tier quota after phase 8.
 
 ## 13. Config and secrets
 
@@ -312,9 +310,8 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 |---|---|
 | `JWT_SECRET`, `WEB_ORIGIN`, `OWNER_EMAILS` | core `.env` |
 | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | core `.env` |
-| `CLOUDFLARE_TUNNEL_TOKEN` | core `.env` (created by Terraform) |
+| `CLOUDFLARE_TUNNEL_TOKEN` | core `.env` |
 | `CLOUDFLARE_ANALYTICS_TOKEN` (read-only analytics), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` | core `.env` |
 | `BOT_PHONE_NUMBER` | edge `.env` |
-| Cloudflare API token | HCP workspace, sensitive |
 | `CLOUDFLARE_API_TOKEN` for Pages and Worker deploys | GitHub Actions secret |
 | `VITE_API_ORIGIN` (public by design) | `web/` build env |
