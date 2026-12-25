@@ -224,6 +224,8 @@ AGENT_EXAMPLES = [
     ('só comandos da resenha nesse grupo', ',config policy curated'),
     ('voltar ao modo aberto', ',config policy open'),
     ('resetar o porno pro padrão', ',config reset porno'),
+    # Removed commands. The typed text matches exactly, so the reply goes out without the LLM.
+    (',scarra', ',clarify:O ,scarra não existe mais. Manda ,menu pra ver os comandos. 🪦'),
     # Unknown - use menu
     ('não sei', _MENU),
 ]
