@@ -1,4 +1,7 @@
-"""ESPN public soccer API — standings and scoreboards, reachable from datacenter IPs."""
+"""ESPN public soccer API: standings and scoreboards.
+
+The site.web host, because site.api answers 403 to the servers' IPs.
+"""
 
 import asyncio
 from dataclasses import replace
@@ -18,11 +21,11 @@ logger = structlog.get_logger()
 
 class EspnService:
     _STANDINGS_URL: ClassVar[str] = (
-        'https://site.api.espn.com/apis/v2/sports/soccer/{slug}/standings'
+        'https://site.web.api.espn.com/apis/v2/sports/soccer/{slug}/standings'
     )
 
     _SCOREBOARD_URL: ClassVar[str] = (
-        'https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard'
+        'https://site.web.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard'
     )
     _STATES: ClassVar[frozendict[str, MatchStatus]] = frozendict(
         {

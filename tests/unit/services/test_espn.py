@@ -8,8 +8,8 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import MatchStatus, TmLiveMatch, TmStandingRow
 from bot.domain.services.espn import EspnService
 
-_STANDINGS_URL = 'https://site.api.espn.com/apis/v2/sports/soccer/bra.1/standings'
-_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard'
+_STANDINGS_URL = 'https://site.web.api.espn.com/apis/v2/sports/soccer/bra.1/standings'
+_SCOREBOARD_URL = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard'
 
 
 def _entry(team: str, rank: int, points: int, goal_diff: int = 0) -> dict:
