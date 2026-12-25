@@ -19,9 +19,10 @@ waste their time. The core node has little memory to spare
 - **The API host has no decoys.** Its WAF rule blocks everything outside `/v1/*`, and
   Security Events already record the path and country of each block.
 - **One data point per probe in Workers Analytics Engine**, kept for three months: host,
-  path, method, country, region, network (ASN) and user agent. The IP, the query string,
-  the body and any submitted credential are never stored. An IP is personal data under
-  the LGPD, and the network answers the same question.
+  path, method, IP, country, region, network (ASN) and user agent. The IP shows repeat
+  visitors and gives something to look up in an abuse list. It is personal data under the
+  LGPD, so only the owner screen shows it and it expires with the row. The query string,
+  the body and any submitted credential are never stored.
 - **The panel is the only reader.** `GET /v1/ops/traffic` joins the probes with the
   Security Events. User agents and paths are attacker-controlled text, so the screen
   renders them as plain text only.

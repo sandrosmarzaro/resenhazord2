@@ -104,7 +104,8 @@ Full rationale in [ADR 0014](./adr/0014-web-api-identity-and-sessions.md).
 2. The front reads `#t=`, calls `POST /v1/auth/exchange`, the token is consumed with
    `GETDEL`, and the API sets the `__Host-member` cookie (JWT, 15 min).
 3. While the panel is open it calls `POST /v1/auth/renew`, which reissues the cookie
-   until one hour after the login. Then it takes a new `,login`.
+   until one hour after the login, with the role computed again. Then it takes a new
+   `,login`.
 
 **Owner flow**
 1. The panel navigates to `GET /v1/owner/session`. Access gates it with GitHub or
@@ -184,11 +185,11 @@ reply, so a crash between the count and the mark repeats the count. The upsert i
 on its own Redis `SET NX usage:<platform>:<chat>:<message_id>` with a one-day TTL. The
 chat is in the key because Telegram message ids repeat across chats. A failed upsert
 deletes the key. A crash between the two loses one count, which is acceptable for a
-statistic. Rows older than 13 months go in the same daily cleanup as curation items.
+statistic. Usage rows are kept forever: they hold no person, and even 50 chats running
+20 different commands every day add about 365,000 small rows a year.
 
 The public ranking sums the same table over all chats and returns command names and
-totals only. A command appears once at least three chats used it, so the page can't
-reveal what one group does. The response is cacheable for an hour.
+totals only, never a chat. The response is cacheable for an hour.
 
 ### 7.4 Probes and visitors
 
@@ -262,8 +263,7 @@ Deployed with `wrangler pages deploy` on releases, no previews.
    on: DNSSEC, Email Routing for `contato@` and `security@`, `security.txt` and AI
    Labyrinth.
 2. **Infra.** `infra/` Terraform on HCP: Cloudflare DNS, tunnel, WAF, rate limit,
-   Access; OCI VCN, subnets and security lists (imported). `cloudflared` in
-   `compose.core.yml` with a `mem_limit`, after measuring it on the core. The tunnel
+   Access. `cloudflared` in `compose.core.yml` with a `mem_limit`, after measuring it on the core. The tunnel
    answers 404 to everything until phase 3 protects `GET /v1/ops/platforms`.
 3. **Foundation.** JWT + cookies + `Origin`/CORS, `BaseError` responses, `,login`,
    `/v1/auth/*`, `/v1/me`, `/v1/owner/session`, and the owner `ops` dependency on
@@ -283,7 +283,6 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 9. **Dead letters.** Extract `DlqReplayer`, the ops routes and screen.
 10. **Deeper decoys.** Canary tokens, slow answers and the bounded maze
     ([ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md)).
-11. **OCI instances.** `import {}` with `prevent_destroy`, with a zero-diff plan.
 
 ## 12. Risks and open spikes
 
@@ -303,8 +302,8 @@ Deployed with `wrangler pages deploy` on releases, no previews.
   mandatory, not defense-in-depth garnish.
 - **Zone-shared free limits.** Other projects on `smarzaro.dev` compete for the 5 WAF
   rules and can't get a rate-limit rule.
-- **Neon storage.** Daily aggregation, 13 months of usage and 30 days of curation items
-  keep growth bounded.
+- **Neon storage.** Curation items last 30 days, and usage grows slowly but without a
+  limit.
   Recheck the free-tier quota after phase 8.
 
 ## 13. Config and secrets
@@ -316,6 +315,6 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 | `CLOUDFLARE_TUNNEL_TOKEN` | core `.env` (created by Terraform) |
 | `CLOUDFLARE_ANALYTICS_TOKEN` (read-only analytics), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` | core `.env` |
 | `BOT_PHONE_NUMBER` | edge `.env` |
-| Cloudflare API token, OCI API key | HCP workspace, sensitive |
+| Cloudflare API token | HCP workspace, sensitive |
 | `CLOUDFLARE_API_TOKEN` for Pages and Worker deploys | GitHub Actions secret |
 | `VITE_API_ORIGIN` (public by design) | `web/` build env |
