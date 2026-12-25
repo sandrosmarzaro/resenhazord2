@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v2.26.1 (2026-12-25)
+
+### Fix
+
+- **deps**: replace orjson with the patched meteorjson fork (#618)
+- **agent**: force tool calls and confirm a reply without confidence (#615)
+- **espn**: use a host that does not block the servers (#614)
+- **agent**: say ,scarra is gone instead of guessing a command (#613)
+- **commands**: recognize a dev by phone number and lid (#612)
+- **docker**: pin the ids of the core's runtime user (#611)
+
+### Perf
+
+- **agent**: stop repeating text in the llm request (#616)
+
 ## v2.26.0 (2026-12-22)
 
 ### Feat
