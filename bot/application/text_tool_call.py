@@ -2,14 +2,13 @@
 
 import ast
 import json
-import re
 from collections.abc import Collection
 from typing import Any
 
 
 def read_tool_call(content: str, tool_names: Collection[str]) -> dict[str, str] | None:
     """The call as LLMResponse.tool_call holds it, or None when the text is no known call."""
-    text = re.sub(r'^`+(?:json)?|`+$', '', content.strip()).strip()
+    text = content.strip().strip('`').removeprefix('json').strip()
     name, arguments = _json_call(text) or _function_call(text) or ('', None)
     if name not in tool_names or not isinstance(arguments, dict):
         return None
