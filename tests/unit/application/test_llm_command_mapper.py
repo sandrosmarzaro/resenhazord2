@@ -4,6 +4,8 @@ import pytest
 
 from bot.application.command_registry import CommandRegistry
 from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.domain.commands.rule34 import Rule34Command
+from bot.domain.commands.score import ScoreCommand
 from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.llm_response import LLMResponse
@@ -32,7 +34,9 @@ def provider(mocker):
 
 @pytest.fixture
 def mapper(provider) -> LLMCommandMapper:
-    return LLMCommandMapper(CommandRegistry(), provider)
+    registry = CommandRegistry()
+    registry.register(ScoreCommand())
+    return LLMCommandMapper(registry, provider)
 
 
 def _reply(provider, *, content: str = '', tool_call: dict | None = None) -> None:
@@ -111,7 +115,10 @@ class TestPrompt:
 class TestToolCalls:
     @pytest.mark.anyio
     async def test_command_tool_call_maps_to_the_command(self, mapper, provider):
-        _reply(provider, tool_call={'name': 'placar', 'arguments': '{"now": true}'})
+        _reply(
+            provider,
+            tool_call={'name': 'placar', 'arguments': '{"now": true, "confidence": 0.9}'},
+        )
 
         decision = await mapper.map(_data('placar agora'), [])
 
@@ -133,15 +140,33 @@ class TestToolCalls:
         assert decision.text == 'Você quis dizer `,placar now`?'
 
     @pytest.mark.anyio
-    async def test_non_numeric_confidence_executes(self, mapper, provider):
-        _reply(
-            provider,
-            tool_call={'name': 'placar', 'arguments': '{"now": true, "confidence": "alta"}'},
-        )
+    @pytest.mark.parametrize('arguments', ['{"now": true}', '{"now": true, "confidence": "alta"}'])
+    async def test_a_command_without_a_confidence_asks_for_confirmation(
+        self, mapper, provider, arguments
+    ):
+        _reply(provider, tool_call={'name': 'placar', 'arguments': arguments})
 
         decision = await mapper.map(_data('placar'), [])
 
-        assert decision.outcome == AgentOutcome.COMMAND
+        assert decision.outcome == AgentOutcome.CONFIRM
+
+    @pytest.mark.anyio
+    async def test_nsfw_commands_are_offered(self, provider):
+        registry = CommandRegistry()
+        registry.register(Rule34Command())
+
+        await LLMCommandMapper(registry, provider).map(_data('rule 34'), [])
+
+        assert 'rule_34' in {t['function']['name'] for t in provider.complete.call_args.args[1]}
+
+    @pytest.mark.anyio
+    async def test_every_command_tool_requires_the_confidence(self, mapper, provider):
+        await mapper.map(_data('placar'), [])
+
+        [tool] = [
+            t for t in provider.complete.call_args.args[1] if t['function']['name'] == 'placar'
+        ]
+        assert tool['function']['parameters']['required'] == ['confidence']
 
     @pytest.mark.anyio
     async def test_clarify_carries_the_question(self, mapper, provider):
@@ -184,17 +209,45 @@ class TestToolCalls:
 
 class TestPlainContent:
     @pytest.mark.anyio
-    async def test_command_text_maps_to_the_command(self, mapper, provider):
-        _reply(provider, content=',menu')
+    @pytest.mark.parametrize('content', [',placar now', '`,placar --now`', '/placar now'])
+    async def test_command_text_asks_for_confirmation(self, mapper, provider, content):
+        _reply(provider, content=content)
 
-        decision = await mapper.map(_data('comandos'), [])
+        decision = await mapper.map(_data(',scarra'), [])
 
-        assert decision.outcome == AgentOutcome.COMMAND
-        assert decision.command == ',menu'
+        assert decision == AgentDecision(
+            AgentOutcome.CONFIRM,
+            command=',placar now',
+            text='Você quis dizer `,placar now`?',
+            provider='groq',
+        )
 
     @pytest.mark.anyio
-    async def test_free_text_is_unresolvable(self, mapper, provider):
-        _reply(provider, content='random gibberish that matches nothing')
+    @pytest.mark.parametrize(
+        ('content', 'outcome'),
+        [
+            ('{"name": "placar", "arguments": {"confidence": 0.9}}', AgentOutcome.COMMAND),
+            ('{"name": "placar", "arguments": {}}', AgentOutcome.CONFIRM),
+            ('placar(confidence=0.9)', AgentOutcome.COMMAND),
+            ('suggest(message="Use ,placar", command=",placar")', AgentOutcome.SUGGEST),
+        ],
+    )
+    async def test_a_tool_call_written_as_text_is_read_as_one(
+        self, mapper, provider, content, outcome
+    ):
+        _reply(provider, content=content)
+
+        decision = await mapper.map(_data('placar'), [])
+
+        assert decision.outcome == outcome
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        'content',
+        ['random gibberish that matches nothing', ',naoexiste', '{"name": "naoexiste"}', ''],
+    )
+    async def test_anything_else_is_unresolvable(self, mapper, provider, content):
+        _reply(provider, content=content)
 
         decision = await mapper.map(_data('blah'), [])
 
