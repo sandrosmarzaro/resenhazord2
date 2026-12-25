@@ -3,16 +3,16 @@ import re
 import discord
 import structlog
 
+from bot.adapters.discord.nsfw_channel import nsfw_channel_rejection
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
 from bot.application.bot_core import BotCore
 from bot.application.command_gate import CommandGate
 from bot.application.message_preprocess import preprocess_messages
-from bot.domain.commands.base import Command, CommandConfig, CommandScope, OptionDef, Platform
+from bot.domain.commands.base import Command, CommandConfig, OptionDef, Platform
 from bot.domain.exceptions import BotError
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.command_trail import CommandTrail
-from bot.infrastructure.metrics import record_rejection
 from bot.ports.discord_port import DiscordPort
 
 logger = structlog.get_logger()
@@ -56,7 +56,8 @@ class DiscordInteractionHandler:
 
         await port.defer()
 
-        if await self._check_nsfw(port, strategy, interaction):
+        if wrong_channel := nsfw_channel_rejection(strategy, interaction.channel):
+            await port.send_followup(wrong_channel)
             return
 
         data = self._build_command_data(interaction, text)
@@ -67,17 +68,6 @@ class DiscordInteractionHandler:
         if rejection is not None:
             return
         await self._run_and_reply(port, strategy, data, command_name)
-
-    @staticmethod
-    async def _check_nsfw(port: DiscordPort, strategy, interaction: discord.Interaction) -> bool:
-        if strategy.config.scope != CommandScope.NSFW:
-            return False
-        channel = interaction.channel
-        if channel is not None and not getattr(channel, 'nsfw', True):
-            record_rejection('nsfw_channel', strategy.config.name, strategy.config.scope)
-            await port.send_followup('Este comando so pode ser usado em canais NSFW.')
-            return True
-        return False
 
     async def _run_and_reply(self, port: DiscordPort, strategy, data, command_name: str) -> None:
         # The trail spans the run and every followup, so the record is stored under the

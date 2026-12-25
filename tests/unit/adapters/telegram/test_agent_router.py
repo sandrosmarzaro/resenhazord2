@@ -6,7 +6,7 @@ from telegram.constants import ChatType
 
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
-from bot.domain.commands.base import Platform
+from bot.domain.commands.base import CommandScope, Platform
 from bot.domain.exceptions import BotError
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent
@@ -105,6 +105,43 @@ class TestGroupAgentMention:
 
         executor.run.assert_called_once()
         port.send.assert_called()
+
+
+class TestGate:
+    @pytest.fixture
+    def route(self, mocker, port, core, mock_dev_list):
+        async def _route(scope):
+            strategy = make_strategy(mocker, messages=[_ok_message()], scope=scope)
+            stub_registry(core.registry, strategy=strategy)
+            stub_agent(mocker, core.agent, returns_text=',cmd')
+            router = TelegramAgentRouter(TelegramResponseRenderer(), core, mock_dev_list)
+            message = make_update('manda').message
+            await router.route(port, message, message.chat, _data())
+            return strategy
+
+        return _route
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('scope', 'reply'),
+        [(CommandScope.NSFW, 'neste chat'), (CommandScope.DEV, 'desenvolvedores')],
+    )
+    async def test_a_command_the_agent_picked_is_refused(self, route, port, core, scope, reply):
+        core.config.is_enabled.return_value = False
+
+        strategy = await route(scope)
+
+        strategy.run.assert_not_awaited()
+        assert reply in port.send.call_args.args[0].text
+
+    @pytest.mark.anyio
+    async def test_a_blocked_member_gets_no_reply(self, route, port, core):
+        core.config.is_blocked.return_value = True
+
+        strategy = await route(CommandScope.PUBLIC)
+
+        strategy.run.assert_not_awaited()
+        port.send.assert_not_awaited()
 
 
 class TestIsAgentMention:
