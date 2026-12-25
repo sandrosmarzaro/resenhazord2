@@ -6,6 +6,7 @@ import structlog
 
 from bot.application.agent_response import AgentResponseTranslator
 from bot.application.command_registry import CommandRegistry
+from bot.application.text_tool_call import read_tool_call
 from bot.data.agent_examples import SYSTEM_PROMPT_TEMPLATE
 from bot.data.agent_meta_tools import (
     AGENT_META_TOOLS,
@@ -21,7 +22,7 @@ from bot.domain.models.retrieved_example import RetrievedExample
 from bot.domain.models.system_prompt import SystemPrompt
 from bot.infrastructure.llm.tools import (
     build_tools_for_prompt,
-    get_command_list_with_descriptions,
+    get_command_list,
 )
 from bot.ports.llm_provider_port import LLMProviderError, LLMProviderPort
 from bot.ports.prompt_registry_port import PromptRegistryError, PromptRegistryPort
@@ -52,8 +53,13 @@ class LLMCommandMapper:
         self._provider = provider
         self._prompt_registry = prompt_registry
         self._budget = budget
-        self._tools = self._with_confidence(build_tools_for_prompt(registry)) + AGENT_META_TOOLS
-        self._command_list = get_command_list_with_descriptions(registry)
+        # A forced tool call can only name an offered tool, so NSFW ones are offered too.
+        # The command gate decides which run in the chat.
+        commands = build_tools_for_prompt(registry, exclude_scopes=frozenset())
+        self._tools = self._with_confidence(commands) + AGENT_META_TOOLS
+        self._tool_names = frozenset(tool['function']['name'] for tool in self._tools)
+        self._registry = registry
+        self._command_list = get_command_list(registry)
         self._translator = AgentResponseTranslator(registry)
 
     async def map(self, data: CommandData, examples: list[RetrievedExample]) -> AgentDecision:
@@ -93,15 +99,17 @@ class LLMCommandMapper:
         return SystemPrompt(template=SYSTEM_PROMPT_TEMPLATE, version='')
 
     def _interpret(self, data: CommandData, response: LLMResponse) -> AgentDecision:
-        if response.tool_call:
-            return self._route_tool_call(data, response.tool_call)
+        tool_call = response.tool_call or read_tool_call(response.content, self._tool_names)
+        if tool_call:
+            return self._route_tool_call(data, tool_call)
 
         content = AgentResponseTranslator.normalize_flags(
             response.content.strip().strip('`').strip('"\'').strip()
         )
         if content.startswith((',', '/')):
-            command = content.lstrip(',/').strip('\'"')
-            return AgentDecision(AgentOutcome.COMMAND, command=f',{command}')
+            command = f',{content.lstrip(",/")}'
+            if self._registry.get_strategy(command):
+                return self._confirm(data, command)
 
         logger.warning('agent_no_tool_call', content=content, tool_call=response.tool_call)
         return self._unresolvable()
@@ -114,6 +122,10 @@ class LLMCommandMapper:
         command = self._translator.compose(name, arguments)
         if self._confidence(arguments) >= self.CONFIDENCE_THRESHOLD:
             return AgentDecision(AgentOutcome.COMMAND, command=command)
+        return self._confirm(data, command)
+
+    @staticmethod
+    def _confirm(data: CommandData, command: str) -> AgentDecision:
         proposed = AgentResponseTranslator.normalize_flags(command)
         logger.info('agent_confirming', proposed=proposed, original=data.text)
         return AgentDecision(
@@ -134,15 +146,18 @@ class LLMCommandMapper:
 
     @staticmethod
     def _confidence(arguments: str) -> float:
+        # A missing or unreadable confidence is no confidence: the user confirms.
         try:
-            return float(json.loads(arguments).get(CONFIDENCE_ARG, 1.0))
+            return float(json.loads(arguments).get(CONFIDENCE_ARG, 0.0))
         except TypeError, ValueError:  # JSONDecodeError is a ValueError subclass
-            return 1.0
+            return 0.0
 
     @staticmethod
     def _with_confidence(tools: list[dict]) -> list[dict]:
         for tool in tools:
-            tool['function']['parameters']['properties'][CONFIDENCE_ARG] = CONFIDENCE_PROPERTY
+            parameters = tool['function']['parameters']
+            parameters['properties'][CONFIDENCE_ARG] = CONFIDENCE_PROPERTY
+            parameters['required'] = [CONFIDENCE_ARG]
         return tools
 
     @staticmethod

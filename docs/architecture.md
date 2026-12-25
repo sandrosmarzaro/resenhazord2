@@ -196,8 +196,8 @@ builds the one the bot uses.
 
 Three ports (`bot/ports/`) keep the frameworks out of the domain:
 
-- **`LLMProviderPort`** → `LangChainProvider` (Groq, then Gemini, `bind_tools` +
-  `with_fallbacks`). Any SDK error becomes one `LLMProviderError`.
+- **`LLMProviderPort`** → `LangChainProvider` (Groq, then Gemini, `bind_tools`).
+  When both fail, their SDK errors become one `LLMProviderError`.
 - **`ExampleRetrieverPort`** → `UpstashExampleRetriever` (Upstash Vector, RAG
   few-shot) when `UPSTASH_VECTOR_REST_URL` set, else a static slice. Build:
   `uv run task index:examples`.
@@ -207,6 +207,16 @@ Outcomes are tool calls (ADR 0009): a command tool (execute, gated on a `confide
 arg), `clarify(question)`, or `suggest(message, command)`. `LLMCommandMapper` turns the
 reply into an `AgentDecision`; `AgentResponseTranslator` renders a command into
 `,command args`.
+
+A reply is read in this order:
+
+1. A tool call, forced with `tool_choice='required'`. `confidence` is required too.
+2. The text in Groq's 400 (`failed_generation`) when the model answers a forced call in text.
+   No second call: one request already takes most of the free 8,000 tokens per minute.
+3. A tool call written as text (`read_tool_call`): JSON or `clarify(question="...")`.
+4. A known `,command` written as text.
+
+A command without a readable confidence always goes to `confirm`.
 
 The graph is a conversation state machine, one thread per `platform:chat:user`. Every
 message enters at `START`; `route_input` reads what the chat is waiting for:

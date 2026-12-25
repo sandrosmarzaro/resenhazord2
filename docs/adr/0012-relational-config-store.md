@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; the no-REST/no-JWT half is superseded by 0014
 date: 2026-06-24
 ---
 

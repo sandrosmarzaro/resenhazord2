@@ -3,6 +3,10 @@ import pytest
 from bot.domain.services.dev_list import DevListService
 
 
+def matching(*jids: str) -> dict:
+    return {'$or': [{'_id': {'$in': [*jids]}}, {'aliases': {'$in': [*jids]}}]}
+
+
 class TestIsDev:
     @pytest.mark.anyio
     async def test_matches_a_whatsapp_dev_by_number_under_either_suffix(
@@ -15,7 +19,7 @@ class TestIsDev:
 
         assert is_dev is True
         collection.find_one.assert_awaited_once_with(
-            {'_id': {'$in': ['5511999999999@lid', '5511999999999@s.whatsapp.net']}}
+            matching('5511999999999@lid', '5511999999999@s.whatsapp.net')
         )
 
     @pytest.mark.anyio
@@ -26,4 +30,4 @@ class TestIsDev:
         is_dev = await DevListService().is_dev('telegram:5511999999999')
 
         assert is_dev is False
-        collection.find_one.assert_awaited_once_with({'_id': {'$in': ['telegram:5511999999999']}})
+        collection.find_one.assert_awaited_once_with(matching('telegram:5511999999999'))

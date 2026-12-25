@@ -358,7 +358,7 @@ class TestNsfwAndGroupOnly:
     async def test_nsfw_in_sfw_channel_blocked(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
-        interaction.channel.nsfw = False
+        interaction.channel.is_nsfw.return_value = False
         strategy = self._make_nsfw_strategy(mocker)
         registry.get_strategy.return_value = strategy
 
@@ -372,7 +372,7 @@ class TestNsfwAndGroupOnly:
         rejections = mocker.patch('bot.infrastructure.metrics._rejections')
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
-        interaction.channel.nsfw = False
+        interaction.channel.is_nsfw.return_value = False
         strategy = self._make_nsfw_strategy(mocker)
         strategy.config.name = 'porno'
         registry.get_strategy.return_value = strategy
@@ -388,7 +388,7 @@ class TestNsfwAndGroupOnly:
     async def test_nsfw_in_nsfw_channel_allowed(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
-        interaction.channel.nsfw = True
+        interaction.channel.is_nsfw.return_value = True
         strategy = self._make_nsfw_strategy(mocker)
         registry.get_strategy.return_value = strategy
 
@@ -645,7 +645,7 @@ class TestScopeGating:
         collection = mocker.MagicMock()
         collection.find_one = mocker.AsyncMock(
             side_effect=lambda query: (
-                {'_id': registered} if registered in query['_id']['$in'] else None
+                {'_id': registered} if registered in query['$or'][0]['_id']['$in'] else None
             )
         )
         mocker.patch(

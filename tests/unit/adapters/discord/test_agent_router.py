@@ -3,6 +3,7 @@ import pytest
 
 from bot.adapters.discord.agent_router import DiscordAgentRouter
 from bot.adapters.discord.renderer import DiscordReply
+from bot.domain.commands.base import CommandScope
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
@@ -43,7 +44,9 @@ def registry(mocker):
 
 
 def _core(mocker, agent, registry):
-    return mocker.Mock(agent=agent, registry=registry)
+    config = mocker.AsyncMock()
+    config.is_blocked.return_value = False
+    return mocker.Mock(agent=agent, registry=registry, config=config)
 
 
 def _stub_strategy(mocker, registry, *, run_returns):
@@ -131,6 +134,51 @@ class TestHandleDm:
 
         msg.reply.assert_called()
         assert 'reconhecido' in msg.reply.call_args[0][0]
+
+
+class TestGate:
+    @pytest.fixture
+    def run(self, mocker, message, registry, mock_dev_list):
+        async def _run(scope, *, enabled=True, blocked=False, channel_nsfw=True):
+            strategy = _stub_strategy(mocker, registry, run_returns=[])
+            strategy.config.scope = scope
+            core = _core(mocker, _stub_agent(mocker, text=',cmd'), registry)
+            core.config.is_enabled.return_value = enabled
+            core.config.is_blocked.return_value = blocked
+            msg = message('<@bot> manda', guild_id=456)
+            msg.channel.is_nsfw.return_value = channel_nsfw
+            await DiscordAgentRouter(core, dev_list=mock_dev_list).handle_mention(msg)
+            return strategy, msg
+
+        return _run
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('scope', 'state', 'reply'),
+        [
+            (CommandScope.NSFW, {'enabled': False}, 'neste chat'),
+            (CommandScope.NSFW, {'channel_nsfw': False}, 'canais NSFW'),
+            (CommandScope.DEV, {}, 'desenvolvedores'),
+        ],
+    )
+    async def test_a_command_the_agent_picked_is_refused(self, run, scope, state, reply):
+        strategy, msg = await run(scope, **state)
+
+        strategy.run.assert_not_awaited()
+        assert reply in msg.reply.call_args.args[0]
+
+    @pytest.mark.anyio
+    async def test_a_blocked_member_gets_no_reply(self, run):
+        strategy, msg = await run(CommandScope.PUBLIC, blocked=True)
+
+        strategy.run.assert_not_awaited()
+        msg.reply.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_an_enabled_nsfw_command_runs(self, run):
+        strategy, _ = await run(CommandScope.NSFW)
+
+        strategy.run.assert_awaited_once()
 
 
 class TestHandleMention:

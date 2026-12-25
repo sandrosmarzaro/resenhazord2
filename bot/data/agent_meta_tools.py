@@ -19,10 +19,8 @@ META_TOOL_TEXT = {
 # gated on it. The meta-tools above are already the low-confidence path, so they
 # carry no confidence of their own.
 CONFIDENCE_ARG = 'confidence'
-CONFIDENCE_PROPERTY = {
-    'type': 'number',
-    'description': 'Sua certeza, de 0 a 1, de que este é o comando que o usuário quer.',
-}
+# Explained once in LangChainProvider.TOOL_RULE, because it repeats in every command tool.
+CONFIDENCE_PROPERTY = {'type': 'number'}
 
 CLARIFY_TOOL = {
     'type': 'function',
