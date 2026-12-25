@@ -1,6 +1,17 @@
 """Register all Python-side commands with the CommandRegistry."""
 
+from pathlib import Path
+
+from redis.asyncio import Redis
+
+from bot.application.agent_response import AgentResponseTranslator
+from bot.application.bot_core import BotCore
 from bot.application.command_registry import CommandRegistry
+from bot.application.config_editor import ConfigEditor
+from bot.application.config_service import ConfigService
+from bot.application.example_selector import ExampleSelector
+from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.application.member_blocks import MemberBlocks
 from bot.domain.commands.add import AddCommand
 from bot.domain.commands.adm import AdmCommand
 from bot.domain.commands.animal import AnimalCommand
@@ -8,7 +19,9 @@ from bot.domain.commands.audio import AudioCommand
 from bot.domain.commands.ban import BanCommand
 from bot.domain.commands.beer import BeerCommand
 from bot.domain.commands.bible import BibleCommand
+from bot.domain.commands.birthday import BirthdayCommand
 from bot.domain.commands.borges import BorgesCommand
+from bot.domain.commands.bug_report import BugReportCommand
 from bot.domain.commands.car import CarCommand
 from bot.domain.commands.clash_royale import ClashRoyaleCommand
 from bot.domain.commands.config import ConfigCommand
@@ -27,11 +40,13 @@ from bot.domain.commands.football_team import FootballTeamCommand
 from bot.domain.commands.fuck import FuckCommand
 from bot.domain.commands.game import GameCommand
 from bot.domain.commands.group_mentions import GroupMentionsCommand
+from bot.domain.commands.group_status import GroupStatusCommand
 from bot.domain.commands.hearthstone import HearthstoneCommand
 from bot.domain.commands.hentai import HentaiCommand
 from bot.domain.commands.horoscope import HoroscopeCommand
 from bot.domain.commands.jackpot import JackpotCommand
 from bot.domain.commands.league_of_legends import LeagueOfLegendsCommand
+from bot.domain.commands.links import LinksCommand
 from bot.domain.commands.lottery import LotteryCommand
 from bot.domain.commands.magic_the_gathering import MagicTheGatheringCommand
 from bot.domain.commands.mateus import MateusCommand
@@ -48,55 +63,93 @@ from bot.domain.commands.pokemon_tcg import PokemonTCGCommand
 from bot.domain.commands.porno import PornoCommand
 from bot.domain.commands.puppy import PuppyCommand
 from bot.domain.commands.quran import QuranCommand
+from bot.domain.commands.reels import ReelsCommand
 from bot.domain.commands.rule34 import Rule34Command
 from bot.domain.commands.score import ScoreCommand
-from bot.domain.commands.spit import SpitCommand
+from bot.domain.commands.screener import ScreenerCommand
+from bot.domain.commands.short import ShortCommand
 from bot.domain.commands.sticker import StickerCommand
 from bot.domain.commands.torah import TorahCommand
 from bot.domain.commands.yugioh import YugiohCommand
+from bot.domain.services.bug_report.telemetry_links import TelemetryLinks
 from bot.domain.services.discord import DiscordService
+from bot.domain.services.group_admin import GroupAdminService
+from bot.infrastructure.cached_config_store import CachedConfigStore
+from bot.infrastructure.config_store import SqlConfigStore
 from bot.infrastructure.database import Database
+from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.github_issues import GitHubIssues
+from bot.infrastructure.issue_filings import IssueFilings
+from bot.infrastructure.llm.agent_feedback import AgentFeedback
+from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.infrastructure.llm.langchain_provider import LangChainProvider
 from bot.infrastructure.llm.langsmith_prompt_registry import LangSmithPromptRegistry
-from bot.infrastructure.llm.provider_chain import ProviderChain
 from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
 from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.opgg_client import OpggClient
+from bot.infrastructure.token_budget import TokenBudget, TokenBudgetPolicy
 from bot.settings import Settings
 
 
-def register_all_commands(settings: Settings | None = None) -> None:
+def register_all_commands(
+    settings: Settings | None = None, media_spool: Path | None = None
+) -> BotCore:
     if settings is None:
         settings = Settings()
 
     MongoDBConnection.configure(settings.mongodb_uri, settings.mongodb_db_name)
     Database.configure(settings.database_url)
-    ProviderChain.configure(
-        settings.mistral_api_key, settings.groq_api_key, settings.google_ai_studio_token
+    executions = ExecutionStore(_redis(settings))
+    config_store = CachedConfigStore(SqlConfigStore())
+    registry = CommandRegistry()
+    _register_simple_commands(registry)
+    _register_configured_commands(registry, settings, media_spool)
+    registry.register(_config_command(config_store, registry))
+    registry.register(_bug_report_command(settings, executions))
+
+    # After commands are registered, so the mapper sees the full tool set.
+    agent = build_agent_graph(registry, settings, settings.redis_url)
+    return BotCore(agent, executions, ConfigService(config_store), registry)
+
+
+def build_agent_graph(
+    registry: CommandRegistry, settings: Settings, redis_url: str | None
+) -> GraphAgentOrchestrator:
+    # redis_url present -> durable Redis checkpointer; absent -> in-memory MemorySaver.
+    provider = LangChainProvider.from_credentials(
+        settings.groq_api_key, settings.google_ai_studio_token
     )
-    if settings.llm_use_langchain:
-        LangChainProvider.configure(
-            settings.mistral_api_key, settings.groq_api_key, settings.google_ai_studio_token
-        )
+    retriever = None
     if settings.upstash_vector_rest_url:
-        UpstashExampleRetriever.configure(
+        retriever = UpstashExampleRetriever.from_credentials(
             settings.upstash_vector_rest_url, settings.upstash_vector_rest_token
         )
+    prompt_registry = None
     if settings.langsmith_api_key:
-        LangSmithPromptRegistry.configure(
+        prompt_registry = LangSmithPromptRegistry.from_credentials(
             settings.langsmith_api_key,
             settings.langsmith_prompt_name,
             settings.langsmith_prompt_tag,
         )
+    budget = TokenBudget.from_url(redis_url, _budget_policy(settings)) if redis_url else None
+    nodes = AgentGraphNodes(
+        ExampleSelector(retriever),
+        LLMCommandMapper(registry, provider, prompt_registry, budget),
+        AgentResponseTranslator(registry),
+        AgentFeedback(registry),
+    )
+    return GraphAgentOrchestrator(nodes, redis_url)
 
-    registry = CommandRegistry.instance()
-    _register_simple_commands(registry)
-    _register_configured_commands(registry, settings)
 
-    # After commands are registered, so the graph's inner executor sees the full tool set.
-    # redis_url present -> durable Redis checkpointer; absent -> in-memory MemorySaver.
-    if settings.agent_use_graph:
-        GraphAgentOrchestrator.configure(settings.redis_url)
+def _budget_policy(settings: Settings) -> TokenBudgetPolicy:
+    owners = frozenset(jid.strip() for jid in settings.owner_jids.split(',') if jid.strip())
+    return TokenBudgetPolicy(
+        settings.agent_tokens_per_day_user,
+        settings.agent_tokens_per_day_group,
+        enforce=settings.agent_budget_enforce,
+        owners=owners,
+    )
 
 
 def _register_simple_commands(registry: CommandRegistry) -> None:
@@ -105,14 +158,13 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(AnimalCommand())
     registry.register(AudioCommand())
     registry.register(PlayingCardCommand())
-    registry.register(BeerCommand())
     registry.register(LotteryCommand())
+    registry.register(BirthdayCommand())
     registry.register(BorgesCommand())
     registry.register(CarCommand())
     registry.register(ClashRoyaleCommand())
     registry.register(CurrencyCommand())
     registry.register(D20Command())
-    registry.register(ConfigCommand())
     registry.register(DevCommand())
     registry.register(ExtractCommand())
     registry.register(FactCommand())
@@ -121,35 +173,46 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(FootballStandingsCommand())
     registry.register(FootballTeamCommand())
     registry.register(GroupMentionsCommand())
+    registry.register(GroupStatusCommand())
     registry.register(HoroscopeCommand())
     registry.register(JackpotCommand())
-    registry.register(FuckCommand())
-    registry.register(LeagueOfLegendsCommand())
     registry.register(MoonCommand())
     registry.register(MagicTheGatheringCommand())
     registry.register(MateusCommand())
     registry.register(MealRecipesCommand())
-    registry.register(MenuCommand())
+    registry.register(MenuCommand(registry))
     registry.register(MyAnimeListCommand())
     registry.register(OiCommand())
     registry.register(PokemonCommand())
     registry.register(PokemonTCGCommand())
     registry.register(ScoreCommand())
-    registry.register(PornoCommand())
+    registry.register(ScreenerCommand())
     registry.register(PuppyCommand())
     registry.register(Rule34Command())
-    registry.register(SpitCommand())
-    registry.register(StickerCommand())
     registry.register(TorahCommand())
     registry.register(YugiohCommand())
 
 
-def _register_configured_commands(registry: CommandRegistry, settings: Settings) -> None:
+def _register_configured_commands(
+    registry: CommandRegistry, settings: Settings, media_spool: Path | None
+) -> None:
     registry.register(AddCommand(bot_jid=settings.resenhazord2_jid))
     registry.register(BanCommand(bot_jid=settings.resenhazord2_jid))
-    registry.register(BibleCommand(biblia_token=settings.biblia_token))
+    registry.register(BibleCommand())
+    registry.register(LeagueOfLegendsCommand(OpggClient(settings.opgg_mcp_url)))
+    registry.register(
+        LinksCommand(
+            settings.resenhazord2_jid, settings.discord_app_id, settings.telegram_bot_username
+        )
+    )
     registry.register(CountryFlagCommand(api_key=settings.restcountries_api_key))
-    registry.register(DownloadCommand(cookies_path=settings.ytdlp_cookies))
+    # Set while media links are on: WhatsApp replies then carry downloads by reference.
+    registry.register(DownloadCommand(settings.ytdlp_cookies, spool=media_spool))
+    registry.register(ReelsCommand(settings.ytdlp_cookies, spool=media_spool))
+    registry.register(ShortCommand(settings.ytdlp_cookies, spool=media_spool))
+    registry.register(PornoCommand(spool=media_spool))
+    registry.register(FuckCommand(spool=media_spool))
+    registry.register(StickerCommand(cookies_path=settings.ytdlp_cookies))
     registry.register(
         DriveCommand(
             discord=DiscordService(settings.discord_token, settings.discord_drive_guild_id)
@@ -170,5 +233,24 @@ def _register_configured_commands(registry: CommandRegistry, settings: Settings)
     registry.register(
         HearthstoneCommand(bnet_id=settings.bnet_id, bnet_secret=settings.bnet_secret)
     )
-    registry.register(HentaiCommand(nhentai_mirror_url=settings.nhentai_mirror_url))
+    registry.register(HentaiCommand())
     registry.register(MusicCommand(jamendo_client_id=settings.jamendo_client_id))
+    registry.register(BeerCommand(off_session=settings.off_session))
+
+
+def _config_command(store: CachedConfigStore, registry: CommandRegistry) -> ConfigCommand:
+    return ConfigCommand(
+        GroupAdminService(store), ConfigEditor(store, registry), MemberBlocks(store)
+    )
+
+
+def _bug_report_command(settings: Settings, executions: ExecutionStore) -> BugReportCommand:
+    issues = None
+    if settings.github_issues_token:
+        issues = GitHubIssues(settings.github_issues_token, settings.github_repository)
+    links = TelemetryLinks(settings.grafana_url, settings.sentry_org)
+    return BugReportCommand(issues, IssueFilings(_redis(settings)), links, executions)
+
+
+def _redis(settings: Settings) -> Redis | None:
+    return Redis.from_url(settings.redis_url) if settings.redis_url else None

@@ -1,12 +1,13 @@
+import type { Readable } from 'node:stream';
 import type { WAMessage } from '@whiskeysockets/baileys';
-import { downloadMediaMessage, generateWAMessageFromContent, proto } from '@whiskeysockets/baileys';
+import { downloadMediaMessage, generateWAMessageFromContent } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import type WhatsAppPort from '../ports/WhatsAppPort.js';
 import type { CommandData } from '../types/command.js';
 
 export interface MediaInfo {
   type: 'image' | 'video' | 'audio' | 'sticker';
-  source: 'direct' | 'quoted' | 'view_once';
+  source: 'direct' | 'quoted';
   isAnimated?: boolean;
   caption?: string;
 }
@@ -14,12 +15,6 @@ export interface MediaInfo {
 type AnyMsg = Record<string, Record<string, unknown> | undefined>;
 
 const MEDIA_TYPES = ['imageMessage', 'videoMessage', 'audioMessage', 'stickerMessage'] as const;
-
-const VIEW_ONCE_WRAPPERS = [
-  'viewOnceMessageV2',
-  'viewOnceMessageV2Extension',
-  'viewOnceMessage',
-] as const;
 
 const TYPE_MAP: Record<string, MediaInfo['type']> = {
   imageMessage: 'image',
@@ -31,7 +26,24 @@ const TYPE_MAP: Record<string, MediaInfo['type']> = {
 const DOWNLOAD_TIMEOUT_MS = 50_000;
 
 export default class MediaHandler {
+  // A file sent as a document still names its media family in the mimetype.
+  private static readonly DOCUMENT_FAMILIES: Record<string, MediaInfo['type']> = {
+    image: 'image',
+    video: 'video',
+    audio: 'audio',
+  };
+  // Any member can quote a 2 GB document: count the bytes that arrive, since the
+  // sender declares fileLength, and stop before the 384 MB container runs out.
+  private static readonly MAX_MEDIA_BYTES = 64 * 1024 * 1024;
+  private static readonly TIMED_OUT = 'Media download timed out';
+
   constructor(private readonly whatsapp: WhatsAppPort) {}
+
+  static hasDirectMedia(message: WAMessage['message']): boolean {
+    const msg = message as AnyMsg | null | undefined;
+    if (!msg) return false;
+    return MEDIA_TYPES.some((type) => msg[type]);
+  }
 
   detectMedia(data: CommandData): MediaInfo | null {
     const msg = data.message as AnyMsg | undefined;
@@ -62,11 +74,20 @@ export default class MediaHandler {
       };
     }
 
-    return (
-      this.findQuotedDirectMedia(quoted) ??
-      this.findViewOnceWrapperMedia(quoted) ??
-      this.findViewOnceFlagMedia(quoted)
-    );
+    return this.findQuotedDirectMedia(quoted) ?? this.findQuotedDocument(quoted);
+  }
+
+  private findQuotedDocument(quoted: AnyMsg): MediaInfo | null {
+    const captioned = quoted.documentWithCaptionMessage?.message as AnyMsg | undefined;
+    const document = quoted.documentMessage ?? captioned?.documentMessage;
+    if (!document) return null;
+    const type = MediaHandler.DOCUMENT_FAMILIES[String(document.mimetype).split('/')[0]];
+    if (!type) return null;
+    return {
+      type,
+      source: 'quoted',
+      caption: typeof document.caption === 'string' ? document.caption : undefined,
+    };
   }
 
   private findQuotedDirectMedia(quoted: AnyMsg): MediaInfo | null {
@@ -83,39 +104,11 @@ export default class MediaHandler {
     return null;
   }
 
-  private findViewOnceWrapperMedia(quoted: AnyMsg): MediaInfo | null {
-    for (const wrapper of VIEW_ONCE_WRAPPERS) {
-      const inner = (quoted[wrapper] as AnyMsg | undefined)?.message as AnyMsg | undefined;
-      if (!inner) continue;
-      for (const type of MEDIA_TYPES) {
-        const media = inner[type];
-        if (media) {
-          return {
-            type: TYPE_MAP[type],
-            source: 'view_once',
-            caption: typeof media.caption === 'string' ? media.caption : undefined,
-          };
-        }
-      }
-    }
-    return null;
-  }
-
-  private findViewOnceFlagMedia(quoted: AnyMsg): MediaInfo | null {
-    for (const type of MEDIA_TYPES) {
-      const media = quoted[type];
-      if (media?.viewOnce) {
-        return {
-          type: TYPE_MAP[type],
-          source: 'view_once',
-          caption: typeof media.caption === 'string' ? media.caption : undefined,
-        };
-      }
-    }
-    return null;
-  }
-
-  async downloadMedia(stored: WAMessage, source: string): Promise<Buffer> {
+  async downloadMedia(
+    stored: WAMessage,
+    source: string,
+    maxBytes: number = MediaHandler.MAX_MEDIA_BYTES,
+  ): Promise<Buffer> {
     let message: WAMessage;
 
     if (source === 'direct') {
@@ -124,40 +117,64 @@ export default class MediaHandler {
       const quoted = stored.message?.extendedTextMessage?.contextInfo?.quotedMessage;
       if (!quoted) throw new Error('No quoted message found');
 
-      let actualMessage: proto.IMessage = quoted;
-
-      if (source === 'view_once') {
-        const quotedAny = quoted as AnyMsg;
-        for (const wrapper of VIEW_ONCE_WRAPPERS) {
-          const inner = (quotedAny[wrapper] as AnyMsg | undefined)?.message;
-          if (inner) {
-            actualMessage = inner as unknown as proto.IMessage;
-            break;
-          }
-        }
-      }
-
-      message = generateWAMessageFromContent(stored.key.remoteJid!, actualMessage, {
+      message = generateWAMessageFromContent(stored.key.remoteJid!, quoted, {
         userJid: stored.key.remoteJid?.includes('@g.us')
           ? stored.key.participant!
           : stored.key.remoteJid!,
       });
     }
 
+    // Baileys' fetch takes no abort signal: the deadline rejects a hung request and
+    // destroys the stream, even one that arrives after it.
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), DOWNLOAD_TIMEOUT_MS);
     const download = downloadMediaMessage(
       message,
-      'buffer',
+      'stream',
       {},
       {
         reuploadRequest: this.whatsapp.updateMediaMessage,
         logger: pino({ level: 'silent' }),
       },
     );
-
-    const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Media download timed out')), DOWNLOAD_TIMEOUT_MS),
+    download.then(
+      (stream) => deadline.signal.aborted && stream.destroy(),
+      () => undefined,
     );
+    try {
+      const stream = await Promise.race([download, MediaHandler.expiry(deadline.signal)]);
+      return await MediaHandler.read(stream, deadline.signal, maxBytes);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
-    return await Promise.race([download, timeout]);
+  private static expiry(deadline: AbortSignal): Promise<never> {
+    return new Promise((_, reject) => {
+      deadline.addEventListener('abort', () => reject(new Error(MediaHandler.TIMED_OUT)));
+    });
+  }
+
+  private static async read(
+    stream: Readable,
+    deadline: AbortSignal,
+    maxBytes: number,
+  ): Promise<Buffer> {
+    const stop = () => stream.destroy(new Error(MediaHandler.TIMED_OUT));
+    deadline.addEventListener('abort', stop);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    try {
+      for await (const chunk of stream) {
+        size += chunk.length;
+        if (size > maxBytes) {
+          throw new Error(`Media is larger than ${maxBytes} bytes`);
+        }
+        chunks.push(chunk);
+      }
+    } finally {
+      deadline.removeEventListener('abort', stop);
+    }
+    return Buffer.concat(chunks);
   }
 }

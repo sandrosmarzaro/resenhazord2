@@ -1,39 +1,27 @@
 from dataclasses import dataclass
 
+from bot.domain.models.contents.media_source import Buffer, MediaUrl
+
 
 @dataclass
 class AudioContent:
-    url: str
+    source: MediaUrl | Buffer
     view_once: bool = True
     mimetype: str = 'audio/mp4'
-    type: str = 'audio'
 
     @property
-    def has_buffer(self) -> bool:
-        return False
+    def type(self) -> str:
+        return 'audio' + self.source.TYPE_SUFFIX
+
+    @property
+    def buffer(self) -> bytes | None:
+        return self.source.buffer
 
     def to_dict(self) -> dict:
-        return {
-            'type': self.type,
-            'url': self.url,
-            'view_once': self.view_once,
-            'mimetype': self.mimetype,
-        }
-
-
-@dataclass
-class AudioBufferContent:
-    data: bytes
-    mimetype: str = 'audio/mp4'
-    type: str = 'audio_buffer'
-
-    @property
-    def has_buffer(self) -> bool:
-        return True
-
-    @property
-    def buffer(self) -> bytes:
-        return self.data
-
-    def to_dict(self) -> dict:
-        return {'type': self.type, 'mimetype': self.mimetype}
+        source = self.source.to_dict()
+        d: dict = {'type': self.type, **source}
+        # Only a linked audio carries view_once on the wire: a buffered one never did.
+        if 'url' in source:
+            d['view_once'] = self.view_once
+        d['mimetype'] = self.mimetype
+        return d

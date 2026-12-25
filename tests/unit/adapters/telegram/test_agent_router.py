@@ -1,17 +1,29 @@
+from dataclasses import replace
+
 import pytest
+from fakeredis.aioredis import FakeRedis
 from telegram.constants import ChatType
 
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
+from bot.adapters.telegram.renderer import TelegramResponseRenderer
+from bot.domain.commands.base import CommandScope, Platform
 from bot.domain.exceptions import BotError
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, MediaUrl
+from bot.infrastructure.execution_store import ExecutionStore
+from tests.factories.command_data import PrivateCommandDataFactory
 from tests.unit.adapters.telegram.conftest import (
     make_mention_update,
     make_strategy,
     make_update,
-    patch_registry,
-    stub_agent_executor,
+    stub_agent,
+    stub_registry,
 )
+
+
+def _data():
+    return PrivateCommandDataFactory(text=',d20', jid='123', platform=Platform.TELEGRAM)
 
 
 def _ok_message() -> BotMessage:
@@ -20,9 +32,9 @@ def _ok_message() -> BotMessage:
 
 class TestBuiltinPrefix:
     @pytest.mark.anyio
-    async def test_clarify_prefix_replies_message(self, handler, port, mocker):
-        stub_agent_executor(mocker, returns_text=',clarify:IA indisponível. Use ,menu')
-        patch_registry(mocker, strategy=None)
+    async def test_clarify_prefix_replies_message(self, agent, handler, port, mocker, registry):
+        stub_agent(mocker, agent, returns_text=',clarify:IA indisponível. Use ,menu')
+        stub_registry(registry, strategy=None)
 
         await handler.handle(port, make_update('oi'))
 
@@ -31,22 +43,32 @@ class TestBuiltinPrefix:
         assert ',menu' in sent.text
 
     @pytest.mark.anyio
-    async def test_suggest_prefix_replies_suggestion(self, handler, port, mocker):
-        stub_agent_executor(mocker, returns_text=',suggest:Tente usar ,time')
-        patch_registry(mocker, strategy=None)
+    async def test_suggest_prefix_replies_suggestion(self, agent, handler, port, mocker, registry):
+        stub_agent(mocker, agent, returns_text=',suggest:Tente usar ,time')
+        stub_registry(registry, strategy=None)
 
         await handler.handle(port, make_update('oi'))
 
         sent = port.send.call_args.args[0]
         assert 'Tente' in sent.text
 
+    @pytest.mark.anyio
+    async def test_clarify_text_is_escaped_for_html(self, agent, handler, port, mocker, registry):
+        stub_agent(mocker, agent, returns_text=',clarify:Use ,drive <categoria> & cia')
+        stub_registry(registry, strategy=None)
+
+        await handler.handle(port, make_update('oi'))
+
+        sent = port.send.call_args.args[0]
+        assert sent.text == 'Use ,drive &lt;categoria&gt; &amp; cia'
+
 
 class TestDmAgentMode:
     @pytest.mark.anyio
-    async def test_dm_without_command_triggers_agent(self, handler, port, mocker):
+    async def test_dm_without_command_triggers_agent(self, agent, handler, port, mocker, registry):
         strategy = make_strategy(mocker, messages=[_ok_message()])
-        patch_registry(mocker, strategy=strategy)
-        executor = stub_agent_executor(mocker, returns_text=',d20')
+        stub_registry(registry, strategy=strategy)
+        executor = stub_agent(mocker, agent, returns_text=',d20')
 
         await handler.handle(port, make_update('me mande o g4 do Brasileirão'))
 
@@ -56,9 +78,9 @@ class TestDmAgentMode:
         port.send.assert_called()
 
     @pytest.mark.anyio
-    async def test_dm_unknown_command_replied(self, handler, port, mocker):
-        patch_registry(mocker, strategy=None)
-        stub_agent_executor(mocker, returns_text=',foo')
+    async def test_dm_unknown_command_replied(self, agent, handler, port, mocker, registry):
+        stub_registry(registry, strategy=None)
+        stub_agent(mocker, agent, returns_text=',foo')
 
         await handler.handle(port, make_update('foo bar baz'))
 
@@ -74,15 +96,52 @@ class TestGroupAgentMention:
         port.send.assert_not_called()
 
     @pytest.mark.anyio
-    async def test_group_with_mention_triggers_agent(self, handler, port, mocker):
+    async def test_group_with_mention_triggers_agent(self, agent, handler, port, mocker, registry):
         strategy = make_strategy(mocker, messages=[_ok_message()])
-        patch_registry(mocker, strategy=strategy)
-        executor = stub_agent_executor(mocker, returns_text=',d20')
+        stub_registry(registry, strategy=strategy)
+        executor = stub_agent(mocker, agent, returns_text=',d20')
 
         await handler.handle(port, make_mention_update('@resenhazord_bot oi', mention_length=16))
 
         executor.run.assert_called_once()
         port.send.assert_called()
+
+
+class TestGate:
+    @pytest.fixture
+    def route(self, mocker, port, core, mock_dev_list):
+        async def _route(scope):
+            strategy = make_strategy(mocker, messages=[_ok_message()], scope=scope)
+            stub_registry(core.registry, strategy=strategy)
+            stub_agent(mocker, core.agent, returns_text=',cmd')
+            router = TelegramAgentRouter(TelegramResponseRenderer(), core, mock_dev_list)
+            message = make_update('manda').message
+            await router.route(port, message, message.chat, _data())
+            return strategy
+
+        return _route
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('scope', 'reply'),
+        [(CommandScope.NSFW, 'neste chat'), (CommandScope.DEV, 'desenvolvedores')],
+    )
+    async def test_a_command_the_agent_picked_is_refused(self, route, port, core, scope, reply):
+        core.config.is_enabled.return_value = False
+
+        strategy = await route(scope)
+
+        strategy.run.assert_not_awaited()
+        assert reply in port.send.call_args.args[0].text
+
+    @pytest.mark.anyio
+    async def test_a_blocked_member_gets_no_reply(self, route, port, core):
+        core.config.is_blocked.return_value = True
+
+        strategy = await route(CommandScope.PUBLIC)
+
+        strategy.run.assert_not_awaited()
+        port.send.assert_not_awaited()
 
 
 class TestIsAgentMention:
@@ -130,48 +189,48 @@ class TestSafeReact:
 
 class TestRunAndReply:
     @pytest.mark.anyio
-    async def test_bot_error_sends_user_message(self, mocker, port):
+    async def test_bot_error_sends_user_message(self, mocker, port, core):
         renderer = mocker.MagicMock()
         renderer.render_many.return_value = []
-        router = TelegramAgentRouter(renderer)
+        router = TelegramAgentRouter(renderer, core)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(side_effect=BotError('custom error'))
 
-        await router.run_and_reply(port, strategy, mocker.MagicMock(), 123, 'cmd')
+        await router.run_and_reply(port, strategy, _data(), 123, 'cmd')
 
         sent = port.send.call_args.args[0]
         assert sent.text == 'custom error'
 
     @pytest.mark.anyio
-    async def test_generic_error_sends_generic_message(self, mocker, port):
+    async def test_generic_error_sends_generic_message(self, mocker, port, core):
         renderer = mocker.MagicMock()
-        router = TelegramAgentRouter(renderer)
+        router = TelegramAgentRouter(renderer, core)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(side_effect=RuntimeError('boom'))
 
-        await router.run_and_reply(port, strategy, mocker.MagicMock(), 123, 'cmd')
+        await router.run_and_reply(port, strategy, _data(), 123, 'cmd')
 
         sent = port.send.call_args.args[0]
         assert sent.text == TelegramAgentRouter.GENERIC_ERROR_MESSAGE
 
     @pytest.mark.anyio
-    async def test_empty_messages_sends_empty_reply(self, mocker, port):
+    async def test_empty_messages_sends_empty_reply(self, mocker, port, core):
         renderer = mocker.MagicMock()
-        router = TelegramAgentRouter(renderer)
+        router = TelegramAgentRouter(renderer, core)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(return_value=[])
 
-        await router.run_and_reply(port, strategy, mocker.MagicMock(), 123, 'cmd')
+        await router.run_and_reply(port, strategy, _data(), 123, 'cmd')
 
         sent = port.send.call_args.args[0]
         assert sent.text == TelegramAgentRouter.EMPTY_REPLY_MESSAGE
 
     @pytest.mark.anyio
-    async def test_successful_run_sends_messages(self, mocker, port):
+    async def test_successful_run_sends_messages(self, mocker, port, core):
         renderer = mocker.MagicMock()
         outbound = mocker.MagicMock()
         renderer.render_many.return_value = [outbound]
-        router = TelegramAgentRouter(renderer)
+        router = TelegramAgentRouter(renderer, core)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(return_value=[_ok_message()])
         mocker.patch(
@@ -179,18 +238,18 @@ class TestRunAndReply:
             mocker.AsyncMock(return_value=[_ok_message()]),
         )
 
-        await router.run_and_reply(port, strategy, mocker.MagicMock(), 123, 'cmd')
+        await router.run_and_reply(port, strategy, _data(), 123, 'cmd')
 
         port.send.assert_called()
 
 
 class TestSendMessages:
     @pytest.mark.anyio
-    async def test_send_failure_sends_error_and_returns(self, mocker, port):
+    async def test_send_failure_sends_error_and_returns(self, mocker, port, core):
         renderer = mocker.MagicMock()
         outbound = mocker.MagicMock()
         renderer.render_many.return_value = [outbound]
-        router = TelegramAgentRouter(renderer)
+        router = TelegramAgentRouter(renderer, core)
         call_count = 0
 
         class SendFailedError(Exception):
@@ -213,3 +272,54 @@ class TestSendMessages:
         await router._send_messages(port, [mocker.MagicMock()], 123, 'cmd')
 
         assert call_count == 2
+
+
+class TestExecutionRecord:
+    @pytest.fixture
+    def anyio_backend(self):
+        return 'asyncio'
+
+    @pytest.fixture
+    def store(self):
+        return ExecutionStore(FakeRedis())
+
+    @pytest.mark.anyio
+    async def test_a_reply_is_recorded_under_its_message_id(self, mocker, port, store, core):
+        port.send.side_effect = ['501', '502']
+        router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
+        strategy = mocker.MagicMock()
+        strategy.run = mocker.AsyncMock(return_value=[_ok_message()])
+
+        await router.run_and_reply(port, strategy, _data(), 123, 'd20')
+
+        record = await store.find(Platform.TELEGRAM, '123', '501')
+        assert record['replies'] == {'501': 'pong'}
+
+    @pytest.mark.anyio
+    async def test_an_error_reply_is_recorded_too(self, mocker, port, store, core):
+        port.send.side_effect = ['501']
+        router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
+        strategy = mocker.MagicMock()
+        strategy.run = mocker.AsyncMock(side_effect=BotError('Moeda inválida'))
+
+        await router.run_and_reply(port, strategy, _data(), 123, 'moeda')
+
+        record = await store.find(Platform.TELEGRAM, '123', '501')
+        assert record['replies'] == {'501': 'Moeda inválida'}
+
+    @pytest.mark.anyio
+    async def test_a_media_reply_is_remembered_by_its_kind(self, mocker, port, store, core):
+        port.send.side_effect = ['501']
+        router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
+        strategy = mocker.MagicMock()
+        image = BotMessage(jid='1', content=ImageContent(MediaUrl('https://x/y.png')))
+        strategy.run = mocker.AsyncMock(return_value=[image])
+        mocker.patch(
+            'bot.adapters.telegram.agent_router.preprocess_for_telegram',
+            mocker.AsyncMock(return_value=[image]),
+        )
+
+        await router.run_and_reply(port, strategy, _data(), 123, 'animal')
+
+        record = await store.find(Platform.TELEGRAM, '123', '501')
+        assert record['replies'] == {'501': 'photo'}

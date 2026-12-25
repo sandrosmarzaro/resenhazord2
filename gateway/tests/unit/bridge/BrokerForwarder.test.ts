@@ -7,12 +7,15 @@ import ReactMessage from '../../../src/utils/ReactMessage.js';
 import TypingIndicator from '../../../src/utils/TypingIndicator.js';
 import GetGroupExpiration from '../../../src/utils/GetGroupExpiration.js';
 import { GroupCommandData } from '../../fixtures/index.js';
+import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPort.js';
 
 function makePublisher(id = 'corr-1'): CommandPublisher {
   return { publish: vi.fn().mockResolvedValue(id) } as unknown as CommandPublisher;
 }
 
 describe('BrokerForwarder', () => {
+  const whatsapp = createMockWhatsAppPort();
+
   beforeEach(() => {
     vi.spyOn(ReactMessage, 'run').mockResolvedValue(undefined);
     vi.spyOn(TypingIndicator, 'start').mockResolvedValue(undefined);
@@ -24,17 +27,17 @@ describe('BrokerForwarder', () => {
     const publisher = makePublisher();
     const data = GroupCommandData.build();
 
-    await new BrokerForwarder(publisher, new InFlightCommands()).forward(data, ',ping');
+    await new BrokerForwarder(publisher, new InFlightCommands(), whatsapp).forward(data, ',ping');
 
-    expect(ReactMessage.run).toHaveBeenCalledWith(data);
-    expect(TypingIndicator.start).toHaveBeenCalledWith(data.key.remoteJid);
+    expect(ReactMessage.run).toHaveBeenCalledWith(whatsapp, data);
+    expect(TypingIndicator.start).toHaveBeenCalledWith(whatsapp, data.key.remoteJid);
   });
 
   it('publishes the command with the resolved text', async () => {
     const publisher = makePublisher();
     const data = GroupCommandData.build();
 
-    await new BrokerForwarder(publisher, new InFlightCommands()).forward(data, ',ping');
+    await new BrokerForwarder(publisher, new InFlightCommands(), whatsapp).forward(data, ',ping');
 
     const [commandData] = (publisher.publish as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(commandData.text).toBe(',ping');
@@ -45,7 +48,7 @@ describe('BrokerForwarder', () => {
     const inFlight = new InFlightCommands();
     const data = GroupCommandData.build();
 
-    await new BrokerForwarder(publisher, inFlight).forward(data, ',ping');
+    await new BrokerForwarder(publisher, inFlight, whatsapp).forward(data, ',ping');
 
     expect(inFlight.resolve('corr-42')).toEqual({ jid: data.key.remoteJid, quoted: data });
   });
@@ -57,9 +60,9 @@ describe('BrokerForwarder', () => {
     const inFlight = new InFlightCommands();
     const data = GroupCommandData.build();
 
-    await new BrokerForwarder(publisher, inFlight).forward(data, ',ping');
+    await new BrokerForwarder(publisher, inFlight, whatsapp).forward(data, ',ping');
 
-    expect(TypingIndicator.stop).toHaveBeenCalledWith(data.key.remoteJid);
+    expect(TypingIndicator.stop).toHaveBeenCalledWith(whatsapp, data.key.remoteJid);
     expect(inFlight.resolve('corr-1')).toBeUndefined();
   });
 });

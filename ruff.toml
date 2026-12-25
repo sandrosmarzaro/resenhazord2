@@ -1,4 +1,4 @@
-target-version = "py314"
+target-version = "py315"
 line-length = 100
 extend-exclude = [
     "Dockerfile",
@@ -18,6 +18,7 @@ ignore = [
     "B008",   # function-call-in-default-argument (needed for FastAPI Depends)
     "Q",      # flake8-quotes (handled by formatter)
     "COM812", # trailing comma (conflicts with formatter)
+    "CPY001", # copyright header — the repo-level LICENSE covers every file
     "ISC001", # single-line-implicit-string-concatenation (conflicts with formatter)
     "SLF001", # private member access (needed for cross-object access in adapters)
     "ARG002", # unused method argument (common in abstract methods and fixtures)
@@ -36,14 +37,20 @@ max-complexity = 10
 known-first-party = ["bot"]
 
 [lint.per-file-ignores]
-"scripts/check_dep_cooldown.py" = [
-    "T201", # CLI guard prints its pass/fail report to stdout for CI logs
-]
 "scripts/push_prompt.py" = [
     "T201", # prints the pushed prompt-commit URL for the operator
 ]
 "scripts/promote_prompt.py" = [
     "T201", # prints the promoted prompt-commit URL for the operator
+]
+"scripts/replay_dlq.py" = [
+    "T201", # lists the dead letters and asks the operator before replaying them
+]
+"scripts/list_denials.py" = [
+    "T201", # prints the denied mappings for the operator to paste into the eval
+]
+"scripts/sentry_issues.py" = [
+    "T201", # prints the issues for the sentry-issues workflow to file
 ]
 "bot/domain/parsers/command_parser.py" = [
     "TC004",   # TYPE_CHECKING imports needed to break circular dependency with commands.base

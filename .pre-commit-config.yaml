@@ -3,21 +3,13 @@ default_stages: [pre-push]
 
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.12
+    rev: v0.17.3
     hooks:
       - id: ruff
         args: [--fix]
         files: ^(bot|tests)/
       - id: ruff-format
         files: ^(bot|tests)/
-
-  - repo: https://github.com/PyCQA/bandit
-    rev: 1.8.3
-    hooks:
-      - id: bandit
-        args: ["-c", "bandit.toml", "-r"]
-        files: ^bot/
-        additional_dependencies: ["bandit[toml]"]
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.22.1
@@ -37,6 +29,13 @@ repos:
 
   - repo: local
     hooks:
+      # Runs in the project venv: the remote hook's own interpreter lags behind and
+      # silently skips files using newer syntax (lazy imports) as unparseable.
+      - id: bandit
+        name: bandit
+        entry: uv run bandit -c bandit.toml -r
+        language: system
+        files: ^bot/
       - id: zuban
         name: python type check (zuban)
         entry: uv run zuban check
@@ -64,6 +63,19 @@ repos:
       - id: gateway-format
         name: gateway format check
         entry: bash -c 'cd gateway && bun format:check'
+        language: system
+        files: ^gateway/
+        pass_filenames: false
+      # Local mirror of Codecov patch coverage, one hook per flag.
+      - id: python-diff-coverage
+        name: python patch coverage (diff-cover)
+        entry: uv run task cov:py
+        language: system
+        files: ^(bot|tests)/
+        pass_filenames: false
+      - id: gateway-diff-coverage
+        name: gateway patch coverage (diff-cover)
+        entry: uv run task cov:ts
         language: system
         files: ^gateway/
         pass_filenames: false

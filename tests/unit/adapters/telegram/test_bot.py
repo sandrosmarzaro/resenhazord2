@@ -3,27 +3,28 @@ from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
-from telegram.error import NetworkError, RetryAfter, TelegramError
+from telegram.error import InvalidToken, NetworkError, RetryAfter, TelegramError
+from telegram.ext import ChatMemberHandler
 
 from bot.adapters.telegram.bot import TelegramBot
+from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import CommandScope, Platform
+from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 from tests.unit.adapters.telegram.conftest import FakeCommand
 
 FAKE_TOKEN = 'x' * 10
 
 
-def _patch_registry(mocker, commands):
-    registry = mocker.MagicMock(get_all=mocker.MagicMock(return_value=commands))
-    mocker.patch(
-        'bot.adapters.telegram.bot.CommandRegistry.instance',
-        return_value=registry,
-    )
-    return registry
-
-
-def _make_bot(mocker, *, nsfw_chat_ids: frozenset[int] = frozenset()):
+def _make_bot(mocker, commands=()):
     mocker.patch('bot.adapters.telegram.bot.Application.builder')
-    bot = TelegramBot(token=FAKE_TOKEN, bot_username='resenhazord_bot', nsfw_chat_ids=nsfw_chat_ids)
+    registry = CommandRegistry()
+    for command in commands:
+        registry.register(command)
+    bot = TelegramBot(
+        token=FAKE_TOKEN,
+        bot_username='resenhazord_bot',
+        core=mocker.Mock(registry=registry),
+    )
     bot._app = mocker.MagicMock()
     bot._app.bot = mocker.AsyncMock()
     return bot
@@ -49,34 +50,38 @@ class TestNormalizeName:
 
 
 class TestIsMenuEligible:
-    def test_public_command_with_telegram_platform(self):
-        cmd = FakeCommand('ok', platforms=[Platform.TELEGRAM])
-        assert TelegramBot._is_menu_eligible(cmd, {CommandScope.PUBLIC}) is True
+    @pytest.mark.parametrize('scope', [CommandScope.PUBLIC, CommandScope.ADMIN, CommandScope.NSFW])
+    def test_accepts_what_a_chat_can_run(self, scope):
+        cmd = FakeCommand('ok', platforms=[Platform.TELEGRAM], scope=scope)
+        assert TelegramBot._is_menu_eligible(cmd) is True
 
     def test_rejects_non_telegram_platform(self):
         cmd = FakeCommand('ok', platforms=[Platform.DISCORD])
-        assert TelegramBot._is_menu_eligible(cmd, {CommandScope.PUBLIC}) is False
+        assert TelegramBot._is_menu_eligible(cmd) is False
 
-    def test_rejects_scope_outside_set(self):
-        cmd = FakeCommand('ok', platforms=[Platform.TELEGRAM], scope=CommandScope.NSFW)
-        assert TelegramBot._is_menu_eligible(cmd, {CommandScope.PUBLIC}) is False
-
-    def test_accepts_nsfw_when_in_scope(self):
-        cmd = FakeCommand('ok', platforms=[Platform.TELEGRAM], scope=CommandScope.NSFW)
-        assert TelegramBot._is_menu_eligible(cmd, {CommandScope.PUBLIC, CommandScope.NSFW}) is True
+    def test_rejects_dev_commands(self):
+        cmd = FakeCommand('ok', platforms=[Platform.TELEGRAM], scope=CommandScope.DEV)
+        assert TelegramBot._is_menu_eligible(cmd) is False
 
 
 class TestStartStop:
     @pytest.mark.anyio
-    async def test_start_registers_handlers_and_polls(self, mocker):
+    async def test_start_reports_a_rejected_token_as_authentication_error(self, mocker):
         bot = _make_bot(mocker)
+        bot._app.initialize = mocker.AsyncMock(side_effect=InvalidToken())
+
+        with pytest.raises(PlatformAuthenticationError):
+            await bot.start()
+
+    @pytest.mark.anyio
+    async def test_start_registers_handlers_and_polls(self, mocker):
+        bot = _make_bot(mocker, [FakeCommand('oi', platforms=[Platform.TELEGRAM])])
         bot._app.initialize = mocker.AsyncMock()
         bot._app.start = mocker.AsyncMock()
         updater_mock = mocker.MagicMock()
         updater_mock.start_polling = mocker.AsyncMock()
         bot._app.updater = updater_mock
         bot._publish_command_menu = mocker.AsyncMock()
-        _patch_registry(mocker, [FakeCommand('oi', platforms=[Platform.TELEGRAM])])
 
         await bot.start()
 
@@ -91,7 +96,6 @@ class TestStartStop:
         bot._app.start = mocker.AsyncMock()
         bot._app.updater = None
         bot._publish_command_menu = mocker.AsyncMock()
-        _patch_registry(mocker, [])
 
         await bot.start()
 
@@ -105,7 +109,6 @@ class TestStartStop:
         bot._app.start = mocker.AsyncMock()
         bot._app.updater = None
         bot._publish_command_menu = mocker.AsyncMock()
-        _patch_registry(mocker, [])
 
         with patch('bot.adapters.telegram.bot._UPDATER_LOGGER', mock_logger):
             await bot.start()
@@ -119,7 +122,6 @@ class TestStartStop:
         bot._app.start = mocker.AsyncMock()
         bot._app.updater = None
         bot._publish_command_menu = mocker.AsyncMock()
-        _patch_registry(mocker, [])
 
         await bot.start()
 
@@ -172,8 +174,7 @@ class TestRegisterHandlers:
             FakeCommand('oi', platforms=[Platform.TELEGRAM]),
             FakeCommand('skip', platforms=[Platform.DISCORD]),
         ]
-        _patch_registry(mocker, commands)
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, commands)
 
         bot._register_handlers()
 
@@ -184,8 +185,7 @@ class TestRegisterHandlers:
     @pytest.mark.anyio
     async def test_registers_aliases(self, mocker):
         commands = [FakeCommand('oi', platforms=[Platform.TELEGRAM], aliases=['ola', 'hi'])]
-        _patch_registry(mocker, commands)
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, commands)
 
         bot._register_handlers()
 
@@ -195,9 +195,7 @@ class TestRegisterHandlers:
     @pytest.mark.anyio
     async def test_registers_start_alias_when_menu_exists(self, mocker):
         menu_cmd = FakeCommand('menu', platforms=[Platform.TELEGRAM])
-        registry = _patch_registry(mocker, [menu_cmd])
-        registry.get_by_name.return_value = menu_cmd
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, [menu_cmd])
 
         bot._register_handlers()
 
@@ -206,9 +204,7 @@ class TestRegisterHandlers:
     @pytest.mark.anyio
     async def test_skips_start_alias_when_menu_not_telegram(self, mocker):
         menu_cmd = FakeCommand('menu', platforms=[Platform.DISCORD])
-        registry = _patch_registry(mocker, [menu_cmd])
-        registry.get_by_name.return_value = menu_cmd
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, [menu_cmd])
 
         bot._register_handlers()
 
@@ -216,23 +212,38 @@ class TestRegisterHandlers:
 
     @pytest.mark.anyio
     async def test_skips_start_alias_when_no_menu_command(self, mocker):
-        registry = _patch_registry(mocker, [])
-        registry.get_by_name.return_value = None
-        bot = _make_bot(mocker)
+        bot = _make_bot(mocker, [])
 
         bot._register_handlers()
 
         assert 'start' not in bot._handler._name_map
 
 
+class TestRegisterJoinHandler:
+    @pytest.mark.anyio
+    async def test_routes_bot_membership_changes_to_the_join_handler(self, mocker):
+        bot = _make_bot(mocker, [])
+        handle = mocker.patch.object(bot._join_handler, 'handle', mocker.AsyncMock())
+        bot._register_handlers()
+        add_handler_calls = cast('Any', bot._app.add_handler).call_args_list
+        [member_handler] = [
+            c.args[0] for c in add_handler_calls if isinstance(c.args[0], ChatMemberHandler)
+        ]
+        update = mocker.MagicMock()
+
+        await member_handler.callback(update, mocker.MagicMock())
+
+        assert member_handler.chat_member_types == ChatMemberHandler.MY_CHAT_MEMBER
+        assert handle.await_args.args[1] is update
+
+
 class TestMakeCallback:
     @pytest.mark.anyio
     async def test_callback_delegates_to_handler(self, mocker):
         bot = _make_bot(mocker)
-        _patch_registry(mocker, [])
         handle_mock = mocker.patch.object(bot._handler, 'handle', mocker.AsyncMock())
 
-        callback = bot._make_callback()
+        callback = bot._make_callback(bot._handler.handle)
         fake_update = mocker.MagicMock()
         fake_context = mocker.MagicMock()
         fake_context.bot = mocker.MagicMock()
@@ -244,29 +255,27 @@ class TestMakeCallback:
 
 class TestPublishCommandMenu:
     @pytest.fixture
-    def bot(self, mocker):
-        return _make_bot(mocker)
-
-    @pytest.fixture
     def commands(self):
         return [
             FakeCommand('oi', platforms=[Platform.TELEGRAM]),
             FakeCommand('hentai', platforms=[Platform.TELEGRAM], scope=CommandScope.NSFW),
+            FakeCommand('config', platforms=[Platform.TELEGRAM], scope=CommandScope.ADMIN),
+            FakeCommand('dev', platforms=[Platform.TELEGRAM], scope=CommandScope.DEV),
             FakeCommand('off', platforms=[Platform.DISCORD]),
         ]
 
     @pytest.mark.anyio
-    async def test_publishes_only_public_by_default(self, bot, commands, mocker):
-        _patch_registry(mocker, commands)
+    async def test_publishes_every_command_a_chat_can_run(self, commands, mocker):
+        bot = _make_bot(mocker, commands)
 
         await bot._publish_command_menu()
 
         bot._app.bot.set_my_commands.assert_called_once()
         published = bot._app.bot.set_my_commands.call_args.args[0]
-        assert [c.command for c in published] == ['oi']
+        assert [c.command for c in published] == ['oi', 'hentai', 'config']
 
     @pytest.mark.anyio
-    async def test_publishes_aliases_alongside_primary(self, bot, mocker):
+    async def test_publishes_one_entry_per_command_without_aliases(self, mocker):
         commands = [
             FakeCommand(
                 'figurinha',
@@ -275,46 +284,21 @@ class TestPublishCommandMenu:
                 description='gera sticker',
             ),
         ]
-        _patch_registry(mocker, commands)
+        bot = _make_bot(mocker, commands)
 
         await bot._publish_command_menu()
 
         published = bot._app.bot.set_my_commands.call_args.args[0]
-        assert [c.command for c in published] == ['figurinha', 'fig', 'sticker']
-        assert {c.description for c in published} == {'gera sticker'}
+        assert [(c.command, c.description) for c in published] == [('figurinha', 'gera sticker')]
 
     @pytest.mark.anyio
-    async def test_skips_alias_that_normalizes_to_existing_name(self, bot, mocker):
-        commands = [FakeCommand('oi', platforms=[Platform.TELEGRAM], aliases=['Oi', 'hi'])]
-        _patch_registry(mocker, commands)
-
-        await bot._publish_command_menu()
-
-        published = bot._app.bot.set_my_commands.call_args.args[0]
-        assert [c.command for c in published] == ['oi', 'hi']
-
-    @pytest.mark.anyio
-    async def test_api_failure_is_logged_and_swallowed(self, bot, commands, mocker):
-        _patch_registry(mocker, commands)
+    async def test_api_failure_is_logged_and_swallowed(self, commands, mocker):
+        bot = _make_bot(mocker, commands)
         bot._app.bot.set_my_commands.side_effect = TelegramError('rate limited')
 
         await bot._publish_command_menu()
 
         bot._app.bot.set_my_commands.assert_called_once()
-
-    @pytest.mark.anyio
-    async def test_publishes_nsfw_per_chat(self, commands, mocker):
-        bot = _make_bot(mocker, nsfw_chat_ids=frozenset({42, 99}))
-        _patch_registry(mocker, commands)
-
-        await bot._publish_command_menu()
-
-        set_commands = cast('Any', bot._app.bot.set_my_commands)
-        assert set_commands.call_count == 3
-        nsfw_calls = [call for call in set_commands.call_args_list if 'scope' in call.kwargs]
-        assert len(nsfw_calls) == 2
-        published_names = {c.command for c in nsfw_calls[0].args[0]}
-        assert published_names == {'oi', 'hentai'}
 
 
 class TestErrorHandler:
@@ -360,7 +344,7 @@ class TestErrorHandler:
 
         await bot._handle_error(object(), context)
 
-        mock_logger.exception.assert_called_once_with(
+        mock_logger.error.assert_called_once_with(
             'telegram_unexpected_error',
             error='oops',
         )

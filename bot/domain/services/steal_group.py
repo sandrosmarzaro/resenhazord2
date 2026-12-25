@@ -3,7 +3,7 @@ import structlog
 from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.data.roman_numerals import to_roman
 from bot.infrastructure.http_client import HttpClient
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.idempotent_counter import IdempotentCounter
 
 logger = structlog.get_logger()
 
@@ -13,6 +13,7 @@ class StealGroupService:
     COLONY_DESCRIPTION = 'Este grupo pertece agora a Resenha 🔒'
     NOTIFICATION_EXPIRATION = 86400
     LOREMFLICKR_URL = 'https://loremflickr.com/900/900/'
+    COLONY_COUNTER = IdempotentCounter('colonias', 'number')
 
     def __init__(self, whatsapp: WhatsAppPort, resenhazord2_jid: str, resenha_jid: str) -> None:
         self._whatsapp = whatsapp
@@ -23,9 +24,7 @@ class StealGroupService:
         if data.get('action') != 'promote':
             return
 
-        bot_promoted = any(
-            p.get('id') == self._resenhazord2_jid for p in data.get('participants', [])
-        )
+        bot_promoted = any(self._is_bot(p) for p in data.get('participants', []))
         if not bot_promoted:
             return
 
@@ -35,21 +34,29 @@ class StealGroupService:
         except Exception:
             logger.exception('steal_group_error', group_jid=group_jid)
 
+    def _is_bot(self, participant: dict) -> bool:
+        return self._phone_number(participant) == self._resenhazord2_jid
+
+    @staticmethod
+    def _phone_number(participant: dict) -> str:
+        # LID-addressed groups key participants by LID and carry the PN alongside.
+        return participant.get('phoneNumber') or participant['id']
+
     async def _steal(self, group_jid: str) -> None:
         metadata = await self._whatsapp.group_metadata(group_jid)
         participants = metadata.get('participants', [])
 
-        admin_jids = [
-            p['id'] for p in participants if p.get('admin') and p['id'] != self._resenhazord2_jid
-        ]
+        admins = [p for p in participants if p.get('admin') and not self._is_bot(p)]
 
-        owner_jid = metadata.get('ownerPn', '')
-        if owner_jid in admin_jids:
+        owner_pn = metadata.get('ownerPn', '')
+        if any(self._phone_number(p) == owner_pn for p in admins):
             return
 
+        admin_jids = [p['id'] for p in admins]
         await self._whatsapp.group_participants_update(group_jid, admin_jids, 'demote')
 
-        colony_number = await self._next_colony_number()
+        # Keyed by group: a redelivered promote event doesn't claim a second colony.
+        colony_number = await self.COLONY_COUNTER.increment(group_jid)
         roman = to_roman(colony_number)
 
         subject = metadata.get('subject', '')
@@ -69,14 +76,3 @@ class StealGroupService:
         await self._whatsapp.update_profile_picture(group_jid, image_buffer)
 
         logger.debug('group_stolen', group_jid=group_jid, colony=roman)
-
-    @staticmethod
-    async def _next_colony_number() -> int:
-        collection = MongoDBConnection.collection('colonias')
-        result = await collection.find_one_and_update(
-            {'_id': 'counter'},
-            {'$inc': {'number': 1}},
-            return_document=True,
-            upsert=True,
-        )
-        return result['number']

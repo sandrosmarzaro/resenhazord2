@@ -4,13 +4,14 @@ from typing import Any, ClassVar
 import discord
 import structlog
 
+from bot.adapters.discord.nsfw_channel import nsfw_channel_rejection
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
-from bot.application.agent_executor import AgentExecutor
-from bot.application.command_registry import CommandRegistry
+from bot.application.bot_core import BotCore
+from bot.application.command_gate import CommandGate
 from bot.domain.commands.base import Platform
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.models.command_data import CommandData
-from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
+from bot.domain.services.dev_list import DevListService
 
 logger = structlog.get_logger()
 
@@ -23,8 +24,16 @@ class DiscordAgentRouter:
     _CLARIFY_PREFIX: ClassVar[str] = CLARIFY_PREFIX
     _SUGGEST_PREFIX: ClassVar[str] = SUGGEST_PREFIX
 
-    def __init__(self, renderer: DiscordResponseRenderer | None = None) -> None:
+    def __init__(
+        self,
+        core: BotCore,
+        renderer: DiscordResponseRenderer | None = None,
+        dev_list: DevListService | None = None,
+    ) -> None:
+        self._agent = core.agent
+        self._registry = core.registry
         self._renderer = renderer or DiscordResponseRenderer()
+        self._gate = CommandGate(dev_list or DevListService(), core.config)
 
     async def handle_dm(self, message: discord.Message) -> None:
         await self._dispatch(message, self._dm_data(message))
@@ -41,8 +50,7 @@ class DiscordAgentRouter:
             await message.reply(self.GENERIC_ERROR)
 
     async def _run_pipeline(self, message: discord.Message, data: CommandData) -> None:
-        agent = GraphAgentOrchestrator.configured() or AgentExecutor(CommandRegistry.instance())
-        result = await agent.run(data)
+        result = await self._agent.run(data)
 
         if result.text.startswith(self._CLARIFY_PREFIX):
             await message.reply(
@@ -57,12 +65,21 @@ class DiscordAgentRouter:
             )
             return
 
-        strategy = CommandRegistry.instance().get_strategy(result.text)
+        strategy = self._registry.get_strategy(result.text)
         if strategy is None:
             await message.reply(self.UNKNOWN_COMMAND)
             return
 
         command_data = replace(data, text=result.text)
+        # The agent's pick passes the same checks as a slash command.
+        rejection = nsfw_channel_rejection(strategy, message.channel)
+        if rejection is None:
+            rejection = await self._gate.rejection_text(strategy, command_data)
+        # An empty rejection is a blocked member, who gets no reply at all.
+        if rejection:
+            await message.reply(rejection)
+        if rejection is not None:
+            return
         messages = await strategy.run(command_data)
 
         if not messages:
@@ -93,6 +110,7 @@ class DiscordAgentRouter:
             sender_jid=str(message.author.id),
             is_group=False,
             platform=Platform.DISCORD,
+            reply_media_max_bytes=DiscordAgentRouter._upload_limit(message),
         )
 
     @staticmethod
@@ -103,4 +121,11 @@ class DiscordAgentRouter:
             sender_jid=str(message.author.id),
             is_group=True,
             platform=Platform.DISCORD,
+            reply_media_max_bytes=DiscordAgentRouter._upload_limit(message),
         )
+
+    @staticmethod
+    def _upload_limit(message: discord.Message) -> int:
+        # A DM has no guild, so Discord's default limit applies there.
+        guild = message.guild
+        return guild.filesize_limit if guild else discord.utils.DEFAULT_FILE_SIZE_LIMIT_BYTES

@@ -134,6 +134,13 @@ consume; neither holds a connection to the other.
   - **Cost accepted:** large media is a *separate* message from its command, so the
     consumer correlates by id and tolerates arrival order (media may land before the
     command). Bounded by `correlation_id` + `prefetch`.
+  - **Superseded for replies (2026-12, [#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)).**
+    The `media` queue was never built. A binary body still lands whole in the gateway's
+    memory through amqplib, and a 47 MiB reply OOM-killed the 384 MiB gateway in a
+    loop. Reply media over 1 MiB now goes by reference instead: the core spools it and
+    the gateway fetches it from `GET /media/{id}` on the core's private IP, streaming it
+    to disk. See ADR 0004, "Amended 2026-12-02: reply media by reference". Command media
+    (gateway to core) still rides base64-inline.
 
 ### Why raw AMQP clients (`aio-pika` / `amqplib`), not Celery
 
@@ -145,7 +152,7 @@ and it sits *on top of* a broker we'd still run. It's the wrong fit here:
   actual cross-language lingua franca — the broker is the polyglot seam ([ADR 0002](./adr/0002-two-node-topology.md)).
 - **Bidirectional, topology-heavy.** This design needs direct control Celery abstracts
   away: `wa_rpc` request/reply ([ADR 0003](./adr/0003-wa-rpc-queue.md)), retry-queue +
-  DLX + DLQ with `x-death` counting ([ADR 0004](./adr/0004-ack-retry-dlq.md)), raw
+  DLX + DLQ with an attempt counter ([ADR 0004](./adr/0004-ack-retry-dlq.md)), raw
   binary media bodies, selective headers, manual ack semantics, and replies consumed by
   a *non-Celery* TS process. Celery fights all of these.
 - **Where Celery would fit** (not this): Python-only background jobs (scheduled cleanup,
@@ -165,7 +172,7 @@ so the bot rarely needs to call back.** It already does this for media
 | Gateway call | Used by | Can be proactively pushed? | Plan |
 |---|---|---|---|
 | `group_metadata` | `add`, `ban`, `adm`, `StealGroupService` | ✅ gateway is the authoritative source (holds Baileys + a layered cache) | **Selective attach.** A `{add, ban, adm}` set in the gateway (which already mirrors the parser) gates it — only those commands carry the ~12 KB metadata; the other 95% of group traffic stays lean. Bot reads it from `CommandData`, never round-trips. Trade: a 3-string command set lives in the gateway (a transport hint, not business logic); a 4th metadata-using command means updating it. |
-| `download_media` | `sticker`, `drive`, `spit`, `extract` | ✅ already prefetched | Keep prefetch; bytes ride with the command. |
+| `download_media` | `sticker`, `drive`, `extract` | ✅ already prefetched | Keep prefetch; bytes ride with the command. |
 | `send_message`, presence, `update_profile_picture`, `group_update_subject/description` | replies, typing, admin writes | ✅ fire-and-forget | Publish to `replies` (or a `wa_actions` queue). No reply needed. |
 | `group_participants_update` | `add`, `ban`, `StealGroupService` | ✅ the code only checks whether the call *threw*, not its return value (`ban.py:60`, `add.py:89`) | **Fire-and-forget, optimistic.** Publish the action; reply assuming success. `ban` needs nothing more. |
 | `on_whatsapp` | `add` | ❌ depends on a phone number generated/typed at runtime | **Genuine holdout** — the only one. |
@@ -219,15 +226,17 @@ all media via prefetch); `wa_rpc` carries only `add`'s lookups.
   - **Non-retryable** (`ValidationError`, `MediaNotFoundError`, bare `CommandError`,
     unknown `Exception`): send the error reply and **ack** immediately. Retrying a bad
     input or a bug only delays the user's error and wastes cycles.
-  - **Retryable** (`ExternalServiceError`, incl. `DownloadError`): dead-letter to a
-    **retry queue** with backoff TTL (e.g. 5 s → 30 s → 2 m), which dead-letters back
-    to the main queue; `x-death` tracks the attempt count. After **N attempts** the
-    transient failure has *persisted* → send the error reply and park in a terminal
-    **DLQ**. The main queue is never head-of-line blocked: a failing message leaves it
-    immediately (nack `requeue=false`), waiting out its backoff in the retry queue.
-  - **Poison protection.** The same N-attempt cap + DLQ catches a deterministic crash
-    that would otherwise loop forever under at-least-once. (`x-delivery-limit` on a
-    quorum queue is the hard backstop.)
+  - **Retryable** (`ExternalServiceError`, incl. `DownloadError`): ack and publish
+    to a **retry queue** with a fixed 30 s TTL, which dead-letters back to the main
+    queue; an `attempts` field in the envelope tracks the attempt count. After **N
+    attempts** the transient failure has *persisted* → send the error reply and park
+    in a terminal **DLQ**. The main queue is never head-of-line blocked: a failing
+    message leaves it immediately, waiting out its backoff in the retry queue. (As
+    shipped; see the 2026-11-26 amendment of [ADR 0004](./adr/0004-ack-retry-dlq.md).)
+  - **Poison protection.** The same N-attempt cap + DLQ catches a deterministic failure
+    that would otherwise loop forever under at-least-once. A crash that kills the
+    process before the ack has no cap, since the queues are classic and carry no
+    `x-delivery-limit`.
   - **Caveat:** `DownloadError` inherits retryable, but yt-dlp failures are often
     permanent (removed/geo-blocked video) — tune it to a low N (e.g. 1) so a permanent
     failure doesn't make the user wait out the full backoff ladder. Decided in
@@ -452,7 +461,7 @@ not an afterthought. Full rationale in [ADR 0005](./adr/0005-brokerport-two-laye
   directly — so unit tests mock the port we own, honouring `testing.md`'s *don't mock
   what you don't own*. Mirrors `WhatsAppPort` / `AxiosClient`.
 - **Two layers.** Unit tests mock `BrokerPort` (fast, command logic). Integration tests
-  run the thin adapter and the reliability semantics — retry/DLX/DLQ, `x-death` counting,
+  run the thin adapter and the reliability semantics — retry/DLX/DLQ, attempt counting,
   publisher confirms, `wa_rpc` timeout — against a **real ephemeral RabbitMQ**
   (testcontainers / single compose service), because a mocked channel can't prove TTL/DLX
   routing and its RED would be theatre.

@@ -1,19 +1,18 @@
+import threading
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from faker import Faker
+from PIL import Image
 from pydantic import BaseModel
 
+from bot.application.bot_core import BotCore
 from bot.application.command_registry import CommandRegistry
-from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.database import Database
+from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.http_client import HttpClient
-from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
-from bot.infrastructure.llm.langchain_provider import LangChainProvider
-from bot.infrastructure.llm.langsmith_prompt_registry import LangSmithPromptRegistry
-from bot.infrastructure.llm.provider_chain import ProviderChain
-from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
 from bot.infrastructure.mongodb import MongoDBConnection
 
 TEST_BOT_JID = '5500000000000@s.whatsapp.net'
@@ -38,33 +37,26 @@ def test_settings() -> TestSettings:
 
 @pytest.fixture(autouse=True)
 def _reset_singletons():
-    CommandRegistry.reset()
     HttpClient.reset()
     MongoDBConnection.reset()
     Database.reset()
-    CachedConfigStore.reset()
-    ProviderChain.reset()
-    UpstashExampleRetriever.reset()
-    LangChainProvider.reset()
-    LangSmithPromptRegistry.reset()
-    GraphAgentOrchestrator.reset()
     yield
-    CommandRegistry.reset()
     HttpClient.reset()
     MongoDBConnection.reset()
     Database.reset()
-    CachedConfigStore.reset()
-    ProviderChain.reset()
-    UpstashExampleRetriever.reset()
-    LangChainProvider.reset()
-    LangSmithPromptRegistry.reset()
-    GraphAgentOrchestrator.reset()
+
+
+@pytest.fixture
+def bot_core(mocker, mock_config_service):
+    # Records off: a test never writes execution records to the Redis in .env.
+    return BotCore(mocker.AsyncMock(), ExecutionStore(None), mock_config_service, CommandRegistry())
 
 
 @pytest.fixture
 def mock_config_service(mocker):
     service = mocker.AsyncMock()
     service.is_enabled.return_value = True
+    service.is_blocked.return_value = False
     return service
 
 
@@ -122,6 +114,27 @@ def mock_subprocess(mocker):
 
 
 @pytest.fixture
+def mock_ytdlp(mocker):
+    # A run with -o writes its stdout there, as the file yt-dlp downloads.
+    def _factory(*, calls: list[tuple[bytes, bytes, int]]):
+        answers = iter(calls)
+
+        def _run(*args, **_kwargs):
+            stdout, stderr, returncode = next(answers)
+            if stdout and '-o' in args:
+                Path(args[args.index('-o') + 1].replace('%(ext)s', 'mp4')).write_bytes(stdout)
+            process = mocker.AsyncMock(returncode=returncode)
+            process.communicate.return_value = (stdout, stderr)
+            return process
+
+        return mocker.patch(
+            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=_run
+        )
+
+    return _factory
+
+
+@pytest.fixture
 def wiki_route(respx_mock):
     return respx_mock.get(url__startswith='https://en.wikipedia.org/api/rest_v1/page/summary/')
 
@@ -142,9 +155,9 @@ def image_route(respx_mock):
 
 @pytest.fixture
 def translate_route(respx_mock):
-    return respx_mock.get(
-        url__startswith='https://translate.googleapis.com/translate_a/single'
-    ).mock(return_value=httpx.Response(200, json=[[['Translated text.', 'original']]]))
+    return respx_mock.get(url__startswith='https://translate.googleapis.com/translate_a/t').mock(
+        return_value=httpx.Response(200, json=['Translated text.'])
+    )
 
 
 @pytest.fixture
@@ -196,7 +209,7 @@ def tmdb_route(respx_mock):
 
 @pytest.fixture
 def omdb_route(respx_mock):
-    return respx_mock.get(url__startswith='http://www.omdbapi.com/')
+    return respx_mock.get(url__startswith='https://www.omdbapi.com/')
 
 
 @pytest.fixture
@@ -222,19 +235,32 @@ def hitomi_cover_route(respx_mock):
 
 
 @pytest.fixture
-def nhentai_api_route(respx_mock):
-    return respx_mock.get(url__startswith='https://nhentai.to/api/galleries/search')
-
-
-@pytest.fixture
-def nhentai_cover_route(respx_mock):
-    return respx_mock.get(url__startswith='https://t.nhentai.net/galleries/').mock(
-        return_value=httpx.Response(200, content=b'fake-nhentai-cover')
-    )
-
-
-@pytest.fixture
 def ban_command_instance(mock_whatsapp):
     from bot.domain.commands.ban import BanCommand
 
     return BanCommand(bot_jid=TEST_BOT_JID, whatsapp=mock_whatsapp)
+
+
+@pytest.fixture
+def pillow_threads(mocker):
+    """Records, for every real Image.open, whether it ran on the event-loop thread."""
+    on_main_thread: list[bool] = []
+    real_open = Image.open
+
+    def recording_open(*args, **kwargs):
+        on_main_thread.append(threading.current_thread() is threading.main_thread())
+        return real_open(*args, **kwargs)
+
+    mocker.patch.object(Image, 'open', side_effect=recording_open)
+    return on_main_thread
+
+
+@pytest.fixture
+def fake_remux(mocker):
+    from bot.domain.services.mp4_remux import Mp4Remux
+
+    # ffmpeg's part: the remuxed mp4 lands at the target path.
+    def remux(_source: Path, target: Path) -> None:
+        target.write_bytes(b'isom')
+
+    return mocker.patch.object(Mp4Remux, 'remux', side_effect=remux)

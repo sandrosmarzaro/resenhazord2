@@ -1,14 +1,18 @@
 import html
 import random
 import re
+import unicodedata
+from pathlib import Path
+from typing import ClassVar
 
 import structlog
-from bs4 import BeautifulSoup
+lazy from bs4 import BeautifulSoup  # type: ignore[syntax]
 
 from bot.data.browser_headers import BROWSER_HEADERS
-from bot.data.nsfw_tags import NSFW_TAGS
+from bot.data.porn_categories import PORN_CATEGORIES
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import (
+    ArgType,
     Category,
     Command,
     CommandConfig,
@@ -19,7 +23,11 @@ from bot.domain.commands.base import (
 )
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import BotMessage
+from bot.domain.services.minors_filter import MinorsFilter
+from bot.domain.services.redgifs import RedGifs
+from bot.domain.text import strip_accents
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -27,12 +35,38 @@ logger = structlog.get_logger()
 
 class PornoCommand(Command):
     MAX_PAGE = 50
+    # Where a law requires age verification (Arizona, Wyoming), xvideos leaves the player
+    # calls out of the page but keeps the mp4 in its JSON-LD contentUrl.
+    VIDEO_URL_PATTERNS: ClassVar[tuple[str, ...]] = (
+        r"setVideoUrlLow\('([^']+)'\)",
+        r"setVideoUrlHigh\('([^']+)'\)",
+        r'"contentUrl"\s*:\s*"([^"]+)"',
+    )
+    # WhatsApp's thumbnail is drawn from the page's preview image, not the whole video.
+    THUMBNAIL_URL_PATTERNS: ClassVar[tuple[str, ...]] = (
+        r'<meta property="og:image" content="([^"]+)"',
+        r'"thumbnailUrl"\s*:\s*\[?\s*"([^"]+)"',
+    )
+
+    # The minors check and the search see the same plain string: anything outside it
+    # (invisible characters, lookalike letters, punctuation) splits the word instead.
+    NOT_SEARCHABLE: ClassVar[re.Pattern[str]] = re.compile(r'[^a-z0-9]+')
+    INVISIBLE_CATEGORY = 'Cf'
+
+    def __init__(self, *, spool: Path | None = None) -> None:
+        super().__init__()
+        # Where downloads land when the platform takes reply media from disk (#437, #462).
+        self._spool = spool
+        self._redgifs = RedGifs()
 
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
             name='porno',
-            flags=['ia', Flag.SHOW, Flag.DM],
+            aliases=['porn'],
+            args=ArgType.OPTIONAL,
+            args_label='busca',
+            flags=[Flag.SHOW, Flag.DM],
             category=Category.RANDOM,
             scope=CommandScope.NSFW,
             platforms=[Platform.ALL],
@@ -40,45 +74,41 @@ class PornoCommand(Command):
 
     @property
     def menu_description(self) -> str:
-        return 'Recebe um conteúdo adulto aleatório, real ou por IA (18+).'
+        return 'Recebe um vídeo adulto aleatório, ou um da sua busca (18+).'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        if 'ia' in parsed.flags:
-            return await self._ia_porn(data, parsed)
+        if term := self._search_term(parsed.rest):
+            return await self._searched_porn(data, term)
         return await self._real_porn(data)
 
-    async def _ia_porn(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        tag = random.choice(NSFW_TAGS)
-        response = await HttpClient.get(
-            f'https://nsfwhub.onrender.com/nsfw?type={tag}',
-            timeout=30.0,
+    @classmethod
+    def _search_term(cls, text: str) -> str:
+        visible = ''.join(
+            char
+            for char in unicodedata.normalize('NFKC', text)
+            if unicodedata.category(char) != cls.INVISIBLE_CATEGORY
         )
-        response.raise_for_status()
-        porn = response.json()
-        url: str = porn['image']['url']
+        return cls.NOT_SEARCHABLE.sub(' ', strip_accents(visible.casefold())).strip()
 
-        view_once = 'show' not in parsed.flags
-        caption_map = {'.mp4': 'vídeo', '.gif': 'GIF'}
-        ext = url[url.rfind('.') :] if '.' in url.rsplit('/', 1)[-1] else ''
-        media_label = caption_map.get(ext, 'imagem')
-        content: dict = {'viewOnce': view_once, 'caption': f'Aqui está seu {media_label} 🤤'}
-
-        if ext == '.mp4':
-            content['video'] = {'url': url}
-        elif ext == '.gif':
-            content['image'] = {'url': url}
-            content['gifPlayback'] = True
-        else:
-            content['image'] = {'url': url}
-
-        return [Reply.to(data).raw(content)]
+    async def _searched_porn(self, data: CommandData, term: str) -> list[BotMessage]:
+        if MinorsFilter.flags('redgifs', [term]):
+            return [Reply.to(data).text('Essa busca não rola 🚫')]
+        media = await self._redgifs.random_media(PORN_CATEGORIES.get(term, term))
+        if media.is_video:
+            target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
+            video = await RedGifs.download(media.url, target)
+            return [Reply.to(data).video_buffer(video, 'Aqui está seu vídeo 🤤')]
+        return [Reply.to(data).image(media.url, 'Aqui está sua imagem 🤤')]
 
     async def _real_porn(self, data: CommandData) -> list[BotMessage]:
         try:
             result = await self._scrape_random_video()
-            return [Reply.to(data).video(result['url'], result['title'])]
+            thumbnail_url = result.get('thumbnail_url')
+            return [
+                Reply.to(data).video(result['url'], result['title'], thumbnail_url=thumbnail_url)
+            ]
         except Exception:
-            logger.exception('porno_scrape_failed')
+            logger.exception('upstream_failed', upstream='xvideos')
             return [
                 Reply.to(data).text(
                     'Não consegui baixar seu vídeo, vai ter que ficar molhadinho 🥶'
@@ -117,17 +147,20 @@ class PornoCommand(Command):
         else:
             title = 'Vídeo'
 
-        low_match = re.search(r"setVideoUrlLow\('([^']+)'\)", page_html)
-        high_match = re.search(r"setVideoUrlHigh\('([^']+)'\)", page_html)
-        if low_match:
-            video_url = low_match.group(1)
-        elif high_match:
-            video_url = high_match.group(1)
-        else:
-            video_url = None
-
+        video_url = cls._first_match(cls.VIDEO_URL_PATTERNS, page_html)
         if not video_url:
             msg = 'Não foi possível extrair URL do vídeo'
             raise ExternalServiceError(msg)
 
-        return {'url': video_url, 'title': title}
+        video = {'url': video_url, 'title': title}
+        thumbnail_url = cls._first_match(cls.THUMBNAIL_URL_PATTERNS, page_html)
+        if thumbnail_url:
+            video['thumbnail_url'] = thumbnail_url
+        return video
+
+    @staticmethod
+    def _first_match(patterns: tuple[str, ...], page_html: str) -> str | None:
+        return next(
+            (match.group(1) for pattern in patterns if (match := re.search(pattern, page_html))),
+            None,
+        )

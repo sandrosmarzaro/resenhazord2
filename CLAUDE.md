@@ -8,7 +8,7 @@ in this repository.
 Resenhazord2 is a **platform-agnostic chatbot**. Python owns the business logic;
 platform adapters translate native messages into a unified command surface.
 
-- **Python core** (FastAPI + uvicorn) — all 46 commands, services, business logic,
+- **Python core** (FastAPI + uvicorn) — all 56 commands, services, business logic,
   Discord adapter. Located at repo root under `bot/`.
 - **`gateway/`** (Bun + Baileys, TypeScript) — WhatsApp adapter. Receives messages,
   proactively downloads media, forwards command data + binary frames to Python
@@ -84,6 +84,7 @@ Prefer Claude slash commands and task runners over memorizing script names.
 | Complexity gate | `uv run task complexity` |
 | Python tests | `uv run task test:py` |
 | Gateway tests | `uv run task test:ts` |
+| Core image tests | `uv run task test:container` |
 | All tasks | `uv run task --list` |
 | Gateway scripts | `cd gateway && bun run` |
 | Docker | `docker compose build && docker compose up -d` |
@@ -109,7 +110,8 @@ Commit mechanics (atomicity, staging, message format):
 
 Gateway uses `@sentry/bun` + structured logs. Python uses `sentry-sdk` +
 `structlog`. Full guide (init, capture patterns, breadcrumbs, scoped context,
-CLI querying, test mocks): [docs/logging.md](docs/logging.md).
+CLI querying, test mocks): [docs/logging.md](docs/logging.md). Queryable events, their
+stable fields and LogQL: [docs/log-events.md](docs/log-events.md).
 
 ## Testing framework summary
 
@@ -135,7 +137,7 @@ expects. Full guide: [docs/api-integration.md](docs/api-integration.md).
 
 ## Security
 
-CommandParser regex safety + `argsPattern` ReDoS prevention:
+CommandParser regex safety + `args_pattern` ReDoS prevention:
 [docs/security.md](docs/security.md).
 
 ## Tooling preference — CLI over MCP

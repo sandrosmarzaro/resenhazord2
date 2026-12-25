@@ -1,10 +1,12 @@
 import asyncio
 import uuid
+from typing import ClassVar
 
 import aio_pika
 import structlog
 
-from bot.ports.broker_port import MessageHandler, RpcHandler
+from bot.infrastructure.broker_topology import BrokerTopology
+from bot.ports.broker_port import Delivery, MessageHandler, RpcHandler
 
 logger = structlog.get_logger()
 
@@ -14,14 +16,22 @@ class BrokerConnectionError(Exception):
 
 
 class RabbitBroker:
-    PREFETCH_COUNT = 1
+    PREFETCH_COUNT = 4
     DRAIN_GRACE_SECONDS = 20.0
+    RPC_CLEANUP_SECONDS = 5.0
+    # Raised by a consumer cancel once the broker is gone: a forced close, or an RPC
+    # timeout on a channel whose transport already died.
+    BROKER_GONE_ERRORS: ClassVar[tuple[type[Exception], ...]] = (
+        aio_pika.exceptions.AMQPError,
+        aio_pika.exceptions.ChannelInvalidStateError,
+    )
 
-    def __init__(self) -> None:
+    def __init__(self, topology: BrokerTopology = BrokerTopology()) -> None:
+        self._topology = topology
         self._publish_connection: aio_pika.abc.AbstractRobustConnection | None = None
         self._consume_connection: aio_pika.abc.AbstractRobustConnection | None = None
-        self._publish_channel: aio_pika.abc.AbstractChannel | None = None
-        self._consume_channel: aio_pika.abc.AbstractChannel | None = None
+        self._publish_channel: aio_pika.abc.AbstractRobustChannel | None = None
+        self._consume_channel: aio_pika.abc.AbstractRobustChannel | None = None
         self._consumers: list[tuple[aio_pika.abc.AbstractQueue, str]] = []
         self._in_flight = 0
         self._idle = asyncio.Event()
@@ -34,51 +44,50 @@ class RabbitBroker:
             # connection (consumer back-pressure stalls the publisher's reader loop).
             self._publish_connection = await aio_pika.connect_robust(url)
             self._consume_connection = await aio_pika.connect_robust(url)
-            self._publish_channel = await self._publish_connection.channel(publisher_confirms=True)
-            self._consume_channel = await self._consume_connection.channel()
-            # One unacked message at a time, so a slow command can't starve others and a
-            # second worker round-robins with no code change (PRD §5).
+            # initialize() is what awaiting the channel runs; the await's annotation drops
+            # the robust type, and rpc_call needs it for declare_queue(robust=False).
+            self._publish_channel = self._publish_connection.channel(publisher_confirms=True)
+            await self._publish_channel.initialize()
+            self._consume_channel = self._consume_connection.channel()
+            await self._consume_channel.initialize()
             await self._consume_channel.set_qos(prefetch_count=self.PREFETCH_COUNT)
+            # Declare the topology once here, never on the publish hot path: a declare RPC
+            # issued from inside a consume callback wedges the channel's next
+            # publisher-confirm. Publishing assumes every target already exists.
+            await self._topology.declare(self._publish_channel)
         except (OSError, aio_pika.exceptions.AMQPError) as error:
             raise BrokerConnectionError(str(error)) from error
 
-    async def declare(self, queue: str) -> None:
-        # Declare topology once at startup, never on the publish hot path: a
-        # Queue.Declare RPC issued from inside a consume callback wedges the channel's
-        # next publisher-confirm. Publishing assumes the queue already exists.
-        channel = self._active(self._publish_channel)
-        await channel.declare_queue(queue, durable=True)
-
-    async def declare_retry_queue(self, queue: str, ttl_ms: int, dead_letter_to: str) -> None:
-        # A message parked here waits ttl_ms, then dead-letters (default exchange) to
-        # dead_letter_to — the backoff hop of the retry ladder (ADR 0004).
-        channel = self._active(self._publish_channel)
-        await channel.declare_queue(
-            queue,
-            durable=True,
-            arguments={
-                'x-message-ttl': ttl_ms,
-                'x-dead-letter-exchange': '',
-                'x-dead-letter-routing-key': dead_letter_to,
-            },
+    async def publish(
+        self, exchange: str, routing_key: str, body: bytes, correlation_id: str | None = None
+    ) -> None:
+        message = aio_pika.Message(
+            body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT, correlation_id=correlation_id
         )
+        await self._publish(exchange, routing_key, message)
 
-    async def publish(self, queue: str, body: bytes) -> None:
-        channel = self._active(self._publish_channel)
-        message = aio_pika.Message(body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT)
-        exchange = channel.default_exchange
-        await exchange.publish(message, routing_key=queue)
-
-    async def consume(self, queue: str, handler: MessageHandler) -> None:
-        channel = self._active(self._consume_channel)
-        declared = await channel.declare_queue(queue, durable=True)
+    async def consume(
+        self, queue: str, handler: MessageHandler, prefetch: int = PREFETCH_COUNT
+    ) -> None:
+        # Up to four commands run at once, so a slow one no longer holds every chat's reply.
+        # A channel per consumer, as its prefetch is the channel's: the exclusive queue's
+        # single slot must not cap the commands consumer beside it (#595).
+        channel = self._active(self._consume_connection).channel()
+        await channel.initialize()
+        await channel.set_qos(prefetch_count=prefetch)
+        arguments = self._topology.arguments(queue)
+        declared = await channel.declare_queue(queue, durable=True, arguments=arguments)
         tag = await declared.consume(self._make_callback(handler))
         self._consumers.append((declared, tag))
 
-    async def rpc_call(self, queue: str, body: bytes) -> bytes:
+    async def rpc_call(self, exchange: str, routing_key: str, body: bytes) -> bytes:
         # The caller owns the deadline via `asyncio.timeout(...)`; on cancellation the
-        # finally still tears down the temporary callback queue's consumer.
-        callback_queue = await self._active(self._consume_channel).declare_queue(exclusive=True)
+        # finally still cancels the consumer, and auto_delete then drops the callback queue.
+        # robust=False keeps the robust channel from redeclaring it after a reconnect, so
+        # finished calls don't pile up. A call caught by a reconnect loses its reply and
+        # ends at the caller's timeout, like any other lost reply (ADR 0003).
+        channel = self._active(self._consume_channel)
+        callback_queue = await channel.declare_queue(exclusive=True, auto_delete=True, robust=False)
         correlation_id = str(uuid.uuid4())
         future: asyncio.Future[bytes] = asyncio.get_event_loop().create_future()
         consumer_tag = await callback_queue.consume(self._rpc_response(correlation_id, future))
@@ -88,13 +97,11 @@ class RabbitBroker:
             correlation_id=correlation_id,
             reply_to=callback_queue.name,
         )
-        await self._active(self._publish_channel).default_exchange.publish(
-            request, routing_key=queue
-        )
         try:
+            await self._publish(exchange, routing_key, request)
             return await future
         finally:
-            await callback_queue.cancel(consumer_tag)
+            await self._cancel_rpc_consumer(callback_queue, consumer_tag)
 
     async def rpc_respond(self, queue: str, handler: RpcHandler) -> None:
         declared = await self._active(self._consume_channel).declare_queue(queue, durable=True)
@@ -103,8 +110,15 @@ class RabbitBroker:
     async def stop_consuming(self) -> None:
         # Cancel consumers so no new message is delivered, then wait (bounded) for the
         # in-flight one to finish and ack — best-effort graceful drain on redeploy (§7).
-        for queue, tag in self._consumers:
-            await queue.cancel(tag)
+        try:
+            for queue, tag in self._consumers:
+                await queue.cancel(tag)
+        except self.BROKER_GONE_ERRORS as error:
+            # The broker is already gone (the edge redeploys it in parallel with the core):
+            # nothing can be delivered, and an in-flight message can no longer be acked.
+            logger.warning('graceful_drain_skipped', error=str(error))
+            self._consumers.clear()
+            return
         self._consumers.clear()
         try:
             async with asyncio.timeout(self.DRAIN_GRACE_SECONDS):
@@ -122,12 +136,31 @@ class RabbitBroker:
         self._publish_channel = None
         self._consume_channel = None
 
+    async def _publish(self, exchange: str, routing_key: str, message: aio_pika.Message) -> None:
+        # ensure=False builds the exchange locally: connect declared it, and a declare RPC
+        # here would wedge a publish made from inside a consume callback.
+        channel = self._active(self._publish_channel)
+        target = await channel.get_exchange(exchange, ensure=False)
+        await target.publish(message, routing_key=routing_key)
+
+    async def _cancel_rpc_consumer(self, queue: aio_pika.abc.AbstractQueue, tag: str) -> None:
+        # A wedged broker can hold the cancel forever (waiting for a reconnect or the
+        # CancelOk), past the deadline the caller set. Bound it, and swallow its timeout
+        # so the caller gets its own result or error. The shield stops waiting without
+        # cancelling the cancel: aiormq answers a cancelled RPC by closing the shared
+        # consume channel, and blocks on the connection's write queue while doing so.
+        try:
+            async with asyncio.timeout(self.RPC_CLEANUP_SECONDS):
+                await asyncio.shield(queue.cancel(tag))
+        except TimeoutError:
+            logger.warning('rpc_cleanup_timeout', queue=queue.name)
+
     @staticmethod
-    def _active(channel: aio_pika.abc.AbstractChannel | None) -> aio_pika.abc.AbstractChannel:
-        if channel is None:
+    def _active[Link](link: Link | None) -> Link:
+        if link is None:
             message = 'Broker channel not connected; call connect() first'
             raise RuntimeError(message)
-        return channel
+        return link
 
     def _make_callback(self, handler: MessageHandler):
         async def on_message(message: aio_pika.abc.AbstractIncomingMessage) -> None:
@@ -135,7 +168,7 @@ class RabbitBroker:
             self._idle.clear()
             try:
                 async with message.process():
-                    await handler(message.body)
+                    await handler(Delivery(message.body))
             finally:
                 self._in_flight -= 1
                 if self._in_flight == 0:

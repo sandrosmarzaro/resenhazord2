@@ -1,4 +1,4 @@
-"""Player rendering — photo circles, name labels, flag/badge overlays."""
+"""Player rendering — photo circles or EA FC cards, name labels, flag/badge overlays."""
 
 import contextlib
 import io
@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from PIL import Image, ImageDraw, ImageFont
 from PIL.Image import Resampling
 
+from bot.data.player_names import GENERATIONAL_SUFFIXES, SURNAME_PARTICLES
 from bot.domain.services.football_field.field_config import (
     DEFAULT_CONFIG,
     FieldConfig,
@@ -100,6 +101,16 @@ class PlayerRenderer:
 
         self._draw_name_label(name, cx, cy, r)
 
+    def draw_card(self, card_bytes: bytes | None, cx: int, cy: int) -> None:
+        if not card_bytes:
+            self._draw_placeholder(cx, cy, self.cfg.player.photo_diameter // 2)
+            return
+        with contextlib.suppress(OSError, ValueError):
+            card = Image.open(io.BytesIO(card_bytes)).convert('RGBA')
+            width = self.cfg.player.card_width
+            card = card.resize((width, card.height * width // card.width), Resampling.LANCZOS)
+            self.canvas.paste(card, (cx - card.width // 2, cy - card.height // 2), card)
+
     def _paste_photo(self, photo_bytes: bytes, cx: int, cy: int, r: int) -> None:
         d = self.cfg.player.photo_diameter
         with contextlib.suppress(OSError, ValueError):
@@ -139,10 +150,22 @@ def shorten_name(name: str, max_len: int = 13) -> str:
     parts = name.split()
     if len(parts) <= 1:
         return name[:max_len]
-    last = parts[-1]
+    start = _surname_start(parts)
+    if start == 0 and len(name) <= max_len:
+        return name
+    last = ' '.join(parts[max(start, 1) :])
     if len(last) > max_len:
         return last[:max_len]
     abbreviated = f'{parts[0][0]}. {last}'
     if len(abbreviated) <= max_len:
         return abbreviated
     return last
+
+
+def _surname_start(parts: list[str]) -> int:
+    start = len(parts) - 1
+    if parts[start].lower() in GENERATIONAL_SUFFIXES:
+        start -= 1
+    while start > 1 and parts[start - 1].lower() in SURNAME_PARTICLES:
+        start -= 1
+    return start

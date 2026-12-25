@@ -9,6 +9,10 @@ import os
 from typing import Any
 
 import structlog
+from structlog.types import EventDict, WrappedLogger
+
+from bot.infrastructure.metrics import record_upstream_failure
+from bot.infrastructure.trail_capture import TrailLogProcessor
 
 
 class HealthCheckFilter(logging.Filter):
@@ -17,6 +21,13 @@ class HealthCheckFilter(logging.Filter):
 
 
 _timestamper = structlog.processors.TimeStamper(fmt='iso')
+
+
+def _count_upstream_failure(_logger: WrappedLogger, _method: str, event: EventDict) -> EventDict:
+    if event.get('event') == 'upstream_failed':
+        record_upstream_failure(str(event.get('upstream')))
+    return event
+
 
 _shared_processors: list = [
     structlog.contextvars.merge_contextvars,
@@ -75,6 +86,8 @@ def configure_logging() -> None:
                 name: {'handlers': [], 'propagate': True}
                 for name in ['uvicorn', 'uvicorn.access', 'uvicorn.error']
             },
+            # httpx logs every request URL at INFO, and Telegram's carries the bot token.
+            'httpx': {'level': 'WARNING'},
         },
     }
     logging.config.dictConfig(config)
@@ -82,6 +95,8 @@ def configure_logging() -> None:
     structlog.configure(
         processors=[
             *_shared_processors,
+            _count_upstream_failure,
+            TrailLogProcessor(),
             structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
         ],
         logger_factory=structlog.stdlib.LoggerFactory(),

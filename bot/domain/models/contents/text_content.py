@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 
 @dataclass
@@ -7,9 +8,7 @@ class TextContent:
     mentions: list[str] = field(default_factory=list)
     type: str = 'text'
 
-    @property
-    def has_buffer(self) -> bool:
-        return False
+    buffer: ClassVar[None] = None
 
     def to_dict(self) -> dict:
         d: dict = {'type': self.type, 'text': self.text}

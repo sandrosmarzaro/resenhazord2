@@ -1,18 +1,22 @@
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import discord
 import httpx
 import pytest
+from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.discord.handler import DiscordInteractionHandler
 from bot.application.message_preprocess import preprocess_messages
 from bot.domain.commands.base import ArgType, Command, CommandConfig, CommandScope, OptionDef
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
-from bot.domain.models.contents.audio_content import AudioBufferContent, AudioContent
-from bot.domain.models.contents.image_content import ImageBufferContent, ImageContent
+from bot.domain.models.contents.audio_content import AudioContent
+from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage
+from bot.domain.models.message import BotMessage, Buffer, MediaUrl
+from bot.domain.services.dev_list import DevListService
+from bot.infrastructure.execution_store import ExecutionStore
 
 if TYPE_CHECKING:
     from bot.domain.models.command_data import CommandData
@@ -44,15 +48,25 @@ def make_strategy(mocker, messages: list[BotMessage]):
 
 
 @pytest.fixture
-def handler(mock_config_service):
-    return DiscordInteractionHandler(config_service=mock_config_service)
+def registry(mocker):
+    return mocker.MagicMock()
+
+
+@pytest.fixture
+def bot_core(bot_core, registry):
+    return replace(bot_core, registry=registry)
+
+
+@pytest.fixture
+def handler(bot_core):
+    return DiscordInteractionHandler(bot_core)
 
 
 @pytest.fixture
 def port(mocker):
     port = mocker.AsyncMock()
     port.send_message = mocker.AsyncMock()
-    port.send_followup = mocker.AsyncMock()
+    port.send_followup = mocker.AsyncMock(side_effect=['901', '902', '903'])
     port.defer = mocker.AsyncMock()
     port.is_deferred = False
     return port
@@ -60,30 +74,24 @@ def port(mocker):
 
 class TestHandle:
     @pytest.mark.anyio
-    async def test_defers_before_executing(self, handler, port, mocker):
+    async def test_defers_before_executing(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         strategy = make_strategy(
             mocker, [BotMessage(jid='111', content=TextContent(text='roll: 7'))]
         )
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
         port.defer.assert_called_once()
 
     @pytest.mark.anyio
-    async def test_text_command_sends_followup(self, handler, port, mocker):
+    async def test_text_command_sends_followup(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         strategy = make_strategy(
             mocker, [BotMessage(jid='111', content=TextContent(text='Aqui esta sua rolada: 7 🎲'))]
         )
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
@@ -93,16 +101,13 @@ class TestHandle:
         assert 'Aqui esta sua rolada: 7 🎲' in call_args[1]['embed'].description
 
     @pytest.mark.anyio
-    async def test_image_command_sends_embed(self, handler, port, mocker):
+    async def test_image_command_sends_embed(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         strategy = make_strategy(
             mocker,
-            [BotMessage(jid='111', content=ImageContent(url='https://example.com/img.jpg'))],
+            [BotMessage(jid='111', content=ImageContent(MediaUrl('https://example.com/img.jpg')))],
         )
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
         mocker.patch(
@@ -120,7 +125,6 @@ class TestHandle:
     async def test_no_command_name_returns_early(self, handler, port, mocker):
         interaction = make_interaction(mocker)
         interaction.command = None
-        mocker.patch('bot.adapters.discord.handler.CommandRegistry.instance')
 
         await handler.handle(port, interaction)
 
@@ -128,12 +132,9 @@ class TestHandle:
         port.defer.assert_not_called()
 
     @pytest.mark.anyio
-    async def test_no_match_sends_error(self, handler, port, mocker):
+    async def test_no_match_sends_error(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker, command_name='unknown')
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=None)),
-        )
+        registry.get_strategy.return_value = None
 
         await handler.handle(port, interaction)
 
@@ -141,28 +142,22 @@ class TestHandle:
         assert 'reconhecido' in port.send_message.call_args[0][0]
 
     @pytest.mark.anyio
-    async def test_bot_error_sends_user_message(self, handler, port, mocker):
+    async def test_bot_error_sends_user_message(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(side_effect=BotError('Erro amigavel'))
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once_with('Erro amigavel')
+        port.send_followup.assert_called_once_with('Erro amigavel', embed=None, file=None)
 
     @pytest.mark.anyio
-    async def test_generic_error_sends_fallback(self, handler, port, mocker):
+    async def test_generic_error_sends_fallback(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         strategy = mocker.MagicMock()
         strategy.run = mocker.AsyncMock(side_effect=RuntimeError('boom'))
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
@@ -170,13 +165,10 @@ class TestHandle:
         assert 'erro' in port.send_followup.call_args[0][0]
 
     @pytest.mark.anyio
-    async def test_empty_messages_sends_no_response(self, handler, port, mocker):
+    async def test_empty_messages_sends_no_response(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         strategy = make_strategy(mocker, [])
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
@@ -184,7 +176,7 @@ class TestHandle:
         assert 'resposta' in port.send_followup.call_args[0][0]
 
     @pytest.mark.anyio
-    async def test_builds_command_data_correctly(self, handler, port, mocker):
+    async def test_builds_command_data_correctly(self, handler, port, mocker, registry):
         interaction = make_interaction(
             mocker,
             command_name='d20',
@@ -202,10 +194,7 @@ class TestHandle:
                 or [BotMessage(jid='111', content=TextContent(text='ok'))]
             ),
         )
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
@@ -219,7 +208,7 @@ class TestHandle:
         assert data.push_name == 'Alice'
 
     @pytest.mark.anyio
-    async def test_is_group_false_when_no_guild(self, handler, port, mocker):
+    async def test_is_group_false_when_no_guild(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker, guild_id=None)
         captured: list[CommandData] = []
         strategy = mocker.MagicMock()
@@ -231,10 +220,7 @@ class TestHandle:
                 or [BotMessage(jid='111', content=TextContent(text='ok'))]
             ),
         )
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
@@ -248,14 +234,9 @@ class TestBuildCommandText:
         return strategy
 
     def _make_handler(self, mocker, strategy) -> DiscordInteractionHandler:
-        handler = DiscordInteractionHandler()
         registry = mocker.MagicMock()
         registry.get_by_name = mocker.MagicMock(return_value=strategy)
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=registry,
-        )
-        return handler
+        return DiscordInteractionHandler(mocker.Mock(registry=registry))
 
     def test_simple_command(self, mocker):
         config = CommandConfig(name='d20')
@@ -286,6 +267,28 @@ class TestBuildCommandText:
         result = handler._build_command_text('stic', {'type': 'crop'})
 
         assert result == ',stic crop'
+
+    def test_pattern_option_value_gets_name_prefix(self, mocker):
+        config = CommandConfig(name='filme', options=[OptionDef(name='top', pattern=r'top\d+')])
+        strategy = self._make_strategy(mocker, config)
+        handler = self._make_handler(mocker, strategy)
+
+        result = handler._build_command_text('filme', {'top': '1'})
+
+        assert result == ',filme top1'
+
+    def test_pattern_option_value_matching_pattern_kept_as_is(self, mocker):
+        config = CommandConfig(
+            name='áudio',
+            options=[OptionDef(name='lang', pattern=r'[A-Za-z]{2}-[A-Za-z]{2}')],
+            args=ArgType.REQUIRED,
+        )
+        strategy = self._make_strategy(mocker, config)
+        handler = self._make_handler(mocker, strategy)
+
+        result = handler._build_command_text('áudio', {'lang': 'en-us', 'args': 'test sound'})
+
+        assert result == ',áudio en-us test sound'
 
     def test_command_with_flag_true(self, mocker):
         config = CommandConfig(name='bandeira', flags=['detail'])
@@ -352,15 +355,12 @@ class TestNsfwAndGroupOnly:
         return strategy
 
     @pytest.mark.anyio
-    async def test_nsfw_in_sfw_channel_blocked(self, handler, port, mocker):
+    async def test_nsfw_in_sfw_channel_blocked(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
-        interaction.channel.nsfw = False
+        interaction.channel.is_nsfw.return_value = False
         strategy = self._make_nsfw_strategy(mocker)
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
@@ -368,28 +368,39 @@ class TestNsfwAndGroupOnly:
         assert 'NSFW' in port.send_followup.call_args[0][0]
 
     @pytest.mark.anyio
-    async def test_nsfw_in_nsfw_channel_allowed(self, handler, port, mocker):
+    async def test_nsfw_in_sfw_channel_counts_a_rejection(self, handler, port, mocker, registry):
+        rejections = mocker.patch('bot.infrastructure.metrics._rejections')
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
-        interaction.channel.nsfw = True
+        interaction.channel.is_nsfw.return_value = False
         strategy = self._make_nsfw_strategy(mocker)
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
+        strategy.config.name = 'porno'
+        registry.get_strategy.return_value = strategy
+
+        await handler.handle(port, interaction)
+
+        rejections.add.assert_called_once_with(
+            1,
+            {'reason': 'nsfw_channel', 'command.name': 'porno', 'command.scope': CommandScope.NSFW},
         )
+
+    @pytest.mark.anyio
+    async def test_nsfw_in_nsfw_channel_allowed(self, handler, port, mocker, registry):
+        interaction = make_interaction(mocker)
+        interaction.channel = mocker.MagicMock()
+        interaction.channel.is_nsfw.return_value = True
+        strategy = self._make_nsfw_strategy(mocker)
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
         strategy.run.assert_called_once()
 
     @pytest.mark.anyio
-    async def test_group_only_in_dm_blocked(self, handler, port, mocker):
+    async def test_group_only_in_dm_blocked(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker, guild_id=None)
         strategy = self._make_group_only_strategy(mocker)
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
@@ -399,32 +410,28 @@ class TestNsfwAndGroupOnly:
 
 
 class TestRegisterName:
-    def test_register_name_maps_discord_to_registry(self):
-        handler = DiscordInteractionHandler()
+    def test_register_name_maps_discord_to_registry(self, bot_core):
+        handler = DiscordInteractionHandler(bot_core)
         handler.register_name('rule-34', ',rule 34')
         assert handler._name_map['rule-34'] == ',rule 34'
 
-    def test_build_command_text_uses_name_map(self, mocker):
-        handler = DiscordInteractionHandler()
+    def test_build_command_text_uses_name_map(self, bot_core, mocker, registry):
+        handler = DiscordInteractionHandler(bot_core)
         handler.register_name('rule-34', ',rule 34')
         config = CommandConfig(name='rule 34')
         strategy = mocker.MagicMock(spec=Command)
         strategy.config = config
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_by_name=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_by_name.return_value = strategy
 
         result = handler._build_command_text('rule-34', {})
 
         assert result == ',rule 34'
 
-    def test_build_command_text_falls_back_to_prefix_when_not_in_map(self, mocker):
-        handler = DiscordInteractionHandler()
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_by_name=mocker.MagicMock(return_value=None)),
-        )
+    def test_build_command_text_falls_back_to_prefix_when_not_in_map(
+        self, bot_core, mocker, registry
+    ):
+        handler = DiscordInteractionHandler(bot_core)
+        registry.get_by_name.return_value = None
 
         result = handler._build_command_text('d20', {})
 
@@ -443,15 +450,18 @@ class TestPreprocessMessages:
             return_value=mock_response,
         )
         messages = [
-            BotMessage(jid=self.JID, content=AudioContent(url='https://tts.example.com/audio'))
+            BotMessage(
+                jid=self.JID, content=AudioContent(MediaUrl('https://tts.example.com/audio'))
+            )
         ]
 
         result = await preprocess_messages(messages)
 
         assert len(result) == 1
-        assert isinstance(result[0].content, AudioBufferContent)
-        assert result[0].content.data == b'audio-bytes'
-        assert result[0].content.type == 'audio_mp3'
+        assert isinstance(result[0].content, AudioContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'audio-bytes'
+        assert result[0].content.mimetype == 'audio/mpeg'
 
     @pytest.mark.anyio
     async def test_http_image_downloads_and_converts(self, mocker):
@@ -464,15 +474,18 @@ class TestPreprocessMessages:
         messages = [
             BotMessage(
                 jid=self.JID,
-                content=ImageContent(url='http://gatherer.wizards.com/img.jpg', caption='cap'),
+                content=ImageContent(
+                    MediaUrl('http://gatherer.wizards.com/img.jpg'), caption='cap'
+                ),
             )
         ]
 
         result = await preprocess_messages(messages)
 
         assert len(result) == 1
-        assert isinstance(result[0].content, ImageBufferContent)
-        assert result[0].content.data == b'image-bytes'
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'image-bytes'
         assert result[0].content.caption == 'cap'
 
     @pytest.mark.anyio
@@ -484,14 +497,15 @@ class TestPreprocessMessages:
             return_value=mock_response,
         )
         messages = [
-            BotMessage(jid=self.JID, content=ImageContent(url='https://example.com/img.jpg'))
+            BotMessage(jid=self.JID, content=ImageContent(MediaUrl('https://example.com/img.jpg')))
         ]
 
         result = await preprocess_messages(messages)
 
         assert len(result) == 1
-        assert isinstance(result[0].content, ImageBufferContent)
-        assert result[0].content.data == b'image-bytes'
+        assert isinstance(result[0].content, ImageContent)
+        assert isinstance(result[0].content.source, Buffer)
+        assert result[0].content.source.data == b'image-bytes'
 
     @pytest.mark.anyio
     async def test_text_content_passes_through(self, mocker):
@@ -508,7 +522,9 @@ class TestPreprocessMessages:
             'bot.application.message_preprocess.HttpClient.get',
             side_effect=httpx.ConnectError('network error'),
         )
-        original = BotMessage(jid=self.JID, content=AudioContent(url='https://broken.com/audio'))
+        original = BotMessage(
+            jid=self.JID, content=AudioContent(MediaUrl('https://broken.com/audio'))
+        )
         result = await preprocess_messages([original])
 
         assert result[0] is original
@@ -517,21 +533,34 @@ class TestPreprocessMessages:
 class TestPerGroupConfig:
     @pytest.mark.anyio
     async def test_disabled_in_chat_blocks_and_notifies(
-        self, handler, port, mocker, mock_config_service
+        self, handler, port, mocker, mock_config_service, registry
     ):
         mock_config_service.is_enabled.return_value = False
         interaction = make_interaction(mocker)
         strategy = make_strategy(
             mocker, [BotMessage(jid='111', content=TextContent(text='roll: 7'))]
         )
-        mocker.patch(
-            'bot.adapters.discord.handler.CommandRegistry.instance',
-            return_value=mocker.MagicMock(get_strategy=mocker.MagicMock(return_value=strategy)),
-        )
+        registry.get_strategy.return_value = strategy
 
         await handler.handle(port, interaction)
 
         port.send_followup.assert_awaited_once_with(COMMAND_OFF_IN_CHAT)
+        strategy.run.assert_not_called()
+
+    @pytest.mark.anyio
+    async def test_a_blocked_member_gets_no_reply(
+        self, bot_core, port, mocker, mock_dev_list, registry
+    ):
+        bot_core.config.is_blocked.return_value = True
+        handler = DiscordInteractionHandler(bot_core, dev_list=mock_dev_list)
+        strategy = make_strategy(
+            mocker, [BotMessage(jid='111', content=TextContent(text='roll: 7'))]
+        )
+        registry.get_strategy.return_value = strategy
+
+        await handler.handle(port, make_interaction(mocker))
+
+        port.send_followup.assert_not_called()
         strategy.run.assert_not_called()
 
 
@@ -566,3 +595,115 @@ class TestAdminStamping:
         data = DiscordInteractionHandler._build_command_data(interaction, ',config')
 
         assert data.is_admin is None
+
+
+class TestReplyMediaCap:
+    @pytest.mark.anyio
+    async def test_caps_reply_media_at_the_limit_discord_reports_for_the_interaction(
+        self, handler, port, mocker, registry
+    ):
+        interaction = make_interaction(mocker, command_name='dl')
+        interaction.filesize_limit = 25 * 1024 * 1024
+        strategy = make_strategy(mocker, [BotMessage(jid='111', content=TextContent(text='ok'))])
+        registry.get_strategy.return_value = strategy
+
+        await handler.handle(port, interaction)
+
+        assert strategy.run.await_args.args[0].reply_media_max_bytes == interaction.filesize_limit
+
+
+class TestScopeGating:
+    DEV_ONLY = 'Esse comando é apenas para desenvolvedores. 🛠️'
+    DISABLED = 'Esse comando está desativado. 🚫'
+
+    @pytest.mark.anyio
+    async def test_refuses_a_dev_command_to_a_non_dev(self, handler, port, mocker, registry):
+        mocker.patch.object(DevListService, 'is_dev', mocker.AsyncMock(return_value=False))
+        strategy = make_strategy(mocker, [])
+        strategy.config.scope = CommandScope.DEV
+        registry.get_strategy.return_value = strategy
+
+        await handler.handle(port, make_interaction(mocker, command_name='dev'))
+
+        port.send_followup.assert_awaited_once_with(self.DEV_ONLY)
+        strategy.run.assert_not_called()
+
+    @pytest.mark.anyio
+    async def test_refuses_a_disabled_command(self, handler, port, mocker, registry):
+        strategy = make_strategy(mocker, [])
+        strategy.config.scope = CommandScope.DISABLED
+        registry.get_strategy.return_value = strategy
+
+        await handler.handle(port, make_interaction(mocker))
+
+        port.send_followup.assert_awaited_once_with(self.DISABLED)
+        strategy.run.assert_not_called()
+
+    @pytest.mark.anyio
+    async def test_admits_a_dev_registered_from_discord(self, handler, port, mocker, registry):
+        registered = 'discord:999888777'
+        collection = mocker.MagicMock()
+        collection.find_one = mocker.AsyncMock(
+            side_effect=lambda query: (
+                {'_id': registered} if registered in query['$or'][0]['_id']['$in'] else None
+            )
+        )
+        mocker.patch(
+            'bot.infrastructure.mongodb.MongoDBConnection.collection', return_value=collection
+        )
+        strategy = make_strategy(mocker, [BotMessage(jid='111', content=TextContent(text='devs'))])
+        strategy.config.scope = CommandScope.DEV
+        registry.get_strategy.return_value = strategy
+
+        await handler.handle(port, make_interaction(mocker, command_name='dev'))
+
+        strategy.run.assert_awaited_once()
+
+
+class TestExecutionRecord:
+    @pytest.fixture
+    def anyio_backend(self):
+        return 'asyncio'
+
+    @pytest.fixture
+    def store(self):
+        return ExecutionStore(FakeRedis())
+
+    @pytest.fixture
+    def handler(self, bot_core, store):
+        return DiscordInteractionHandler(replace(bot_core, executions=store))
+
+    @pytest.mark.anyio
+    async def test_a_reply_is_recorded_under_its_message_id(
+        self, handler, port, mocker, store, registry
+    ):
+        message = BotMessage(jid='111', content=TextContent(text='roll: 7'))
+        registry.get_strategy.return_value = make_strategy(mocker, [message])
+
+        await handler.handle(port, make_interaction(mocker))
+
+        record = await store.find('discord', '111222333', '901')
+        assert (record['platform'], record['replies']) == ('discord', {'901': 'roll: 7'})
+
+    @pytest.mark.anyio
+    async def test_an_error_reply_is_recorded_too(self, handler, port, mocker, store, registry):
+        strategy = mocker.MagicMock()
+        strategy.run = mocker.AsyncMock(side_effect=BotError('Moeda inválida'))
+        registry.get_strategy.return_value = strategy
+
+        await handler.handle(port, make_interaction(mocker))
+
+        record = await store.find('discord', '111222333', '901')
+        assert record['replies'] == {'901': 'Moeda inválida'}
+
+    @pytest.mark.anyio
+    async def test_a_file_reply_is_remembered_by_its_kind(
+        self, handler, port, mocker, store, registry
+    ):
+        message = BotMessage(jid='111', content=AudioContent(Buffer(b'\x01')))
+        registry.get_strategy.return_value = make_strategy(mocker, [message])
+
+        await handler.handle(port, make_interaction(mocker))
+
+        record = await store.find('discord', '111222333', '901')
+        assert record['replies'] == {'901': 'file'}

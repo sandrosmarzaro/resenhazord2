@@ -44,7 +44,7 @@ class CommandParser:
     def _consume_command_name(self, text: str) -> tuple[str, str]:
         for name in CommandParserRegex.sorted_names(self._config):
             pattern = CommandParserRegex.name_pattern(name)
-            match = re.match(pattern, text, re.IGNORECASE)
+            match = re.prefixmatch(pattern, text, re.IGNORECASE)
             if not match:
                 continue
             return name, text[match.end() :].strip()
@@ -58,15 +58,21 @@ class CommandParser:
         flags: set[str],
         rest_parts: list[str],
     ) -> int:
+        # A pattern that allows a space (top\s?\d+) spans two tokens: "top 5".
+        pair = self._try_match_option(' '.join(tokens[index : index + 2]), options)
+        if pair:
+            options[pair[0]] = pair[1]
+            return index + 2
+
         token = tokens[index]
         opt = self._try_match_option(token, options)
         if opt:
             options[opt[0]] = opt[1]
             return index + 1
 
-        positional = self._try_positional_option(tokens, index, options)
-        if positional:
-            options[token] = positional
+        named = self._try_named_option(tokens, index, options)
+        if named:
+            options[named[0]] = named[1]
             return index + 2
 
         flag = self._try_match_flag(token, flags)
@@ -77,24 +83,21 @@ class CommandParser:
         rest_parts.append(token)
         return index + 1
 
-    def _try_positional_option(
+    # "type crop": a declared option name followed by one of its values.
+    def _try_named_option(
         self,
         tokens: list[str],
         index: int,
         options: dict[str, str],
-    ) -> str | None:
+    ) -> tuple[str, str] | None:
         if index + 1 >= len(tokens):
             return None
-        value = self._try_match_option_as_value(tokens[index + 1])
-        if value is None or value in options:
-            return None
-        return value
-
-    def _try_match_option_as_value(self, token: str) -> str | None:
         for opt in self._config.options:
-            for value in opt.values:
-                if re.match(f'^{CommandParserRegex.escape(value)}$', token, re.IGNORECASE):
-                    return value
+            if opt.name in options or opt.name.casefold() != tokens[index].casefold():
+                continue
+            value = self._match_option_value(opt, tokens[index + 1])
+            if value is not None:
+                return opt.name, value
         return None
 
     def _try_match_option(self, token: str, matched: dict[str, str]) -> tuple[str, str] | None:
@@ -109,9 +112,9 @@ class CommandParser:
     @staticmethod
     def _match_option_value(opt: 'OptionDef', token: str) -> str | None:
         for value in opt.values:
-            if re.match(f'^{CommandParserRegex.escape(value)}$', token, re.IGNORECASE):
+            if re.fullmatch(CommandParserRegex.escape(value), token, re.IGNORECASE):
                 return value
-        if opt.pattern and re.match(f'^{opt.pattern}$', token, re.IGNORECASE):
+        if opt.pattern and re.fullmatch(opt.pattern, token, re.IGNORECASE):
             return token
         return None
 
@@ -119,6 +122,6 @@ class CommandParser:
         for flag in self._config.flags:
             if flag in matched:
                 continue
-            if re.match(f'^{CommandParserRegex.escape(flag)}$', token, re.IGNORECASE):
+            if re.fullmatch(CommandParserRegex.escape(flag), token, re.IGNORECASE):
                 return flag
         return None

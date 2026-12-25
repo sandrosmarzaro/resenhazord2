@@ -1,5 +1,7 @@
 """Application settings loaded from environment variables."""
 
+from typing import ClassVar
+
 from pydantic_settings import BaseSettings
 
 
@@ -29,7 +31,7 @@ class Settings(BaseSettings):
     redis_url: str | None = None
 
     # RabbitMQ
-    rabbitmq_url: str = 'amqp://guest:guest@localhost:5672/'
+    rabbitmq_url: str = ''
 
     # Server
     host: str = '0.0.0.0'
@@ -45,9 +47,18 @@ class Settings(BaseSettings):
     discord_app_id: str = ''
     telegram_token: str = ''
     telegram_bot_username: str = ''
-    telegram_nsfw_chat_ids: str = ''
 
-    nhentai_mirror_url: str = 'https://nhentai.to'
+    # Reply media by reference (#437). With both set, media over a megabyte is spooled
+    # here and the gateway fetches it from MEDIA_BASE_URL (the core's private address,
+    # e.g. http://10.0.0.2:8000) by a link signed with MEDIA_URL_SECRET (32+ chars).
+    # Unset, media keeps riding inline in the reply, under the 24 MiB ceiling.
+    media_base_url: str = ''
+    media_url_secret: str = ''
+    # Where reply media is downloaded, links on or off: Discord and Telegram upload from
+    # it too. Empty: resenhazord-media (0700) in the system temp directory, the same on
+    # every start so the sweep reclaims what a crash left. A symlink or a directory that
+    # is not the bot's own and private there gets a fresh directory for that run.
+    media_spool_dir: str = ''
 
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
     # Empty = no auth; path is in-container, mounted as a secret on the core node.
@@ -55,7 +66,6 @@ class Settings(BaseSettings):
 
     bnet_id: str = ''
     bnet_secret: str = ''
-    biblia_token: str = ''
     tmdb_api_key: str = ''
     omdb_api_key: str = ''
     jamendo_client_id: str = ''
@@ -63,18 +73,14 @@ class Settings(BaseSettings):
     twitch_client_secret: str = ''
     rawg_api_key: str = ''
     restcountries_api_key: str = ''
+    off_session: str = ''
 
     # OP.GG MCP
     opgg_mcp_url: str = 'https://mcp-api.op.gg/mcp'
 
-    # LLM Providers (fallback order: mistral, groq, google)
-    mistral_api_key: str = ''
+    # LLM Providers (fallback order: groq, google)
     groq_api_key: str = ''
     google_ai_studio_token: str = ''
-    # Route the agent's LLM calls through LangChain instead of the httpx ProviderChain
-    llm_use_langchain: bool = False
-    # Wrap the agent in the LangGraph stateful orchestrator (multi-turn conversation)
-    agent_use_graph: bool = False
 
     # Upstash Vector (RAG few-shot example retrieval)
     upstash_vector_rest_url: str = ''
@@ -87,4 +93,29 @@ class Settings(BaseSettings):
     langsmith_prompt_name: str = 'resenhazord-agent'
     langsmith_prompt_tag: str = 'prod'
 
+    # Agent token budget: a day's LLM tokens per sender and per group, refilled
+    # continuously (needs redis_url). While enforce is off it only counts the calls
+    # it would refuse. The owners (comma-separated JIDs) are exempt.
+    agent_tokens_per_day_user: int = 150_000
+    agent_tokens_per_day_group: int = 750_000
+    agent_budget_enforce: bool = False
+    owner_jids: str = ''
+
+    # ,bug files GitHub issues with this fine-grained token (Issues: write on this repo
+    # only). Empty = the command replies it isn't configured. Named apart from
+    # GITHUB_TOKEN so a CI runner's own token never turns filing on. Grafana and the
+    # Sentry org only add links to the issue; empty leaves the link out.
+    github_issues_token: str = ''
+    github_repository: str = 'sandrosmarzaro/resenhazord2'
+    grafana_url: str = ''
+    sentry_org: str = ''
+
     model_config = {'env_file': '.env', 'extra': 'ignore'}
+
+    # A shorter secret would make the media links guessable.
+    MIN_MEDIA_SECRET_BYTES: ClassVar[int] = 32
+
+    @property
+    def media_by_reference(self) -> bool:
+        secret = self.media_url_secret.encode()
+        return bool(self.media_base_url) and len(secret) >= self.MIN_MEDIA_SECRET_BYTES

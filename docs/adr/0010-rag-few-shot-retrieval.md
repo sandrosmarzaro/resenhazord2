@@ -29,7 +29,7 @@ LLM bot" would point a vector search at the 46 commands, which already fit the p
 ## Considered options
 
 - **Vector search over the 46 commands.** The reflexive "add RAG" move. Rejected: the commands
-  already fit the prompt (`get_command_list_with_descriptions`); embedding them to find "the
+  already fit the prompt (`get_command_list`); embedding them to find "the
   relevant ones" solves a non-problem — cargo cult.
 - **LlamaIndex over Upstash.** The retrieval-specialist keyword. Rejected: Upstash Vector embeds
   and searches natively (~10 lines with the `upstash-vector` client), so LlamaIndex would be a

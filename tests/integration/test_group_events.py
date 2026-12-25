@@ -4,6 +4,7 @@ import json
 import pytest
 
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
+from bot.data.broker_topology import EVENTS_EXCHANGE
 from bot.infrastructure.broker import RabbitBroker
 
 
@@ -16,10 +17,10 @@ class TestGroupEventsOverBroker:
 
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
-        await GroupEventConsumer(broker, steal_group).start()
+        await GroupEventConsumer(broker, steal_group, mocker.AsyncMock()).start()
 
         payload = {'action': 'promote', 'id': 'g@g.us', 'participants': []}
-        await broker.publish(GroupEventConsumer.QUEUE, json.dumps(payload).encode())
+        await broker.publish(EVENTS_EXCHANGE, 'group.promote', json.dumps(payload).encode())
 
         async with asyncio.timeout(10):
             await dispatched.wait()

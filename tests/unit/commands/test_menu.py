@@ -6,8 +6,13 @@ from tests.factories.command_data import GroupCommandDataFactory, PrivateCommand
 
 
 @pytest.fixture
-def command():
-    return MenuCommand()
+def registry():
+    return CommandRegistry()
+
+
+@pytest.fixture
+def command(registry):
+    return MenuCommand(registry)
 
 
 class TestMatches:
@@ -49,13 +54,12 @@ class TestSectionMenus:
         text = messages[0].content.text
         assert 'COMANDOS DE BÍBLIA' in text
         assert ',biblia' in text
-        assert 'nvi' in text
+        assert 'Bíblia Livre' in text
 
 
 class TestDynamicMenu:
     @pytest.mark.anyio
-    async def test_builds_dynamic_menu(self, command):
-        registry = CommandRegistry.instance()
+    async def test_builds_dynamic_menu(self, command, registry):
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 
@@ -69,11 +73,10 @@ class TestDynamicMenu:
         assert 'Exibe o menu' in text
 
     @pytest.mark.anyio
-    async def test_groups_by_category(self, command):
+    async def test_groups_by_category(self, command, registry):
         from bot.domain.commands.d20 import D20Command
         from bot.domain.commands.oi import OiCommand
 
-        registry = CommandRegistry.instance()
         registry.register(D20Command())
         registry.register(OiCommand())
         registry.register(command)
@@ -88,10 +91,9 @@ class TestDynamicMenu:
         assert ',oi' in text
 
     @pytest.mark.anyio
-    async def test_aleatorias_has_subheader(self, command):
+    async def test_aleatorias_has_subheader(self, command, registry):
         from bot.domain.commands.d20 import D20Command
 
-        registry = CommandRegistry.instance()
         registry.register(D20Command())
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
@@ -101,15 +103,15 @@ class TestDynamicMenu:
         text = messages[0].content.text
         assert 'show' in text
         assert 'dm' in text
+        assert 'status' in text
         assert 'visualização única' in text
 
     @pytest.mark.anyio
-    async def test_skips_commands_without_category(self, command, mocker):
+    async def test_skips_commands_without_category(self, command, registry, mocker):
         from bot.domain.commands.base import CommandConfig
         from bot.domain.commands.d20 import D20Command
 
         d20 = D20Command()
-        registry = CommandRegistry.instance()
         registry.register(d20)
         registry.register(command)
         no_category = CommandConfig(name='d20', category=None)
@@ -126,10 +128,9 @@ class TestDynamicMenu:
 
 class TestFormatOptions:
     @pytest.mark.anyio
-    async def test_shows_command_aliases(self, command):
+    async def test_shows_command_aliases(self, command, registry):
         from bot.domain.commands.my_anime_list import MyAnimeListCommand
 
-        registry = CommandRegistry.instance()
         registry.register(MyAnimeListCommand())
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
@@ -140,10 +141,40 @@ class TestFormatOptions:
         assert ',anime* ou *,manga*' in text
 
     @pytest.mark.anyio
-    async def test_shows_flags(self, command):
+    @pytest.mark.parametrize('platform', ['whatsapp', 'discord'])
+    async def test_shows_how_to_enable_nsfw(self, command, registry, mocker, platform):
+        from bot.domain.commands.config import ConfigCommand
+
+        registry.register(
+            ConfigCommand(
+                admin=mocker.AsyncMock(), editor=mocker.AsyncMock(), blocks=mocker.AsyncMock()
+            )
+        )
+        registry.register(command)
+        data = GroupCommandDataFactory.build(text=',menu', platform=platform)
+
+        messages = await command.run(data)
+
+        assert ',config on nsfw' in messages[0].content.text
+
+    @pytest.mark.anyio
+    async def test_hides_the_flags_every_media_command_takes(self, command, registry):
+        from bot.domain.commands.car import CarCommand
+
+        registry.register(CarCommand())
+        registry.register(command)
+        data = GroupCommandDataFactory.build(text=',menu')
+
+        messages = await command.run(data)
+
+        text = messages[0].content.text
+        assert '+wiki' in text
+        assert '+status' not in text
+
+    @pytest.mark.anyio
+    async def test_shows_flags(self, command, registry):
         from bot.domain.commands.fact import FactCommand
 
-        registry = CommandRegistry.instance()
         registry.register(FactCommand())
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
@@ -154,11 +185,10 @@ class TestFormatOptions:
         assert '+hoje' in text
 
     @pytest.mark.anyio
-    async def test_shows_required_args(self, command):
-        from bot.domain.commands.download import DownloadCommand
+    async def test_shows_required_args(self, command, registry):
+        from bot.domain.commands.drive import DriveCommand
 
-        registry = CommandRegistry.instance()
-        registry.register(DownloadCommand())
+        registry.register(DriveCommand())
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 
@@ -168,12 +198,10 @@ class TestFormatOptions:
         assert '<' in text  # required args use angle brackets
 
     @pytest.mark.anyio
-    async def test_shows_optional_args(self, command):
+    async def test_shows_optional_args(self, command, registry):
         from bot.domain.commands.bible import BibleCommand
 
-        registry = CommandRegistry.instance()
-        token = 'test'
-        registry.register(BibleCommand(biblia_token=token))
+        registry.register(BibleCommand())
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 
@@ -183,12 +211,10 @@ class TestFormatOptions:
         assert '[' in text  # optional args use square brackets
 
     @pytest.mark.anyio
-    async def test_shows_option_values(self, command):
-        from bot.domain.commands.bible import BibleCommand
+    async def test_shows_option_values(self, command, registry):
+        from bot.domain.commands.torah import TorahCommand
 
-        registry = CommandRegistry.instance()
-        token = 'test'
-        registry.register(BibleCommand(biblia_token=token))
+        registry.register(TorahCommand())
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 

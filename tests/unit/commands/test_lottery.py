@@ -91,6 +91,14 @@ class TestRun:
         assert 'ainda não foi publicado' in text
 
     @pytest.mark.anyio
+    async def test_unknown_draw_returns_no_draw_message(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', bicho xablau')
+        respx_mock.get(self.URL).mock(return_value=httpx.Response(200, text=self.SAMPLE_HTML))
+        messages = await command.run(data)
+
+        assert messages[0].content.text == 'Nenhum sorteio publicado ainda hoje. 🎲'
+
+    @pytest.mark.anyio
     async def test_error_returns_error_message(self, command, respx_mock):
         data = GroupCommandDataFactory.build(text=', bicho')
         respx_mock.get(self.URL).mock(side_effect=Exception('Network error'))
@@ -171,3 +179,83 @@ class TestYesterdayFallback:
         text = messages[0].content.text
         assert 'ainda não foi publicado' in text
         assert respx_mock.calls.call_count == 1
+
+
+class TestRegion:
+    SP_URL = 'https://www.eojogodobicho.com/resultado-jogo-bicho-sao-paulo.html'
+    PENDING_CARD = """
+<div class="dnp-result-card" id="resultado-sp-10">
+    <div class="dnp-result-header">
+        <h3>Resultado do PTSP 10h de hoje</h3><span class="status-pendente"></span>
+    </div>
+</div>
+"""
+    PUBLISHED_CARD = """
+<div class="dnp-result-card" id="{card_id}">
+    <div class="dnp-result-header">
+        <h3>Resultado do PTSP 8h de {day}</h3><span class="status-publicado"></span>
+    </div>
+    <table class="dnp-table">
+        <tbody>
+            <tr>
+                <td>1º</td>
+                <td class="dnp-milhar">4935</td>
+                <td><a>09</a></td>
+                <td><a>Cobra</a></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+"""
+
+    @pytest.mark.anyio
+    async def test_returns_latest_draw_of_the_region(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', bicho sp')
+        html = self.PENDING_CARD + self.PUBLISHED_CARD.format(card_id='resultado-sp-08', day='hoje')
+        respx_mock.get(self.SP_URL).mock(return_value=httpx.Response(200, text=html))
+
+        messages = await command.run(data)
+
+        text = messages[0].content.text
+        assert '*Jogo do Bicho — PTSP 8h*\n' in text
+        assert '4935 · 🐍 *Cobra* (grupo 9)' in text
+
+    @pytest.mark.anyio
+    async def test_prefers_the_first_published_card(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', bicho sp')
+        html = self.PUBLISHED_CARD.format(
+            card_id='resultado-sp-08', day='hoje'
+        ) + self.PUBLISHED_CARD.format(card_id='anterior-sp-08', day='ontem')
+        respx_mock.get(self.SP_URL).mock(return_value=httpx.Response(200, text=html))
+
+        messages = await command.run(data)
+
+        assert '(ontem)' not in messages[0].content.text
+
+    @pytest.mark.anyio
+    async def test_marks_a_draw_from_yesterday(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', bicho sp')
+        html = self.PENDING_CARD + self.PUBLISHED_CARD.format(card_id='anterior-sp-08', day='ontem')
+        respx_mock.get(self.SP_URL).mock(return_value=httpx.Response(200, text=html))
+
+        messages = await command.run(data)
+
+        assert '*Jogo do Bicho — PTSP 8h* (ontem)' in messages[0].content.text
+
+    @pytest.mark.anyio
+    async def test_shows_no_draws_message_when_none_published(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', bicho sp')
+        respx_mock.get(self.SP_URL).mock(return_value=httpx.Response(200, text=self.PENDING_CARD))
+
+        messages = await command.run(data)
+
+        assert 'Nenhum sorteio publicado' in messages[0].content.text
+
+    @pytest.mark.anyio
+    async def test_rejects_a_rio_draw_time_in_another_region(self, command, respx_mock):
+        data = GroupCommandDataFactory.build(text=', bicho sp ptn')
+
+        messages = await command.run(data)
+
+        assert 'só do Rio' in messages[0].content.text
+        assert respx_mock.calls.call_count == 0

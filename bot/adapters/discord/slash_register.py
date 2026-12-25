@@ -21,34 +21,29 @@ class DiscordSlashRegistrar:
     NAME_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'[^a-z0-9_-]')
     NAME_MAX_LENGTH: ClassVar[int] = 32
     DESC_MAX_LENGTH: ClassVar[int] = 100
-    WHATSAPP_ONLY_FLAGS: ClassVar[frozenset[str]] = frozenset({Flag.DM, Flag.SHOW})
+    WHATSAPP_ONLY_FLAGS: ClassVar[frozenset[str]] = frozenset({Flag.DM, Flag.SHOW, Flag.STATUS})
 
     def __init__(
         self,
         tree: app_commands.CommandTree,
         handler: DiscordInteractionHandler,
+        registry: CommandRegistry,
     ) -> None:
         self._tree = tree
         self._handler = handler
+        self._registry = registry
 
     def register_all(self) -> None:
-        for command in CommandRegistry.instance().get_all():
+        for command in self._registry.get_all():
             if not Platform.supports(command.config.platforms, Platform.DISCORD):
                 continue
             self._register(command)
-            for alias in command.config.aliases:
-                self._register_alias(command, alias)
             logger.info('discord_command_registered', name=command.config.name)
 
     def _register(self, command: Command) -> None:
         config = command.config
         discord_name = self._normalize_name(config.name)
         self._handler.register_name(discord_name, f',{config.name}')
-        self._add_to_tree(discord_name, command)
-
-    def _register_alias(self, command: Command, alias: str) -> None:
-        discord_name = self._normalize_name(alias)
-        self._handler.register_name(discord_name, f',{alias}')
         self._add_to_tree(discord_name, command)
 
     def _add_to_tree(self, discord_name: str, command: Command) -> None:

@@ -8,9 +8,13 @@ import structlog
 from discord import app_commands
 
 from bot.adapters.discord.agent_router import DiscordAgentRouter
+from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
 from bot.adapters.discord.handler import DiscordInteractionHandler
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
+from bot.application.bot_core import BotCore
+from bot.domain.commands.base import Platform
+from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 
 logger = structlog.get_logger()
 
@@ -20,24 +24,53 @@ OnMessageCallback = Callable[[discord.Message], Coroutine[Any, Any, None]]
 class DiscordBot:
     MAX_SYNC_RETRIES: ClassVar[int] = 5
     SYNC_RETRY_DELAY_SECS: ClassVar[float] = 3.0
+    RECONNECT_INITIAL_DELAY_SECS: ClassVar[float] = 5.0
+    RECONNECT_MAX_DELAY_SECS: ClassVar[float] = 300.0
 
-    def __init__(self, guild_id: str) -> None:
+    def __init__(self, guild_id: str, core: BotCore) -> None:
         self._guild = discord.Object(id=int(guild_id))
         intents = discord.Intents(guilds=True, messages=True, message_content=True)
         self._client = discord.Client(intents=intents)
         self._tree = app_commands.CommandTree(self._client)
-        self._handler = DiscordInteractionHandler()
+        self._handler = DiscordInteractionHandler(core)
         self._renderer = DiscordResponseRenderer()
-        self._router = DiscordAgentRouter(self._renderer)
-        self._registrar = DiscordSlashRegistrar(self._tree, self._handler)
+        self._router = DiscordAgentRouter(core, self._renderer)
+        self._registrar = DiscordSlashRegistrar(self._tree, self._handler, core.registry)
+        self._welcome = DiscordGuildWelcome()
+        self._connection: asyncio.Task[None] | None = None
         self._setup_events()
-
-    @property
-    def client(self) -> discord.Client:
-        return self._client
 
     def register_commands(self) -> None:
         self._registrar.register_all()
+
+    async def start(self, token: str) -> None:
+        try:
+            await self._client.login(token)
+        except BaseException as error:
+            await self._client.close()
+            if isinstance(error, discord.LoginFailure):
+                raise PlatformAuthenticationError(Platform.DISCORD) from error
+            raise
+        self._connection = asyncio.create_task(self._stay_connected())
+
+    async def stop(self) -> None:
+        await self._client.close()
+        if self._connection is not None:
+            self._connection.cancel()
+
+    async def _stay_connected(self) -> None:
+        # connect() reconnects on its own once a session exists, but dies when the
+        # first handshake fails: discord.py then reads ws.sequence while ws is None.
+        delay = self.RECONNECT_INITIAL_DELAY_SECS
+        while True:
+            try:
+                await self._client.connect()
+            except Exception:
+                logger.exception('discord_connection_lost', retry_in=delay)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, self.RECONNECT_MAX_DELAY_SECS)
+                continue
+            return
 
     def _setup_events(self) -> None:
         client = self._client
@@ -45,14 +78,14 @@ class DiscordBot:
 
         client.event(self._make_on_ready())
         client.event(self._make_on_message(client, guild))
+        client.event(self._welcome.on_guild_join)
 
     def _make_on_ready(self) -> Callable[[], Coroutine[Any, Any, None]]:
         client = self._client
-        guild = self._guild
         tree = self._tree
 
         async def on_ready() -> None:
-            await self._sync_with_retries(client, tree, guild)
+            await self._sync_with_retries(client, tree)
 
         return on_ready
 
@@ -85,19 +118,19 @@ class DiscordBot:
         self,
         client: discord.Client,
         tree: app_commands.CommandTree,
-        guild: discord.Object,
     ) -> None:
         for attempt in range(1, self.MAX_SYNC_RETRIES + 1):
             try:
                 synced = await tree.sync()
+                for guild in client.guilds:
+                    await self._clear_guild_commands(tree, guild)
             except aiohttp.ClientConnectorError:
                 if attempt == self.MAX_SYNC_RETRIES:
-                    logger.exception('discord_sync_failed', guild_id=guild.id, attempts=attempt)
+                    logger.exception('discord_sync_failed', attempts=attempt)
                     return
                 delay = self.SYNC_RETRY_DELAY_SECS * attempt
                 logger.warning(
                     'discord_sync_retry',
-                    guild_id=guild.id,
                     attempt=attempt,
                     retry_in=delay,
                 )
@@ -109,3 +142,12 @@ class DiscordBot:
                 synced_commands=[c.name for c in synced],
             )
             return
+
+    @staticmethod
+    async def _clear_guild_commands(tree: app_commands.CommandTree, guild: discord.Guild) -> None:
+        # Commands were once synced per guild too. The tree holds no guild commands, so
+        # this overwrites those stale duplicates with nothing.
+        try:
+            await tree.sync(guild=guild)
+        except discord.Forbidden:
+            logger.warning('discord_guild_clear_refused', guild_id=guild.id)

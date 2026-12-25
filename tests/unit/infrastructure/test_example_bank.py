@@ -28,7 +28,7 @@ class _StubCommand(Command):
 
 @pytest.fixture
 def registry() -> CommandRegistry:
-    registry = CommandRegistry.instance()
+    registry = CommandRegistry()
     registry.register(
         _StubCommand(
             CommandConfig(name='carro', aliases=['car']),

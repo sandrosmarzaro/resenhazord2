@@ -14,6 +14,5 @@ def fake_command(mocker):
     return _build
 
 
-def patch_slash_registry(mocker, commands: list) -> None:
-    mock_registry = mocker.patch('bot.adapters.discord.slash_register.CommandRegistry')
-    mock_registry.instance.return_value.get_all.return_value = commands
+def core_with(mocker, commands: list):
+    return mocker.Mock(registry=mocker.Mock(get_all=mocker.Mock(return_value=commands)))

@@ -1,0 +1,103 @@
+# Log events
+
+The core's logs reach Loki as structured records: structlog's event dict becomes the OTLP
+body, so every field below can be filtered with `| json`. Each record from a traced call
+also carries `trace_id` and `span_id`, which open the matching trace in Tempo. This page
+lists the events worth querying and the fields that stay stable. An agent investigating
+through the Grafana MCP (`query_loki_logs`) or `logcli` should start here instead of
+grepping the call sites.
+
+## Correlation
+
+| Field | Where it comes from | Use it to |
+|---|---|---|
+| `trace_id` | the OTel log bridge, on any record inside a span | open the trace in Tempo (Sentry's trace id is a different one) |
+| `correlation_id` | the broker envelope id, bound per delivery in `CommandConsumer` | follow one WhatsApp command across retries, the DLQ and Sentry (`correlation_id` tag). Discord and Telegram commands get a generated one as a Sentry tag only |
+| `jid`, `sender` | bound per delivery on the WhatsApp path | every log of a command in that chat |
+| `chat` | `command_completed` itself, on every platform | per-chat questions that include Discord and Telegram |
+
+## The canonical event
+
+`command_completed` is logged once per command run, on every platform, from `Command.run`
+([`bot/domain/commands/base.py`](../bot/domain/commands/base.py)). It is the event to
+count, group or alert on. The other events explain one.
+
+| Field | Values |
+|---|---|
+| `command` | the command's name (`porno`, `dl`, `fato`) |
+| `platform` | `whatsapp`, `discord`, `telegram` |
+| `chat_type` | `group`, `private` |
+| `chat` | the chat id: the WhatsApp JID, the Discord channel or the Telegram chat |
+| `outcome` | `success`, `bot_error` (the user's mistake), `external_error`, `unexpected_error` |
+| `error_type` | the exception class on a failure, `null` otherwise. Never its message, which can carry a URL with a secret in it |
+| `duration_ms` | the run, as the `command.run` span measures it |
+
+## Events by flow
+
+| Event | Level | Fields | Means |
+|---|---|---|---|
+| `upstream_failed` | warning, error | `upstream` | a third-party call failed and the command answered around it, a fallback included. Each one also counts `upstream_failures_total{upstream}` |
+| `command_unexpected_error` | error | traceback | a command raised something it didn't classify. The user got the generic error reply |
+| `command_retry_scheduled` | warning | `attempts`, `error` | an external failure on run `attempts` rejected the command into the retry ladder (5 s after the first run, 30 s after the second) |
+| `command_retries_exhausted` | error (warning for downloads) | `attempts`, `error` | the attempts ran out and the command went to `commands.dlq` |
+| `batch_retry_skipped` | warning | `done`, `error` | an external failure hit a dev batch (`,ban 2x`) after `done` runs had finished. A retry would repeat them, so the batch ended with their replies and the error reply |
+| `reply_too_large` | warning | `bytes`, `limit` | an encoded reply was over the 24 MiB the gateway can hold. The chat got a short notice instead |
+| `reply_status_dropped` | warning | `limit` | a reply with a status copy (`,dl status` and others) was over the 24 MiB the gateway can hold inline. The chat got its copy and the status post was dropped |
+| `media_link_refused` | warning | `reason` | `GET /media/{id}` refused a link: `unknown id`, `bad signature`, `expired` or `gone` |
+| `media_links_disabled` | error | `reason` | `MEDIA_BASE_URL` is set but the secret is too short, so media stays inline |
+| `media_spool_default_untrusted` | warning | `path` | the default spool name in the temp directory was a symlink or not the bot's own private directory, so this run spools in a fresh `mkdtemp` directory |
+| `short_skipped` | warning | `url` | yt-dlp couldn't download one of the shorts `,short` drew, so it tried the next (three at most). YouTube refuses some shorts to a datacenter IP that plays the rest |
+| `discord_audio_downloaded`, `discord_audio_http_error`, `discord_audio_download_failed` | info, warning, warning | `host`, plus `size`, `status` or `error_type` | Discord fetched an audio URL to upload it as a file, got an HTTP error, or failed to connect or timed out. On a failure the chat got the link instead. Only the host and the exception class are logged: a `,áudio` TTS URL carries the user's text, and aiohttp puts the URL in some exception messages |
+| `video_thumbnail_failed` | warning | `error` | the core couldn't draw or fetch a video's thumbnail. The video went out without one |
+| `command_duplicate_skipped`, `command_redelivery_skipped` | info | none | at-least-once delivery handed over a command already running or already answered |
+| `agent_routing` | info | `text` | a message went to the natural-language agent |
+| `agent_provider_failed` | warning | `error` | an LLM provider failed. The chain tries the next one |
+| `agent_over_budget`, `agent_rate_limited` | info | none | the agent refused a call to protect the token budget or the rate limit |
+| `platform_up`, `platform_failed`, `platform_retrying` | info, error, warning | `platform` | a platform adapter connected, crashed, or is backing off |
+| `dev_admin_bypass` | info | `chat`, `dev` | a dev who isn't an admin passed a `,config` check because the chat turned on `,config dev on`. The reply doesn't say so |
+| `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |
+| `rpc_cleanup_timeout` | warning | `queue` | a WhatsApp RPC (`group_metadata` and others) couldn't cancel its reply consumer within 5 s, a sign of a wedged broker. The caller still got its own reply or timeout. The cancel keeps going in the background, and the reply queue goes away once it lands or the connection closes |
+| `execution_record_failed` | warning | `error` | the core couldn't store a command's execution record in Redis. The reply went out, but a `,bug` quoting it will find no record ([bug-reports.md](bug-reports.md)) |
+
+## Gateway events
+
+The gateway logs to Loki as `service_name="whatsapp"`, with camelCase fields.
+
+| Event | Level | Fields | Means |
+|---|---|---|---|
+| `reply_received` | info | `correlationId`, `bytes` | a reply came off the broker, with its size on the wire |
+| `reply_media_unavailable` | warning | `error` | the core refused or lost a media link. The chat got a text instead |
+| `status_reaction_failed` | warning | `error` | a group status went up but the ✅ reaction on the request failed. The reply still counts as sent, so the failed reaction alone doesn't post the status again |
+| `consume_deferred` | warning | `queue`, `correlationId`, `error` | the WhatsApp socket closed under a send. The reply waits unsettled and goes back to the queue on the reconnect |
+| `consume_handler_error` | error | `queue`, `correlationId`, `error` | a message failed and went to its queue's dead-letter route (`replies.dlq` for replies). `correlationId` is the core's envelope id, unset for an older core and for `wa_actions`. A reply's `queue` is `replies.quorum` |
+
+## Queries
+
+```logql
+# Every command in the last hour, newest first
+{service_name="bot"} | json | event="command_completed"
+
+# Failures only, with what failed
+{service_name="bot"} | json | event="command_completed" | outcome=~"external_error|unexpected_error"
+  | line_format "{{.command}} {{.platform}} {{.error_type}} {{.duration_ms}}ms"
+
+# Active chats per platform over a day
+count by (platform) (sum by (platform, chat) (count_over_time(
+  {service_name="bot"} | json | event="command_completed" [1d])))
+
+# Which upstream failed most this week
+sum by (upstream) (count_over_time({service_name="bot"} | json | event="upstream_failed" [7d]))
+
+# Everything one WhatsApp command logged, retries included
+{service_name="bot"} | json | correlation_id="<envelope id>"
+```
+
+From a `command_completed` line, take its `trace_id` to Tempo for the span tree. There,
+`span.self_time` (see [observability-dashboards.md](observability-dashboards.md#self-time-vs-total))
+shows which call held the time.
+
+## Adding an event
+
+Name it `<flow>_<what happened>` in snake case, pass data as keyword fields rather than
+in the event string, and keep secrets and exception messages that may hold URLs out of
+it. If it marks a state other code or a dashboard depends on, add it to this table.

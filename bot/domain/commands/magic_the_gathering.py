@@ -6,8 +6,8 @@ import structlog
 
 from bot.data.mtg_symbols import replace_mana_symbols
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, CommandConfig, Flag, ParsedCommand, Platform
-from bot.domain.commands.card_booster import CardBoosterCommand, CardItem
+from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
+from bot.domain.commands.card_booster import BoosterConfig, CardItem, booster_reply
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
@@ -16,7 +16,8 @@ from bot.infrastructure.http_client import HttpClient
 logger = structlog.get_logger()
 
 
-class MagicTheGatheringCommand(CardBoosterCommand):
+class MagicTheGatheringCommand(Command):
+    BOOSTER_CONFIG = BoosterConfig()
     API_URL = 'https://api.magicthegathering.io/v1/cards'
     PAGE_SIZE = 100
     MAX_RETRIES = 5
@@ -38,7 +39,12 @@ class MagicTheGatheringCommand(CardBoosterCommand):
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:
             if 'booster' in parsed.flags:
-                return await self._run_booster(data, parsed)
+                return await booster_reply(
+                    data,
+                    self._fetch_booster_items,
+                    config=self.BOOSTER_CONFIG,
+                    upstream=self.config.name,
+                )
 
             total_pages = await self._fetch_total_pages()
             card = await self._fetch_single_card(total_pages)
@@ -46,7 +52,7 @@ class MagicTheGatheringCommand(CardBoosterCommand):
             caption = self._build_caption(card)
             return [Reply.to(data).image(card['imageUrl'], caption)]
         except Exception:
-            logger.exception('mtg_fetch_error')
+            logger.exception('upstream_failed', upstream='magicthegathering.io')
             return [Reply.to(data).text('Ops, não achei essa carta de MTG agora! 🃏')]
 
     @staticmethod

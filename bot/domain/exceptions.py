@@ -11,7 +11,11 @@ class CommandError(BotError):
 
 
 class MediaNotFoundError(CommandError):
-    """No media attached when expected."""
+    """No media attached when expected, or none found for the request."""
+
+
+class MediaUnavailableError(CommandError):
+    """Media is attached but could not be downloaded."""
 
 
 class ValidationError(CommandError):
@@ -24,3 +28,52 @@ class ExternalServiceError(CommandError):
 
 class DownloadError(ExternalServiceError):
     """yt-dlp or download failure."""
+
+
+class GatewayTimeoutError(ExternalServiceError):
+    """The gateway never answered a wa_rpc request, e.g. while it restarts (ADR 0003)."""
+
+    def __init__(self, method: str) -> None:
+        super().__init__(
+            'O WhatsApp não respondeu a tempo, tenta de novo daqui a pouco! ⏳',
+            detail=f'wa_rpc {method} timed out',
+        )
+
+
+class StickerTooLargeError(CommandError):
+    """Sticker still over WhatsApp's animated-sticker limit after dropping frames."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            'Esse sticker passou do limite de 500 KB do WhatsApp. Tente uma mídia mais curta '
+            'ou com menos qualidade, tipo ,stic quality 50! 😵'
+        )
+
+
+class VoiceNoteError(CommandError):
+    """ffmpeg could not turn the audio into the opus voice note a status needs."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__('Não consegui converter esse áudio pro status do grupo! 😅', detail=detail)
+
+
+class VideoRemuxError(CommandError):
+    """ffmpeg could not rewrite the mp4 into one WhatsApp accepts."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__('Não consegui preparar esse vídeo, tenta de novo! 😅', detail=detail)
+
+
+class StickerAudioError(Exception):
+    """ffmpeg could not pull a video's audio for its sticker. The sticker goes out silent."""
+
+
+class StickerVideoError(CommandError):
+    """ffmpeg could not turn an audio sticker into a video with its sound."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__('Não consegui tirar o áudio desse sticker! 😅', detail=detail)
+
+
+class VideoThumbnailError(Exception):
+    """ffmpeg could not draw a video's thumbnail. The video still goes out without one."""

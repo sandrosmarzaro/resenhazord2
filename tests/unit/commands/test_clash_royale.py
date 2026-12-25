@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from bot.domain.commands.clash_royale import ClashRoyaleCommand
-from bot.domain.models.message import ImageBufferContent, ImageContent, TextContent
+from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 CARDS_API_URL = 'https://royaleapi.github.io/cr-api-data/json/cards.json'
@@ -71,7 +71,7 @@ class TestRun:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, ImageContent)
-        assert 'knight.png' in messages[0].content.url
+        assert 'knight.png' in messages[0].content.source.url
         caption = messages[0].content.caption
         assert caption is not None
         assert 'Knight' in caption
@@ -105,7 +105,8 @@ class TestDeck:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_caption_has_numbered_cards(self, command, respx_mock, mocker):

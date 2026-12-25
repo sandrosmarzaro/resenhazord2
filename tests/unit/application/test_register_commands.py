@@ -1,34 +1,163 @@
 import pytest
 
-from bot.application.register_commands import register_all_commands
+from bot.application import register_commands
+from bot.application.command_registry import CommandRegistry
+from bot.application.register_commands import build_agent_graph, register_all_commands
+from bot.data.redgifs_media import RedGifsMedia
+from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.commands.base import Platform
+from bot.domain.commands.bug_report import BugReportCommand
+from bot.domain.models.download_target import DownloadTarget
+from bot.domain.services.redgifs import RedGifs
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
-from bot.infrastructure.llm.langchain_provider import LangChainProvider
-from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
+from bot.infrastructure.token_budget import TokenBudgetPolicy
 from bot.settings import Settings
+from tests.factories.command_data import GroupCommandDataFactory
 
 
-class TestAgentFlagWiring:
-    def test_flags_off_leave_agent_singletons_unconfigured(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setenv('LLM_USE_LANGCHAIN', 'false')
-        monkeypatch.setenv('AGENT_USE_GRAPH', 'false')
-        monkeypatch.setenv('UPSTASH_VECTOR_REST_URL', '')
+@pytest.fixture
+def factories(mocker):
+    return {
+        name: mocker.patch.object(getattr(register_commands, name), 'from_credentials')
+        for name in ('LangChainProvider', 'UpstashExampleRetriever', 'LangSmithPromptRegistry')
+    }
 
-        register_all_commands(Settings())
 
-        assert LangChainProvider.configured() is None
-        assert UpstashExampleRetriever.configured() is None
-        assert GraphAgentOrchestrator.configured() is None
-
-    def test_flags_on_configure_agent_singletons(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setenv('LLM_USE_LANGCHAIN', 'true')
-        monkeypatch.setenv('AGENT_USE_GRAPH', 'true')
-        monkeypatch.setenv('UPSTASH_VECTOR_REST_URL', 'https://example.upstash.io')
-        monkeypatch.setenv('UPSTASH_VECTOR_REST_TOKEN', 'token')
-        monkeypatch.setenv('GROQ_API_KEY', 'groq')
+class TestAgentWiring:
+    def test_returns_the_graph_orchestrator(self, monkeypatch: pytest.MonkeyPatch, factories):
         monkeypatch.setenv('REDIS_URL', '')
 
+        core = register_all_commands(Settings())
+
+        assert isinstance(core.agent, GraphAgentOrchestrator)
+
+    def test_builds_the_llm_provider_from_the_keys(
+        self, monkeypatch: pytest.MonkeyPatch, factories
+    ):
+        monkeypatch.setenv('GROQ_API_KEY', 'groq')
+        monkeypatch.setenv('GOOGLE_AI_STUDIO_TOKEN', 'google')
+
         register_all_commands(Settings())
 
-        assert LangChainProvider.configured() is not None
-        assert UpstashExampleRetriever.configured() is not None
-        assert GraphAgentOrchestrator.configured() is not None
+        factories['LangChainProvider'].assert_called_once_with('groq', 'google')
+
+    def test_optional_services_stay_off_without_credentials(
+        self, monkeypatch: pytest.MonkeyPatch, factories
+    ):
+        monkeypatch.setenv('UPSTASH_VECTOR_REST_URL', '')
+        monkeypatch.setenv('LANGSMITH_API_KEY', '')
+
+        register_all_commands(Settings())
+
+        factories['UpstashExampleRetriever'].assert_not_called()
+        factories['LangSmithPromptRegistry'].assert_not_called()
+
+    def test_credentials_build_optional_services(self, monkeypatch: pytest.MonkeyPatch, factories):
+        monkeypatch.setenv('UPSTASH_VECTOR_REST_URL', 'https://example.upstash.io')
+        monkeypatch.setenv('UPSTASH_VECTOR_REST_TOKEN', 'token')
+        monkeypatch.setenv('LANGSMITH_API_KEY', 'ls-key')
+        monkeypatch.setenv('LANGSMITH_PROMPT_NAME', 'resenhazord-agent')
+        monkeypatch.setenv('LANGSMITH_PROMPT_TAG', 'prod')
+
+        register_all_commands(Settings())
+
+        factories['UpstashExampleRetriever'].assert_called_once_with(
+            'https://example.upstash.io', 'token'
+        )
+        factories['LangSmithPromptRegistry'].assert_called_once_with(
+            'ls-key', 'resenhazord-agent', 'prod'
+        )
+
+
+class TestTokenBudgetWiring:
+    def test_redis_builds_the_budget_from_the_settings(
+        self, monkeypatch: pytest.MonkeyPatch, factories, mocker
+    ):
+        mocker.patch.object(register_commands, 'GraphAgentOrchestrator')
+        from_url = mocker.patch.object(register_commands.TokenBudget, 'from_url')
+        monkeypatch.setenv('AGENT_TOKENS_PER_DAY_USER', '1000')
+        monkeypatch.setenv('AGENT_TOKENS_PER_DAY_GROUP', '5000')
+        monkeypatch.setenv('AGENT_BUDGET_ENFORCE', 'true')
+        monkeypatch.setenv('OWNER_JIDS', 'owner@s.whatsapp.net, owner@lid')
+
+        build_agent_graph(CommandRegistry(), Settings(), 'redis://localhost')
+
+        policy = TokenBudgetPolicy(
+            1000, 5000, enforce=True, owners=frozenset({'owner@s.whatsapp.net', 'owner@lid'})
+        )
+        from_url.assert_called_once_with('redis://localhost', policy)
+
+    def test_no_redis_means_no_budget(self, factories, mocker):
+        mocker.patch.object(register_commands, 'GraphAgentOrchestrator')
+        from_url = mocker.patch.object(register_commands.TokenBudget, 'from_url')
+
+        build_agent_graph(CommandRegistry(), Settings(), None)
+
+        from_url.assert_not_called()
+
+
+class TestBugReportWiring:
+    @staticmethod
+    async def _bug_reply(monkeypatch, token: str, redis_url: str) -> str:
+        monkeypatch.setenv('GITHUB_ISSUES_TOKEN', token)
+        monkeypatch.setenv('REDIS_URL', redis_url)
+        registry = register_all_commands(Settings()).registry
+        command = registry.get_by_name('bug')
+        data = GroupCommandDataFactory.build(text=',bug', platform=Platform.WHATSAPP)
+        [message] = await command.run(data)
+        return message.content.text
+
+    @pytest.mark.anyio
+    async def test_without_a_token_bug_is_not_configured(self, monkeypatch, factories):
+        reply = await self._bug_reply(monkeypatch, '', '')
+
+        assert reply == BugReportCommand.NOT_CONFIGURED
+
+    @pytest.mark.anyio
+    async def test_a_runner_github_token_alone_leaves_bug_off(self, monkeypatch, factories):
+        monkeypatch.setenv('GITHUB_TOKEN', 'runner-token')
+
+        reply = await self._bug_reply(monkeypatch, '', '')
+
+        assert reply == BugReportCommand.NOT_CONFIGURED
+
+    @pytest.mark.anyio
+    async def test_with_a_token_bug_is_ready(self, monkeypatch, factories):
+        reply = await self._bug_reply(monkeypatch, 'test-token', 'redis://127.0.0.1:1')
+
+        assert reply == BugReportCommand.USAGE
+
+
+class TestMediaSpoolWiring:
+    @pytest.mark.anyio
+    async def test_download_commands_take_the_platform_cap_with_a_spool(
+        self, factories, mock_ytdlp, tmp_path
+    ):
+        registry = register_all_commands(Settings(), media_spool=tmp_path).registry
+        command = registry.get_by_name('dl')
+        data = GroupCommandDataFactory.build(
+            text=',dl https://x.com/i/status/1', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
+        )
+        yt_dlp = mock_ytdlp(calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)])
+
+        await command.run(data)
+
+        video_args = yt_dlp.call_args_list[1][0]
+        assert video_args[video_args.index('--max-filesize') + 1] == '100M'
+
+    @pytest.mark.parametrize(('name', 'text'), [('porno', ',porno pes'), ('fuck', ',fuck @1')])
+    @pytest.mark.anyio
+    async def test_redgifs_videos_land_in_the_spool(self, factories, mocker, tmp_path, name, text):
+        registry = register_all_commands(Settings(), media_spool=tmp_path).registry
+        command = registry.get_by_name(name)
+        media = RedGifsMedia(url='https://media.redgifs.com/Clip-mobile.mp4', is_video=True)
+        mocker.patch.object(RedGifs, 'random_media', return_value=media)
+        download = mocker.patch.object(RedGifs, 'download', return_value=tmp_path / 'video')
+        data = GroupCommandDataFactory.build(
+            text=text, reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
+        )
+
+        await command.run(data)
+
+        target = DownloadTarget(WHATSAPP_VIDEO_MAX_BYTES, tmp_path)
+        download.assert_called_once_with(media.url, target)

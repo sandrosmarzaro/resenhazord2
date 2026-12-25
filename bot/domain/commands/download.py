@@ -1,11 +1,6 @@
 import re
+from pathlib import Path
 
-import structlog
-
-from bot.data.download_errors import (
-    FALLBACK_MESSAGE,
-    YTDLP_ERROR_MESSAGES,
-)
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import (
     ArgType,
@@ -16,20 +11,21 @@ from bot.domain.commands.base import (
     ParsedCommand,
     Platform,
 )
-from bot.domain.exceptions import DownloadError
 from bot.domain.models.command_data import CommandData
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import BotMessage
-from bot.domain.services.ytdlp import YtDlpService
-
-logger = structlog.get_logger()
+from bot.domain.services.media_downloader import MediaDownloader
+from bot.domain.services.mp4 import Mp4
 
 
 class DownloadCommand(Command):
     URL_REGEX = re.compile(r'https?://\S+')
 
-    def __init__(self, cookies_path: str = '') -> None:
+    def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
         super().__init__()
-        self._cookies_path = cookies_path
+        # Where downloads land when the platform takes reply media from disk (#437, #462).
+        self._spool = spool
+        self._downloader = MediaDownloader(cookies_path)
 
     @property
     def config(self) -> CommandConfig:
@@ -37,35 +33,35 @@ class DownloadCommand(Command):
             name='dl',
             aliases=['baixar'],
             flags=[Flag.SHOW, Flag.DM],
-            args=ArgType.REQUIRED,
-            args_pattern=r'https?://\S+[\s\S]*',
+            args=ArgType.OPTIONAL,
+            args_pattern=r'(?:https?://\S+[\s\S]*)?',
             args_label='url',
             category=Category.DOWNLOAD,
             platforms=[Platform.ALL],
+            # A video rides base64 inside the reply JSON, held several times over.
+            exclusive=True,
+            status_keeps_chat=True,
         )
 
     @property
     def menu_description(self) -> str:
-        return 'Baixe vídeos de qualquer URL (YouTube, Instagram, TikTok, etc.).'
+        return 'Baixe vídeos e fotos de qualquer URL (YouTube, Instagram, TikTok, etc.).'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        match = self.URL_REGEX.search(parsed.rest)
-        url = match.group(0) if match else parsed.rest
+        match = self.URL_REGEX.search(parsed.rest) or self.URL_REGEX.search(data.quoted_text or '')
+        if not match:
+            return [Reply.to(data).text('Cadê o link pra eu baixar? 🔗')]
 
-        try:
-            video_buffer, title = await YtDlpService.download(url, self._cookies_path)
-        except RuntimeError as e:
-            raise DownloadError(self._match_error(str(e)), detail=str(e)) from e
-        except DownloadError:
-            raise
-        except Exception as e:
-            raise DownloadError(FALLBACK_MESSAGE, detail=str(e)) from e
-
-        return [Reply.to(data).video_buffer(video_buffer, title)]
-
-    @staticmethod
-    def _match_error(error: str) -> str:
-        for pattern, message in YTDLP_ERROR_MESSAGES.items():
-            if pattern in error:
-                return message
-        return FALLBACK_MESSAGE
+        target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
+        media = await self._downloader.download(match.group(0), target=target)
+        video = media.spooled or media.video
+        if video is None:
+            # One message per photo, in post order; the caption rides the first only.
+            return [
+                Reply.to(data).image_buffer(photo, media.title if index == 0 else None)
+                for index, photo in enumerate(media.photos)
+            ]
+        # X GIFs are audio-less MP4s, which WhatsApp on Android rejects as a plain
+        # video ("something is wrong with the video file"); send them as GIFs.
+        gif_playback = Mp4.is_silent(video)
+        return [Reply.to(data).video_buffer(video, media.title, gif_playback=gif_playback)]

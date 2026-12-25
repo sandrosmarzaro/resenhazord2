@@ -2,6 +2,568 @@
 
 <!-- version list -->
 
+## v2.26.0 (2026-12-22)
+
+### Feat
+
+- **commands**: register today for a ,niver mention without a date (#591)
+
+### Fix
+
+- **commands**: let the remaining fallback commands reach the retry ladder (#608)
+- **http**: stop retrying read timeouts so a hanging upstream fails in 30 s (#598)
+- **commands**: send transient upstream failures through the retry ladder (#602)
+- **deps**: bump baileys to 7.0.2 for the noise handshake advisories (#588)
+- **docker**: floor core image nodejs at the cve-2026-143945 fix (#587)
+- **deps**: bump gateway opentelemetry and upstash past aikido highs (#586)
+- **deps**: bump python packages flagged high by aikido (#585)
+- **gateway**: check the broker lease between consumer registrations (#584)
+- **gateway**: stop consumers on non-reconnectable close and exhausted reconnects
+- **broker**: republish retries with a confirm instead of rejecting into the ladder
+- **deps**: patch gateway npm and alpine CVEs
+
+### Refactor
+
+- **models**: one content class per media kind with a source field (#582)
+- **infra**: build the hand-rolled singletons in the composition root (#581)
+- **gateway**: hold the WhatsApp session in an instance (#578)
+- **commands**: pass the booster fetch step instead of subclassing (#577)
+
+### Perf
+
+- **telemetry**: halve what each command leaves in redis (#603)
+- **observability**: cut telemetry CPU per command by 70% (#607)
+- **broker**: run exclusive commands from their own queue (#604)
+
+## v2.25.2 (2026-12-15)
+
+### Fix
+
+- **deps**: bump runtime dependencies past their open CVEs (#532)
+
+## v2.25.1 (2026-12-15)
+
+### Fix
+
+- **services**: encode animated stickers with -fps_mode instead of -vsync (#529)
+
+## v2.25.0 (2026-12-14)
+
+### Feat
+
+- **commands**: ,dl, ,short and ,reels status keep the chat video (#473)
+
+### Fix
+
+- **broker**: retry a command whose wa_rpc reply never comes (#522)
+- **commands**: show the pt-br animal name in ,animal captions (#512)
+- **broker**: keep rpc callback queues out of the reconnect restore list (#518)
+- **discord**: keep the TTS text out of the audio download logs (#517)
+- **broker**: bound the rpc_call cleanup when the broker is wedged (#519)
+- **commands**: bound the total time of the ,short download attempts (#514)
+- **gateway**: cancel the consumers when the WhatsApp session is unpaired (#515)
+- **services**: skip exact ties in the team name matcher (#513)
+- **infra**: remove a cancelled download's partial file from the spool (#511)
+- **gateway**: keep chat, sender and text out of command Sentry events (#510)
+- **commands**: ,short tries the next short when yt-dlp can't get one (#504)
+- **services**: kill ffmpeg and yt-dlp children when the command is cancelled (#497)
+- **gateway**: start the consumers once both broker and socket are up (#499)
+- **commands**: wrong or missing replies in ,hs, ,bicho, ,moeda and others (#498)
+- **birthdays**: one failure no longer loses a day's greetings (#494)
+- **core**: rpc_call queue leak, shutdown, upstream json and alpha paste (#496)
+- **adapters**: discord and telegram replies that never arrive (#495)
+- **gateway**: run every command in a batched messages.upsert (#492)
+- **gateway**: a deferred reply no longer reposts a status or loses its quote (#491)
+- **commands**: pair a word with a value only when it names an option (#493)
+
+### Refactor
+
+- **broker**: publish replies by routing key (#472)
+
+## v2.24.0 (2026-12-04)
+
+### Feat
+
+- **gateway**: publish commands by routing key (#468)
+- **commands**: ,screener graded labels, fitted sector names, 1080x1920 image (#467)
+
+### Refactor
+
+- **broker**: replies contract, stop declaring the classic replies queue (#469)
+
+## v2.23.0 (2026-12-03)
+
+### Feat
+
+- **media**: cap reply media at each platform's own limit and send it from the spool (#463)
+- **commands**: ,screener sends the market heatmap of the B3 and the S&P 500 (#461)
+- **broker**: contract the classic commands queues (#460)
+- **commands**: stream ,porno RedGifs videos into the reply spool (#459)
+- **broker**: publish whatsapp replies to the quorum replies queue (#458)
+
+## v2.22.0 (2026-12-02)
+
+### Feat
+
+- **commands**: ,stic Ns makes the sticker from only the first N seconds (#451)
+- **media**: send large reply media by reference so the gateway streams it (#450)
+- **commands**: ,stic <link> downloads the media and makes the sticker (#448)
+- **broker**: publish replies, whatsapp calls and group events by routing key (#447)
+- **gateway**: publish commands to the quorum queue (#444)
+
+### Fix
+
+- **broker**: stop a large reply from looping the gateway into OOM (#449)
+- **deps**: bump yt-dlp to 2026.11.23 and solve challenges with node (#445)
+- **llm**: drop mistral and raise one provider error when the chain fails (#443)
+- **observability**: alert when the gateway is down and stop the false resolves (#442)
+- **gateway**: upgrade Bun to 1.4.5 to stop native memory growth (#441)
+
+### Refactor
+
+- **media**: have yt-dlp write by-reference downloads straight to the spool (#452)
+
+## v2.21.0 (2026-11-27)
+
+### Feat
+
+- **broker**: retry through a 5s, 30s, 2m ladder counted by x-death (#430)
+- **broker**: run commands from a quorum queue with a delivery limit (#429)
+- **broker**: run commands from a quorum queue with a delivery limit
+- **commands**: add ,bug to file a github issue from a bot reply (#427)
+- **broker**: name each reply so its execution record is found (#426)
+- **broker**: name each reply so its execution record is found
+- **telegram**: record each command under its reply ids and carry quotes
+- **discord**: record each command under the ids of its followups
+- **gateway**: send each reply under the message id the core named
+- **broker**: name each whatsapp reply and record the command under it
+- **telemetry**: record each command's execution trail for bug reports (#425)
+- **telemetry**: record each command's execution trail for bug reports
+- **commands**: note each command run on its trail for bug reports
+- **telemetry**: capture a command's spans and log lines into its trail
+- **telemetry**: open a command trail around a command and its reply
+- **telemetry**: store execution records in redis by reply message id
+- **telemetry**: keep the last host readings for a bug report
+- **telemetry**: add a bounded per-command telemetry buffer
+- **telemetry**: redact credentials and hash chat ids for bug reports
+- **broker**: run commands from the quorum queue
+- **broker**: declare a quorum commands queue with a delivery limit
+- **commands**: filter ,moeda by asset or group (#423)
+- **commands**: quote crypto, metals and robux in ,moeda (#422)
+- **commands**: quote crypto, metals and robux in ,moeda
+- **commands**: quote crypto, metals and robux in ,moeda
+- **commands**: encode animated stickers at the highest fps and quality that fit (#419)
+
+### Fix
+
+- **telemetry**: hide digit-free bearer credentials and nested secrets
+- **telemetry**: redact the whole credential after a secret name
+- **telemetry**: show only plain values under an allowlisted name
+- **telemetry**: route every captured field through one field policy
+- **telemetry**: close redaction regressions left by the linear rewrite
+- **telemetry**: capture only allowlisted log fields and span status codes
+- **telemetry**: make redaction linear and cover more secret shapes
+- **telemetry**: close the redaction gaps a security review found
+- **deps**: upgrade gateway dependencies for security advisories (#413)
+- **deps**: upgrade core dependencies for security advisories (#415)
+- **commands**: quote cheap currencies per 10, 100, 1.000 units (#418)
+- **gateway**: see and bound the gateway's memory growth (#416)
+- **gateway**: stop unhandled rejections on socket and channel close (#414)
+
+### Refactor
+
+- **broker**: declare exchanges and bindings on both nodes (#424)
+
+## v2.20.0 (2026-11-24)
+
+### Feat
+
+- **commands**: WhatsApp audio stickers on ,stic and ,extrair (#390)
+- **commands**: ,porno searches any term (#389)
+
+## v2.19.1 (2026-11-20)
+
+### Fix
+
+- **commands**: get past youtube's bot check with signed-in cookies and bun (#378)
+
+## v2.19.0 (2026-11-20)
+
+### Feat
+
+- **commands**: send a random instagram reel with ,reels (#373)
+- **commands**: draw ,short from the youtube shorts feed (#371)
+- **config**: let admins block members from using the bot in a group (#367)
+- **commands**: add ,short to send a random youtube short (#366)
+- **commands**: add ,links with the bot's platform links (#364)
+- **config**: let devs pass admin checks in groups that allow it (#365)
+
+### Fix
+
+- **commands**: download youtube links in ,dl as a merged mp4 (#370)
+- **gateway**: bump vitest to 4.1.12 and vite override to 7.3.8 (#369)
+
+### Refactor
+
+- **commands**: share the yt-dlp cookie arguments (#372)
+
+## v2.18.0 (2026-11-19)
+
+### Feat
+
+- **commands**: send whatsapp video thumbnails from the core (#359)
+- **gateway**: accept an optional video jpeg_thumbnail from the core
+
+### Fix
+
+- **agent**: delete stale vectors when indexing the example bank (#357)
+- **ci**: install ffmpeg on the external contracts runner (#356)
+- **commands**: request omdb over https (#355)
+- **observability**: stop slo burn alerts firing on idle windows
+
+## v2.17.1 (2026-11-10)
+
+### Fix
+
+- **commands**: send redgifs videos whatsapp can play (#342)
+
+## v2.17.0 (2026-11-10)
+
+### Feat
+
+- **gateway**: post and ignore whatsapp group statuses (#337)
+- **commands**: accept bible book names without accents (#336)
+- **ci**: open an issue per contract that fails two nights in a row (#335)
+
+### Fix
+
+- **prompt**: move hub tags instead of creating them (#339)
+- **ci**: check gateway partial branches in the patch coverage gate (#338)
+- **ci**: show accented commands as typed in contract failure comments
+- **ci**: copy alembic config into the mutation sandbox
+- **commands**: strip bible separator spaces without a backtracking regex
+- **commands**: move bible to getbible.net after bible-api dropped almeida
+
+## v2.16.4 (2026-11-07)
+
+### Perf
+
+- **boot**: migrate inside the app instead of a separate alembic run (#330)
+
+## v2.16.3 (2026-11-07)
+
+### Refactor
+
+- **mongo**: replace Motor with pymongo's asyncio client (#327)
+
+### Perf
+
+- **config**: keep chat config cached for an hour (#328)
+
+## v2.16.2 (2026-11-07)
+
+### Refactor
+
+- adopt python 3.15 typing and stdlib features (#324)
+
+### Perf
+
+- cut the core node's boot time (#325)
+
+## v2.16.1 (2026-11-07)
+
+### Fix
+
+- **docker**: keep local secrets and caches out of the image context (#322)
+- **eval**: judge the command the bot would run, not the string (#318)
+
+## v2.16.0 (2026-11-05)
+
+### Feat
+
+- **observability**: canonical command_completed event and a log catalog (#316)
+- **observability**: chart the command flow, compliance and top commands
+- **compliance**: count nsfw commands refused outside nsfw channels
+- **compliance**: count what the minors filter drops, by source
+- **observability**: count the commands the gate refuses and why
+- **observability**: chart the slos, their budgets and burn rates
+- **observability**: alert on slo burn rate instead of a raw error ratio
+- **observability**: chart loop lag, in-flight, lane wait and the dlq
+- **observability**: watch the event loop lag while the app runs
+- **observability**: report the bot process memory, cpu and loop lag
+- **observability**: measure deliveries in flight and the lane wait
+- **observability**: chart upstream health by host and by named upstream
+- **observability**: split span metrics by upstream host and status
+- **observability**: name the upstream host on outbound http spans
+- **observability**: count upstream failures from their log events
+- **observability**: trace each birthday celebration as detached work
+- **observability**: run the image and dataset work through Work.cpu
+- **observability**: chart self time against total per span
+- **observability**: mark cpu and fire-and-forget work on spans
+- **observability**: register the self-time processor on the tracer
+- **observability**: record each span's self time
+- **observability**: chart percentiles per command and runs per platform
+- **observability**: split span metrics by command, platform and chat type
+- **commands**: trace every command run with its name, platform and chat type
+- **agent**: map a porno category instead of the ia flag
+- **fuck**: send a RedGifs video instead of nsfwhub's
+- **porno**: pick a RedGifs category instead of the ia flag
+- **services**: draw trending RedGifs media for a tag
+- **agent**: route unmatched group commands to the agent
+
+### Fix
+
+- **broker**: keep exception messages out of the command span
+- **observability**: alert on the backlog before the queue drops commands
+- **broker**: mark command.handle as error when the command fails
+- **observability**: name cpu spans for callable objects too
+- **prompt**: move the prod tag instead of creating it
+- **porno**: drop the nsfwhub tags that have no content
+- **porno**: raise an external error when nsfwhub has no image
+- **porno**: fall back to the JSON-LD contentUrl on age-gated pages
+- **porno**: tell an age-gated page apart from a broken scrape
+- **translator**: try the dictionary client before gtx
+
+### Refactor
+
+- **nsfw**: run every source through the one minors filter
+- **http**: drop the X-Request-Id header nobody set
+- **commands**: name the outcome attribute once
+- **observability**: leave fire-and-forget to its own trace
+
+## v2.15.0 (2026-11-04)
+
+### Feat
+
+- **commands**: restrict ,ban and ,add to group admins (#300)
+
+### Fix
+
+- **commands**: stop the random ,ban from spinning when nobody can be banned (#300)
+- **broker**: let a dlq replay run while its first run still holds the claim (#300)
+- **commands**: tell ,áudio users in portuguese when a word is too long (#300)
+- **adapters**: enforce dev and disabled scopes on discord and telegram (#299)
+- **handler**: log an unexpected command failure once
+- **tooling**: keep claude hooks out of worktrees and show lint failures (#298)
+- **translator**: fall back to the dictionary client when gtx is blocked (#293)
+
+### Refactor
+
+- **stickers**: split sticker_creator into layers and fix the video and size bugs (#297)
+- **commands**: split ,carro into client, rule and command layers (#296)
+- **broker**: split the command consumer into codec, delivery guard and retry router (#295)
+- **handler**: move scope, dev and config gating to CommandGate
+- **handler**: move agent routing to AgentRouting
+- **handler**: move batch and built-in prefix parsing to CommandText
+
+## v2.14.0 (2026-10-31)
+
+### Feat
+
+- **hentai**: add e-hentai as the main source and use the nhentai v2 api
+- **commands**: log every swallowed upstream failure as upstream_failed
+- **observability**: chart the agent token spend and budget rejections
+- **agent**: check the token budget before each llm call
+- **agent**: keep a token bucket per sender and group in redis
+- **llm**: report the provider token usage on the llm response
+- **observability**: chart the live and eval retrieval recall@5
+- **scripts**: list the denied agent mappings from loki
+- **agent**: count whether retrieval surfaced the command users ran
+- **agent**: log the request, proposal and reply when a user denies
+- **football**: send a random ea fc card with ,jogador fifa
+- **football**: field the ea fc cards in ,time fifa
+
+### Fix
+
+- **rule34**: prefer rule34.xxx and fall back to paheal (#291)
+- **discord**: stop repeating slash commands in the autocomplete (#289)
+- **telegram**: let ,config decide nsfw and list what chats can run (#288)
+- **placar**: retry a scoreboard that comes back without json (#286)
+- **rule34**: get images from paheal (#285)
+- **hentai**: never send a gallery that may depict minors
+- **gateway**: stop an older creds save overwriting a newer one (#283)
+- **broker**: skip a duplicate of a command still running (#282)
+- **config**: write chat config with upserts (#281)
+- **mentions**: report success only when the write took effect (#280)
+- **mentions**: decide create and rename inside the update
+- **eval**: evaluate the served prompt and fail on an unpullable tag
+- **discord**: clear the stale guild copies of the slash commands
+- **download**: pick the best format under the size cap
+
+### Refactor
+
+- **agent**: name the token bucket script apart from its handle
+- **football**: download lineup images from a plain url list
+
+## v2.13.0 (2026-10-27)
+
+### Feat
+
+- **agent**: add topN examples to the command mapper
+- **commands**: price foreign currencies in reais in ,moeda
+- **football**: show the market values season in captions
+- **football**: add ,time fifa with ea fc ratings
+- **football**: build ,time full lineups from the dataset snapshot (#255)
+- **football**: build ,time from the transfermarkt-datasets snapshot (#254)
+- **football**: pick ,jogador from the transfermarkt-datasets snapshot (#253)
+- **football**: load players and squads from transfermarkt-datasets (#252)
+
+### Fix
+
+- **commands**: accept top N and pop N with a space
+- **football**: show the team caption country in portuguese
+- **football**: flag the market dump by season, not file date
+- **football**: keep surname particles and suffixes when shortening names
+- **beer**: search openfoodfacts.org with a logged-in session (#251)
+- **football**: ligapro first-stage fallback and argentina relegation zone (#250)
+- **commands**: sane tmdb top ranking and pt-br bandeira (#249)
+- **football**: move tabela and placar to espn, surface transfermarkt blocks (#248)
+- **anime**: move anime and manga to anilist (#247)
+- **commands**: batch of quick command fixes (#246)
+- **discord**: reconnect when the gateway connection dies
+
+### Refactor
+
+- **football**: delete the transfermarkt scraper (#256)
+
+## v2.12.0 (2026-10-23)
+
+### Feat
+
+- **birthdays**: register birthdays and greet them at midnight (#243)
+- **scripts**: add a dlq replay task (#240)
+- **broker**: bound the commands queue and the dlq with policies (#239)
+- **broker**: skip commands redelivered after their reply (#238)
+
+### Fix
+
+- **commands**: make the borges and colony counters idempotent (#237)
+
+### Perf
+
+- **commands**: run pillow encoding in a worker thread (#242)
+- **broker**: run up to four commands at once (#241)
+
+## v2.11.0 (2026-10-22)
+
+### Feat
+
+- **commands**: send the photos when ,dl hits a photo-only tweet (#235)
+- **agent**: run the agent as a conversation state machine (#232)
+- **agent**: run near-identical example matches without the llm
+- **agent**: send at most five relevant examples to the llm
+- **agent**: carry similarity score on retrieved examples
+
+### Fix
+
+- **agent**: report missing llm credentials as unavailable
+- **agent**: cap agent turns per conversation
+- **gateway**: ignore messages from verified business accounts
+- **compose**: cap the core bot's memory
+- **broker**: size the rabbitmq watermark from its own memory cap
+- **observability**: alert when a scrape target stops reporting
+
+### Refactor
+
+- **agent**: split the executor into selector, mapper and decision (#230)
+- **agent**: wire the agent through the composition root (#229)
+- **agent**: delete the httpx ProviderChain
+- **agent**: drop the langchain and graph feature flags
+- **agent**: move LLMResponse into the domain
+
+## v2.10.0 (2026-10-20)
+
+### Feat
+
+- **gateway**: mute every chat the bot is in, for good
+- **discord**: welcome the server when the bot joins it
+- **gateway**: mark incoming messages as read
+- **gateway**: reject calls and point the caller to the menu
+- **gateway**: skip the welcome for communities and their announcements
+- **telegram**: welcome the group when the bot joins it
+- **gateway**: publish joined group events and flat participants
+- **commands**: welcome the group when the bot joins it
+
+### Fix
+
+- **gateway**: drop null send options before calling baileys
+- **commands**: match the bot by phone number when stealing groups
+
+### Refactor
+
+- **commands**: drop the nested participant shape from steal-group
+
+## v2.9.0 (2026-10-20)
+
+### Feat
+
+- **commands**: remove ,scarra
+
+### Fix
+
+- **observability**: redact the telegram bot token from httpx spans
+- **commands**: send audio-less ,dl videos as gifs
+
+### Refactor
+
+- **tests**: share the otel global patches as a fixture
+- **gateway**: drop view-once media detection
+
+## v2.8.0 (2026-10-19)
+
+### Feat
+
+- **commands**: let ,dl take the link from a quoted message
+
+### Fix
+
+- **commands**: restrict ,dl image fetch to the Instagram CDN and cap its size
+- **commands**: send the photo when ,dl hits an image-only post
+- **gateway**: log the node WhatsApp names when it closes the stream
+- **commands**: move bible to bible-api.com after abibliadigital shutdown
+- **gateway**: treat QR-paired sessions as paired on a 500 close
+- **gateway**: log nested proto keys for textless dms
+- **gateway**: fall back to remoteJid when the participant is empty
+- **gateway**: read dm text from template and wrapped messages
+- **broker**: isolate the sentry scope per consumed command
+- **broker**: skip the shutdown drain when the broker is already gone
+
+## v2.7.0 (2026-10-07)
+
+### Feat
+
+- **observability**: split the dashboard host panels by node
+- **observability**: scrape edge host metrics through the core alloy
+- **http**: expose platform statuses at GET /v1/ops/platforms
+- **platforms**: add a supervisor that connects each platform in isolation
+
+### Fix
+
+- **rabbitmq**: publish the broker ports on the private ip only
+- **gateway**: stop waking the agent on dms with no extractable text
+- **whatsapp**: tell the user when attached media could not be downloaded
+- **broker**: reply and tag the span when a command fails unexpectedly
+- **observability**: publish the edge node-exporter on the private ip only
+- **sentry**: drop mistral 429s absorbed by the llm fallback chain
+- **agent**: alert sentry when every llm provider fails
+- **gateway**: redact libsignal session entries from console output
+- **discord**: connect through the platform supervisor
+- **whatsapp**: connect the broker through the platform supervisor
+- **telegram**: connect through the platform supervisor
+
+### Refactor
+
+- **platforms**: translate rejected credentials into our own error
+- **platforms**: declare permanent failures as exception types
+
+## v2.6.1 (2026-10-06)
+
+### Fix
+
+- **logging**: stop logging httpx request urls at info
+- **agent**: answer statelessly when the checkpointer is unreachable
+- **deps**: bump pyjwt and anyio to clear critical CVEs
+
 ## v2.6.0 (2026-09-23)
 
 ### Feat

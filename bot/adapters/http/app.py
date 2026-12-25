@@ -3,94 +3,160 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
+from pathlib import Path
 
-import aiohttp
 import structlog
 from fastapi import FastAPI
+from opentelemetry import metrics
+from redis.asyncio import Redis
 
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.adapters.discord.bot import DiscordBot
+from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
+from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
 from bot.adapters.telegram.bot import TelegramBot
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
+from bot.application.birthday_scheduler import BirthdayScheduler
+from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
-from bot.application.command_registry import CommandRegistry
 from bot.application.register_commands import register_all_commands
+from bot.application.throttled_agent import ThrottledAgent
+from bot.domain.commands.base import Platform
+from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
-from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
+from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
+from bot.infrastructure.broker import RabbitBroker
+from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
+from bot.infrastructure.media_links import MediaLinks
+from bot.infrastructure.media_spool import MediaSpool
 from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
+from bot.infrastructure.runtime_metrics import LoopLagMonitor
+from bot.infrastructure.schema_migrator import SchemaMigrator
+from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 
 logger = structlog.get_logger()
 settings = Settings()
 
 
-def _parse_chat_ids(raw: str) -> frozenset[int]:
-    return frozenset(int(part) for part in raw.split(',') if part.strip())
-
-
-async def _start_broker_consumers() -> RabbitBroker | None:
+async def _connect_whatsapp(core: BotCore, media_links: MediaLinks | None = None) -> Shutdown:
     broker = RabbitBroker()
     try:
         await broker.connect(settings.rabbitmq_url)
-    except BrokerConnectionError:
-        logger.warning('broker_unavailable')
-        return None
-    whatsapp = BrokerWhatsAppClient(broker)
-    registry = CommandRegistry.instance()
-    registry.set_whatsapp(whatsapp)
-    await CommandConsumer(broker, CommandHandler(registry)).start()
-    steal_group = StealGroupService(whatsapp, settings.resenhazord2_jid, settings.resenha_jid)
-    await GroupEventConsumer(broker, steal_group).start()
-    return broker
-
-
-async def _run_discord_client(discord_bot: DiscordBot, token: str) -> None:
-    try:
-        await discord_bot.client.start(token)
-    except RuntimeError as exc:
-        if 'TCPTransport' in str(exc) and 'closed' in str(exc):
-            logger.exception('discord_connection_closed', error=str(exc))
-            return
+        whatsapp = BrokerWhatsAppClient(broker)
+        core.registry.set_whatsapp(whatsapp)
+        handler = CommandHandler(core.registry, _throttled(core.agent), core.config)
+        await CommandConsumer(
+            broker, handler, core.executions, inbox=_inbox(), media_links=media_links
+        ).start()
+        steal_group = StealGroupService(whatsapp, settings.resenhazord2_jid, settings.resenha_jid)
+        await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp)).start()
+    except BaseException:
+        # Close the half-open connections before the supervisor retries with a fresh broker.
+        await broker.close()
         raise
-    except (aiohttp.ClientConnectorError, TimeoutError) as exc:
-        logger.exception('discord_connection_closed', error=str(exc))
-        return
+    birthdays = asyncio.create_task(BirthdayScheduler(whatsapp, _redis()).run())
+    return partial(_stop_whatsapp, broker, birthdays)
+
+
+async def _stop_whatsapp(broker: RabbitBroker, birthdays: asyncio.Task[None]) -> None:
+    birthdays.cancel()
+    await asyncio.gather(birthdays, return_exceptions=True)
+    await broker.close()
+
+
+def _media_spool() -> MediaSpool:
+    # Discord and Telegram upload from it whether or not WhatsApp links to it.
+    if settings.media_spool_dir:
+        return MediaSpool(Path(settings.media_spool_dir))
+    return MediaSpool.private_default()
+
+
+def _media_links(spool: Path) -> MediaLinks | None:
+    if not settings.media_base_url:
+        return None
+    if not settings.media_by_reference:
+        logger.error('media_links_disabled', reason='MEDIA_URL_SECRET is too short')
+        return None
+    return MediaLinks(
+        base_url=settings.media_base_url.rstrip('/'),
+        secret=settings.media_url_secret.encode(),
+        spool=spool,
+    )
+
+
+async def _sweep_media(spool: MediaSpool) -> None:
+    while True:
+        await asyncio.to_thread(spool.sweep)
+        await asyncio.sleep(spool.SWEEP_SECONDS)
+
+
+def _throttled(agent: AgentOrchestratorPort) -> ThrottledAgent:
+    limiter = AgentRateLimiter.from_url(settings.redis_url) if settings.redis_url else None
+    return ThrottledAgent(agent, limiter)
+
+
+def _inbox() -> RedisCommandInbox | None:
+    return RedisCommandInbox.from_url(settings.redis_url) if settings.redis_url else None
+
+
+def _redis() -> Redis | None:
+    return Redis.from_url(settings.redis_url) if settings.redis_url else None
+
+
+async def _connect_telegram(core: BotCore) -> Shutdown:
+    # A fresh bot per attempt: a half-initialized one would re-register its handlers.
+    telegram_bot = TelegramBot(settings.telegram_token, settings.telegram_bot_username, core)
+    await telegram_bot.start()
+    return telegram_bot.stop
+
+
+async def _connect_discord(core: BotCore) -> Shutdown:
+    discord_bot = DiscordBot(settings.discord_server_guild_id, core)
+    discord_bot.register_commands()
+    await discord_bot.start(settings.discord_token)
+    return discord_bot.stop
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    register_all_commands()
-    command_broker = await _start_broker_consumers()
-    discord_bot = None
-    discord_task = None
+async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
+    spool = _media_spool()
+    media_links = _media_links(spool.path)
+    fastapi_app.state.media_links = media_links
+    core = register_all_commands(media_spool=spool.path)
+    await SchemaMigrator.upgrade(Database.engine())
+    platforms = PlatformSupervisor()
+    fastapi_app.state.platforms = platforms
+    if settings.rabbitmq_url:
+        # Broker outages heal on their own, so WhatsApp never gives up retrying.
+        platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, core, media_links))
     if settings.discord_token and settings.discord_server_guild_id:
-        discord_bot = DiscordBot(settings.discord_server_guild_id)
-        discord_bot.register_commands()
-        discord_task = asyncio.create_task(_run_discord_client(discord_bot, settings.discord_token))
-    telegram_bot = None
+        platforms.start(Platform.DISCORD, partial(_connect_discord, core))
     if settings.telegram_token:
-        telegram_bot = TelegramBot(
-            settings.telegram_token,
-            settings.telegram_bot_username,
-            _parse_chat_ids(settings.telegram_nsfw_chat_ids),
-        )
-        await telegram_bot.start()
+        platforms.start(Platform.TELEGRAM, partial(_connect_telegram, core))
+    background = [
+        asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run()),
+        asyncio.create_task(_sweep_media(spool)),
+    ]
     logger.info('app_started')
     yield
-    if discord_bot is not None and discord_task is not None:
-        await discord_bot.client.close()
-        discord_task.cancel()
-    if telegram_bot is not None:
-        await telegram_bot.stop()
-    if command_broker is not None:
-        await command_broker.close()
-    await MongoDBConnection.close()
-    await Database.close()
+    for task in background:
+        task.cancel()
+    await asyncio.gather(*background, return_exceptions=True)
+    try:
+        await platforms.stop()
+    finally:
+        await MongoDBConnection.close()
+        await Database.close()
     logger.info('app_stopped')
 
 
 app = FastAPI(title='Resenhazord2 Python Core', lifespan=lifespan)
 app.include_router(health_router)
+app.include_router(platforms_router)
+app.include_router(media_router)

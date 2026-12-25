@@ -35,6 +35,8 @@ class TestMatches:
             (', série', True),
             (',serie', True),
             (', filme top100', True),
+            (', filme top 1', True),
+            (', filme pop 10', True),
             (', filme pop', True),
             (', filme pop100', True),
             (', filme pop1000', True),
@@ -82,7 +84,7 @@ class TestRun:
         respx_mock.get(
             url__regex=rf'.*themoviedb\.org/3/{media_type}/{tmdb_id}/external_ids.*'
         ).mock(return_value=httpx.Response(200, json={'imdb_id': 'tt0133093'}))
-        respx_mock.get(url__startswith='http://www.omdbapi.com/').mock(
+        respx_mock.get(url__startswith='https://www.omdbapi.com/').mock(
             return_value=httpx.Response(200, json=OMDB_ALL_RATINGS)
         )
 
@@ -103,7 +105,7 @@ class TestRun:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, ImageContent)
-        assert '/matrix.jpg' in messages[0].content.url
+        assert '/matrix.jpg' in messages[0].content.source.url
         caption = messages[0].content.caption
         assert caption is not None
         assert 'The Matrix' in caption
@@ -130,9 +132,15 @@ class TestRun:
         assert 'Drama' in caption
 
     @pytest.mark.anyio
-    async def test_top_mode_uses_top_rated(self, command, respx_mock):
-        data = GroupCommandDataFactory.build(text=', filme top100')
-        route = respx_mock.get(url__regex=r'.*top_rated.*').mock(
+    @pytest.mark.parametrize(
+        ('text', 'media_type', 'min_votes'),
+        [(', filme top100', 'movie', '5000'), (', série top100', 'tv', '1000')],
+    )
+    async def test_top_ranks_by_score_among_widely_voted(
+        self, command, respx_mock, text, media_type, min_votes
+    ):
+        data = GroupCommandDataFactory.build(text=text)
+        route = respx_mock.get(f'https://api.themoviedb.org/3/discover/{media_type}').mock(
             return_value=httpx.Response(200, json={'results': [self._movie_item()]})
         )
         respx_mock.get(url__startswith='https://api.themoviedb.org/3/genre/').mock(
@@ -142,7 +150,9 @@ class TestRun:
 
         await command.run(data)
 
-        assert route.called
+        params = route.calls.last.request.url.params
+        assert params['sort_by'] == 'vote_average.desc'
+        assert params['vote_count.gte'] == min_votes
 
     @pytest.mark.anyio
     async def test_pop_with_n_limits_page_range(self, command, respx_mock, mocker):
@@ -162,6 +172,24 @@ class TestRun:
 
         assert route.called
         mock_randint.assert_called_once_with(1, 5)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(('text', 'max_page'), [(', filme top 100', 5), (', filme top0', 25)])
+    async def test_top_page_range(self, command, respx_mock, mocker, text, max_page):
+        respx_mock.get(url__regex=r'.*themoviedb\.org/3/(discover|movie)/.*').mock(
+            return_value=httpx.Response(200, json={'results': [self._movie_item()]})
+        )
+        respx_mock.get(url__startswith='https://api.themoviedb.org/3/genre/').mock(
+            return_value=httpx.Response(200, json={'genres': [{'id': 28, 'name': 'Ação'}]})
+        )
+        self._mock_omdb(respx_mock)
+        mock_randint = mocker.patch(
+            'bot.domain.commands.movie_series.random.randint', return_value=1
+        )
+
+        await command.run(GroupCommandDataFactory.build(text=text))
+
+        mock_randint.assert_called_once_with(1, max_page)
 
     @pytest.mark.anyio
     async def test_default_mode_is_popular(self, command, respx_mock):
@@ -205,7 +233,7 @@ class TestRun:
         respx_mock.get(url__startswith='https://api.themoviedb.org/3/genre/').mock(
             return_value=httpx.Response(200, json={'genres': []})
         )
-        omdb_route = respx_mock.get(url__startswith='http://www.omdbapi.com/').mock(
+        omdb_route = respx_mock.get(url__startswith='https://www.omdbapi.com/').mock(
             return_value=httpx.Response(200, json=OMDB_ALL_RATINGS)
         )
 
@@ -230,6 +258,35 @@ class TestRun:
 
         caption = messages[0].content.caption
         assert '8.7' in caption
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('imdb_id', 'omdb_body'),
+        [
+            (None, {}),
+            ('tt0133093', {'Response': 'False', 'Error': 'Incorrect IMDb ID.'}),
+        ],
+    )
+    async def test_empty_omdb_result_falls_back_to_tmdb_rating(
+        self, command, respx_mock, imdb_id, omdb_body
+    ):
+        data = GroupCommandDataFactory.build(text=', filme')
+        respx_mock.get(url__regex=r'.*themoviedb\.org/3/movie/popular.*').mock(
+            return_value=httpx.Response(200, json={'results': [self._movie_item()]})
+        )
+        respx_mock.get(url__startswith='https://api.themoviedb.org/3/genre/').mock(
+            return_value=httpx.Response(200, json={'genres': []})
+        )
+        respx_mock.get(url__regex=r'.*external_ids.*').mock(
+            return_value=httpx.Response(200, json={'imdb_id': imdb_id})
+        )
+        respx_mock.get(url__startswith='https://www.omdbapi.com/').mock(
+            return_value=httpx.Response(200, json=omdb_body)
+        )
+
+        messages = await command.run(data)
+
+        assert '⭐ 8.7' in messages[0].content.caption
 
     @pytest.mark.anyio
     async def test_no_omdb_key_uses_tmdb_rating(self, command_no_omdb, respx_mock):

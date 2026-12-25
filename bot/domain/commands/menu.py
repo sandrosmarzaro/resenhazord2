@@ -24,10 +24,16 @@ from bot.domain.models.message import BotMessage
 
 
 class MenuCommand(Command):
-    SECTION_MENUS: ClassVar[dict[str, str]] = {
-        'grupo': MENU_GRUPO,
-        'bíblia': MENU_BIBLIA,
-    }
+    SECTION_MENUS: ClassVar[frozendict[str, str]] = frozendict(
+        {
+            'grupo': MENU_GRUPO,
+            'bíblia': MENU_BIBLIA,
+        }
+    )
+
+    def __init__(self, registry: CommandRegistry) -> None:
+        super().__init__()
+        self._registry = registry
 
     @property
     def config(self) -> CommandConfig:
@@ -50,7 +56,7 @@ class MenuCommand(Command):
         return [Reply.to(data).text(self._build_menu(data.platform))]
 
     def _build_menu(self, platform: str | None = None) -> str:
-        commands = CommandRegistry.instance().get_all()
+        commands = self._registry.get_all()
         grouped: dict[str, list[Command]] = {}
 
         for cmd in commands:
@@ -87,7 +93,7 @@ class MenuCommand(Command):
     @staticmethod
     def _format_options(config: CommandConfig) -> str:
         parts: list[str] = [f'[{" | ".join(opt.values)}]' for opt in config.options if opt.values]
-        parts.extend(f'+{f}' for f in config.flags if f not in {Flag.DM, Flag.SHOW})
+        parts.extend(f'+{f}' for f in config.flags if f not in {Flag.DM, Flag.SHOW, Flag.STATUS})
 
         label = config.args_label or 'texto'
         if config.args == ArgType.REQUIRED:

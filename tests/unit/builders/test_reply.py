@@ -2,7 +2,7 @@ from bot.domain.builders.reply import Reply
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import (
     AudioContent,
-    ImageBufferContent,
+    Buffer,
     ImageContent,
     RawContent,
     StickerContent,
@@ -53,7 +53,7 @@ class TestReplyImage:
         msg = Reply.to(data).image('https://example.com/img.jpg')
 
         assert isinstance(msg.content, ImageContent)
-        assert msg.content.url == 'https://example.com/img.jpg'
+        assert msg.content.source.url == 'https://example.com/img.jpg'
         assert msg.content.view_once is True
 
     def test_include_caption(self):
@@ -70,10 +70,21 @@ class TestReplyImageBuffer:
         buffer = b'fake-image'
         msg = Reply.to(data).image_buffer(buffer, 'cap')
 
-        assert isinstance(msg.content, ImageBufferContent)
-        assert msg.content.data == buffer
+        assert isinstance(msg.content, ImageContent)
+        assert isinstance(msg.content.source, Buffer)
+        assert msg.content.source.data == buffer
         assert msg.content.caption == 'cap'
         assert msg.content.view_once is True
+
+    def test_image_buffer_can_skip_view_once(self):
+        msg = Reply.to(_make_data()).image_buffer(b'fake-image', view_once=False)
+
+        assert msg.content.view_once is False
+
+    def test_video_buffer_can_skip_view_once(self):
+        msg = Reply.to(_make_data()).video_buffer(b'fake-video', view_once=False)
+
+        assert msg.content.view_once is False
 
 
 class TestReplyVideo:
@@ -82,9 +93,16 @@ class TestReplyVideo:
         msg = Reply.to(data).video('https://example.com/vid.mp4', 'vid')
 
         assert isinstance(msg.content, VideoContent)
-        assert msg.content.url == 'https://example.com/vid.mp4'
+        assert msg.content.source.url == 'https://example.com/vid.mp4'
         assert msg.content.caption == 'vid'
         assert msg.content.view_once is True
+
+    def test_carries_the_upstream_thumbnail_url(self):
+        data = _make_data()
+
+        msg = Reply.to(data).video('https://x/v.mp4', thumbnail_url='https://x/t.jpg')
+
+        assert msg.content.thumbnail_url == 'https://x/t.jpg'
 
 
 class TestReplyAudio:
@@ -93,7 +111,7 @@ class TestReplyAudio:
         msg = Reply.to(data).audio('https://example.com/audio.mp3')
 
         assert isinstance(msg.content, AudioContent)
-        assert msg.content.url == 'https://example.com/audio.mp3'
+        assert msg.content.source.url == 'https://example.com/audio.mp3'
         assert msg.content.view_once is True
         assert msg.content.mimetype == 'audio/mp4'
 
@@ -106,6 +124,16 @@ class TestReplySticker:
 
         assert isinstance(msg.content, StickerContent)
         assert msg.content.data == buffer
+
+    def test_sticker_carries_its_audio_base64(self):
+        msg = Reply.to(_make_data()).sticker(b'fake-sticker', audio=b'ogg-opus')
+
+        assert msg.to_dict()['content']['audio_b64'] == 'b2dnLW9wdXM='
+
+    def test_silent_sticker_sends_no_audio(self):
+        msg = Reply.to(_make_data()).sticker(b'fake-sticker')
+
+        assert 'audio_b64' not in msg.to_dict()['content']
 
 
 class TestReplyRaw:

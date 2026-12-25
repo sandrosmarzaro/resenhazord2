@@ -48,36 +48,28 @@ MENU_BIBLIA = """\t\t\t📝 *COMANDOS DE BÍBLIA* 📝
 
 📒 _Por Referência_
 - *,biblia* _Mateus 1:2_
-> Receba o versículo especificado da bíbla.
+> Receba o versículo especificado da bíblia.
 
 📚 _Múltiplas Referências_
 - *,biblia* _Mateus 1:2-3_
 > Receba junto os vários versículos especificados.
 
-📜 _Versão da Bíblia_
-- *,biblia* _nvi_
-> Especifique a versão da bíblia que tu desejas.
+_Tradução: Bíblia Livre (CC BY 3.0 BR), via getbible.net_"""
 
-_Versões_:
--  nvi: Nova Versão Internacional
--   ra: Revista e Atualizada
--  acf: Almeida Corrigida Fiel
--  kjv: King James Version
--  bbe: Bible in Basic English
-- apee: La Bible de L'Épée
--  rvr: Reina Valera Revisada"""
-
-CATEGORY_HEADERS: dict[str, str] = {
-    'group': '🫂 FUNÇÕES DE GRUPO 🫂',
-    'random': '🎲 FUNÇÕES ALEATÓRIAS 🎲',
-    'download': '💾 FUNÇÕES DE DOWNLOAD 💾',
-    'info': '📰 INFORMAÇÕES 📰',
-    'other': '🙂 OUTRAS FUNÇÕES 🙂',
-}
+CATEGORY_HEADERS: frozendict[str, str] = frozendict(
+    {
+        'group': '🫂 FUNÇÕES DE GRUPO 🫂',
+        'random': '🎲 FUNÇÕES ALEATÓRIAS 🎲',
+        'download': '💾 FUNÇÕES DE DOWNLOAD 💾',
+        'info': '📰 INFORMAÇÕES 📰',
+        'other': '🙂 OUTRAS FUNÇÕES 🙂',
+    }
+)
 
 CATEGORY_ORDER: list[str] = ['group', 'random', 'download', 'info', 'other']
 
 ALEATORIA_SUBHEADER = (
     '\n\n_(use as opções *show* e/ou *dm* para enviar imagens'
-    ' sem visualização única e no chat privado respectivamente)_'
+    ' sem visualização única e no chat privado respectivamente,'
+    ' ou *status* para postar no status do grupo)_'
 )

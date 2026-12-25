@@ -1,3 +1,4 @@
+import html
 from typing import ClassVar
 
 import structlog
@@ -5,14 +6,15 @@ from telegram import Chat, Message
 
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.adapters.telegram.typing_loop import TypingLoop
-from bot.application.agent_executor import AgentExecutor
-from bot.application.command_registry import CommandRegistry
+from bot.application.bot_core import BotCore
+from bot.application.command_gate import CommandGate
 from bot.application.message_preprocess import preprocess_for_telegram
 from bot.domain.commands.base import Command
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.exceptions import BotError
 from bot.domain.models.command_data import CommandData
-from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
+from bot.domain.services.dev_list import DevListService
+from bot.infrastructure.command_trail import CommandTrail
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 
 logger = structlog.get_logger()
@@ -26,8 +28,17 @@ class TelegramAgentRouter:
     _CLARIFY_PREFIX: ClassVar[str] = CLARIFY_PREFIX
     _SUGGEST_PREFIX: ClassVar[str] = SUGGEST_PREFIX
 
-    def __init__(self, renderer: TelegramResponseRenderer) -> None:
+    def __init__(
+        self,
+        renderer: TelegramResponseRenderer,
+        core: BotCore,
+        dev_list: DevListService | None = None,
+    ) -> None:
         self._renderer = renderer
+        self._agent = core.agent
+        self._registry = core.registry
+        self._executions = core.executions
+        self._gate = CommandGate(dev_list or DevListService(), core.config)
 
     async def route(
         self,
@@ -49,11 +60,17 @@ class TelegramAgentRouter:
                 suggest_text = result.text[len(self._SUGGEST_PREFIX) :].strip()
                 await self._reply_text(port, chat.id, suggest_text)
                 return
-            strategy = CommandRegistry.instance().get_strategy(result.text)
+            strategy = self._registry.get_strategy(result.text)
             if strategy is None:
                 await self._reply_text(port, chat.id, self.UNKNOWN_COMMAND_MESSAGE)
                 return
-            await self.run_and_reply(port, strategy, result, chat.id, result.text)
+            # The agent's pick passes the same checks as a typed command. An empty
+            # rejection is a blocked member, who gets no reply at all.
+            rejection = await self._gate.rejection_text(strategy, result)
+            if rejection:
+                await self._reply_text(port, chat.id, rejection)
+            if rejection is None:
+                await self.run_and_reply(port, strategy, result, chat.id, result.text)
 
     async def run_and_reply(
         self,
@@ -63,21 +80,24 @@ class TelegramAgentRouter:
         chat_id: int,
         command_name: str,
     ) -> None:
-        try:
-            messages = await strategy.run(data)
-        except BotError as error:
-            await self._reply_text(port, chat_id, error.user_message)
-            return
-        except Exception:
-            logger.exception('telegram_command_error', command=command_name)
-            await self._reply_text(port, chat_id, self.GENERIC_ERROR_MESSAGE)
-            return
+        # The trail spans the run and every reply, so the record is stored under the
+        # ids of the messages a dev can later answer with /bug.
+        async with CommandTrail.open(data, self._executions):
+            try:
+                messages = await strategy.run(data)
+            except BotError as error:
+                await self._reply_text(port, chat_id, error.user_message)
+                return
+            except Exception:
+                logger.exception('telegram_command_error', command=command_name)
+                await self._reply_text(port, chat_id, self.GENERIC_ERROR_MESSAGE)
+                return
 
-        if not messages:
-            await self._reply_text(port, chat_id, self.EMPTY_REPLY_MESSAGE)
-            return
+            if not messages:
+                await self._reply_text(port, chat_id, self.EMPTY_REPLY_MESSAGE)
+                return
 
-        await self._send_messages(port, messages, chat_id, command_name)
+            await self._send_messages(port, messages, chat_id, command_name)
 
     @classmethod
     async def safe_react(cls, port: TelegramPort, chat_id: int, message_id: int) -> None:
@@ -90,8 +110,7 @@ class TelegramAgentRouter:
         self, port: TelegramPort, chat_id: int, data: CommandData
     ) -> CommandData | None:
         try:
-            agent = GraphAgentOrchestrator.configured() or AgentExecutor(CommandRegistry.instance())
-            return await agent.run(data)
+            return await self._agent.run(data)
         except Exception:
             logger.exception('telegram_agent_error')
             await self._reply_text(port, chat_id, self.GENERIC_ERROR_MESSAGE)
@@ -107,15 +126,21 @@ class TelegramAgentRouter:
         prepared = await preprocess_for_telegram(messages)
         for outbound in self._renderer.render_many(prepared, chat_id):
             try:
-                await port.send(outbound)
+                message_id = await port.send(outbound)
             except Exception:
                 logger.exception('telegram_send_failed', command=command_name)
                 await self._reply_text(port, chat_id, self.GENERIC_ERROR_MESSAGE)
                 return
+            CommandTrail.remember(message_id, outbound.text or outbound.kind)
 
     @staticmethod
     async def _reply_text(port: TelegramPort, chat_id: int, text: str) -> None:
-        await port.send(TelegramOutbound(kind=TelegramKind.TEXT, chat_id=chat_id, text=text))
+        message_id = await port.send(
+            TelegramOutbound(
+                kind=TelegramKind.TEXT, chat_id=chat_id, text=html.escape(text, quote=False)
+            )
+        )
+        CommandTrail.remember(message_id, text)
 
     @staticmethod
     def is_agent_mention(message: Message, bot_username: str) -> bool:

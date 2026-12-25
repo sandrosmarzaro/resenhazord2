@@ -10,6 +10,7 @@ _SCORE_NOW = ',score --now'
 _MENU = ',menu'
 _CARRO = ',carro'
 _STIC = ',stic'
+_EXTRAIR = ',extrair'
 _MUSICA_ROCK = ',música rock'
 _AUDIO_LANG_ZH = ',áudio lang zh'
 _CONFIG = ',config'
@@ -71,11 +72,23 @@ AGENT_EXAMPLES = [
     ('jogo aleatório', ',game'),
     ('filme aleatório', ',filme'),
     ('série aleatória', ',série'),
+    ('um dos 10 melhores filmes', ',filme top10'),
+    ('anime do top 50', ',anime top50'),
+    ('jogador entre os 5 mais caros', ',jogador top5'),
     # Random - other
     ('fato aleatório', ',fato'),
     ('horóscopo', ',horóscopo'),
     ('jogador aleatório', ',jogador'),
     ('moeda conversão', ',moeda'),
+    ('quanto tá o dólar', ',moeda dólar'),
+    ('cotação do bitcoin', ',moeda bitcoin'),
+    ('preço das criptomoedas', ',moeda cripto'),
+    # Market heatmap
+    ('como tá a bolsa hoje', ',screener'),
+    ('mapa do s&p', ',screener eua'),
+    ('screener da semana', ',screener semana'),
+    ('como foi o ibovespa no mês', ',screener mês'),
+    ('bolsa americana no ano', ',screener eua ano'),
     # Sticker
     ('transformar em sticker', _STIC),
     ('fazer figurinha', _STIC),
@@ -86,6 +99,16 @@ AGENT_EXAMPLES = [
     ('sticker sem bordas', ',stic type rounded'),
     ('figurinha redonda', ',stic type circle'),
     ('sticker circular', ',stic type circle'),
+    ('figurinha sem som', ',stic mute'),
+    ('sticker mudo do vídeo', ',stic mute'),
+    (
+        'faz figurinha desse link https://x.com/fulano/status/123',
+        ',stic https://x.com/fulano/status/123',
+    ),
+    (
+        'faz figurinha dos primeiros 5 segundos desse link https://x.com/fulano/status/123',
+        ',stic 5s https://x.com/fulano/status/123',
+    ),
     # Greetings
     ('oi', ',oi'),
     ('me mande um oi', ',oi'),
@@ -142,10 +165,13 @@ AGENT_EXAMPLES = [
     # Download / media extraction
     ('baixar vídeo do youtube', ',dl'),
     ('baixa esse vídeo do tiktok', ',dl'),
-    ('extrair a imagem do sticker', ',extrair'),
-    ('imagem original da figurinha', ',extrair'),
-    ('baixar a visualização única marcada', ',scarra'),
-    ('salvar o view once', ',scarra'),
+    ('manda um short', ',short'),
+    ('um short de gato', ',short gato'),
+    ('manda um reels', ',reels'),
+    ('extrair a imagem do sticker', _EXTRAIR),
+    ('imagem original da figurinha', _EXTRAIR),
+    ('extrair o áudio do sticker', _EXTRAIR),
+    ('extrair o sticker sem som', ',extrair mute'),
     # Country flag
     ('bandeira de um país aleatório', ',bandeira'),
     # Slot machine
@@ -155,16 +181,31 @@ AGENT_EXAMPLES = [
     ('adicionar um número ao grupo', ',add'),
     ('banir alguém do grupo', ',ban'),
     ('marcar todo mundo do grupo', ',grupo'),
+    ('cadastrar meu aniversário', ',niver'),
+    ('quando é o aniversário do pessoal', ',niver'),
     ('xingar os administradores', ',adm'),
     ('arquivar essa mídia no drive', ',drive'),
+    # Group status
+    ('posta isso no status do grupo', ',status'),
+    ('coloca essa foto no status do grupo', ',status'),
+    ('posta bom dia no status do grupo', ',status bom dia'),
+    ('manda um carro no status do grupo', ',carro status'),
+    ('posta um animal no status', ',animal status'),
+    ('baixa esse vídeo e posta no status também', ',dl status'),
+    ('manda um short aqui e no status', ',short status'),
     ('gerenciar a lista de devs', ',dev'),
+    ('abre uma issue desse erro no github', ',bug'),
+    # Bot links
+    ('como adiciono o bot no discord', ',links'),
+    ('link do bot', ',links'),
     # Fun / misc
     ('quantos nargas o borges fumou', ',borges'),
     ('probabilidade do mateus nascer', ',mateus'),
     ('foder a pessoa marcada', ',fuck'),
     # NSFW
     ('manda um porno', ',porno'),
-    ('porno feito por ia', ',porno --ia'),
+    ('porno de ruiva', ',porno ruiva'),
+    ('manda uma pornografia', ',porno'),
     ('um hentai aleatório', ',hentai'),
     ('imagem da rule 34', ',rule34'),
     # Config (admin: per-chat command toggles)
@@ -183,6 +224,8 @@ AGENT_EXAMPLES = [
     ('só comandos da resenha nesse grupo', ',config policy curated'),
     ('voltar ao modo aberto', ',config policy open'),
     ('resetar o porno pro padrão', ',config reset porno'),
+    # Removed commands. The typed text matches exactly, so the reply goes out without the LLM.
+    (',scarra', ',clarify:O ,scarra não existe mais. Manda ,menu pra ver os comandos. 🪦'),
     # Unknown - use menu
     ('não sei', _MENU),
 ]
@@ -202,8 +245,9 @@ REGRAS DE INFERÊNCIA:
  2. GÊNEROS DE MÚSICA: quando o usuário menciona um gênero musical
     (rock, funk, pagode, sertanejo, pop, mpb, etc.), use "música <gênero>".
     Ex: "rock pauleira" → ",música rock", "funk" → ",música funk"
- 3. NSFW: "porno", "pornô", "xvideos" → ",porno". Se mencionar "ia", use "--ia".
-    Ex: "porno ia" → ",porno --ia"
+ 3. NSFW: "porno", "pornô", "xvideos" → ",porno". Se pedir uma categoria (pés, ruiva,
+    lésbicas...), passe a categoria sem acento.
+    Ex: "porno de pés" → ",porno pes"
  4. Nunca adicione "todos" ou múltiplos gêneros se usuário especificou apenas um
  5. ÁUDIO: apenas para synthesis de voz, TTS, ou aprender idiomas.
     "áudio" → synthesis de voz/leitura; "música" → gêneros/bandas.
@@ -234,7 +278,11 @@ REGRAS DE INFERÊNCIA:
     Tipos: "nsfw"/"+18"/"adulto" → nsfw; "download", "group", "random", "info".
     Ex: "desativar o porno aqui" → ",config off porno" (NÃO ",porno").
     Ex: "liberar +18 no grupo" → ",config on nsfw".
-    Ex: "modo curado" → ",config policy curated".{context}
+    Ex: "modo curado" → ",config policy curated".
+ 12. STATUS DO GRUPO: "status do grupo", "posta no status", "coloca no status".
+    Para repostar a mídia/texto respondido ou um texto dado → ",status [texto]".
+    Para gerar mídia de um comando direto no status → o comando com a flag "status".
+    Ex: "posta isso no status" → ",status"; "um carro no status" → ",carro status".{context}
 
 {user_context}
 Comando:"""

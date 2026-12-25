@@ -6,22 +6,11 @@ from bot.domain.commands.base import Command
 
 
 class CommandRegistry:
-    _instance: 'CommandRegistry | None' = None
     _LEADING_TOKEN_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'^\s*,\s*([\w-]+)')
 
     def __init__(self) -> None:
         self._commands: list[Command] = []
         self._by_name: dict[str, Command] = {}
-
-    @classmethod
-    def instance(cls) -> 'CommandRegistry':
-        if cls._instance is None:
-            cls._instance = CommandRegistry()
-        return cls._instance
-
-    @classmethod
-    def reset(cls) -> None:
-        cls._instance = None
 
     def register(self, command: Command) -> None:
         self._commands.append(command)
@@ -57,7 +46,7 @@ class CommandRegistry:
         return list(self._commands)
 
     def _lookup_by_leading_token(self, text: str) -> Command | None:
-        match = self._LEADING_TOKEN_PATTERN.match(text)
+        match = self._LEADING_TOKEN_PATTERN.prefixmatch(text)
         if not match:
             return None
         return self._by_name.get(match.group(1).lower())

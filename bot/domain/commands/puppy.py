@@ -15,6 +15,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
@@ -39,7 +40,7 @@ class PuppyCommand(Command):
     def _extract_breed(image_url: str) -> str:
         match = re.search(r'breeds/([^/]+)/', image_url)
         if not match:
-            return 'Dog'
+            return 'Cachorro'
         return ' '.join(word.capitalize() for word in match.group(1).split('-'))
 
     async def _fetch_dog(self, data: CommandData) -> list[BotMessage]:
@@ -55,7 +56,7 @@ class PuppyCommand(Command):
         response.raise_for_status()
         image_url = response.json()['url']
         buffer = await HttpClient.get_buffer(image_url, headers={'Accept': '*/*'})
-        return [Reply.to(data).image_buffer(buffer, '🐱 Cat')]
+        return [Reply.to(data).image_buffer(buffer, '🐱 Gato')]
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:
@@ -63,6 +64,8 @@ class PuppyCommand(Command):
             if tipo == 'dog':
                 return await self._fetch_dog(data)
             return await self._fetch_cat(data)
-        except Exception:
-            logger.exception('puppy_fetch_error')
+        except Exception as error:
+            if is_transient(error):
+                raise
+            logger.exception('upstream_failed', upstream='dog.ceo/cataas')
             return [Reply.to(data).text('Ops, não consegui pegar a imagem agora! 🐾')]

@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from io import BytesIO
 from typing import Any, ClassVar
 
@@ -11,28 +13,31 @@ class TelegramBotAdapter:
     _ADMIN_STATUSES: ClassVar[frozenset[str]] = frozenset(
         {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER}
     )
-    _MEDIA_KWARG: ClassVar[dict[TelegramKind, str]] = {
-        TelegramKind.PHOTO: 'photo',
-        TelegramKind.VIDEO: 'video',
-        TelegramKind.AUDIO: 'audio',
-        TelegramKind.VOICE: 'voice',
-        TelegramKind.DOCUMENT: 'document',
-        TelegramKind.STICKER: 'sticker',
-        TelegramKind.ANIMATION: 'animation',
-    }
+    _MEDIA_KWARG: ClassVar[frozendict[TelegramKind, str]] = frozendict(
+        {
+            TelegramKind.PHOTO: 'photo',
+            TelegramKind.VIDEO: 'video',
+            TelegramKind.AUDIO: 'audio',
+            TelegramKind.VOICE: 'voice',
+            TelegramKind.DOCUMENT: 'document',
+            TelegramKind.STICKER: 'sticker',
+            TelegramKind.ANIMATION: 'animation',
+        }
+    )
 
     def __init__(self, bot: Bot) -> None:
         self._bot = bot
 
-    async def send(self, outbound: TelegramOutbound) -> None:
+    async def send(self, outbound: TelegramOutbound) -> str:
+        # The id is what a later ,bug quoting this message finds the command by.
         if outbound.kind == TelegramKind.TEXT:
-            await self._bot.send_message(
+            message = await self._bot.send_message(
                 chat_id=outbound.chat_id,
                 text=outbound.text or '',
                 parse_mode=ParseMode.HTML,
             )
-            return
-        await self._send_media(outbound)
+            return str(message.message_id)
+        return await self._send_media(outbound)
 
     async def send_typing(self, chat_id: int) -> None:
         await self._bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
@@ -46,16 +51,30 @@ class TelegramBotAdapter:
         member = await self._bot.get_chat_member(chat_id, user_id)
         return member.status in self._ADMIN_STATUSES
 
-    async def _send_media(self, outbound: TelegramOutbound) -> None:
+    async def _send_media(self, outbound: TelegramOutbound) -> str:
         method = getattr(self._bot, f'send_{outbound.kind.value}')
-        kwargs: dict[str, Any] = {
-            'chat_id': outbound.chat_id,
-            self._MEDIA_KWARG[outbound.kind]: self._resolve_media(outbound),
-        }
-        if outbound.text and outbound.kind != TelegramKind.STICKER:
-            kwargs['caption'] = outbound.text
-            kwargs['parse_mode'] = ParseMode.HTML
-        await method(**kwargs)
+        with self._media(outbound) as media:
+            kwargs: dict[str, Any] = {
+                'chat_id': outbound.chat_id,
+                self._MEDIA_KWARG[outbound.kind]: media,
+            }
+            if outbound.text and outbound.kind != TelegramKind.STICKER:
+                kwargs['caption'] = outbound.text
+                kwargs['parse_mode'] = ParseMode.HTML
+            message = await method(**kwargs)
+        return str(message.message_id)
+
+    @classmethod
+    @contextmanager
+    def _media(cls, outbound: TelegramOutbound) -> Iterator[str | InputFile | bytes]:
+        if outbound.path is None:
+            yield cls._resolve_media(outbound)
+            return
+        # httpx streams the open handle, so the core never holds the video (#462). The
+        # spool entry goes at once: the handle keeps it readable until the upload ends.
+        with outbound.path.open('rb') as file:
+            outbound.path.unlink()
+            yield InputFile(file, filename=outbound.filename, read_file_handle=False)
 
     @staticmethod
     def _resolve_media(outbound: TelegramOutbound) -> str | InputFile | bytes:

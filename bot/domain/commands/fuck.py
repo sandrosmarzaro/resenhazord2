@@ -1,4 +1,4 @@
-import structlog
+from pathlib import Path
 
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import (
@@ -11,13 +11,20 @@ from bot.domain.commands.base import (
 )
 from bot.domain.jid import strip_jid
 from bot.domain.models.command_data import CommandData
+from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
-
-logger = structlog.get_logger()
+from bot.domain.services.redgifs import RedGifs
 
 
 class FuckCommand(Command):
+    TAG = 'Sex'
+
+    def __init__(self, *, spool: Path | None = None) -> None:
+        super().__init__()
+        # Where downloads land when the platform takes reply media from disk (#437, #462).
+        self._spool = spool
+        self._redgifs = RedGifs()
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -41,21 +48,14 @@ class FuckCommand(Command):
         mentioned = data.mentioned_jids[0] if data.mentioned_jids else ''
         mentioned_phone = strip_jid(mentioned)
 
-        response = await HttpClient.get(
-            'https://nsfwhub.onrender.com/nsfw?type=fuck',
-            timeout=30.0,
-        )
-        response.raise_for_status()
-        porn = response.json()
-        video_url = porn['image']['url']
+        media = await self._redgifs.random_media(self.TAG, video_only=True)
+        target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
+        video = await RedGifs.download(media.url, target)
 
         return [
-            Reply.to(data).raw(
-                {
-                    'viewOnce': True,
-                    'video': {'url': video_url},
-                    'mentions': [sender, mentioned],
-                    'caption': f'@{sender_phone} está fudendo @{mentioned_phone} 😩',
-                }
+            Reply.to(data).video_buffer(
+                video,
+                f'@{sender_phone} está fudendo @{mentioned_phone} 😩',
+                mentions=[sender, mentioned],
             )
         ]

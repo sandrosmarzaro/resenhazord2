@@ -4,32 +4,32 @@ build-backend = "hatchling.build"
 
 [project]
 name = "resenhazord2-core"
-version = "2.6.0"
+version = "2.26.0"
 description = "Python core for Resenhazord2 WhatsApp bot"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 dependencies = [
-    "fastapi[standard]>=0.115.0",
+    "fastapi[standard]>=0.163.2",
     "httpx>=0.28.0",
     "httpx-retries>=0.4.0",
-    "motor>=3.7.0",
+    "pymongo>=4.13.0",
     "beanie>=1.27.0",
     "structlog>=25.1.0",
     "sentry-sdk[fastapi]>=2.19.0",
-    "pillow>=11.0.0",
+    "pillow>=13.0.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
     "redis>=5.2.0",
     "beautifulsoup4>=4.14.3",
-    "yt-dlp>=2026.7.4",
-    "discord-py>=2.4.0",
+    "yt-dlp>=2026.11.23",
+    "yt-dlp-ejs>=0.8.0",
+    "discord-py>=2.6.0",
     "pynacl>=1.6.2",
-    "python-telegram-bot>=21.0",
+    "python-telegram-bot>=21.5",
     "mcp>=1.0.0",
     "aio-pika>=9.6.2",
     "upstash-vector>=0.8.0",
     "langchain-openai>=1.3.2",
     "langchain-groq>=1.1.3",
-    "langchain-mistralai>=1.1.5",
     "langsmith>=0.8.18",
     "langgraph>=1.2.5",
     "langgraph-checkpoint-redis>=0.4.1",
@@ -52,7 +52,7 @@ dev = [
     "respx>=0.22.0",
     "factory-boy>=3.3.0",
     "faker>=30.0.0",
-    "fakeredis>=2.26.0",
+    "fakeredis[lua]>=2.26.0",
     "zuban>=0.7.0",
     "bandit[toml]>=1.8.0",
     "pre-commit>=4.0.0",
@@ -66,7 +66,19 @@ dev = [
     "commitizen>=4.0.0",
     "mutmut>=3.5.0",
     "testcontainers[rabbitmq]>=4.14.2",
+    "diff-cover>=10.6.0",
 ]
+
+[tool.uv]
+# Supply-chain cooldown: resolve only releases at least 7 days old (docs/security.md).
+exclude-newer = "7 days"
+
+# CVE fixes younger than the window, admitted up to the day after the fix release.
+# Drop an entry once the window passes it.
+[tool.uv.exclude-newer-package]
+urllib3 = "2026-12-16T00:00:00Z"
+starlette = "2026-12-19T00:00:00Z"
+linkify-it-py = "2026-12-18T00:00:00Z"
 
 [tool.taskipy.tasks]
 test = "pytest"
@@ -77,29 +89,42 @@ lint = "ruff check ."
 format = "ruff format ."
 "format:check" = "ruff format --check ."
 typecheck = "zuban check"
-complexity = "xenon --max-absolute B --max-average B bot/"
+complexity = "xenon --max-absolute B --max-modules B --max-average B bot/ scripts/"
 "check:py" = "task lint && task format:check && task typecheck && task complexity"
 "check:ts" = "cd gateway && bun lint && bun typecheck && bun format:check"
+"cov:py" = "pytest && diff-cover coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
+"cov:ts" = "cd gateway && bun run test:coverage && cd .. && diff-cover gateway/coverage/cobertura-coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
 release = "bash scripts/release.sh"
 log = "docker compose up --build -d && docker compose logs -f --no-color --tail=0 2>&1 | tee -a docker.log"
 logrotate = "docker compose logs --no-color --tail=0 > /dev/null && truncate -s 0 docker.log 2>/dev/null; echo 'docker.log truncated'"
 mutate = "mutmut run"
 "mutate:results" = "mutmut results"
-"test:external" = "pytest -m external"
+"test:external" = "pytest -m external --maxfail=1000 --no-cov -n8"
+"test:container" = "pytest -m container --no-cov -n0 tests/container"
 "index:examples" = "python scripts/index_examples.py"
 "prompt:push" = "python scripts/push_prompt.py"
 "prompt:promote" = "python scripts/promote_prompt.py"
 "prompt:eval" = "pytest -m eval"
+"agent:denials" = "python scripts/list_denials.py"
 "db:upgrade" = "alembic upgrade head"
-"cooldown:check" = "python scripts/check_dep_cooldown.py"
+"dlq:replay" = "ssh -t resenhazord-core docker exec -it bot python -m scripts.replay_dlq"
+"load:steady" = "bash scripts/load_test.sh steady"
+"load:ramp" = "bash scripts/load_test.sh ramp"
+"load:spike" = "bash scripts/load_test.sh spike"
+"load:soak" = "bash scripts/load_test.sh soak"
+"load:api:steady" = "bash scripts/load_test.sh steady api"
+"load:api:ramp" = "bash scripts/load_test.sh ramp api"
+"load:api:spike" = "bash scripts/load_test.sh spike api"
+"load:api:errors" = "bash scripts/load_test.sh errors api"
 
 
 [tool.zuban]
+python_version = "3.15"
 exclude = ["tests/"]
 
 [tool.commitizen]
 name = "cz_customize"
-version = "2.6.0"
+version = "2.26.0"
 tag_format = "v$version"
 version_files = ["pyproject.toml:version"]
 changelog_file = "CHANGELOG.md"

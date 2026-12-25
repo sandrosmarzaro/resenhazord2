@@ -1,8 +1,11 @@
+import io
+
 import httpx
 import pytest
+from PIL import Image
 
 from bot.domain.commands.yugioh import YugiohCommand
-from bot.domain.models.message import ImageBufferContent, ImageContent
+from bot.domain.models.message import Buffer, ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 YGO_API_URL = 'https://db.ygoprodeck.com/api/v7/randomcard.php'
@@ -42,6 +45,12 @@ MOCK_SPELL_DATA = {
 }
 
 
+def _png() -> bytes:
+    buffer = io.BytesIO()
+    Image.new('RGBA', (10, 14), 'red').save(buffer, format='PNG')
+    return buffer.getvalue()
+
+
 class TestMatches:
     @pytest.mark.parametrize(
         ('text', 'expected'),
@@ -71,7 +80,10 @@ class TestSingleCard:
 
         assert len(messages) == 1
         assert isinstance(messages[0].content, ImageContent)
-        assert messages[0].content.url == 'https://images.ygoprodeck.com/images/cards/46986414.jpg'
+        assert (
+            messages[0].content.source.url
+            == 'https://images.ygoprodeck.com/images/cards/46986414.jpg'
+        )
 
     @pytest.mark.anyio
     async def test_caption_contains_name_and_type(self, command, respx_mock):
@@ -142,6 +154,19 @@ class TestSingleCard:
 
 class TestBooster:
     @pytest.mark.anyio
+    async def test_builds_the_grid_in_a_worker_thread(self, command, respx_mock, pillow_threads):
+        data = GroupCommandDataFactory.build(text=', ygo booster')
+        respx_mock.get(YGO_API_URL).mock(return_value=httpx.Response(200, json=MOCK_CARD_DATA))
+        respx_mock.get(url__startswith='https://images.ygoprodeck.com/').mock(
+            return_value=httpx.Response(200, content=_png())
+        )
+
+        await command.run(data)
+
+        assert pillow_threads
+        assert not any(pillow_threads)
+
+    @pytest.mark.anyio
     async def test_returns_image_buffer(self, command, respx_mock, mocker):
         data = GroupCommandDataFactory.build(text=', ygo booster')
         respx_mock.get(YGO_API_URL).mock(return_value=httpx.Response(200, json=MOCK_CARD_DATA))
@@ -155,7 +180,8 @@ class TestBooster:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        assert isinstance(messages[0].content, ImageBufferContent)
+        assert isinstance(messages[0].content, ImageContent)
+        assert isinstance(messages[0].content.source, Buffer)
 
     @pytest.mark.anyio
     async def test_booster_caption_has_numbered_cards(self, command, respx_mock, mocker):

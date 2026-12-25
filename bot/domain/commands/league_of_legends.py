@@ -13,8 +13,9 @@ from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.transient_errors import is_transient
 from bot.infrastructure.http_client import HttpClient
-from bot.infrastructure.opgg_client import OpggMcpError, opgg_client
+from bot.infrastructure.opgg_client import OpggClient, OpggMcpError
 
 logger = structlog.get_logger()
 
@@ -24,6 +25,10 @@ class LeagueOfLegendsCommand(Command):
     CHAMPIONS_URL = 'https://ddragon.leagueoflegends.com/cdn/{version}/data/pt_BR/champion.json'
     SPELLS_URL = 'https://ddragon.leagueoflegends.com/cdn/{version}/data/pt_BR/summoner.json'
     SPLASH_URL = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/{champion_id}_0.jpg'
+
+    def __init__(self, opgg: OpggClient) -> None:
+        super().__init__()
+        self._opgg = opgg
 
     @property
     def config(self) -> CommandConfig:
@@ -94,19 +99,21 @@ class LeagueOfLegendsCommand(Command):
             lines.append(f'> {champion["blurb"]}')
 
             return [Reply.to(data).image(splash_url, '\n'.join(lines))]
-        except Exception:
-            logger.exception('lol_fetch_error')
+        except Exception as error:
+            if is_transient(error):
+                raise
+            logger.exception('upstream_failed', upstream='ddragon')
             return [Reply.to(data).text('Ops, não achei esse campeão agora! 🎮')]
 
     async def _fetch_opgg_build(self, champion_name: str) -> list[str] | None:
         try:
-            analysis = await opgg_client.get_champion_analysis(champion_name=champion_name)
+            analysis = await self._opgg.get_champion_analysis(champion_name=champion_name)
             data = analysis.get('lolgetchampionanalysis', {}).get('data', {})
         except OpggMcpError:
-            logger.warning('opgg_build_fetch_failed', champion=champion_name)
+            logger.warning('upstream_failed', upstream='op.gg', champion=champion_name)
             return None
         except Exception:
-            logger.exception('opgg_unexpected_error', champion=champion_name)
+            logger.exception('upstream_failed', upstream='op.gg', champion=champion_name)
             return None
         else:
             if not data:

@@ -1,2 +1,5 @@
 [install]
 minimumReleaseAge = 604800
+# CVE fix younger than the window (GHSA-773w-m6cf-ww8g, core 2.12.2 of 2026-12-16).
+# Drop once 2.12.2 is a week old.
+minimumReleaseAgeExcludes = ["@opentelemetry/core"]

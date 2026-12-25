@@ -4,9 +4,12 @@ import json
 import pytest
 
 from bot.adapters.broker.command_consumer import CommandConsumer
+from bot.data.broker_topology import COMMANDS_EXCHANGE, REPLIES_QUORUM_QUEUE, WHATSAPP_COMMAND_KEY
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.broker import RabbitBroker
+from bot.infrastructure.execution_store import ExecutionStore
+from bot.ports.broker_port import Delivery
 
 
 class TestCommandPathOverBroker:
@@ -17,19 +20,19 @@ class TestCommandPathOverBroker:
 
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
-        await CommandConsumer(broker, handler).start()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
 
         replies: list[bytes] = []
         replied = asyncio.Event()
 
-        async def capture(body: bytes) -> None:
-            replies.append(body)
+        async def capture(delivery: Delivery) -> None:
+            replies.append(delivery.body)
             replied.set()
 
-        await broker.consume(CommandConsumer.REPLIES_QUEUE, capture)
+        await broker.consume(REPLIES_QUORUM_QUEUE, capture)
 
         envelope = {'id': 'corr-1', 'data': {'text': 'ping', 'jid': 'g@g.us', 'sender_jid': 'u@s'}}
-        await broker.publish(CommandConsumer.COMMANDS_QUEUE, json.dumps(envelope).encode())
+        await broker.publish(COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY, json.dumps(envelope).encode())
 
         async with asyncio.timeout(10):
             await replied.wait()

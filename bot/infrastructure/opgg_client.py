@@ -3,12 +3,9 @@
 import ast
 import json
 import re
-from typing import Self
 
 import httpx
 import structlog
-
-from bot.settings import Settings
 
 logger = structlog.get_logger()
 
@@ -29,21 +26,9 @@ def _error(message: str) -> OpggMcpError:
 
 
 class OpggClient:
-    _instance: 'OpggClient | None' = None
-    _initialized: bool = False
-
-    def __new__(cls) -> Self:
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-        return cls._instance  # type: ignore[return-value]
-
-    def __init__(self) -> None:
-        if self._initialized:
-            return
-        self._initialized = True
+    def __init__(self, mcp_url: str) -> None:
         self._session_id: str | None = None
-        settings = Settings()
-        self._mcp_url = settings.opgg_mcp_url
+        self._mcp_url = mcp_url
 
     async def get_champion_analysis(self, champion_name: str) -> dict:
         """Fetch champion analysis including builds, runes, and spells."""
@@ -64,8 +49,10 @@ class OpggClient:
                         'data.summary.{id,is_rip,is_rotation,roles}',
                         'data.core_items.{ids,ids_names,pick_rate,play,win}',
                         'data.starter_items.{ids,ids_names,pick_rate,play,win}',
-                        'data.runes.{id,pick_rate,play,primary_page_name,primary_rune_names,'
-                        'secondary_page_name,secondary_rune_names,stat_mod_ids,stat_mod_names,win}',
+                        (
+                            'data.runes.{id,pick_rate,play,primary_page_name,primary_rune_names,'
+                            'secondary_page_name,secondary_rune_names,stat_mod_ids,stat_mod_names,win}'
+                        ),
                         'data.summoner_spells.{ids,ids_names,pick_rate,play,win}',
                         'data.boots.{ids,ids_names,pick_rate,play,win}',
                     ],
@@ -151,7 +138,7 @@ class OpggClient:
         field_mapping: dict[str, list[str]] = {}
         for line in lines:
             if line.startswith('class '):
-                match = re.match(r'class (\w+): (.+)', line)
+                match = re.prefixmatch(r'class (\w+): (.+)', line)
                 if match:
                     class_name = match.group(1)
                     fields = [f.strip() for f in match.group(2).split(',')]
@@ -214,7 +201,7 @@ class OpggClient:
         if arg.startswith('[') and arg.endswith(']'):
             return self._parse_list(arg)
         if '(' in arg and arg.endswith(')'):
-            nested_match = re.match(r'(\w+)\((.*)\)$', arg)
+            nested_match = re.fullmatch(r'(\w+)\((.*)\)', arg)
             if nested_match:
                 nested_class = nested_match.group(1).lower()
                 nested_data = nested_match.group(2)
@@ -245,6 +232,3 @@ class OpggClient:
         if is_quoted:
             return text[1:-1]
         return text
-
-
-opgg_client = OpggClient()

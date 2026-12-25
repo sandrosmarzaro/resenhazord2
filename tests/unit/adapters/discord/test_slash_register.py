@@ -7,7 +7,7 @@ if TYPE_CHECKING:
 
 from bot.adapters.discord.bot import DiscordBot
 from bot.domain.commands.base import ArgType, CommandConfig, OptionDef, Platform
-from tests.unit.adapters.discord.conftest import patch_slash_registry
+from tests.unit.adapters.discord.conftest import core_with
 
 
 class TestRegisterAll:
@@ -17,26 +17,23 @@ class TestRegisterAll:
             fake_command(CommandConfig(name='sticker', platforms=[Platform.WHATSAPP])),
             fake_command(CommandConfig(name='jackpot', platforms=[Platform.DISCORD])),
         ]
-        patch_slash_registry(mocker, commands)
-        bot = DiscordBot('123456789')
+        bot = DiscordBot('123456789', core_with(mocker, commands))
 
         bot.register_commands()
 
         names = [cmd.name for cmd in bot._tree.get_commands()]
         assert names == ['d20', 'jackpot']
 
-    def test_aliases_register_as_separate_commands(self, mocker, fake_command):
+    def test_aliases_get_no_command_of_their_own(self, mocker, fake_command):
         cmd = fake_command(
             CommandConfig(name='anime', aliases=['manga'], platforms=[Platform.DISCORD])
         )
-        patch_slash_registry(mocker, [cmd])
-        bot = DiscordBot('123456789')
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
 
         bot.register_commands()
 
         names = [c.name for c in bot._tree.get_commands()]
-        assert 'anime' in names
-        assert 'manga' in names
+        assert names == ['anime']
 
     def test_options_with_values_become_choices(self, mocker, fake_command):
         cmd = fake_command(
@@ -46,8 +43,7 @@ class TestRegisterAll:
                 platforms=[Platform.DISCORD],
             )
         )
-        patch_slash_registry(mocker, [cmd])
-        bot = DiscordBot('123456789')
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
 
         bot.register_commands()
 
@@ -60,8 +56,7 @@ class TestRegisterAll:
 
     def test_commands_registered_globally(self, mocker, fake_command):
         cmd = fake_command(CommandConfig(name='d20', platforms=[Platform.DISCORD]))
-        patch_slash_registry(mocker, [cmd])
-        bot = DiscordBot('123456789')
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
 
         bot.register_commands()
 
@@ -74,8 +69,7 @@ class TestMakeCallback:
     @pytest.mark.anyio
     async def test_callback_invokes_handler(self, mocker, fake_command):
         cmd = fake_command(CommandConfig(name='d20', platforms=[Platform.DISCORD]))
-        patch_slash_registry(mocker, [cmd])
-        bot = DiscordBot('123456789')
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
         bot.register_commands()
 
         callback = bot._registrar._make_callback()
@@ -89,9 +83,11 @@ class TestMakeCallback:
 
 class TestDuplicateCommand:
     def test_duplicate_name_skipped(self, mocker, fake_command):
-        cmd = fake_command(CommandConfig(name='d20', aliases=['d20'], platforms=[Platform.DISCORD]))
-        patch_slash_registry(mocker, [cmd])
-        bot = DiscordBot('123456789')
+        commands = [
+            fake_command(CommandConfig(name='d20', platforms=[Platform.DISCORD])),
+            fake_command(CommandConfig(name='D20', platforms=[Platform.DISCORD])),
+        ]
+        bot = DiscordBot('123456789', core_with(mocker, commands))
 
         bot.register_commands()
 
@@ -108,8 +104,7 @@ class TestConfigureOptions:
                 platforms=[Platform.DISCORD],
             )
         )
-        patch_slash_registry(mocker, [cmd])
-        bot = DiscordBot('123456789')
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
 
         bot.register_commands()
 
@@ -126,8 +121,7 @@ class TestConfigureOptions:
                 platforms=[Platform.DISCORD],
             )
         )
-        patch_slash_registry(mocker, [cmd])
-        bot = DiscordBot('123456789')
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
 
         bot.register_commands()
 
@@ -146,8 +140,7 @@ class TestConfigureOptions:
                 platforms=[Platform.DISCORD],
             )
         )
-        patch_slash_registry(mocker, [cmd])
-        bot = DiscordBot('123456789')
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
 
         bot.register_commands()
 

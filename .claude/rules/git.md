@@ -35,6 +35,23 @@ This file covers commit-time mechanics.
 - **No `--amend` after the commit is pushed.** Amend is for local fixups only.
 - **No force push to `main` or `develop`.** Feature branches only.
 - **No `--no-verify`** to skip hooks. If a hook fails, fix the cause.
+- **No `-v2` / `-vN` branch copies** to get around the force-push block. Follow the
+  stacked-PR rules in [docs/git-flow.md](../../docs/git-flow.md): merge commit for parents,
+  `git merge origin/develop` into the child, or ask the owner for the force push.
+
+## Pull requests
+
+- Open with `gh pr create --assignee @me` so the owner is the PR's assignee.
+- When the PR resolves an issue, end the body with `Closes #N`.
+- When a feature branch was worked in a worktree (`.claude/worktrees/`), clean it up before
+  merging. A branch still checked out in a worktree can't be deleted, so the worktree
+  is left behind. From the main checkout:
+  1. `git log origin/<branch>..<branch>` is empty (every commit is pushed).
+  2. `git worktree remove <path>`. It also deletes ignored files, so copy out any you
+     need first.
+  3. `gh pr merge <N> --delete-branch` with the strategy from
+     [docs/git-flow.md](../../docs/git-flow.md) (`--squash`, or `--merge` for a stacked
+     parent), then `git branch -D <branch>`.
 
 ## File-scope guard
 

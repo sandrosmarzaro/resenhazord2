@@ -1,12 +1,20 @@
-import pytest
+import json
 
+import pytest
+from structlog.testing import capture_logs
+
+from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.application.command_handler import CommandHandler
 from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import Command, CommandConfig, CommandScope, ParsedCommand
+from bot.domain.constants import AGENT_MENU_HINT
+from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
+from bot.infrastructure.execution_store import ExecutionStore
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.fixtures.mock_broker import MockBrokerPort
 
 
 class PublicCommand(Command):
@@ -54,7 +62,7 @@ class DevOnlyCommand(Command):
 
 @pytest.fixture
 def registry():
-    r = CommandRegistry.instance()
+    r = CommandRegistry()
     r.register(PublicCommand())
     r.register(DisabledCommand())
     r.register(DevOnlyCommand())
@@ -62,9 +70,16 @@ def registry():
 
 
 @pytest.fixture
-def handler(registry, mock_dev_list, mock_config_service):
+def agent(mocker):
+    agent = mocker.Mock()
+    agent.run = mocker.AsyncMock()
+    return agent
+
+
+@pytest.fixture
+def handler(registry, agent, mock_dev_list, mock_config_service):
     return CommandHandler(
-        registry=registry, dev_list=mock_dev_list, config_service=mock_config_service
+        registry=registry, agent=agent, dev_list=mock_dev_list, config_service=mock_config_service
     )
 
 
@@ -108,7 +123,8 @@ class TestScopeEnforcement:
         assert result[0].content.text == 'dev ok'
 
     @pytest.mark.anyio
-    async def test_no_match_returns_none(self, handler):
+    async def test_no_match_returns_none(self, handler, agent):
+        agent.run.return_value = None
         data = GroupCommandDataFactory.build(text=', unknown')
 
         result = await handler.handle(data)
@@ -118,11 +134,14 @@ class TestScopeEnforcement:
 
 class TestPerGroupConfig:
     @pytest.mark.anyio
-    async def test_command_off_in_chat_returns_off_message(self, registry, mock_dev_list, mocker):
+    async def test_command_off_in_chat_returns_off_message(
+        self, registry, agent, mock_dev_list, mocker
+    ):
         config_service = mocker.AsyncMock()
         config_service.is_enabled.return_value = False
+        config_service.is_blocked.return_value = False
         handler = CommandHandler(
-            registry=registry, dev_list=mock_dev_list, config_service=config_service
+            registry=registry, agent=agent, dev_list=mock_dev_list, config_service=config_service
         )
         data = GroupCommandDataFactory.build(text=', pub')
 
@@ -194,103 +213,87 @@ class TestBatch:
 
 class TestAgentDetection:
     @pytest.mark.anyio
-    async def test_agent_trigger_in_dm(self, handler):
-        from bot.domain.models.command_data import CommandData
+    async def test_agent_trigger_in_dm(self, handler, agent):
+        agent.run.return_value = None
+        data = _dm('me mande um yugioh')
 
-        data = CommandData(
-            text='me mande um yugioh',
-            jid='test@s.whatsapp.net',
-            sender_jid='test@s.whatsapp.net',
-            is_group=False,
-        )
+        await handler.handle(data)
 
-        is_agent = handler._should_run_agent(data)
-
-        assert is_agent is True
+        agent.run.assert_awaited_once_with(data)
 
     @pytest.mark.anyio
-    async def test_agent_trigger_with_send_me_pattern(self, handler):
-        from bot.domain.models.command_data import CommandData
+    async def test_agent_trigger_with_send_me_pattern(self, handler, agent):
+        agent.run.return_value = None
+        data = _group('me mande um pacotinho de yugioh')
 
-        data = CommandData(
-            text='me mande um pacotinho de yugioh',
-            jid='test@g.us',
-            sender_jid='test@s.whatsapp.net',
-            is_group=True,
-        )
+        await handler.handle(data)
 
-        is_agent = handler._should_run_agent(data)
-
-        assert is_agent is True
+        agent.run.assert_awaited_once_with(data)
 
     @pytest.mark.anyio
-    async def test_no_agent_for_plain_command_in_group(self, handler):
+    async def test_no_agent_for_plain_command_in_group(self, handler, agent):
         data = GroupCommandDataFactory.build(text=',pub')
 
-        is_agent = handler._should_run_agent(data)
+        await handler.handle(data)
 
-        assert is_agent is False
-
-    @pytest.mark.anyio
-    async def test_no_agent_for_direct_command_in_dm(self, handler):
-        from bot.domain.models.command_data import CommandData
-
-        data = CommandData(
-            text=',pub',
-            jid='test@s.whatsapp.net',
-            sender_jid='test@s.whatsapp.net',
-            is_group=False,
-        )
-
-        is_agent = handler._should_run_agent(data)
-
-        assert is_agent is False
+        agent.run.assert_not_awaited()
 
     @pytest.mark.anyio
-    async def test_agent_for_unmatched_command_in_dm(self, handler):
-        from bot.domain.models.command_data import CommandData
+    async def test_no_agent_for_direct_command_in_dm(self, handler, agent):
+        data = _dm(',pub')
 
-        data = CommandData(
-            text=',unknown',
-            jid='test@s.whatsapp.net',
-            sender_jid='test@s.whatsapp.net',
-            is_group=False,
-        )
+        await handler.handle(data)
 
-        is_agent = handler._should_run_agent(data)
-
-        assert is_agent is True
+        agent.run.assert_not_awaited()
 
     @pytest.mark.anyio
-    async def test_agent_for_natural_language_in_dm(self, handler):
-        from bot.domain.models.command_data import CommandData
+    async def test_agent_for_unmatched_command_in_dm(self, handler, agent):
+        agent.run.return_value = None
+        data = _dm(',unknown')
 
-        data = CommandData(
-            text='qual o placar do jogo?',
-            jid='test@s.whatsapp.net',
-            sender_jid='test@s.whatsapp.net',
-            is_group=False,
-        )
+        await handler.handle(data)
 
-        is_agent = handler._should_run_agent(data)
+        agent.run.assert_awaited_once_with(data)
 
-        assert is_agent is True
+    @pytest.mark.anyio
+    async def test_agent_for_natural_language_in_dm(self, handler, agent):
+        agent.run.return_value = None
+        data = _dm('qual o placar do jogo?')
 
-    def test_agent_trigger_by_bot_mention_tag(self, handler):
-        from bot.domain.models.command_data import CommandData
+        await handler.handle(data)
 
-        data = CommandData(
-            text='@resenhazord ver placar',
-            jid='test@g.us',
-            sender_jid='test@s.whatsapp.net',
-            is_group=True,
-        )
+        agent.run.assert_awaited_once_with(data)
 
-        assert handler._should_run_agent(data) is True
+    @pytest.mark.anyio
+    async def test_agent_for_unmatched_command_in_group(self, handler, agent):
+        agent.run.return_value = None
+        data = _group(',ratos')
 
-    def test_agent_trigger_by_mentioned_jid(self, handler, mocker):
-        from bot.domain.models.command_data import CommandData
+        await handler.handle(data)
 
+        agent.run.assert_awaited_once_with(data)
+
+    @pytest.mark.anyio
+    async def test_no_agent_for_natural_language_in_group(self, handler, agent):
+        data = _group('qual o placar do jogo?')
+
+        await handler.handle(data)
+
+        agent.run.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_agent_trigger_by_bot_mention_tag(self, handler, agent):
+        agent.run.return_value = None
+        data = _group('@resenhazord ver placar')
+
+        await handler.handle(data)
+
+        agent.run.assert_awaited_once_with(data)
+
+    @pytest.mark.anyio
+    async def test_agent_trigger_by_mentioned_jid(
+        self, registry, agent, mock_dev_list, mock_config_service, mocker
+    ):
         mocker.patch(
             'bot.application.command_handler.Settings',
             return_value=mocker.MagicMock(
@@ -299,12 +302,13 @@ class TestAgentDetection:
                 resenhazord2_lid='',
             ),
         )
-        handler_with_jid = CommandHandler(
-            registry=handler._registry,
-            dev_list=handler._dev_list,
-            config_service=handler._config,
+        handler = CommandHandler(
+            registry=registry,
+            agent=agent,
+            dev_list=mock_dev_list,
+            config_service=mock_config_service,
         )
-
+        agent.run.return_value = None
         data = CommandData(
             text='hello',
             jid='test@g.us',
@@ -313,128 +317,238 @@ class TestAgentDetection:
             is_group=True,
         )
 
-        assert handler_with_jid._should_run_agent(data) is True
+        await handler.handle(data)
+
+        agent.run.assert_awaited_once_with(data)
 
 
 class TestHandleRouting:
     @pytest.mark.anyio
-    async def test_dm_natural_language_routed_through_agent_then_dispatched(self, handler, mocker):
-        data = CommandData(
-            text='manda um negócio público',
-            jid='user@s.whatsapp.net',
-            sender_jid='user@s.whatsapp.net',
-            is_group=False,
-        )
-        mocker.patch.object(
-            handler,
-            '_run_agent',
-            mocker.AsyncMock(
-                return_value=CommandData(
-                    text=',pub',
-                    jid=data.jid,
-                    sender_jid=data.sender_jid,
-                    is_group=False,
-                )
-            ),
-        )
+    async def test_dm_natural_language_routed_through_agent_then_dispatched(self, handler, agent):
+        data = _dm('manda um negócio público')
+        agent.run.return_value = _dm(',pub')
 
         result = await handler.handle(data)
 
-        handler._run_agent.assert_awaited_once_with(data)
-        assert result is not None
+        agent.run.assert_awaited_once_with(data)
         assert result[0].content.text == 'public ok'
 
     @pytest.mark.anyio
-    async def test_dm_direct_command_skips_agent(self, handler, mocker):
-        data = CommandData(
-            text=',pub',
-            jid='user@s.whatsapp.net',
-            sender_jid='user@s.whatsapp.net',
-            is_group=False,
-        )
-        run_agent = mocker.patch.object(handler, '_run_agent', mocker.AsyncMock())
+    async def test_dm_direct_command_skips_agent(self, handler, agent):
+        result = await handler.handle(_dm(',pub'))
 
-        result = await handler.handle(data)
-
-        run_agent.assert_not_awaited()
+        agent.run.assert_not_awaited()
         assert result[0].content.text == 'public ok'
+
+
+class TestOnMatch:
+    @pytest.mark.anyio
+    async def test_hands_the_matched_command_and_its_data_to_the_hook(
+        self, handler, registry, mocker
+    ):
+        on_match = mocker.AsyncMock()
+        data = GroupCommandDataFactory.build(text=',pub')
+
+        await handler.handle(data, on_match=on_match)
+
+        on_match.assert_awaited_once_with(registry.get_strategy(',pub'), data)
+
+    @pytest.mark.anyio
+    async def test_skips_the_hook_for_a_rejected_command(self, handler, mocker):
+        on_match = mocker.AsyncMock()
+        data = GroupCommandDataFactory.build(text=',off')
+
+        await handler.handle(data, on_match=on_match)
+
+        on_match.assert_not_awaited()
+
+
+class TestAgentDeclined:
+    @pytest.mark.anyio
+    async def test_declined_agent_turn_gets_no_reply(self, handler, agent):
+        agent.run.return_value = None
+
+        result = await handler.handle(_dm('Entendi o que você precisa'))
+
+        assert result is None
+
+
+def _dm(text: str) -> CommandData:
+    return CommandData(
+        text=text, jid='user@s.whatsapp.net', sender_jid='user@s.whatsapp.net', is_group=False
+    )
+
+
+def _echo(data: CommandData) -> CommandData:
+    return data
+
+
+def _group(text: str) -> CommandData:
+    return CommandData(text=text, jid='test@g.us', sender_jid='test@s.whatsapp.net', is_group=True)
+
+
+class FailingCommand(Command):
+    def __init__(self, error: Exception) -> None:
+        super().__init__()
+        self._error = error
+
+    @property
+    def config(self) -> CommandConfig:
+        return CommandConfig(name='falha')
+
+    @property
+    def menu_description(self) -> str:
+        return ''
+
+    async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
+        raise self._error
+
+
+class FlakyCommand(Command):
+    def __init__(self, *outcomes: str | Exception) -> None:
+        super().__init__()
+        self._outcomes = list(outcomes)
+
+    @property
+    def config(self) -> CommandConfig:
+        return CommandConfig(name='instavel')
+
+    @property
+    def menu_description(self) -> str:
+        return ''
+
+    async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
+        from bot.domain.builders.reply import Reply
+
+        outcome = self._outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return [Reply.to(data).text(outcome)]
+
+
+class TestBatchRetry:
+    @pytest.mark.anyio
+    async def test_failure_after_a_done_iteration_ends_the_batch_without_a_retry(
+        self, handler, registry, mock_dev_list
+    ):
+        mock_dev_list.is_dev.return_value = True
+        registry.register(FlakyCommand('removed one', ExternalServiceError('gateway gone')))
+
+        result = await handler.handle(_group(',instavel 2x'))
+
+        assert [message.content.text for message in result or []] == [
+            'removed one',
+            'gateway gone',
+        ]
+
+    @pytest.mark.anyio
+    async def test_failure_before_any_done_iteration_still_retries(
+        self, handler, registry, mock_dev_list
+    ):
+        mock_dev_list.is_dev.return_value = True
+        registry.register(FlakyCommand(ExternalServiceError('gateway gone'), 'removed one'))
+        data = _group(',instavel 2x')
+
+        with pytest.raises(ExternalServiceError, match='gateway gone'):
+            await handler.handle(data)
 
 
 class TestRunAgent:
     @pytest.mark.anyio
-    async def test_run_agent_returns_translated_data(self, handler, mocker):
-        from bot.domain.models.command_data import CommandData
+    async def test_runs_the_command_the_agent_mapped_to(self, handler, agent):
+        agent.run.return_value = _group(',pub')
 
-        translated = CommandData(
-            text=',placar now',
-            jid='test@g.us',
-            sender_jid='test@s.whatsapp.net',
-            is_group=True,
-        )
-        executor_mock = mocker.MagicMock()
-        executor_mock.run = mocker.AsyncMock(return_value=translated)
-        mocker.patch(
-            'bot.application.command_handler.AgentExecutor',
-            return_value=executor_mock,
-        )
+        result = await handler.handle(_group('@resenhazord manda o público'))
 
-        data = CommandData(
-            text='@resenhazord ver placar',
-            jid='test@g.us',
-            sender_jid='test@s.whatsapp.net',
-            is_group=True,
-        )
-
-        result = await handler._run_agent(data)
-
-        assert result.text == ',placar now'
+        assert result[0].content.text == 'public ok'
 
     @pytest.mark.anyio
-    async def test_run_agent_value_error_returns_clarify_fallback(self, handler, mocker):
-        from bot.domain.constants import CLARIFY_PREFIX
-        from bot.domain.models.command_data import CommandData
+    async def test_invalid_agent_response_replies_the_clarify_fallback(self, handler, agent):
+        agent.run.side_effect = ValueError('invalid response')
 
-        executor_mock = mocker.MagicMock()
-        executor_mock.run = mocker.AsyncMock(side_effect=ValueError('invalid response'))
-        mocker.patch(
-            'bot.application.command_handler.AgentExecutor',
-            return_value=executor_mock,
-        )
+        result = await handler.handle(_group('@resenhazord ver placar'))
 
-        data = CommandData(
-            text='@resenhazord ver placar',
-            jid='test@g.us',
-            sender_jid='test@s.whatsapp.net',
-            is_group=True,
-        )
-
-        result = await handler._run_agent(data)
-
-        assert result.text.startswith(CLARIFY_PREFIX)
-        assert 'inesperado' in result.text.lower() or 'menu' in result.text.lower()
+        assert result[0].content.text == f'Erro inesperado. {AGENT_MENU_HINT}'
 
 
 class TestRunCommand:
     @pytest.mark.anyio
-    async def test_bot_error_reraises(self, handler, mocker):
-        from bot.domain.exceptions import BotError
-
-        cmd = mocker.MagicMock()
-        cmd.run = mocker.AsyncMock(side_effect=BotError('custom'))
+    async def test_bot_error_reraises(self, handler, registry):
+        registry.register(FailingCommand(BotError('custom')))
+        data = _group(',falha')
 
         with pytest.raises(BotError, match='custom'):
-            await CommandHandler._run_command(cmd, mocker.MagicMock(), 1)
+            await handler.handle(data)
 
     @pytest.mark.anyio
-    async def test_generic_exception_reraises(self, handler, mocker):
-        cmd = mocker.MagicMock()
-        cmd.run = mocker.AsyncMock(side_effect=RuntimeError('boom'))
+    async def test_generic_exception_reraises(self, handler, registry):
+        registry.register(FailingCommand(RuntimeError('boom')))
+        data = _group(',falha')
 
         with pytest.raises(RuntimeError, match='boom'):
-            await CommandHandler._run_command(cmd, mocker.MagicMock(), 1)
+            await handler.handle(data)
+
+
+class TestUnexpectedFailure:
+    @pytest.fixture
+    def anyio_backend(self):
+        return 'asyncio'
+
+    @pytest.mark.anyio
+    async def test_is_logged_once_on_the_consumer_path(self, handler, registry):
+        registry.register(FailingCommand(RuntimeError('boom')))
+        broker = MockBrokerPort()
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+        envelope = {
+            'id': 'corr-1',
+            'data': {
+                'text': ',falha',
+                'jid': 'g@g.us',
+                'sender_jid': 'u@s.whatsapp.net',
+                'is_group': True,
+            },
+        }
+
+        with capture_logs() as logs:
+            await broker.deliver(CommandConsumer.COMMANDS_QUEUE, json.dumps(envelope).encode())
+
+        assert [log['event'] for log in logs if log['log_level'] == 'error'] == [
+            'command_unexpected_error'
+        ]
+
+
+class TestProcessingOrder:
+    @pytest.mark.anyio
+    async def test_agent_sees_the_text_before_the_batch_suffix_is_parsed(self, handler, agent):
+        agent.run.return_value = None
+        data = _dm('me mande um pub 2x')
+
+        await handler.handle(data)
+
+        agent.run.assert_awaited_once_with(data)
+
+    @pytest.mark.anyio
+    async def test_batch_suffix_of_the_mapped_command_applies(self, handler, agent, mock_dev_list):
+        mock_dev_list.is_dev.return_value = True
+        agent.run.return_value = _dm(',pub 3x')
+
+        result = await handler.handle(_dm('manda três públicos'))
+
+        assert len(result) == 3
+
+    @pytest.mark.anyio
+    async def test_batch_suffix_is_stripped_before_a_clarify_reply(self, handler, agent):
+        agent.run.side_effect = _echo
+        result = await handler.handle(_group(',clarify:Quer quantos? 3x'))
+
+        assert result[0].content.text == 'Quer quantos?'
 
 
 class TestSuggestHandler:
+    @pytest.fixture(autouse=True)
+    def agent_replies_the_text(self, agent):
+        agent.run.side_effect = _echo
+
     @pytest.mark.anyio
     async def test_suggest_returns_conversational_message(self, handler):
         from bot.domain.models.command_data import CommandData
@@ -542,31 +656,20 @@ class TestSuggestHandler:
         assert result[0].content.text == AGENT_MENU_HINT
 
 
-class TestAgentOrchestratorSelection:
+class TestBlockedSender:
     @pytest.mark.anyio
-    async def test_uses_configured_graph_orchestrator(self, handler, mocker):
-        from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
+    async def test_a_command_gets_an_empty_reply_and_never_runs(self, handler, mock_config_service):
+        mock_config_service.is_blocked.return_value = True
 
-        data = GroupCommandDataFactory.build(text='@resenhazord algo')
-        graph = mocker.Mock()
-        graph.run = mocker.AsyncMock(return_value=data)
-        mocker.patch.object(GraphAgentOrchestrator, 'configured', return_value=graph)
+        result = await handler.handle(_group(',pub'))
 
-        await handler._run_agent(data)
-
-        graph.run.assert_awaited_once_with(data)
+        assert result == []
 
     @pytest.mark.anyio
-    async def test_falls_back_to_executor_without_graph(self, handler, mocker):
-        from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
-        from bot.infrastructure.llm.provider_chain import ProviderChain
+    async def test_agent_text_never_reaches_the_agent(self, handler, agent, mock_config_service):
+        mock_config_service.is_blocked.return_value = True
 
-        data = GroupCommandDataFactory.build(text='@resenhazord algo')
-        mocker.patch.object(GraphAgentOrchestrator, 'configured', return_value=None)
-        instance_spy = mocker.patch.object(
-            ProviderChain, 'instance', side_effect=RuntimeError('not configured')
-        )
+        result = await handler.handle(_group('me mande um pacotinho de yugioh'))
 
-        await handler._run_agent(data)
-
-        instance_spy.assert_called_once()
+        assert result is None
+        agent.run.assert_not_awaited()

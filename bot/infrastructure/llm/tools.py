@@ -8,14 +8,16 @@ from bot.domain.commands.base import ArgType, Command, CommandScope
 
 class _ToolBuilder:
     NON_ASCII_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'[^a-z0-9_-]')
-    SCOPE_PRIORITY: ClassVar[dict[CommandScope, int]] = {
-        CommandScope.PUBLIC: 0,
-        CommandScope.INTERNAL: 1,
-        CommandScope.DEV: 2,
-        CommandScope.ADMIN: 3,
-        CommandScope.NSFW: 4,
-        CommandScope.DISABLED: 5,
-    }
+    SCOPE_PRIORITY: ClassVar[frozendict[CommandScope, int]] = frozendict(
+        {
+            CommandScope.PUBLIC: 0,
+            CommandScope.INTERNAL: 1,
+            CommandScope.DEV: 2,
+            CommandScope.ADMIN: 3,
+            CommandScope.NSFW: 4,
+            CommandScope.DISABLED: 5,
+        }
+    )
 
     @classmethod
     def to_ascii_name(cls, name: str) -> str:
@@ -76,12 +78,10 @@ def get_command_names(registry: CommandRegistry) -> list[str]:
     return [cmd.config.name for cmd in registry.get_all()]
 
 
-def get_command_list_with_descriptions(registry: CommandRegistry) -> str:
-    lines = []
-    for cmd in registry.get_all():
-        name = cmd.config.name
-        desc = cmd.menu_description or ''
-        aliases = cmd.config.aliases or []
-        names = f'{name} ({", ".join(aliases)})' if aliases else name
-        lines.append(f'- {names}: {desc}' if desc else f'- {names}')
-    return '\n'.join(lines)
+def get_command_list(registry: CommandRegistry) -> str:
+    # Names and aliases only: each tool already carries its command's description.
+    configs = [command.config for command in registry.get_all()]
+    return ', '.join(
+        f'{config.name} ({", ".join(config.aliases)})' if config.aliases else config.name
+        for config in configs
+    )

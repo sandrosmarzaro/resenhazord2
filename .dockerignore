@@ -8,7 +8,21 @@ docs
 LICENSE
 README.md
 .venv
-__pycache__
+**/__pycache__
 .pytest_cache
 .ruff_cache
 tests
+load
+.env
+.mypy_cache
+mutants
+*.log
+coverage.xml
+# Same secret patterns as .gitignore: the build context is the whole checkout.
+**/secrets
+**/*.key
+**/*.key.pub
+**/*.pem
+**/ssh-key-*
+**/cookies*.txt
+**/*cookies*.json

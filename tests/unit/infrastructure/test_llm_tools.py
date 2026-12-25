@@ -10,6 +10,7 @@ from bot.domain.models.message import BotMessage
 from bot.infrastructure.llm.tools import (
     build_tools_for_prompt,
     command_to_tool_schema,
+    get_command_list,
     get_command_names,
 )
 
@@ -61,6 +62,15 @@ class TestCommandToToolSchema:
         properties = schema['function']['parameters']['properties']
         assert 'past' in properties
         assert properties['past']['type'] == 'boolean'
+
+
+class TestCommandList:
+    def test_names_the_commands_and_leaves_the_description_to_the_tools(self):
+        registry = CommandRegistry()
+        registry.register(ScoreCommand())
+        registry.register(_ScopedCommand('menu', CommandScope.PUBLIC))
+
+        assert get_command_list(registry) == 'placar (score), menu'
 
 
 class TestBuildToolsForPrompt:

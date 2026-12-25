@@ -21,6 +21,8 @@ coverage.xml
 .env
 *.log
 mutants/
+.claude/worktrees/
+.claude/settings.local.json
 
 # Secrets / SSH keys (never commit)
 *.key
@@ -28,3 +30,7 @@ mutants/
 *.pem
 ssh-key-*
 secrets/
+
+# Browser cookie exports for yt-dlp (session credentials)
+cookies*.txt
+*cookies*.json
