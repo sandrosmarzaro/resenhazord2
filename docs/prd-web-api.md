@@ -1,0 +1,320 @@
+# PRD — Web API and Panel
+
+**Status:** Draft · **Date:** 2026-09-23, revised 2026-12-25 · **Owner:** Sandro
+
+An async FastAPI REST surface on the core node, plus a React panel on Cloudflare
+Pages. It gives group admins, group members and the owner a better interface than
+chat commands for five jobs: group config, WhatsApp re-pair and DLQ replay, RAG
+curation, usage stats, and watching who probes the site. Decisions of record: [ADR 0014](./adr/0014-web-api-identity-and-sessions.md)
+(identity), [ADR 0015](./adr/0015-cloudflare-edge-exposure.md) (exposure),
+[ADR 0016](./adr/0016-terraform-hcp-infra.md) (IaC),
+[ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md) (scanner decoys).
+
+## 1. Problem
+
+- **Config** is only editable through `,config` in chat. That's text parsing with no
+  overview of what's on or off.
+- **Re-pair** after a WhatsApp logout means SSH to the edge, `diagnostic.ts --clean`,
+  a restart, and scanning an ASCII QR that only goes to the logs
+  (`gateway/src/events/ConnectionUpdateEvent.ts`).
+- **RAG examples** are hand-authored in `bot/data/agent_examples.py` and indexed by a
+  script. Denied proposals are logged as `agent_denied` and listed by
+  `uv run task agent:denials`, but turning one into an example is still manual.
+- **Usage** per group is invisible to the group. Grafana charts commands by name,
+  platform and chat type, and nothing is stored per chat.
+- **Dead letters** are replayed with `uv run task dlq:replay`, all or nothing, over SSH.
+- **Probes.** A public domain is scanned for `.env` files and admin panels from its
+  first certificate on. Nothing records what they look for or where they come from.
+
+## 2. Goals
+
+1. Group admins toggle commands and policy for their chat from a web panel.
+2. The owner re-pairs WhatsApp from the panel with a pairing code, while WhatsApp
+   is down.
+3. The owner curates RAG examples from members' suggestions and from the agent's denied
+   and low-confidence mappings, and approvals go live in Upstash immediately.
+4. Group members see their own chat's command usage. Anyone sees the global command
+   ranking, with no chat in it.
+5. The internet-facing surface is locked down with free-tier tooling only: Tunnel,
+   WAF, Access, rate limits, and everything as code.
+6. The owner sees the most probed paths and the countries, regions and networks behind
+   them, and the countries real visitors come from.
+7. The owner reads the DLQ and replays chosen commands from the panel.
+
+## 3. Non-goals
+
+- **Routes built ahead of need.** Each route exists because a screen calls it.
+- **HTTP as a command platform / machine credentials.** No concrete client, and it
+  conflicts with Bot Fight Mode ([ADR 0015](./adr/0015-cloudflare-edge-exposure.md)).
+- **Public stats per chat.** Per-group stats need a member JWT.
+- **Password accounts and long-lived refresh tokens.**
+- **Attacking back.** Decoys only answer requests sent to our own hosts.
+
+Deferred, each with its own decision when it starts: a "my groups" listing and host
+configuration as code (Ansible).
+
+## 4. Domain language
+
+- **Member session** — a JWT cookie bound to one chat, carrying `role`
+  (`admin` | `dev` | `member`), obtained through `,login`.
+- **Owner session** — a JWT cookie with `ops` + `curation` scopes, obtained through
+  Cloudflare Access.
+- **Login link** — the single-use `#t=<token>` URL that `,login` sends in private.
+- **Pairing code** — the 8-character WhatsApp link code from `requestPairingCode`.
+  _Avoid_: QR.
+- **Curation item** — a pending `(text, command)` pair, from a **suggestion** (a
+  member's proposal), a **denied mapping** (the user answered "não") or a
+  **low-confidence mapping** (the agent's uncertain choice). Agent items are anonymized.
+- **Agent example** — an approved `(text, command)` pair, indexed in Upstash.
+- **Usage row** — a daily aggregate `(chat, command, day, count)`.
+- **Decoy** — a path that exists only to be probed, such as `/.env`.
+- **Probe** — one request to a decoy.
+
+## 5. Architecture
+
+```
+browser ──► resenhazord.smarzaro.dev (Pages, React)
+   │ fetch, credentials: include
+   ▼
+Cloudflare edge (DDoS, WAF, rate limit, Access on /v1/owner/session)
+   │ tunnel
+   ▼
+core: cloudflared ─► uvicorn, /v1/* only (the bot's process) ─► Postgres/Neon, Redis, Upstash
+                                   │ AMQP events
+                                   ▼
+edge: gateway (Baileys) ── pairing code / session state events
+```
+
+HTTP is one more **driving adapter** (`bot/adapters/http/`), next to the chat
+adapters. The same uvicorn serves `/media/{id}` to the edge on the private IP and
+`/health` to Docker. The tunnel must reach neither
+([ADR 0015](./adr/0015-cloudflare-edge-exposure.md)). Routes call the same ports
+(`ConfigStorePort`, `ExampleRetrieverPort`) and never route through commands. The one shared rule, "which commands are
+togglable", moves out of `ConfigEditor`'s private methods into a domain service when
+the config route needs it.
+
+## 6. Identity and sessions
+
+Full rationale in [ADR 0014](./adr/0014-web-api-identity-and-sessions.md).
+
+**Member flow**
+1. `,login` in a group → Redis `login:<token>` = `{sub, chat, role}`, 300 s TTL. The
+   link goes private: WhatsApp DM, Discord ephemeral reply, or Telegram DM (with the
+   `/start` fallback).
+2. The front reads `#t=`, calls `POST /v1/auth/exchange`, the token is consumed with
+   `GETDEL`, and the API sets the `__Host-member` cookie (JWT, 15 min).
+3. While the panel is open it calls `POST /v1/auth/renew`, which reissues the cookie
+   until one hour after the login, with the role computed again. Then it takes a new
+   `,login`.
+
+**Owner flow**
+1. The panel navigates to `GET /v1/owner/session`. Access gates it with GitHub or
+   email OTP.
+2. The API verifies `Cf-Access-Jwt-Assertion` (JWKS + `aud`) and checks
+   `OWNER_EMAILS`, then sets `__Host-owner` and redirects to
+   `/ops` on the front's origin (`WEB_ORIGIN`), since the API host serves no pages.
+
+**Every request:** `APIKeyCookie` → decode (`algorithms=['HS256']`,
+`InvalidTokenError` → 401) → scope and role check. State-changing methods also need
+`Origin == WEB_ORIGIN`.
+
+## 7. Features and routes
+
+Each is added in the phase whose screen needs it.
+
+| Feature | Routes | Auth |
+|---|---|---|
+| Session | `POST /v1/auth/exchange`, `POST /v1/auth/renew`, `POST /v1/auth/logout`, `GET /v1/me` | none for exchange, else any session |
+| Owner session | `GET /v1/owner/session` | Access |
+| Config | `GET /v1/config`, `PUT` + `DELETE /v1/config/overrides/{command}`, `PUT /v1/config/policy`, `DELETE /v1/config/blocks/{member}` | member, `admin` or `dev` for writes |
+| Dev access | `PUT /v1/config/dev-admin` | member, `admin`; a `dev` can only turn it off |
+| Re-pair | `GET /v1/ops/whatsapp`, `POST /v1/ops/whatsapp/repair` | owner `ops` |
+| Suggestions | `GET /v1/commands` (autocomplete), `POST /v1/suggestions` | member |
+| Curation | `GET /v1/curation/items`, `POST /v1/curation/items/{id}/approve` (optional corrected `command`), `DELETE /v1/curation/items/{id}` | owner `curation` |
+| Stats | `GET /v1/stats?days=` | member |
+| Public ranking | `GET /v1/public/ranking?days=` | none |
+| Probes and visitors | `GET /v1/ops/traffic?days=` | owner `ops` |
+| Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/replay` | owner `ops` |
+
+The chat always comes from the token, never from the path.
+
+The config screen shows blocked members and can unblock them. Blocking stays in chat,
+because it needs a mention, and it works only in WhatsApp groups.
+
+### 7.1 Re-pair (event-driven, no RPC)
+
+The edge publishes `whatsapp.session_lost` / `whatsapp.session_open`. The core keeps
+the latest state in Redis. The owner clicks re-pair: the core publishes
+`whatsapp.repair_requested`, the edge wipes `auth_state`, opens a fresh socket and
+calls `requestPairingCode(BOT_PHONE_NUMBER)`, then publishes
+`whatsapp.pairing_code`. The core stores it with a short TTL and the panel shows it.
+Nothing wipes credentials automatically: a transient 401 or a duplicate-socket
+conflict must never erase a good session.
+
+The facts go through `resenhazord.events` and the re-pair request through
+`resenhazord.commands`, declared in both topology files
+([ADR 0017](./adr/0017-broker-exchanges-and-routing-keys.md)). These are **new** routing
+keys, which is an additive queue-contract change. Consumers ship before producers ([git rules](../.claude/rules/git.md)). A Grafana alert on
+`session_lost` emails the owner.
+
+### 7.2 Curation
+
+- **Denied mappings** are the strongest signal: the user said the proposal was wrong.
+  The proposed command is kept for context, and approving one requires the corrected
+  command.
+- **Low-confidence mappings** are the ones below the execute threshold
+  ([ADR 0009](./adr/0009-confidence-gated-execution.md)), which the bot asks the user to
+  confirm.
+- **Anonymization** covers both before insert. No `sender`, no `chat`. Mentions, phone numbers, JIDs, emails and URLs
+  become placeholders. The date is kept at day precision.
+- **Retention is 30 days.** A daily background task in the app's lifespan, next to the
+  media sweep, deletes older rows (indexed on `day`), so cleanup doesn't wait for a new
+  insert.
+- **Actions:** approve, correct-and-approve, reject. Approving writes `agent_example`
+  and upserts that one example to Upstash. The upsert goes first, keyed by the item id,
+  and the database commit after it. If either fails the item stays pending, and approving
+  it again is safe. `agent_examples.py` stays as the seed, and
+  `index_examples.py` unions both.
+
+### 7.3 Stats
+
+`CommandHandler` upserts `command_usage_daily` with
+`ON CONFLICT DO UPDATE count = count + 1`. It's a counter, so a redelivery must not
+count twice. `RedisCommandInbox` doesn't cover that: it marks a command done after the
+reply, so a crash between the count and the mark repeats the count. The upsert is gated
+on its own Redis `SET NX usage:<platform>:<chat>:<message_id>` with a one-day TTL. The
+chat is in the key because Telegram message ids repeat across chats. A failed upsert
+deletes the key. A crash between the two loses one count, which is acceptable for a
+statistic. Usage rows are kept forever: they hold no person, and even 50 chats running
+20 different commands every day add about 365,000 small rows a year.
+
+The public ranking sums the same table over all chats and returns command names and
+totals only, never a chat. The response is cacheable for an hour.
+
+### 7.4 Probes and visitors
+
+A Worker answers the decoy paths and records each probe in Workers Analytics Engine
+([ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md)). The owner screen shows the top
+paths, countries, regions, networks and user agents, plus requests the WAF or Bot Fight
+Mode stopped, from the `firewallEventsAdaptive` dataset. Visitor countries come from
+`httpRequestsAdaptiveGroups` on the front's host, with decoy paths left out. Those counts
+are sampled and include bots. The core queries Cloudflare and caches the answer in
+Redis, and the API token never reaches the browser.
+
+Oracle's public IPs aren't covered: only SSH answers there, and its attempts stay in
+each host's own log.
+
+### 7.5 Dead letters
+
+`DlqReplayer` moves out of `scripts/replay_dlq.py` so the route and the task share it.
+It gains replay by envelope id, since the owner picks what to run again. The screen shows
+each command's age, because a reply to an old command may surprise the chat.
+
+## 8. Data model (Alembic)
+
+```
+command_usage_daily
+  id            uuid pk
+  chat_id       uuid  references chat(id) on delete cascade
+  command_name  text
+  day           date
+  count         int   not null
+  unique (chat_id, command_name, day)
+
+curation_item
+  id          uuid pk
+  source      text   -- suggestion | denied | low_confidence
+  text        text   -- anonymized
+  command     text
+  confidence  real   null
+  day         date   -- indexed, drives retention
+
+agent_example
+  id          uuid pk
+  text        text
+  command     text
+```
+
+Every table also has the `created_at` and `updated_at` of the declarative `Base`.
+
+## 9. Rate limits
+
+| Where | Limit |
+|---|---|
+| Cloudflare (the zone's only free rule, on every host) | `/v1/auth/*` + `/v1/owner/*`: 10 req / 10 s per IP, block 10 s |
+| `POST /v1/auth/exchange` | 5 / min per IP |
+| `,login` | 3 links / 10 min per person |
+| Config writes | 30 / min per `sub` |
+| `POST /v1/suggestions` | 20 / day per `sub` |
+
+Limits are enforced in Redis. Over the limit → `429` + `Retry-After`.
+
+## 10. Front
+
+React + Vite + TypeScript in `web/`, tooled with Bun, ESLint and Prettier like the
+gateway. Types are generated from FastAPI's OpenAPI with `openapi-typescript` and
+called through `openapi-fetch`, so a contract change breaks `tsc`. Data through
+TanStack Query, routes through React Router. Strict CSP via Pages `_headers`.
+Deployed with `wrangler pages deploy` on releases, no previews.
+
+## 11. Phased plan (PRs ≤ 5 production files)
+
+1. **Domain (done 2026-12-25).** `smarzaro.dev` is on Cloudflare Registrar. Still to turn
+   on: DNSSEC, Email Routing for `contato@` and `security@`, `security.txt` and AI
+   Labyrinth.
+2. **Infra.** `infra/` Terraform on HCP: Cloudflare DNS, tunnel, WAF, rate limit,
+   Access. `cloudflared` in `compose.core.yml` with a `mem_limit`, after measuring it on the core. The tunnel
+   answers 404 to everything until phase 3 protects `GET /v1/ops/platforms`.
+3. **Foundation.** JWT + cookies + `Origin`/CORS, `BaseError` responses, `,login`,
+   `/v1/auth/*`, `/v1/me`, `/v1/owner/session`, and the owner `ops` dependency on
+   the existing `GET /v1/ops/platforms`. The `web/` skeleton with login and
+   generated types, and gitleaks over `web/dist/` in the deploy job. `/v1/me` goes
+   live behind the tunnel.
+4. **Probes and visitors.** The decoy Worker with its first paths, `/v1/ops/traffic` and
+   the owner screen. It comes early because the data only starts when it ships.
+5. **Config.** Extract the togglable-commands service, add the config routes and
+   screen, with dev access and blocked members.
+6. **Re-pair.** The session events (consumers first), the pairing-code flow on the
+   edge, the ops routes and screen, the Grafana alert.
+7. **Curation + suggestions.** Tables, denied and low-confidence capture with anonymization,
+   routes, screens, the Upstash upsert.
+8. **Stats.** `command_usage_daily` with its idempotency gate, the member screen and the
+   public ranking.
+9. **Dead letters.** Extract `DlqReplayer`, the ops routes and screen.
+10. **Deeper decoys.** Canary tokens, slow answers and the bounded maze
+    ([ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md)).
+
+## 12. Risks and open spikes
+
+- **Bot Fight Mode vs the SPA's `fetch`.** If legitimate calls get challenged, turn
+  it off. DDoS protection is independent of it.
+- **`requestPairingCode` timing.** Baileys needs it on a fresh, unregistered socket
+  after the connection opens. Spike this on `/run-local` against a throwaway number
+  before building the flow.
+- **Core memory.** The container caps already add up to 790 of 954 MiB, and the lowest
+  free memory measured over 30 days was 176 MiB. Measure `cloudflared` under load before
+  the tunnel goes live.
+- **Worker routes in front of Pages.** Confirm a Worker route on the front's hostname
+  runs before the Pages site. If it doesn't, the decoys live on the apex only.
+- **Anonymization is best-effort.** Names typed as plain words survive the scrub,
+  which is why there's no sender/chat and 30-day retention.
+- **Same-site siblings.** Any `*.smarzaro.dev` is same-site, so the `Origin` check is
+  mandatory, not defense-in-depth garnish.
+- **Zone-shared free limits.** Other projects on `smarzaro.dev` compete for the 5 WAF
+  rules and can't get a rate-limit rule.
+- **Neon storage.** Curation items last 30 days, and usage grows slowly but without a
+  limit.
+  Recheck the free-tier quota after phase 8.
+
+## 13. Config and secrets
+
+| Name | Where |
+|---|---|
+| `JWT_SECRET`, `WEB_ORIGIN`, `OWNER_EMAILS` | core `.env` |
+| `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | core `.env` |
+| `CLOUDFLARE_TUNNEL_TOKEN` | core `.env` (created by Terraform) |
+| `CLOUDFLARE_ANALYTICS_TOKEN` (read-only analytics), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` | core `.env` |
+| `BOT_PHONE_NUMBER` | edge `.env` |
+| Cloudflare API token | HCP workspace, sensitive |
+| `CLOUDFLARE_API_TOKEN` for Pages and Worker deploys | GitHub Actions secret |
+| `VITE_API_ORIGIN` (public by design) | `web/` build env |
