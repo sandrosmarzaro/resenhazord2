@@ -1,3 +1,5 @@
+import asyncio
+
 import fakeredis
 import pytest
 
@@ -37,6 +39,15 @@ class TestRedeem:
         await links.redeem(token)
 
         assert await links.redeem(token) is None
+
+    @pytest.mark.anyio
+    async def test_only_one_of_two_simultaneous_uses_gets_the_session(self, redis):
+        links = LoginLinks(redis)
+        token = await links.create(SESSION)
+
+        results = await asyncio.gather(links.redeem(token), links.redeem(token))
+
+        assert sorted(results, key=bool) == [None, SESSION]
 
     @pytest.mark.anyio
     async def test_an_unknown_token_gives_nothing(self, redis):

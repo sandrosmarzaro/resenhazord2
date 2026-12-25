@@ -39,27 +39,38 @@ class TestRead:
         assert tokens.read(tokens.issue(session)) == session
 
     @pytest.mark.parametrize(
-        'token',
-        [
-            'garbage',
-            jwt.encode({'sub': 'x'}, b'o' * 32, algorithm='HS256'),
-            _forged(aud='owner'),
-            _forged(role='root'),
-            _forged(exp=1),
-        ],
-        ids=['malformed', 'other secret', 'other audience', 'unknown role', 'expired'],
+        'claims',
+        [{'aud': 'owner'}, {'role': 'root'}, {'exp': 1}],
+        ids=['other audience', 'unknown role', 'expired'],
     )
-    def test_an_invalid_token_is_refused(self, token):
+    def test_invalid_claims_are_refused(self, claims):
+        token = _forged(**claims)
+        tokens = SessionTokens(SECRET)
+
         with pytest.raises(InvalidSessionError):
-            SessionTokens(SECRET).read(token)
+            tokens.read(token)
+
+    def test_a_token_signed_with_another_secret_is_refused(self):
+        token = SessionTokens(b'o' * 32).issue(_session(time.time()))
+        tokens = SessionTokens(SECRET)
+
+        with pytest.raises(InvalidSessionError):
+            tokens.read(token)
+
+    def test_a_malformed_token_is_refused(self):
+        tokens = SessionTokens(SECRET)
+
+        with pytest.raises(InvalidSessionError):
+            tokens.read('garbage')
 
     def test_a_token_missing_a_claim_is_refused(self):
         token = jwt.encode(
             {'sub': 'x', 'aud': 'member', 'exp': int(time.time()) + 60}, SECRET, algorithm='HS256'
         )
+        tokens = SessionTokens(SECRET)
 
         with pytest.raises(InvalidSessionError):
-            SessionTokens(SECRET).read(token)
+            tokens.read(token)
 
 
 class TestExpiry:
