@@ -139,6 +139,7 @@ class TestForcedToolCall:
         )
 
         assert response.content == ',placar'
+        assert response.tokens > 0
         assert groq.call_count == 1
 
     @pytest.mark.anyio

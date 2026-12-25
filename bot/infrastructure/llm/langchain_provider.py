@@ -7,6 +7,7 @@ import openai
 import structlog
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages.ai import UsageMetadata
 from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
@@ -29,6 +30,8 @@ class LangChainProvider:
     GOOGLE_MODEL: ClassVar[str] = 'gemini-3.6-flash'
     GOOGLE_BASE_URL: ClassVar[str] = 'https://generativelanguage.googleapis.com/v1beta/openai'
     MAX_TOKENS: ClassVar[int] = 500
+    # Groq counted about 6,100 tokens for a 33,500-character request.
+    CHARS_PER_TOKEN: ClassVar[int] = 5
     NO_PROVIDERS_MSG: ClassVar[str] = 'No LLM providers configured'
     # The prompt's examples spell commands as text, which models copy instead of calling.
     TOOL_RULE: ClassVar[str] = (
@@ -85,7 +88,14 @@ class LangChainProvider:
             text = cls._refused_text(error)
             if not text:
                 raise
-            return AIMessage(content=text)
+            return AIMessage(content=text, usage_metadata=cls._estimated_usage(prompt, tools))
+
+    @classmethod
+    def _estimated_usage(cls, prompt: str, tools: list[dict]) -> UsageMetadata:
+        # Groq's 400 reports no usage, and an uncounted call would bypass the token budget.
+        size = len(prompt) + len(json.dumps(tools, ensure_ascii=False))
+        tokens = size // cls.CHARS_PER_TOKEN
+        return UsageMetadata(input_tokens=tokens, output_tokens=0, total_tokens=tokens)
 
     @staticmethod
     def _refused_text(error: groq.BadRequestError) -> str:
