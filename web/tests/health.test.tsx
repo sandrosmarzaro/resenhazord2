@@ -14,8 +14,9 @@ describe('health', () => {
     const asked: string[] = [];
     server.use(
       http.get('*/v1/health/commands', ({ request }) => {
-        asked.push(new URL(request.url).search);
-        return HttpResponse.json(COMMANDS);
+        const { search } = new URL(request.url);
+        asked.push(search);
+        return HttpResponse.json(search === '?days=1' ? COMMANDS : []);
       }),
     );
     open('/ops/health');
@@ -32,6 +33,7 @@ describe('health', () => {
     expect(
       await screen.findByRole('link', { name: 'Últimos 7 dias', current: 'page' }),
     ).toBeTruthy();
+    expect(screen.getByText('Nenhuma falha.')).toBeTruthy();
     expect(asked).toEqual(['?days=1', '?days=7']);
   });
 
