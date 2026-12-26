@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import BrokerConsumers from '../../../src/bridge/BrokerConsumers.js';
 import type { BrokerLease } from '../../../src/bridge/BrokerConsumers.js';
 import InFlightCommands from '../../../src/bridge/InFlightCommands.js';
+import SessionLink from '../../../src/bridge/SessionLink.js';
 import type { MessageHandler } from '../../../src/ports/BrokerPort.js';
 import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
 import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPort.js';
@@ -18,7 +19,11 @@ describe('BrokerConsumers', () => {
     const repliesRegistered = Promise.withResolvers<void>();
     const broker = createMockBrokerPort();
     vi.mocked(broker.consume).mockReturnValueOnce(repliesRegistered.promise);
-    const consumers = new BrokerConsumers(broker, new InFlightCommands());
+    const consumers = new BrokerConsumers(
+      broker,
+      new InFlightCommands(),
+      new SessionLink(broker, vi.fn()),
+    );
     const [oldLease, newLease] = [lease(), lease()];
     await consumers.start();
     const oldRun = consumers.attach(oldLease);
@@ -41,5 +46,29 @@ describe('BrokerConsumers', () => {
       undefined,
     );
     expect(oldLease.whatsapp.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('tells the core once that the session opened when the broker comes back', async () => {
+    const lastRegistered = Promise.withResolvers<void>();
+    const broker = createMockBrokerPort();
+    vi.mocked(broker.respondRpc).mockReturnValueOnce(lastRegistered.promise);
+    const consumers = new BrokerConsumers(
+      broker,
+      new InFlightCommands(),
+      new SessionLink(broker, vi.fn()),
+    );
+    await consumers.start();
+    const oldRun = consumers.attach(lease());
+    await vi.waitFor(() => expect(broker.respondRpc).toHaveBeenCalledOnce());
+    await consumers.attach(lease());
+
+    lastRegistered.resolve();
+    await oldRun;
+
+    expect(broker.publish).toHaveBeenCalledExactlyOnceWith(
+      'resenhazord.events',
+      'whatsapp.session_open',
+      expect.any(Buffer),
+    );
   });
 });

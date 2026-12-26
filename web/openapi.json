@@ -182,6 +182,78 @@
         }
       }
     },
+    "/v1/ops/whatsapp": {
+      "get": {
+        "summary": "Read Link",
+        "operationId": "read_link_v1_ops_whatsapp_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          }
+        ]
+      }
+    },
+    "/v1/ops/whatsapp/repair": {
+      "post": {
+        "summary": "Repair",
+        "operationId": "repair_v1_ops_whatsapp_repair_post",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/media/{media_id}": {
       "get": {
         "summary": "Media",
@@ -1007,6 +1079,50 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "LinkState": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/LinkStatus",
+            "default": "unknown"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "pairing_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pairing Code"
+          }
+        },
+        "type": "object",
+        "title": "LinkState",
+        "description": "Whether WhatsApp is paired, as the gateway last told."
+      },
+      "LinkStatus": {
+        "type": "string",
+        "enum": [
+          "unknown",
+          "open",
+          "lost",
+          "pairing"
+        ],
+        "title": "LinkStatus"
       },
       "LoginToken": {
         "properties": {

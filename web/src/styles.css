@@ -317,3 +317,9 @@ input[type='search'] {
     height: 48vh;
   }
 }
+
+.code {
+  font-size: 2.5rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}

@@ -20,11 +20,13 @@ export default class ConnectionWatchdog {
   }
 
   static disarm(): void {
+    // Open again after a new pairing, so it watches the next close too.
+    this.disabled = false;
     this.clearTimer();
   }
 
   // An unpaired session needs a human to re-pair: restarting would only reload the same
-  // dead credentials, so silence the watchdog until the next boot.
+  // dead credentials, so silence the watchdog until a connection opens.
   static disable(): void {
     this.disabled = true;
     this.clearTimer();

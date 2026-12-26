@@ -6,4 +6,9 @@ export default class CreateAuthState {
     const collection = await MongoDBConnection.getCollection('auth_state');
     return useMongoDBAuthState(collection);
   }
+
+  static async clear(): Promise<void> {
+    const collection = await MongoDBConnection.getCollection('auth_state');
+    await collection.deleteMany({});
+  }
 }
