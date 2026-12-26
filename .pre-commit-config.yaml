@@ -79,3 +79,15 @@ repos:
         language: system
         files: ^gateway/
         pass_filenames: false
+      - id: web-check
+        name: web lint, types and format
+        entry: uv run task check:web
+        language: system
+        files: ^web/
+        pass_filenames: false
+      - id: web-diff-coverage
+        name: web patch coverage (diff-cover)
+        entry: uv run task cov:web
+        language: system
+        files: ^web/
+        pass_filenames: false

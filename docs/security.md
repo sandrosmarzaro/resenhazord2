@@ -31,7 +31,7 @@ The outer `?` handles the optional/empty case. `\s+` between mentions eliminates
 
 New releases are held out of resolution for 7 days, giving a compromised release a review window.
 
-- **bun**: `gateway/bunfig.toml` → `[install] minimumReleaseAge = 604800` (native, at resolve; `minimumReleaseAgeExcludes` to exempt).
+- **bun**: `gateway/bunfig.toml` and `web/bunfig.toml` → `[install] minimumReleaseAge = 604800` (native, at resolve; `minimumReleaseAgeExcludes` to exempt).
 - **uv**: `pyproject.toml` → `[tool.uv] exclude-newer = "7 days"` (native, at resolve; `exclude-newer-package` to exempt). Same rule for every package, LangChain/LangGraph/LangSmith included. The `security-py` CI job runs `uv lock --check`, which fails when the lock was resolved with another window (e.g. a `--exclude-newer` override).
 
 ## orjson is replaced by meteorjson

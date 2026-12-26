@@ -49,6 +49,9 @@ known-first-party = ["bot"]
 "scripts/list_denials.py" = [
     "T201", # prints the denied mappings for the operator to paste into the eval
 ]
+"scripts/export_openapi.py" = [
+    "T201", # prints the schema for web:types to write
+]
 "scripts/sentry_issues.py" = [
     "T201", # prints the issues for the sentry-issues workflow to file
 ]
