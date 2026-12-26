@@ -103,7 +103,7 @@ def panel(mocker, store, index):
         LoginLinks(redis),
         WriteLimit(redis),
         mocker.Mock(LiveRoles),
-        mocker.Mock(MemberGroups),
+        mocker.Mock(MemberGroups, **{'ignores.return_value': False}),
         ORIGIN,
     )
     app.state.owner_auth = mocker.Mock(tokens=OwnerTokens(SECRET), origin=ORIGIN)

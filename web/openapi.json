@@ -1441,6 +1441,315 @@
           }
         }
       }
+    },
+    "/v1/blocks": {
+      "get": {
+        "summary": "List Blocks",
+        "operationId": "list_blocks_v1_blocks_get",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListedBlock"
+                  },
+                  "title": "Response List Blocks V1 Blocks Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Block",
+        "description": "Blocking someone already blocked changes nothing.",
+        "operationId": "add_block_v1_blocks_post",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Nobody has this number, or the group is unknown"
+          },
+          "409": {
+            "description": "A dev can not be blocked"
+          },
+          "503": {
+            "description": "WhatsApp did not answer"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/blocks/groups": {
+      "get": {
+        "summary": "List Groups",
+        "description": "The groups that may be blocked: where the bot was used or configured.",
+        "operationId": "list_groups_v1_blocks_groups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NamedGroup"
+                  },
+                  "type": "array",
+                  "title": "Response List Groups V1 Blocks Groups Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          }
+        ]
+      }
+    },
+    "/v1/blocks/{block_id}": {
+      "delete": {
+        "summary": "Remove Block",
+        "operationId": "remove_block_v1_blocks__block_id__delete",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "block_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Block Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/devs": {
+      "get": {
+        "summary": "List Devs",
+        "operationId": "list_devs_v1_devs_get",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Dev"
+                  },
+                  "title": "Response List Devs V1 Devs Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Dev",
+        "operationId": "add_dev_v1_devs_post",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Nobody has this number"
+          },
+          "503": {
+            "description": "WhatsApp did not answer"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/devs/{dev_id}": {
+      "delete": {
+        "summary": "Remove Dev",
+        "operationId": "remove_dev_v1_devs__dev_id__delete",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dev_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dev Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1482,6 +1791,44 @@
           "at"
         ],
         "title": "AuditEntry"
+      },
+      "BlockBody": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "discord",
+              "telegram"
+            ],
+            "title": "Platform"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BlockKind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "id",
+          "kind"
+        ],
+        "title": "BlockBody"
+      },
+      "BlockKind": {
+        "type": "string",
+        "enum": [
+          "person",
+          "group"
+        ],
+        "title": "BlockKind"
       },
       "Blocked": {
         "properties": {
@@ -1822,6 +2169,23 @@
         ],
         "title": "DeadLetterActions"
       },
+      "Dev": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform"
+        ],
+        "title": "Dev"
+      },
       "Flag": {
         "properties": {
           "name": {
@@ -1898,6 +2262,45 @@
         ],
         "title": "FlagsResponse"
       },
+      "GlobalBlock": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BlockKind"
+          },
+          "native_id": {
+            "type": "string",
+            "title": "Native Id"
+          },
+          "alt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform",
+          "kind",
+          "native_id"
+        ],
+        "title": "GlobalBlock",
+        "description": "A person or a group the bot ignores everywhere."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1962,6 +2365,30 @@
           "pairing"
         ],
         "title": "LinkStatus"
+      },
+      "ListedBlock": {
+        "properties": {
+          "block": {
+            "$ref": "#/components/schemas/GlobalBlock"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "block",
+          "name"
+        ],
+        "title": "ListedBlock"
       },
       "LoginToken": {
         "properties": {
@@ -2079,6 +2506,54 @@
           "member"
         ],
         "title": "MemberRole"
+      },
+      "NamedGroup": {
+        "properties": {
+          "platform": {
+            "$ref": "#/components/schemas/Platform"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "id",
+          "name"
+        ],
+        "title": "NamedGroup"
+      },
+      "PersonBody": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "discord",
+              "telegram"
+            ],
+            "title": "Platform"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "id"
+        ],
+        "title": "PersonBody"
       },
       "Platform": {
         "type": "string",

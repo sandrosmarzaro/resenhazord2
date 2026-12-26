@@ -49,7 +49,7 @@ def panel(mocker, store):
         LoginLinks(redis),
         WriteLimit(redis),
         mocker.Mock(spec=LiveRoles),
-        mocker.Mock(spec=MemberGroups),
+        mocker.Mock(spec=MemberGroups, **{'ignores.return_value': False}),
         'https://p.test',
     )
     app.state.usage_report = UsageReport(store, registry, redis)

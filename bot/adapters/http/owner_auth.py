@@ -13,6 +13,9 @@ from bot.infrastructure.access_identity import AccessIdentity
 from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.session_tokens import InvalidSessionError
 
+# Only the owner writes until devs have a session of their own.
+ACTOR = 'owner'
+
 owner_cookie = APIKeyCookie(name='__Host-owner', scheme_name='Owner', auto_error=False)
 
 

@@ -69,7 +69,7 @@ def panel(mocker, store, roles):
         LoginLinks(redis),
         WriteLimit(redis),
         roles,
-        mocker.Mock(MemberGroups),
+        mocker.Mock(MemberGroups, **{'ignores.return_value': False}),
         ORIGIN,
     )
     yield

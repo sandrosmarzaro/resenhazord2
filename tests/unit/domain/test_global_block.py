@@ -22,6 +22,11 @@ class TestPerson:
 
         assert block(BlockKind.PERSON, PHONE, LID).covers(data)
 
+    def test_is_known_by_the_participant_alone(self):
+        data = GroupCommandDataFactory(sender_jid=PHONE, participant=LID)
+
+        assert block(BlockKind.PERSON, LID).covers(data)
+
     def test_is_ignored_in_private_too(self):
         data = PrivateCommandDataFactory(jid=PHONE, sender_jid=PHONE, participant=None)
 

@@ -537,6 +537,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Blocks */
+        get: operations["list_blocks_v1_blocks_get"];
+        put?: never;
+        /**
+         * Add Block
+         * @description Blocking someone already blocked changes nothing.
+         */
+        post: operations["add_block_v1_blocks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blocks/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Groups
+         * @description The groups that may be blocked: where the bot was used or configured.
+         */
+        get: operations["list_groups_v1_blocks_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Block */
+        delete: operations["remove_block_v1_blocks__block_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Devs */
+        get: operations["list_devs_v1_devs_get"];
+        put?: never;
+        /** Add Dev */
+        post: operations["add_dev_v1_devs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devs/{dev_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Dev */
+        delete: operations["remove_dev_v1_devs__dev_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -555,6 +648,22 @@ export interface components {
              */
             at: string;
         };
+        /** BlockBody */
+        BlockBody: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "whatsapp" | "discord" | "telegram";
+            /** Id */
+            id: string;
+            kind: components["schemas"]["BlockKind"];
+        };
+        /**
+         * BlockKind
+         * @enum {string}
+         */
+        BlockKind: "person" | "group";
         /**
          * Blocked
          * @description What the firewall stopped before it reached anything.
@@ -685,6 +794,12 @@ export interface components {
                 [key: string]: components["schemas"]["LetterAction"];
             };
         };
+        /** Dev */
+        Dev: {
+            /** Id */
+            id: string;
+            platform: components["schemas"]["Platform"];
+        };
         /**
          * Flag
          * @description The bot-wide state of a command or of the agent, on one platform or on all.
@@ -721,6 +836,23 @@ export interface components {
             /** Flags */
             flags: components["schemas"]["Flag"][];
         };
+        /**
+         * GlobalBlock
+         * @description A person or a group the bot ignores everywhere.
+         */
+        GlobalBlock: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            platform: components["schemas"]["Platform"];
+            kind: components["schemas"]["BlockKind"];
+            /** Native Id */
+            native_id: string;
+            /** Alt Id */
+            alt_id?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -748,6 +880,12 @@ export interface components {
          * @enum {string}
          */
         LinkStatus: "unknown" | "open" | "lost" | "pairing";
+        /** ListedBlock */
+        ListedBlock: {
+            block: components["schemas"]["GlobalBlock"];
+            /** Name */
+            name: string | null;
+        };
         /** LoginToken */
         LoginToken: {
             /** Token */
@@ -802,6 +940,24 @@ export interface components {
          * @enum {string}
          */
         MemberRole: "admin" | "dev" | "member";
+        /** NamedGroup */
+        NamedGroup: {
+            platform: components["schemas"]["Platform"];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PersonBody */
+        PersonBody: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "whatsapp" | "discord" | "telegram";
+            /** Id */
+            id: string;
+        };
         /**
          * Platform
          * @enum {string}
@@ -1819,6 +1975,229 @@ export interface operations {
                 "application/json": components["schemas"]["MaintenanceBody"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_blocks_v1_blocks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListedBlock"][];
+                };
+            };
+        };
+    };
+    add_block_v1_blocks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody has this number, or the group is unknown */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A dev can not be blocked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description WhatsApp did not answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_groups_v1_blocks_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedGroup"][];
+                };
+            };
+        };
+    };
+    remove_block_v1_blocks__block_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_devs_v1_devs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dev"][];
+                };
+            };
+        };
+    };
+    add_dev_v1_devs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody has this number */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description WhatsApp did not answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_dev_v1_devs__dev_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                dev_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
