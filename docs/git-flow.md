@@ -79,7 +79,7 @@ This project uses a **two-permanent-branch** flow. Direct pushes to either are b
 ### Local review before the push
 
 CodeRabbit doesn't review pull requests on its own in a public repository under 10 stars, so
-until this one gets there **every PR goes through its CLI before the push**. The free plan
+until this one gets there **every PR with code goes through its CLI before the push**. The free plan
 allows 3 reviews per rolling hour (`coderabbit usage`) and 150 files per review. To make
 them last, one review covers a batch of **up to 3 PRs**:
 
@@ -106,6 +106,7 @@ if they conflict or pass 150 files, and reviews the result. Your branches stay a
 - **A hotfix** starts from `main`, so review it alone, on its branch:
   `coderabbit review --agent --committed --base origin/main`. If production is down and
   there is no quota, ship it and review it right after.
+- **A docs or instructions PR** skips the review. Push it right away.
 - **A release PR** needs no review of its own, since its PRs were already reviewed.
 
 ### Stacked PRs

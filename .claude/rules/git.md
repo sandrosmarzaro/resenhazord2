@@ -43,7 +43,8 @@ This file covers commit-time mechanics.
 
 - **Review locally with CodeRabbit before every push that opens a PR**, up to 3 PRs per
   review: `uv run task review <branch> [<branch> <branch>]`. Finish and commit the whole
-  batch first, fix the valid findings, then push. The quota is 3 reviews an hour. Rules and
+  batch first, fix the valid findings, then push. The quota is 3 reviews an hour. A
+  docs-only PR skips it. Rules and
   exceptions in [docs/git-flow.md](../../docs/git-flow.md#local-review-before-the-push).
 - Open with `gh pr create --assignee @me` so the owner is the PR's assignee.
 - When the PR resolves an issue, end the body with `Closes #N`.
