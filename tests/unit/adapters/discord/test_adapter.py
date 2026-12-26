@@ -10,6 +10,7 @@ def interaction(mocker):
     interaction.response = mocker.MagicMock()
     interaction.response.send_message = mocker.AsyncMock()
     interaction.response.defer = mocker.AsyncMock()
+    interaction.delete_original_response = mocker.AsyncMock()
     interaction.followup = mocker.MagicMock()
     interaction.followup.send = mocker.AsyncMock(return_value=mocker.MagicMock(id=1234567890))
     return interaction
@@ -81,6 +82,16 @@ class TestDefer:
         await adapter.defer()
 
         interaction.response.defer.assert_called_once()
+
+
+class TestDismiss:
+    @pytest.mark.anyio
+    async def test_deletes_the_deferred_answer(self, adapter, interaction):
+        await adapter.defer()
+
+        await adapter.dismiss()
+
+        interaction.delete_original_response.assert_awaited_once_with()
 
 
 class TestSendFollowup:

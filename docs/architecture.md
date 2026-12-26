@@ -86,7 +86,7 @@ through the app's own engine before any platform starts.
    `resenhazord.events` exchange, which routes them to `replies.quorum`; the
    gateway's `ReplyConsumer` deserializes them and pushes them to Baileys. WhatsApp
    side-effects mid-command ride `wa_actions` (fire-and-forget writes,
-   `wa.action.<method>`) and `wa_rpc` (on_whatsapp, group_metadata, `wa.rpc.<method>`). See [prd-event-driven-gateway.md](./prd-event-driven-gateway.md).
+   `wa.action.<method>`) and `wa_rpc` (on_whatsapp, group_metadata, group_list, `wa.rpc.<method>`). See [prd-event-driven-gateway.md](./prd-event-driven-gateway.md).
 
 ### Broker topology
 

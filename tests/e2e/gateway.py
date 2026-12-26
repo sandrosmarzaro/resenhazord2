@@ -67,14 +67,25 @@ class Gateway:
             reply = json.loads(message.body)
             self._replies.pop(reply['id']).set_result(reply)
 
+    def _found(self, request: dict[str, Any]) -> dict[str, Any] | None:
+        if request['method'] == 'on_whatsapp':
+            [number] = request['jids']
+            jid = f'{number}@s.whatsapp.net'
+            return {'results': [{'exists': True, 'jid': jid, 'lid': f'{number}@lid'}]}
+        participants = self.groups.get(request['jid'])
+        # An unknown group gets no answer, as when WhatsApp is down.
+        if participants is None:
+            return None
+        return {'subject': GROUP_NAME, 'participants': participants}
+
     async def _on_rpc(self, message: AbstractIncomingMessage) -> None:
         async with message.process():
-            participants = self.groups.get(json.loads(message.body)['jid'])
-            # An unknown group gets no answer, as when WhatsApp is down.
-            if participants is None or message.reply_to is None:
+            found = self._found(json.loads(message.body))
+            if found is None or message.reply_to is None:
                 return
-            body = json.dumps({'subject': GROUP_NAME, 'participants': participants}).encode()
-            answer = aio_pika.Message(body, correlation_id=message.correlation_id)
+            answer = aio_pika.Message(
+                json.dumps(found).encode(), correlation_id=message.correlation_id
+            )
             await self._channel.default_exchange.publish(answer, message.reply_to)
 
 
@@ -95,6 +106,13 @@ class Group:
 
     def go_silent(self) -> None:
         del self.gateway.groups[self.jid]
+
+    def say(self, text: str) -> str:
+        [message] = self.gateway.send(self.jid, self.person, text)['messages']
+        return message['content']['text']
+
+    def is_ignored(self) -> bool:
+        return self.gateway.send(self.jid, self.person, ',d20')['messages'] == []
 
     def ask_for_link(self) -> str:
         return self._link(self.gateway.send(self.jid, self.person, ',login'))

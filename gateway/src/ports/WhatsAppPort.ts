@@ -25,6 +25,11 @@ export default interface WhatsAppPort {
 
   groupMetadata(jid: string): Promise<GroupMetadata>;
 
+  /** Every group the bot is in. */
+  groupList(): Promise<{ id: string; subject: string }[]>;
+
+  groupLeave(jid: string): Promise<void>;
+
   groupParticipantsUpdate(
     jid: string,
     participants: string[],
@@ -37,7 +42,7 @@ export default interface WhatsAppPort {
 
   updateProfilePicture(jid: string, content: Buffer): Promise<void>;
 
-  onWhatsApp(...jids: string[]): Promise<{ exists: boolean; jid: string }[]>;
+  onWhatsApp(...jids: string[]): Promise<{ exists: boolean; jid: string; lid: string | null }[]>;
 
   updateMediaMessage(message: WAMessage): Promise<WAMessage>;
 

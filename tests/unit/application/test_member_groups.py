@@ -1,7 +1,9 @@
 import asyncio
+from uuid import UUID
 
 import pytest
 
+from bot.application.bot_switches import BotSwitches
 from bot.application.config_service import ConfigService
 from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
@@ -9,8 +11,11 @@ from bot.application.member_groups import MemberGroup, MemberGroups
 from bot.domain.commands.base import Platform
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig
+from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.models.switches import Switches
 from bot.domain.services.group_admin import GroupAdminService
+from bot.infrastructure.switch_store import SqlSwitchStore
 
 PERSON = MemberSession(sub='telegram:42', chat='telegram:', role=MemberRole.MEMBER, login_at=0)
 
@@ -44,7 +49,12 @@ def roles(store):
 
 
 @pytest.fixture
-def groups(mocker, standings, store, roles):
+def switches():
+    return BotSwitches(SqlSwitchStore())
+
+
+@pytest.fixture
+def groups(mocker, standings, store, roles, switches):
     async def standing(chat, _person):
         return standings[chat]
 
@@ -55,7 +65,7 @@ def groups(mocker, standings, store, roles):
     names = GroupNames()
     names.register(Platform.TELEGRAM, name)
     known = mocker.AsyncMock(return_value=list(standings))
-    return MemberGroups(known, roles, names, ConfigService(store))
+    return MemberGroups(known, roles, names, ConfigService(store, switches))
 
 
 class TestOf:
@@ -107,3 +117,20 @@ class TestEnter:
 
         assert await groups.enter(PERSON, 'telegram:-1') is None
         other_id.assert_awaited_once_with('-1', '42')
+
+
+class TestIgnores:
+    @pytest.mark.parametrize(
+        ('kind', 'native_id', 'ignored'),
+        [
+            (BlockKind.PERSON, 'telegram:42', True),
+            (BlockKind.PERSON, 'telegram:43', False),
+            (BlockKind.GROUP, '-1', True),
+            (BlockKind.GROUP, '-3', False),
+        ],
+    )
+    def test_follows_the_global_blocks(self, groups, switches, kind, native_id, ignored):
+        block = GlobalBlock(UUID(int=1), Platform.TELEGRAM, kind, native_id)
+        switches.current = Switches(blocks=(block,))
+
+        assert groups.ignores(PERSON.at('-1')) is ignored

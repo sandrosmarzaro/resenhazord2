@@ -60,6 +60,10 @@ class MemberGroups:
         entered = await self._entered(chosen) if chosen else None
         return await self.named(entered) if entered else None
 
+    def ignores(self, session: MemberSession) -> bool:
+        """Whether the bot ignores this person, or their group, everywhere."""
+        return self._config.switches.current.ignores(self._sender(session))
+
     async def named(self, session: MemberSession) -> MemberSession:
         if not session.native_id:
             return session
@@ -82,14 +86,18 @@ class MemberGroups:
             return None
         # In the chat a blocked member gets no answer, not even to ,login. The block may be
         # stored under either of the ids WhatsApp gives a person.
-        person = CommandData(
-            text='',
-            jid=session.native_id,
-            sender_jid=session.person,
-            participant=await self._roles.other_id(session),
-            is_group=True,
-            platform=session.platform,
-        )
+        person = self._sender(session, await self._roles.other_id(session))
         if await self._config.is_blocked(person):
             return None
         return replace(session, role=role)
+
+    @staticmethod
+    def _sender(session: MemberSession, other_id: str | None = None) -> CommandData:
+        return CommandData(
+            text='',
+            jid=session.native_id,
+            sender_jid=session.person,
+            participant=other_id,
+            is_group=True,
+            platform=session.platform,
+        )

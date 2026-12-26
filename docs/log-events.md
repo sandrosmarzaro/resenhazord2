@@ -60,12 +60,15 @@ count, group or alert on. The other events explain one.
 | `group_name_unavailable` | warning | `error_type` | the panel couldn't learn a group's name, so the screen shows it without one |
 | `member_auth_disabled` | error | `reason` | `JWT_SECRET` is too short, so nobody can log in to the panel with `,login` |
 | `usage_not_counted` | warning | `error` | Redis failed, so one command is missing from the usage stats. The reply isn't affected |
+| `health_not_counted` | warning | `error` | Redis failed, so one run is missing from the health screen. The reply isn't affected |
 | `usage_copy_failed` | warning | `error` | the hourly copy of the usage counts to Postgres failed. The counts stay in Redis and the next run copies them |
 | `whatsapp_session_lost` | warning | none | the gateway told the core that WhatsApp dropped the pairing. The WhatsApp session lost alert looks for it |
-| `session_event_error` | error | traceback | the core couldn't handle a session event from the gateway, so `/ops/whatsapp` may show an old state |
+| `session_event_error` | error | traceback | the core couldn't handle a session event from the gateway, so `/ops` may show an old state |
 | `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |
 | `rpc_cleanup_timeout` | warning | `queue` | a WhatsApp RPC (`group_metadata` and others) couldn't cancel its reply consumer within 5 s, a sign of a wedged broker. The caller still got its own reply or timeout. The cancel keeps going in the background, and the reply queue goes away once it lands or the connection closes |
 | `curation_not_captured` | warning | `source`, `error` | the core couldn't store an uncertain (`low_confidence`) or denied (`denied`) agent mapping for the owner to curate. The reply went out. `error` is the exception class, since its message holds the request |
+| `switches_reload_failed` | warning | `error` | the bot-wide flags couldn't be read from Postgres. The last copy stays, or every command is on if there was none. It tries again in a minute |
+| `notice_not_sent` | warning | `error` | Redis is down, so a chat wasn't told about the maintenance or that the agent is off. The bot stays quiet there |
 | `curation_sweep_failed` | warning | `error` | the daily delete of curation items older than 30 days failed. It runs again the next day and on every start |
 | `execution_record_failed` | warning | `error` | the core couldn't store a command's execution record in Redis. The reply went out, but a `,bug` quoting it will find no record ([bug-reports.md](bug-reports.md)) |
 
@@ -82,7 +85,7 @@ Their fields are camelCase.
 | `consume_deferred` | warning | `queue`, `correlationId`, `error` | the WhatsApp socket closed under a send. The reply waits unsettled and goes back to the queue on the reconnect |
 | `consume_handler_error` | error | `queue`, `correlationId`, `error` | a message failed and went to its queue's dead-letter route (`replies.dlq` for replies). `correlationId` is the core's envelope id, unset for an older core and for `wa_actions`. A reply's `queue` is `replies.quorum` |
 | `session_unpaired` | warning | `statusCode` | WhatsApp dropped the pairing. The core logs `whatsapp_session_lost` for the same loss |
-| `repair_requested` | warning | none | the owner asked for a new pairing at `/ops/whatsapp`. The gateway wipes the session and connects again |
+| `repair_requested` | warning | none | the owner asked for a new pairing at `/ops`. The gateway wipes the session and connects again |
 | `pairing_code_requested` | info | none | WhatsApp gave the pairing code and it went to the core. The code itself is never logged |
 | `pairing_code_failed` | error | `error` | WhatsApp refused the code, or it couldn't reach the core. The session counts as lost again, so the owner can retry |
 | `repair_failed` | error | `error` | the session couldn't be wiped or reconnected for the new pairing. The gateway schedules a reconnect |

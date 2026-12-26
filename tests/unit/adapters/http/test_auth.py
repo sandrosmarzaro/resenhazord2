@@ -10,6 +10,7 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.schemas import LoginToken
+from bot.application.bot_switches import BotSwitches
 from bot.application.config_service import ConfigService
 from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
@@ -20,6 +21,7 @@ from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import SessionTokens
+from bot.infrastructure.switch_store import SqlSwitchStore
 from bot.infrastructure.write_limit import WriteLimit
 
 ORIGIN = 'https://panel.test'
@@ -52,7 +54,9 @@ def auth(mocker, standing, names):
         links=LoginLinks(fakeredis.FakeAsyncRedis()),
         writes=WriteLimit(fakeredis.FakeAsyncRedis()),
         roles=roles,
-        groups=MemberGroups(known, roles, names, ConfigService(store)),
+        groups=MemberGroups(
+            known, roles, names, ConfigService(store, BotSwitches(SqlSwitchStore()))
+        ),
         origin=ORIGIN,
     )
     yield app.state.member_auth
@@ -362,12 +366,13 @@ class TestChooseGroup:
 
 class TestLogout:
     @pytest.mark.anyio
-    async def test_clears_the_cookie(self, auth):
+    async def test_clears_the_cookies_that_came_from_the_login(self, auth):
         response = await _request('POST', '/v1/auth/logout', headers={'Origin': ORIGIN})
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        assert f'{COOKIE}=""' in response.headers['set-cookie']
-        assert 'Max-Age=0' in response.headers['set-cookie']
+        cleared = response.headers.get_list('set-cookie')
+        assert [cookie.split('=')[0] for cookie in cleared] == [COOKIE, '__Host-staff']
+        assert all('Max-Age=0' in cookie for cookie in cleared)
 
     @pytest.mark.anyio
     async def test_another_origin_is_refused(self, auth):
@@ -380,3 +385,15 @@ class TestLogout:
 
 def test_the_login_token_stays_out_of_the_repr():
     assert 'abc123' not in repr(LoginToken(token='abc123'))
+
+
+class TestBlockedAfterTheLogin:
+    @pytest.mark.anyio
+    async def test_the_session_ends(self, auth, session, mocker):
+        cookie = f'{COOKIE}={auth.tokens.issue(session)}'
+        ignores = mocker.patch.object(MemberGroups, 'ignores', return_value=True)
+
+        response = await _request('GET', '/v1/me', headers={'Cookie': cookie})
+
+        assert response.status_code == HTTPStatus.UNAUTHORIZED
+        ignores.assert_called_once_with(session)

@@ -14,6 +14,59 @@ describe('BaileysAdapter', () => {
     expect(rejectCall).toHaveBeenCalledWith('CALL-1', 'caller@lid');
   });
 
+  it.each([
+    ['its LID', () => Promise.resolve('77@lid'), '77@lid'],
+    ['no LID when the lookup fails', () => Promise.reject(new Error('usync down')), null],
+  ])('finds a number with %s', async (_, lookup, lid) => {
+    const getLIDForPN = vi.fn(lookup);
+    const socket = {
+      updateMediaMessage: vi.fn(),
+      onWhatsApp: vi.fn().mockResolvedValue([
+        { exists: true, jid: '5511@s.whatsapp.net' },
+        { exists: false, jid: '5522@s.whatsapp.net' },
+      ]),
+      signalRepository: { lidMapping: { getLIDForPN } },
+    } as unknown as WASocket;
+
+    const found = await new BaileysAdapter(socket).onWhatsApp('5511', '5522');
+
+    expect(found).toEqual([
+      { exists: true, jid: '5511@s.whatsapp.net', lid },
+      { exists: false, jid: '5522@s.whatsapp.net', lid: null },
+    ]);
+    expect(getLIDForPN.mock.calls).toEqual([['5511@s.whatsapp.net']]);
+  });
+
+  it('lists the groups without their participants', async () => {
+    const group = { id: 'g@g.us', subject: 'Resenha', participants: [{ id: '77@lid' }] };
+    const socket = {
+      updateMediaMessage: vi.fn(),
+      groupFetchAllParticipating: vi.fn().mockResolvedValue({ [group.id]: group }),
+    } as unknown as WASocket;
+
+    expect(await new BaileysAdapter(socket).groupList()).toEqual([
+      { id: 'g@g.us', subject: 'Resenha' },
+    ]);
+  });
+
+  it('leaves a group through the socket', async () => {
+    const groupLeave = vi.fn();
+    const socket = { updateMediaMessage: vi.fn(), groupLeave } as unknown as WASocket;
+
+    await new BaileysAdapter(socket).groupLeave('g@g.us');
+
+    expect(groupLeave).toHaveBeenCalledWith('g@g.us');
+  });
+
+  it('finds nobody when WhatsApp answers nothing', async () => {
+    const socket = {
+      updateMediaMessage: vi.fn(),
+      onWhatsApp: vi.fn().mockResolvedValue(undefined),
+    } as unknown as WASocket;
+
+    expect(await new BaileysAdapter(socket).onWhatsApp('5511')).toEqual([]);
+  });
+
   it('marks messages read through the socket', async () => {
     const readMessages = vi.fn();
     const socket = { updateMediaMessage: vi.fn(), readMessages } as unknown as WASocket;

@@ -6,6 +6,8 @@ from fastapi import FastAPI
 from structlog.testing import capture_logs
 
 from bot.adapters.http import app
+from bot.application.bot_switches import BotSwitches
+from bot.application.people import People
 from bot.domain.commands.base import Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.broker import BrokerConnectionError
@@ -44,7 +46,7 @@ class TestConnectWhatsapp:
         agent = mocker.Mock()
 
         with pytest.raises(BrokerConnectionError):
-            await app._connect_whatsapp(agent)
+            await app._connect_whatsapp(agent, People())
 
     @pytest.mark.anyio
     async def test_closes_the_half_open_broker_when_consumers_fail(self, broker, consumers, mocker):
@@ -53,7 +55,7 @@ class TestConnectWhatsapp:
         agent = mocker.Mock()
 
         with pytest.raises(RuntimeError):
-            await app._connect_whatsapp(agent)
+            await app._connect_whatsapp(agent, People())
 
         broker.close.assert_awaited_once_with()
 
@@ -65,9 +67,12 @@ class TestConnectWhatsapp:
         whatsapp = mocker.patch.object(app, 'BrokerWhatsAppClient')
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core)
+        people = People()
+
+        await app._connect_whatsapp(core, people)
 
         core.registry.set_whatsapp.assert_called_once_with(whatsapp.return_value)
+        assert people.whatsapp is whatsapp.return_value
         command_consumer.return_value.start.assert_awaited_once_with()
         group_consumer.return_value.start.assert_awaited_once_with()
 
@@ -78,7 +83,7 @@ class TestConnectWhatsapp:
         whatsapp.group_metadata = mocker.AsyncMock(return_value={'participants': [admin]})
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core)
+        await app._connect_whatsapp(core, People())
 
         platform, standing, other_id = core.roles.register.call_args.args
         assert platform is Platform.WHATSAPP
@@ -91,7 +96,7 @@ class TestConnectWhatsapp:
         whatsapp.group_metadata = mocker.AsyncMock(return_value={'subject': 'Resenha'})
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core)
+        await app._connect_whatsapp(core, People())
 
         platform, lookup = core.group_names.register.call_args.args
         assert platform is Platform.WHATSAPP
@@ -105,7 +110,7 @@ class TestConnectWhatsapp:
         handler = mocker.patch.object(app, 'CommandHandler')
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core)
+        await app._connect_whatsapp(core, People())
 
         from_url.assert_called_once_with('redis://cache')
         throttled.assert_called_once_with(core.agent, from_url.return_value)
@@ -117,7 +122,7 @@ class TestConnectWhatsapp:
         throttled = mocker.patch.object(app, 'ThrottledAgent')
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core)
+        await app._connect_whatsapp(core, People())
 
         throttled.assert_called_once_with(core.agent, None)
 
@@ -132,7 +137,7 @@ class TestConnectWhatsapp:
 
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core)
+        await app._connect_whatsapp(core, People())
 
         from_url.assert_called_once_with('redis://cache')
         command_consumer.assert_called_once_with(
@@ -151,7 +156,7 @@ class TestConnectWhatsapp:
 
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core)
+        await app._connect_whatsapp(core, People())
 
         command_consumer.assert_called_once_with(
             broker, handler.return_value, core.executions, inbox=None, media_links=None
@@ -168,7 +173,7 @@ class TestConnectWhatsapp:
 
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core, links)
+        await app._connect_whatsapp(core, People(), links)
 
         command_consumer.assert_called_once_with(
             broker, handler.return_value, core.executions, inbox=None, media_links=links
@@ -182,7 +187,7 @@ class TestConnectWhatsapp:
         from_url = mocker.patch.object(app.Redis, 'from_url')
         whatsapp = mocker.patch.object(app, 'BrokerWhatsAppClient')
 
-        await app._connect_whatsapp(mocker.Mock())
+        await app._connect_whatsapp(mocker.Mock(), People())
 
         from_url.assert_called_with('redis://cache')
         birthday_scheduler.assert_called_once_with(whatsapp.return_value, from_url.return_value)
@@ -194,7 +199,7 @@ class TestConnectWhatsapp:
         mocker.patch.object(app.settings, 'redis_url', '')
         whatsapp = mocker.patch.object(app, 'BrokerWhatsAppClient')
 
-        await app._connect_whatsapp(mocker.Mock())
+        await app._connect_whatsapp(mocker.Mock(), People())
 
         birthday_scheduler.assert_called_once_with(whatsapp.return_value, None)
 
@@ -214,7 +219,7 @@ class TestConnectWhatsapp:
                 raise
 
         birthday_scheduler.return_value.run = run_until_cancelled
-        shutdown = await app._connect_whatsapp(mocker.Mock())
+        shutdown = await app._connect_whatsapp(mocker.Mock(), People())
         await started.wait()
 
         await shutdown()
@@ -273,7 +278,9 @@ class TestConnectDiscord:
 class TestLifespan:
     @pytest.fixture(autouse=True)
     def startup(self, mocker, tmp_path):
-        mocker.patch.object(app, 'register_all_commands')
+        core = mocker.patch.object(app, 'register_all_commands').return_value
+        # Never the database in .env: the switches are read at startup.
+        core.config.switches = mocker.create_autospec(BotSwitches, instance=True)
         mocker.patch.object(app.settings, 'media_spool_dir', str(tmp_path))
         mocker.patch.object(app.SchemaMigrator, 'upgrade')
         mocker.patch.object(app.Database, 'engine')
@@ -298,7 +305,7 @@ class TestLifespan:
         )
         connected = asyncio.Event()
 
-        async def connect(_agent, _media_links):
+        async def connect(_core, _people, _media_links):
             steps.append('whatsapp')
             connected.set()
             return mocker.AsyncMock()
@@ -337,8 +344,8 @@ class TestLifespan:
         connected = asyncio.Event()
         received: list = []
 
-        async def connect(agent, media_links):
-            received.append((agent, media_links))
+        async def connect(core, people, media_links):
+            received.append((core, people, media_links))
             connected.set()
             return mocker.AsyncMock()
 
@@ -349,7 +356,8 @@ class TestLifespan:
             await connected.wait()
 
             assert fastapi_app.state.platforms.statuses() == {Platform.WHATSAPP: PlatformStatus.UP}
-        assert received == [(app.register_all_commands.return_value, None)]
+        core = app.register_all_commands.return_value
+        assert received == [(core, fastapi_app.state.people, None)]
 
     @pytest.mark.anyio
     async def test_serves_media_links_once_configured(self, mocker):
@@ -359,6 +367,24 @@ class TestLifespan:
 
         async with app.lifespan(fastapi_app):
             assert fastapi_app.state.media_links.base_url == 'http://10.0.0.2:8000'
+
+    @pytest.mark.anyio
+    async def test_reads_the_switches_before_any_platform_starts(self, mocker):
+        mocker.patch.object(app.settings, 'telegram_token', 'token')
+        switches = app.register_all_commands.return_value.config.switches
+        seen = []
+
+        def start(*_args) -> None:
+            seen.append(switches.reload.await_count)
+
+        mocker.patch.object(app.PlatformSupervisor, 'start', side_effect=start)
+        running = asyncio.Event()
+        switches.run.side_effect = running.set
+
+        async with app.lifespan(FastAPI()):
+            await asyncio.wait_for(running.wait(), timeout=1)
+
+        assert seen == [1]
 
     @pytest.mark.anyio
     async def test_drops_old_curation_items_from_the_start(self, mocker):
@@ -441,6 +467,8 @@ class TestLifespan:
         listener = app.register_all_commands.return_value.registry.on_success
         [call] = listener.call_args_list
         assert call.args[0].__func__ is app.UsageCounter.record
+        [call] = app.register_all_commands.return_value.registry.on_end.call_args_list
+        assert call.args[0] == fastapi_app.state.health_log.record
 
     @pytest.mark.anyio
     async def test_counts_nothing_without_redis(self):
@@ -448,8 +476,11 @@ class TestLifespan:
 
         async with app.lifespan(fastapi_app):
             assert fastapi_app.state.usage_report is None
+            assert fastapi_app.state.health_log is None
 
-        app.register_all_commands.return_value.registry.on_success.assert_not_called()
+        registry = app.register_all_commands.return_value.registry
+        registry.on_success.assert_not_called()
+        registry.on_end.assert_not_called()
 
     @pytest.mark.anyio
     async def test_opens_the_panel_once_configured(self, mocker):

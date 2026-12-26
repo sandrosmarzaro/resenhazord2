@@ -58,6 +58,15 @@ describe('a window', () => {
     },
   );
 
+  it('opens the commands again from their shortcut', async () => {
+    await openHome();
+    await press('Prompt da resenha', 'Fechar');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Comandos' }));
+
+    expect(windowOf('Prompt da resenha').className).not.toContain('back');
+  });
+
   it('takes no for an answer about the panel', async () => {
     await openHome();
 

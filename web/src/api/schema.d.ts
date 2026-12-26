@@ -345,6 +345,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/staff/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_v1_staff_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** May Enter */
+        get: operations["may_enter_v1_staff_session_get"];
+        put?: never;
+        /**
+         * Enter
+         * @description Also renews it, up to the same limit after the login as a member's session.
+         */
+        post: operations["enter_v1_staff_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stats": {
         parameters: {
             query?: never;
@@ -467,6 +505,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Entries */
+        get: operations["list_entries_v1_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Flags */
+        get: operations["list_flags_v1_flags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/flags/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Flag */
+        put: operations["set_flag_v1_flags__name__put"];
+        post?: never;
+        /** Clear Flag */
+        delete: operations["clear_flag_v1_flags__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Maintenance */
+        get: operations["read_maintenance_v1_maintenance_get"];
+        /** Set Maintenance */
+        put: operations["set_maintenance_v1_maintenance_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Blocks */
+        get: operations["list_blocks_v1_blocks_get"];
+        put?: never;
+        /**
+         * Add Block
+         * @description Blocking someone already blocked changes nothing.
+         */
+        post: operations["add_block_v1_blocks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blocks/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Groups
+         * @description The groups that may be blocked: where the bot was used or configured.
+         */
+        get: operations["list_groups_v1_blocks_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Block */
+        delete: operations["remove_block_v1_blocks__block_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Devs */
+        get: operations["list_devs_v1_devs_get"];
+        put?: never;
+        /** Add Dev */
+        post: operations["add_dev_v1_devs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devs/{dev_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Dev */
+        delete: operations["remove_dev_v1_devs__dev_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/health/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Health */
+        get: operations["read_health_v1_health_commands_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -476,6 +694,31 @@ export interface components {
             /** Command */
             command?: string | null;
         };
+        /** AuditEntry */
+        AuditEntry: {
+            change: components["schemas"]["Change"];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** BlockBody */
+        BlockBody: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "whatsapp" | "discord" | "telegram";
+            /** Id */
+            id: string;
+            kind: components["schemas"]["BlockKind"];
+        };
+        /**
+         * BlockKind
+         * @enum {string}
+         */
+        BlockKind: "person" | "group";
         /**
          * Blocked
          * @description What the firewall stopped before it reached anything.
@@ -499,6 +742,26 @@ export interface components {
          * @enum {string}
          */
         Category: "random" | "download" | "group" | "info" | "other";
+        /**
+         * Change
+         * @description What someone did in the bot's administration.
+         */
+        Change: {
+            /** Actor */
+            actor: string;
+            /** Action */
+            action: string;
+            /** Target */
+            target: string;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** ChatChoice */
         ChatChoice: {
             /** Chat */
@@ -509,6 +772,17 @@ export interface components {
          * @enum {string}
          */
         ChatPolicy: "open" | "curated";
+        /** CommandHealth */
+        CommandHealth: {
+            /** Name */
+            name: string;
+            /** Runs */
+            runs: number;
+            /** Failures */
+            failures: number;
+            /** Common Error */
+            common_error: string | null;
+        };
         /** CommandState */
         CommandState: {
             /** Name */
@@ -586,6 +860,65 @@ export interface components {
                 [key: string]: components["schemas"]["LetterAction"];
             };
         };
+        /** Dev */
+        Dev: {
+            /** Id */
+            id: string;
+            platform: components["schemas"]["Platform"];
+        };
+        /**
+         * Flag
+         * @description The bot-wide state of a command or of the agent, on one platform or on all.
+         */
+        Flag: {
+            /** Name */
+            name: string;
+            /** Enabled */
+            enabled: boolean;
+            /** @default all */
+            platform: components["schemas"]["Platform"];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** FlagBody */
+        FlagBody: {
+            /** Enabled */
+            enabled: boolean;
+            /** @default all */
+            platform: components["schemas"]["Platform"];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** FlagsResponse */
+        FlagsResponse: {
+            /** Commands */
+            commands: components["schemas"]["Switchable"][];
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+        };
+        /**
+         * GlobalBlock
+         * @description A person or a group the bot ignores everywhere.
+         */
+        GlobalBlock: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            platform: components["schemas"]["Platform"];
+            kind: components["schemas"]["BlockKind"];
+            /** Native Id */
+            native_id: string;
+            /** Alt Id */
+            alt_id?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -613,10 +946,39 @@ export interface components {
          * @enum {string}
          */
         LinkStatus: "unknown" | "open" | "lost" | "pairing";
+        /** ListedBlock */
+        ListedBlock: {
+            block: components["schemas"]["GlobalBlock"];
+            /** Name */
+            name: string | null;
+        };
         /** LoginToken */
         LoginToken: {
             /** Token */
             token: string;
+        };
+        /** Maintenance */
+        Maintenance: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** MaintenanceBody */
+        MaintenanceBody: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
         };
         /** MeResponse */
         MeResponse: {
@@ -644,6 +1006,29 @@ export interface components {
          * @enum {string}
          */
         MemberRole: "admin" | "dev" | "member";
+        /** NamedGroup */
+        NamedGroup: {
+            platform: components["schemas"]["Platform"];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * OwnerScope
+         * @enum {string}
+         */
+        OwnerScope: "ops" | "curation" | "flags" | "audit" | "blocks" | "devs" | "health";
+        /** PersonBody */
+        PersonBody: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "whatsapp" | "discord" | "telegram";
+            /** Id */
+            id: string;
+        };
         /**
          * Platform
          * @enum {string}
@@ -683,6 +1068,18 @@ export interface components {
             /** User Agents */
             user_agents: components["schemas"]["Tally"][];
         };
+        /** StaffEntry */
+        StaffEntry: {
+            /** Allowed */
+            allowed: boolean;
+        };
+        /** StaffResponse */
+        StaffResponse: {
+            /** Actor */
+            actor: string;
+            /** Scopes */
+            scopes: components["schemas"]["OwnerScope"][];
+        };
         /** SuggestionBody */
         SuggestionBody: {
             /** Text */
@@ -694,6 +1091,13 @@ export interface components {
         SwitchBody: {
             /** Enabled */
             enabled: boolean;
+        };
+        /** Switchable */
+        Switchable: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
         };
         /** Tally */
         Tally: {
@@ -1322,6 +1726,96 @@ export interface operations {
             };
         };
     };
+    me_v1_staff_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffResponse"];
+                };
+            };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    may_enter_v1_staff_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffEntry"];
+                };
+            };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    enter_v1_staff_session_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_stats_v1_stats_get: {
         parameters: {
             query?: {
@@ -1500,6 +1994,421 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_entries_v1_audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+        };
+    };
+    list_flags_v1_flags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagsResponse"];
+                };
+            };
+        };
+    };
+    set_flag_v1_flags__name__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlagBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_flag_v1_flags__name__delete: {
+        parameters: {
+            query?: {
+                platform?: components["schemas"]["Platform"];
+            };
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_maintenance_v1_maintenance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maintenance"];
+                };
+            };
+        };
+    };
+    set_maintenance_v1_maintenance_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_blocks_v1_blocks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListedBlock"][];
+                };
+            };
+        };
+    };
+    add_block_v1_blocks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody has this number, or the group is unknown */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A dev can not be blocked */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description WhatsApp did not answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_groups_v1_blocks_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedGroup"][];
+                };
+            };
+        };
+    };
+    remove_block_v1_blocks__block_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_devs_v1_devs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dev"][];
+                };
+            };
+        };
+    };
+    add_dev_v1_devs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody has this number */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description WhatsApp did not answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_dev_v1_devs__dev_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                dev_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_health_v1_health_commands_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandHealth"][];
+                };
             };
             /** @description Validation Error */
             422: {

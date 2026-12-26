@@ -32,7 +32,7 @@ names captured from Alloy (see the table below). The alerts are versioned too (b
 | Event loop lag | `event_loop_lag_milliseconds_bucket` | none; one sample a second |
 | Bot process | `process_memory_rss_bytes`, `process_cpu_time_seconds_total` | `service_name` |
 | Gateway memory | `process_memory_rss_bytes`, `process_memory_heap_{used,total}_bytes`, `process_memory_external_bytes`, `process_memory_array_buffers_bytes` | `service_name="whatsapp"`; exported OTLP-direct from the edge every 60s, see [Gateway memory](#gateway-memory) |
-| Gate refusals | `command_rejections_total` | `reason` (disabled/dev_only/off_here/nsfw_channel/blocked), `command_name`, `command_scope` (`agent` for agent text from a blocked member) |
+| Gate refusals | `command_rejections_total` | `reason` (disabled/dev_only/off_here/nsfw_channel/blocked/flag_off/maintenance), `command_name`, `command_scope` (`agent` for a text the agent was not allowed to map) |
 | Minors filter drops | `compliance_minors_dropped_total` | `source` (redgifs/rule34/hentai) |
 | Retries scheduled | `command_retries_total` | `service_name` |
 | Dead-lettered | `command_dlq_total` | `service_name` |
@@ -276,7 +276,7 @@ templates with `missingkey=invalid`, so a bare `$values.A.Value` fails to expand
 | Event loop lagging | p99 `event_loop_lag_milliseconds` > 500 | 10m | CPU on the loop is holding every command back |
 | Gateway memory high | `max(process_memory_rss_bytes{service_name="whatsapp"}) > 320 MiB` | 15m | The gateway nears its 384 MiB limit, past which it is OOM-killed and restarts. Split RSS against heap and external on the [Gateway memory](#gateway-memory) panel. RSS growing alone is native memory a heap snapshot does not show ([#393](https://github.com/sandrosmarzaro/resenhazord2/issues/393)). No data keeps the last state |
 | Gateway down | `absent_over_time(process_memory_rss_bytes{service_name="whatsapp"}[5m])` | 5m | The gateway pushes its metrics by OTLP, so it has no `up` series and Scrape target down never sees it. Fires about 10 minutes after the last sample, so a deploy restart stays quiet. Check `docker logs whatsapp` and the `replies.quorum` queue for an OOM-kill loop ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)) |
-| WhatsApp session lost | `sum(count_over_time({service_name="bot"} \|= "whatsapp_session_lost" [10m])) > 0`, on Loki | 0m | WhatsApp dropped the pairing, and nothing reconnects until the owner pairs again at `/ops/whatsapp` |
+| WhatsApp session lost | `sum(count_over_time({service_name="bot"} \|= "whatsapp_session_lost" [10m])) > 0`, on Loki | 0m | WhatsApp dropped the pairing, and nothing reconnects until the owner pairs again at `/ops` |
 
 ### SLOs and burn rate
 

@@ -63,9 +63,11 @@ class DiscordInteractionHandler:
 
         data = self._build_command_data(interaction, text)
         rejection = await self._gate.rejection_text(strategy, data)
-        # An empty rejection is a blocked member, who gets no reply at all.
         if rejection:
             await port.send_followup(rejection)
+        # Empty is someone who gets no reply, such as a blocked member.
+        if rejection == '':
+            await port.dismiss()
         if rejection is not None:
             return
         await self._run_and_reply(port, strategy, data, command_name)

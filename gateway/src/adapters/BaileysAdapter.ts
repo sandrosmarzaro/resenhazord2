@@ -14,6 +14,7 @@ import {
 } from '@whiskeysockets/baileys';
 import type WhatsAppPort from '../ports/WhatsAppPort.js';
 import GroupStatus from '../builders/GroupStatus.js';
+import logger from '../infra/Logger.js';
 
 export default class BaileysAdapter implements WhatsAppPort {
   // What WhatsApp itself sends for a chat muted 'Always'.
@@ -77,6 +78,16 @@ export default class BaileysAdapter implements WhatsAppPort {
     return this.socket.groupMetadata(jid);
   }
 
+  async groupList(): Promise<{ id: string; subject: string }[]> {
+    const groups = Object.values(await this.socket.groupFetchAllParticipating());
+    // The rest is every participant of every group, too much for one reply.
+    return groups.map(({ id, subject }) => ({ id, subject }));
+  }
+
+  async groupLeave(jid: string): Promise<void> {
+    await this.socket.groupLeave(jid);
+  }
+
   async groupParticipantsUpdate(
     jid: string,
     participants: string[],
@@ -97,8 +108,23 @@ export default class BaileysAdapter implements WhatsAppPort {
     await this.socket.updateProfilePicture(jid, content);
   }
 
-  async onWhatsApp(...jids: string[]): Promise<{ exists: boolean; jid: string }[]> {
-    return (await this.socket.onWhatsApp(...jids)) ?? [];
+  async onWhatsApp(
+    ...jids: string[]
+  ): Promise<{ exists: boolean; jid: string; lid: string | null }[]> {
+    const found = (await this.socket.onWhatsApp(...jids)) ?? [];
+    return Promise.all(found.map(async (one) => ({ ...one, lid: await this.lidOf(one) })));
+  }
+
+  // A number can't be mapped to its LID by the core, and a message may bring either.
+  private async lidOf({ exists, jid }: { exists: boolean; jid: string }): Promise<string | null> {
+    if (!exists) return null;
+    try {
+      return await this.socket.signalRepository.lidMapping.getLIDForPN(jid);
+    } catch (error) {
+      // The number is still an answer without it.
+      logger.warn({ event: 'lid_lookup_failed', error_type: (error as Error).name });
+      return null;
+    }
   }
 
   async sendPresenceUpdate(type: WAPresence, jid: string): Promise<void> {

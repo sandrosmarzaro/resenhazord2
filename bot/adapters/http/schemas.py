@@ -1,9 +1,15 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from bot.application.chat_settings import CommandState
+from bot.application.switchable_commands import Switchable
 from bot.domain.commands.base import Platform
 from bot.domain.models.chat_config import ChatPolicy
+from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.member_session import MemberRole
+from bot.domain.models.owner_scope import OwnerScope
+from bot.domain.models.switches import Flag
 from bot.infrastructure.dead_letters import DeadLetters, LetterAction
 from bot.infrastructure.platform_supervisor import PlatformStatus
 
@@ -94,3 +100,58 @@ class DeadLetterActions(BaseModel):
 
     # By id, so a command the owner never saw is never touched.
     actions: dict[str, LetterAction] = Field(min_length=1, max_length=DeadLetters.MAX_LISTED)
+
+
+class FlagsResponse(BaseModel):
+    commands: list[Switchable]
+    # Only the ones that were set. A command without a flag is on.
+    flags: list[Flag]
+
+
+class FlagBody(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+
+    enabled: bool
+    platform: Platform = Platform.ALL
+    reason: str = Field(default='', max_length=300)
+
+
+class MaintenanceBody(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+
+    enabled: bool
+    message: str = Field(default='', max_length=500)
+
+
+class PersonBody(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+
+    platform: Literal[Platform.WHATSAPP, Platform.DISCORD, Platform.TELEGRAM]
+    # A phone number with the country code on WhatsApp, or the platform's user id.
+    id: str = Field(min_length=1, max_length=64, repr=False)
+
+
+class BlockBody(PersonBody):
+    kind: BlockKind
+
+
+class ListedBlock(BaseModel):
+    block: GlobalBlock
+    # Only a group has one, while its platform can say it.
+    name: str | None
+
+
+class NamedGroup(BaseModel):
+    platform: Platform
+    id: str
+    # Empty when the bot has left it or the platform is down.
+    name: str
+
+
+class StaffEntry(BaseModel):
+    allowed: bool
+
+
+class StaffResponse(BaseModel):
+    actor: str
+    scopes: list[OwnerScope]

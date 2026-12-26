@@ -50,6 +50,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -61,6 +64,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -124,6 +130,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -135,6 +144,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -201,6 +213,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -212,6 +227,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -888,6 +906,113 @@
         }
       }
     },
+    "/v1/staff/me": {
+      "get": {
+        "summary": "Me",
+        "operationId": "me_v1_staff_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session"
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ]
+      }
+    },
+    "/v1/staff/session": {
+      "get": {
+        "summary": "May Enter",
+        "operationId": "may_enter_v1_staff_session_get",
+        "security": [
+          {
+            "Staff": []
+          },
+          {
+            "Member": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffEntry"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session"
+          }
+        }
+      },
+      "post": {
+        "summary": "Enter",
+        "description": "Also renews it, up to the same limit after the login as a member's session.",
+        "operationId": "enter_v1_staff_session_post",
+        "security": [
+          {
+            "Staff": []
+          },
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/stats": {
       "get": {
         "summary": "Read Stats",
@@ -1072,6 +1197,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -1083,6 +1211,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1147,6 +1278,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1193,6 +1327,656 @@
           }
         }
       }
+    },
+    "/v1/audit": {
+      "get": {
+        "summary": "List Entries",
+        "operationId": "list_entries_v1_audit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  },
+                  "type": "array",
+                  "title": "Response List Entries V1 Audit Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ]
+      }
+    },
+    "/v1/flags": {
+      "get": {
+        "summary": "List Flags",
+        "operationId": "list_flags_v1_flags_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ]
+      }
+    },
+    "/v1/flags/{name}": {
+      "put": {
+        "summary": "Set Flag",
+        "operationId": "set_flag_v1_flags__name__put",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlagBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Clear Flag",
+        "operationId": "clear_flag_v1_flags__name__delete",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Platform",
+              "default": "all"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/maintenance": {
+      "get": {
+        "summary": "Read Maintenance",
+        "operationId": "read_maintenance_v1_maintenance_get",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Set Maintenance",
+        "operationId": "set_maintenance_v1_maintenance_put",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/blocks": {
+      "get": {
+        "summary": "List Blocks",
+        "operationId": "list_blocks_v1_blocks_get",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListedBlock"
+                  },
+                  "title": "Response List Blocks V1 Blocks Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Block",
+        "description": "Blocking someone already blocked changes nothing.",
+        "operationId": "add_block_v1_blocks_post",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Nobody has this number, or the group is unknown"
+          },
+          "409": {
+            "description": "A dev can not be blocked"
+          },
+          "503": {
+            "description": "WhatsApp did not answer"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/blocks/groups": {
+      "get": {
+        "summary": "List Groups",
+        "description": "The groups that may be blocked: where the bot was used or configured.",
+        "operationId": "list_groups_v1_blocks_groups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NamedGroup"
+                  },
+                  "type": "array",
+                  "title": "Response List Groups V1 Blocks Groups Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ]
+      }
+    },
+    "/v1/blocks/{block_id}": {
+      "delete": {
+        "summary": "Remove Block",
+        "operationId": "remove_block_v1_blocks__block_id__delete",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "block_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Block Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/devs": {
+      "get": {
+        "summary": "List Devs",
+        "operationId": "list_devs_v1_devs_get",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Dev"
+                  },
+                  "title": "Response List Devs V1 Devs Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Dev",
+        "operationId": "add_dev_v1_devs_post",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Nobody has this number"
+          },
+          "503": {
+            "description": "WhatsApp did not answer"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/devs/{dev_id}": {
+      "delete": {
+        "summary": "Remove Dev",
+        "operationId": "remove_dev_v1_devs__dev_id__delete",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dev_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dev Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health/commands": {
+      "get": {
+        "summary": "Read Health",
+        "operationId": "read_health_v1_health_commands_get",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1,
+              "default": 1,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommandHealth"
+                  },
+                  "title": "Response Read Health V1 Health Commands Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1216,6 +2000,62 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ApprovalBody"
+      },
+      "AuditEntry": {
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/Change"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "change",
+          "at"
+        ],
+        "title": "AuditEntry"
+      },
+      "BlockBody": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "discord",
+              "telegram"
+            ],
+            "title": "Platform"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BlockKind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "id",
+          "kind"
+        ],
+        "title": "BlockBody"
+      },
+      "BlockKind": {
+        "type": "string",
+        "enum": [
+          "person",
+          "group"
+        ],
+        "title": "BlockKind"
       },
       "Blocked": {
         "properties": {
@@ -1279,6 +2119,56 @@
         ],
         "title": "Category"
       },
+      "Change": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor",
+          "action",
+          "target",
+          "before",
+          "after"
+        ],
+        "title": "Change",
+        "description": "What someone did in the bot's administration."
+      },
       "ChatChoice": {
         "properties": {
           "chat": {
@@ -1301,6 +2191,41 @@
           "curated"
         ],
         "title": "ChatPolicy"
+      },
+      "CommandHealth": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "failures": {
+            "type": "integer",
+            "title": "Failures"
+          },
+          "common_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Common Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "runs",
+          "failures",
+          "common_error"
+        ],
+        "title": "CommandHealth"
       },
       "CommandState": {
         "properties": {
@@ -1506,6 +2431,138 @@
         ],
         "title": "DeadLetterActions"
       },
+      "Dev": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform"
+        ],
+        "title": "Dev"
+      },
+      "Flag": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform",
+            "default": "all"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "enabled"
+        ],
+        "title": "Flag",
+        "description": "The bot-wide state of a command or of the agent, on one platform or on all."
+      },
+      "FlagBody": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform",
+            "default": "all"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "FlagBody"
+      },
+      "FlagsResponse": {
+        "properties": {
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/Switchable"
+            },
+            "type": "array",
+            "title": "Commands"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/Flag"
+            },
+            "type": "array",
+            "title": "Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commands",
+          "flags"
+        ],
+        "title": "FlagsResponse"
+      },
+      "GlobalBlock": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BlockKind"
+          },
+          "native_id": {
+            "type": "string",
+            "title": "Native Id"
+          },
+          "alt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform",
+          "kind",
+          "native_id"
+        ],
+        "title": "GlobalBlock",
+        "description": "A person or a group the bot ignores everywhere."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1571,6 +2628,30 @@
         ],
         "title": "LinkStatus"
       },
+      "ListedBlock": {
+        "properties": {
+          "block": {
+            "$ref": "#/components/schemas/GlobalBlock"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "block",
+          "name"
+        ],
+        "title": "ListedBlock"
+      },
       "LoginToken": {
         "properties": {
           "token": {
@@ -1584,6 +2665,42 @@
           "token"
         ],
         "title": "LoginToken"
+      },
+      "Maintenance": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": false
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Maintenance"
+      },
+      "MaintenanceBody": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Message",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "MaintenanceBody"
       },
       "MeResponse": {
         "properties": {
@@ -1651,6 +2768,67 @@
           "member"
         ],
         "title": "MemberRole"
+      },
+      "NamedGroup": {
+        "properties": {
+          "platform": {
+            "$ref": "#/components/schemas/Platform"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "id",
+          "name"
+        ],
+        "title": "NamedGroup"
+      },
+      "OwnerScope": {
+        "type": "string",
+        "enum": [
+          "ops",
+          "curation",
+          "flags",
+          "audit",
+          "blocks",
+          "devs",
+          "health"
+        ],
+        "title": "OwnerScope"
+      },
+      "PersonBody": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "discord",
+              "telegram"
+            ],
+            "title": "Platform"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "id"
+        ],
+        "title": "PersonBody"
       },
       "Platform": {
         "type": "string",
@@ -1763,6 +2941,40 @@
         "title": "Probes",
         "description": "Who asked for the paths only scanners want (ADR 0018)."
       },
+      "StaffEntry": {
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "allowed"
+        ],
+        "title": "StaffEntry"
+      },
+      "StaffResponse": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerScope"
+            },
+            "type": "array",
+            "title": "Scopes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor",
+          "scopes"
+        ],
+        "title": "StaffResponse"
+      },
       "SuggestionBody": {
         "properties": {
           "text": {
@@ -1799,6 +3011,24 @@
           "enabled"
         ],
         "title": "SwitchBody"
+      },
+      "Switchable": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "Switchable"
       },
       "Tally": {
         "properties": {
@@ -1888,6 +3118,11 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "__Host-owner"
+      },
+      "Staff": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-staff"
       },
       "Member": {
         "type": "apiKey",

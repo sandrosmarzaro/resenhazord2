@@ -14,22 +14,22 @@ class InvalidSessionError(Exception):
 
 @dataclass(frozen=True)
 class SessionTokens:
-    """Member sessions as signed JWTs, with nothing stored on the server (ADR 0014)."""
+    """Sessions from ,login as signed JWTs, with nothing stored on the server (ADR 0014)."""
 
     TTL_SECONDS: ClassVar[int] = 900
     MAX_SECONDS: ClassVar[int] = 3600
-    # Owner sessions share the secret, so the audience keeps one from passing as the other.
-    _AUDIENCE: ClassVar[str] = 'member'
     _ALGORITHM: ClassVar[str] = 'HS256'
     _CLAIMS: ClassVar[tuple[str, ...]] = ('sub', 'chat', 'role', 'login_at')
 
     # Sentry records local variables by their repr.
     secret: bytes = field(repr=False)
     clock: Callable[[], float] = field(default=time.time)
+    # Every kind of session shares the secret, and this keeps one from passing as another.
+    audience: str = 'member'
 
     def issue(self, session: MemberSession) -> str:
         expires = min(int(self.clock()) + self.TTL_SECONDS, session.login_at + self.MAX_SECONDS)
-        claims = {**asdict(session), 'aud': self._AUDIENCE, 'exp': expires}
+        claims = {**asdict(session), 'aud': self.audience, 'exp': expires}
         return jwt.encode(claims, self.secret, algorithm=self._ALGORITHM)
 
     def read(self, token: str) -> MemberSession:
@@ -38,7 +38,7 @@ class SessionTokens:
                 token,
                 self.secret,
                 algorithms=[self._ALGORITHM],
-                audience=self._AUDIENCE,
+                audience=self.audience,
                 options={'require': ['exp', *self._CLAIMS]},
             )
             return MemberSession.from_claims(claims)

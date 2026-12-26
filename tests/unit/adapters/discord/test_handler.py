@@ -573,6 +573,7 @@ class TestPerGroupConfig:
         await handler.handle(port, make_interaction(mocker))
 
         port.send_followup.assert_not_called()
+        port.dismiss.assert_awaited_once_with()
         strategy.run.assert_not_called()
 
 

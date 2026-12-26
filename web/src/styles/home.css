@@ -5,26 +5,35 @@
 
 .shortcuts {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.shortcuts a {
+.shortcuts :is(a, button) {
   display: grid;
   gap: 6px;
   justify-items: center;
   width: 96px;
+  min-height: 0;
   padding: 4px;
+  background: none;
+  box-shadow: none !important;
   color: var(--light);
   font: 0.875rem/1.15 var(--label);
   text-align: center;
   text-decoration: none;
 }
 
+.shortcuts .icon {
+  filter: drop-shadow(1px 0 var(--face)) drop-shadow(-1px 0 var(--face))
+    drop-shadow(0 1px var(--face)) drop-shadow(0 -1px var(--face));
+}
+
 .shortcuts span {
   padding: 2px 4px;
 }
 
-.shortcuts a:is(:hover, :focus-visible) span {
+.shortcuts :is(a, button):is(:hover, :focus-visible) span {
   background: var(--pink-dark);
 }
 
@@ -220,6 +229,16 @@
 }
 
 @media (max-width: 640px) {
+  .shortcuts {
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .shortcuts :is(a, button) {
+    width: 88px;
+    padding-inline: 0;
+  }
+
   .invite-body {
     grid-template-columns: 1fr;
     gap: 14px;

@@ -1,9 +1,12 @@
+import time
 from http import HTTPStatus
 
+import jwt
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, BrowserContext, Page, expect
 
-from tests.e2e.gateway import Gateway
+from tests.e2e.conftest import JWT_SECRET
+from tests.e2e.gateway import Gateway, Group
 
 pytestmark = pytest.mark.e2e
 
@@ -17,3 +20,81 @@ def test_a_stranger_is_sent_to_cloudflare_access(gateway: Gateway, page: Page):
     with page.expect_response('**/v1/owner/session') as answer:
         door.click()
     assert answer.value.status == HTTPStatus.UNAUTHORIZED
+
+
+@pytest.fixture
+def owner(page: Page, context: BrowserContext, base_url: str) -> Page:
+    # Cloudflare isn't here to say who the owner is, so the session is signed by hand.
+    claims = {
+        'sub': 'owner@panel.test',
+        'scope': 'ops curation flags audit blocks devs health',
+        'aud': 'owner',
+        'exp': int(time.time()) + 600,
+    }
+    session = jwt.encode(claims, JWT_SECRET, algorithm='HS256')
+    host = base_url.replace('http://', 'https://')
+    context.add_cookies(
+        [{'name': '__Host-owner', 'value': session, 'url': host, 'secure': True, 'httpOnly': True}]
+    )
+    return page
+
+
+def test_a_command_turned_off_answers_the_reason_until_it_is_back(owner: Page, group: Group):
+    owner.goto('/ops/flags')
+    owner.get_by_label('O quê').select_option(',d20')
+    owner.get_by_label('O que o bot responde').fill('O dado caiu no ralo.')
+    owner.get_by_role('button', name='Desligar', exact=True).click()
+    turn_on = owner.get_by_role('button', name='Ligar ,d20, Em todo lugar')
+    expect(turn_on).to_be_visible()
+
+    assert group.say(',d20') == 'O dado caiu no ralo.'
+
+    turn_on.click()
+    expect(owner.get_by_text('Nada. Está tudo ligado.')).to_be_visible()
+    assert group.say(',d20') != 'O dado caiu no ralo.'
+
+    owner.get_by_role('link', name='Histórico').click()
+    expect(owner.get_by_role('listitem').filter(has_text=',d20')).to_have_count(2)
+
+
+def test_a_blocked_person_is_ignored_until_let_back(owner: Page, group: Group):
+    number = group.person.removesuffix('@s.whatsapp.net')
+    assert not group.is_ignored()
+
+    owner.goto('/ops/people')
+    person = owner.get_by_role('form', name='Pessoa a bloquear')
+    person.get_by_label('Número, com DDI e DDD').fill(f'+{number}')
+    person.get_by_role('button', name='Bloquear a pessoa').click()
+    let_back = owner.get_by_role('button', name=f'Desbloquear +{number}')
+    expect(let_back).to_be_visible()
+
+    assert group.is_ignored()
+
+    let_back.click()
+    expect(owner.get_by_text('Ninguém.')).to_be_visible()
+    assert not group.is_ignored()
+
+
+def test_a_dev_gets_in_through_the_bot_until_taken_off_the_list(
+    owner: Page, group: Group, browser: Browser, base_url: str
+):
+    number = group.person.removesuffix('@s.whatsapp.net')
+    owner.goto('/ops/people')
+    newcomer = owner.get_by_role('form', name='Novo dev')
+    newcomer.get_by_label('Número, com DDI e DDD').fill(number)
+    newcomer.get_by_role('button', name='Adicionar dev').click()
+    take_off = owner.get_by_role('button', name=f'Tirar +{number} dos devs')
+    expect(take_off).to_be_visible()
+
+    with browser.new_context(base_url=base_url) as elsewhere:
+        dev = elsewhere.new_page()
+        dev.goto(group.ask_for_link_in_private())
+        dev.get_by_role('button', name='Abrir o painel do bot').click()
+        expect(dev.get_by_role('heading', name='Ligar e desligar')).to_be_visible()
+        expect(dev.get_by_role('link', name='Pessoas')).to_have_count(0)
+
+        take_off.click()
+        expect(take_off).to_have_count(0)
+        dev.get_by_role('link', name='Histórico').click()
+
+        expect(dev.get_by_role('heading', name='Só para o dono')).to_be_visible()

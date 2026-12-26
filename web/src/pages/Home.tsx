@@ -1,4 +1,5 @@
 import { Suspense, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Await, Link, useLoaderData, useLocation } from 'react-router';
 import { api } from '../api/client.js';
 import Demo from '../Demo.js';
@@ -25,6 +26,7 @@ function Desktop() {
   const [closed, setClosed] = useState<Program[]>([]);
   const dismiss = (program: Program) => setClosed((before) => [...before, program]);
   const placed = (program: Program) => ({
+    id: program,
     className: `on-desktop ${program}`,
     desktop: {
       front: front === program,
@@ -32,10 +34,24 @@ function Desktop() {
       dismiss: () => dismiss(program),
     },
   });
+  // Opens it if it was closed, and scrolls to it where the windows are stacked.
+  const show = (program: Program) => {
+    flushSync(() => {
+      setClosed((before) => before.filter((one) => one !== program));
+      setFront(program);
+    });
+    document.getElementById(program)?.scrollIntoView({ block: 'nearest' });
+  };
   const isOpen = (program: Program) => !closed.includes(program);
   return (
     <div className="desktop">
       <ul className="shortcuts">
+        <li>
+          <button type="button" onClick={() => show('demo')}>
+            <Icon name="terminal" size={40} />
+            <span>Comandos</span>
+          </button>
+        </li>
         <li>
           <Link to="/panel">
             <Icon name="gear" size={40} />
@@ -43,7 +59,13 @@ function Desktop() {
           </Link>
         </li>
         <li>
-          <a href={REPOSITORY}>
+          <Link to="/ops">
+            <Icon name="flag" size={40} />
+            <span>Administração</span>
+          </Link>
+        </li>
+        <li>
+          <a href={REPOSITORY} target="_blank" rel="noreferrer">
             <Icon name="folder" size={40} />
             <span>Código no GitHub</span>
           </a>
@@ -64,7 +86,7 @@ function Desktop() {
               <ul className="invites">
                 {invites.map(({ label, href }) => (
                   <li key={href}>
-                    <a className="button primary" href={href}>
+                    <a className="button primary" href={href} target="_blank" rel="noreferrer">
                       {label}
                     </a>
                   </li>

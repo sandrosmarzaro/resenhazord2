@@ -1,32 +1,40 @@
-from typing import ClassVar
+from typing import ClassVar, NamedTuple
 
 from bot.application.config_service import ConfigService
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Command, CommandScope
-from bot.domain.constants import COMMAND_OFF_IN_CHAT
+from bot.domain.commands.base import Command, CommandScope, Platform
+from bot.domain.constants import AGENT_FLAG, COMMAND_OFF_IN_CHAT
 from bot.domain.dev_key import DevKey
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.models.switches import Flag
 from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.metrics import record_rejection
 
 
+class Rejection(NamedTuple):
+    reason: str
+    # Empty when the sender gets no reply.
+    text: str
+
+
 class CommandGate:
     # A blocked member gets no reply at all, so a spammer has nothing to feed on.
-    _MESSAGES: ClassVar[frozendict[str, str]] = frozendict(
-        {
-            'blocked': '',
-            'disabled': 'Esse comando está desativado. 🚫',
-            'dev_only': 'Esse comando é apenas para desenvolvedores. 🛠️',
-            'off_here': COMMAND_OFF_IN_CHAT,
-        }
+    _BLOCKED: ClassVar[Rejection] = Rejection('blocked', '')
+    _DISABLED: ClassVar[Rejection] = Rejection('disabled', 'Esse comando está desativado. 🚫')
+    _DEV_ONLY: ClassVar[Rejection] = Rejection(
+        'dev_only', 'Esse comando é apenas para desenvolvedores. 🛠️'
     )
+    _OFF_HERE: ClassVar[Rejection] = Rejection('off_here', COMMAND_OFF_IN_CHAT)
 
-    _AGENT_LABEL: ClassVar[str] = 'agent'
+    _COMMAND_OFF_TEXT: ClassVar[str] = 'Esse comando está desligado por enquanto. 🚧'
+    _AGENT_OFF_TEXT: ClassVar[str] = 'A IA está desligada por enquanto. Os comandos funcionam. 🚧'
+    _MAINTENANCE_TEXT: ClassVar[str] = 'Estou em manutenção e já volto. 🛠️'
 
     def __init__(self, dev_list: DevListService, config: ConfigService) -> None:
         self._dev_list = dev_list
         self._config = config
+        self._switches = config.switches
 
     async def admit(
         self, command: Command, data: CommandData, repeat: int
@@ -43,31 +51,60 @@ class CommandGate:
         is_dev = await self._is_dev(command, data, 1)
         return await self._rejection(command, data, is_dev=is_dev)
 
-    async def blocks_agent(self, data: CommandData) -> bool:
-        # Checked before the agent maps the text, so a blocked member spends no tokens.
-        if not await self._is_blocked(data):
-            return False
-        record_rejection('blocked', self._AGENT_LABEL, self._AGENT_LABEL)
-        return True
+    async def agent_rejection(self, data: CommandData) -> str | None:
+        """What to answer to a text the agent must not map. Empty is no reply."""
+        # Checked before the agent maps the text, so a refused one spends no tokens.
+        rejection = await self._turned_away(data) or await self._agent_off(data)
+        if rejection is None:
+            return None
+        record_rejection(rejection.reason, AGENT_FLAG, AGENT_FLAG)
+        return rejection.text
 
     async def _rejection(self, command: Command, data: CommandData, *, is_dev: bool) -> str | None:
-        reason = await self._reason(command, data, is_dev=is_dev)
-        if reason is None:
+        rejection = await self._turned_away(data)
+        rejection = rejection or await self._refused(command, data, is_dev=is_dev)
+        if rejection is None:
             return None
-        record_rejection(reason, command.config.name, command.config.scope)
-        return self._MESSAGES[reason]
+        record_rejection(rejection.reason, command.config.name, command.config.scope)
+        return rejection.text
 
-    async def _reason(self, command: Command, data: CommandData, *, is_dev: bool) -> str | None:
+    async def _turned_away(self, data: CommandData) -> Rejection | None:
+        """Why this sender gets nothing from the bot now, whatever they asked."""
         if await self._is_blocked(data):
-            return 'blocked'
+            return self._BLOCKED
+        maintenance = self._switches.current.maintenance
+        if not maintenance.enabled or await self._dev_list.is_dev(DevKey.of(data)):
+            return None
+        return await self._told_once(
+            'maintenance', maintenance.message or self._MAINTENANCE_TEXT, data
+        )
+
+    async def _agent_off(self, data: CommandData) -> Rejection | None:
+        flag = self._flag_off(AGENT_FLAG, data)
+        if flag is None:
+            return None
+        return await self._told_once('flag_off', flag.reason or self._AGENT_OFF_TEXT, data)
+
+    async def _refused(
+        self, command: Command, data: CommandData, *, is_dev: bool
+    ) -> Rejection | None:
+        if flag := self._flag_off(command.config.name, data):
+            return Rejection('flag_off', flag.reason or self._COMMAND_OFF_TEXT)
         scope = command.config.scope
         if scope == CommandScope.DISABLED:
-            return 'disabled'
+            return self._DISABLED
         if scope == CommandScope.DEV and not is_dev:
-            return 'dev_only'
+            return self._DEV_ONLY
         if not await self._config.is_enabled(data, command.config):
-            return 'off_here'
+            return self._OFF_HERE
         return None
+
+    def _flag_off(self, name: str, data: CommandData) -> Flag | None:
+        return self._switches.current.off(name, data.platform or Platform.WHATSAPP)
+
+    async def _told_once(self, reason: str, text: str, data: CommandData) -> Rejection:
+        first = await self._switches.first_notice(reason, data)
+        return Rejection(reason, text if first else '')
 
     async def _is_blocked(self, data: CommandData) -> bool:
         # Devs are exempt, so one can always fix a misconfigured group. The dev lookup

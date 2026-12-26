@@ -64,9 +64,13 @@ def signed_in(
     cookie: Annotated[str | None, Depends(member_cookie)],
 ) -> MemberSession:
     try:
-        return auth.tokens.read(cookie or '')
+        session = auth.tokens.read(cookie or '')
     except InvalidSessionError as error:
         raise HTTPException(HTTPStatus.UNAUTHORIZED) from error
+    # A block made after the login ends the session at once.
+    if auth.groups.ignores(session):
+        raise HTTPException(HTTPStatus.UNAUTHORIZED)
+    return session
 
 
 def member_session(person: Annotated[MemberSession, Depends(signed_in)]) -> MemberSession:

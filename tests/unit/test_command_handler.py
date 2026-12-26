@@ -12,6 +12,7 @@ from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
+from bot.domain.models.switches import Flag, Switches
 from bot.infrastructure.execution_store import ExecutionStore
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.fixtures.mock_broker import MockBrokerPort
@@ -135,13 +136,14 @@ class TestScopeEnforcement:
 class TestPerGroupConfig:
     @pytest.mark.anyio
     async def test_command_off_in_chat_returns_off_message(
-        self, registry, agent, mock_dev_list, mocker
+        self, registry, agent, mock_dev_list, mock_config_service
     ):
-        config_service = mocker.AsyncMock()
-        config_service.is_enabled.return_value = False
-        config_service.is_blocked.return_value = False
+        mock_config_service.is_enabled.return_value = False
         handler = CommandHandler(
-            registry=registry, agent=agent, dev_list=mock_dev_list, config_service=config_service
+            registry=registry,
+            agent=agent,
+            dev_list=mock_dev_list,
+            config_service=mock_config_service,
         )
         data = GroupCommandDataFactory.build(text=', pub')
 
@@ -672,4 +674,16 @@ class TestBlockedSender:
         result = await handler.handle(_group('me mande um pacotinho de yugioh'))
 
         assert result is None
+        agent.run.assert_not_awaited()
+
+
+class TestAgentOff:
+    @pytest.mark.anyio
+    async def test_answers_the_reason_without_the_agent(self, handler, agent, mock_config_service):
+        off = Flag('agent', enabled=False, reason='Sem IA.')
+        mock_config_service.switches.current = Switches((off,))
+
+        result = await handler.handle(_group('me mande um pacotinho de yugioh'))
+
+        assert [message.content.text for message in result] == ['Sem IA.']
         agent.run.assert_not_awaited()

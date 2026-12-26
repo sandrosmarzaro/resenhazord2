@@ -20,6 +20,8 @@ DEV_ADMIN = '04501864102e'
 BLOCKED_USERS = 'f0bad2d6baa2'
 COMMAND_USAGE = 'c3a94e17b5d8'
 CURATION = '8d2f6b1c40e7'
+SWITCHES = 'a71c05e9d3f4'
+GLOBAL_BLOCKS = 'c40f8a6e2b17'
 
 
 @pytest.fixture(scope='module')
@@ -162,7 +164,7 @@ class TestCommandUsageRevision:
 
 class TestCurationRevision:
     @pytest.mark.anyio
-    async def test_creates_what_the_models_declare(self, engine):
+    async def test_indexes_the_items_by_day(self, engine):
         await _migrate(engine, command.downgrade, 'base')
 
         await _migrate(engine, command.upgrade, CURATION)
@@ -171,11 +173,7 @@ class TestCurationRevision:
             indexes = await connection.run_sync(
                 lambda sync: inspect(sync).get_indexes('curation_item')
             )
-            differences = await connection.run_sync(
-                lambda sync: compare_metadata(MigrationContext.configure(sync), Base.metadata)
-            )
         assert [index['column_names'] for index in indexes] == [['day']]
-        assert differences == []
 
     @pytest.mark.anyio
     async def test_downgrade_drops_the_tables(self, engine):
@@ -185,3 +183,37 @@ class TestCurationRevision:
 
         _, tables = await _schema(engine)
         assert not {'curation_item', 'agent_example'} & tables
+
+
+class TestSwitchesRevision:
+    @pytest.mark.anyio
+    async def test_downgrade_drops_the_tables(self, engine):
+        await _migrate(engine, command.upgrade, SWITCHES)
+
+        await _migrate(engine, command.downgrade, CURATION)
+
+        _, tables = await _schema(engine)
+        assert not {'flag', 'maintenance', 'audit_entry'} & tables
+
+
+class TestGlobalBlocksRevision:
+    @pytest.mark.anyio
+    async def test_creates_what_the_models_declare(self, engine):
+        await _migrate(engine, command.downgrade, 'base')
+
+        await _migrate(engine, command.upgrade, GLOBAL_BLOCKS)
+
+        async with engine.connect() as connection:
+            differences = await connection.run_sync(
+                lambda sync: compare_metadata(MigrationContext.configure(sync), Base.metadata)
+            )
+        assert differences == []
+
+    @pytest.mark.anyio
+    async def test_downgrade_drops_the_tables(self, engine):
+        await _migrate(engine, command.upgrade, GLOBAL_BLOCKS)
+
+        await _migrate(engine, command.downgrade, SWITCHES)
+
+        _, tables = await _schema(engine)
+        assert 'global_block' not in tables

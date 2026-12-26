@@ -1,16 +1,20 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, redirect } from 'react-router';
+import Administration, { ADMINISTRATION, administrationLoader } from './Administration.js';
 import Layout from './Layout.js';
+import Audit, { auditLoader } from './pages/Audit.js';
 import Curation, { curationLoader } from './pages/Curation.js';
 import DeadLetters, { deadLettersLoader } from './pages/DeadLetters.js';
+import Flags, { flagsLoader } from './pages/Flags.js';
 import Group, { groupLoader, logout } from './pages/Group.js';
 import Groups, { chooseGroup, groupsLoader } from './pages/Groups.js';
+import Health, { healthLoader } from './pages/Health.js';
 import Home, { homeLoader } from './pages/Home.js';
 import Login, { loginLoader } from './pages/Login.js';
 import Ops, { opsLoader } from './pages/Ops.js';
+import People, { peopleLoader } from './pages/People.js';
 import Stats, { statsLoader } from './pages/Stats.js';
 import Suggest, { suggestLoader } from './pages/Suggest.js';
 import Traffic, { trafficLoader } from './pages/Traffic.js';
-import WhatsApp, { whatsappLoader } from './pages/WhatsApp.js';
 import Unavailable from './pages/Unavailable.js';
 
 export function createPanelRouter() {
@@ -33,11 +37,23 @@ export function createPanelRouter() {
             { path: '/panel/stats', Component: Stats, loader: statsLoader },
             { path: '/panel/suggest', Component: Suggest, loader: suggestLoader },
             { path: '/login', Component: Login, loader: loginLoader },
-            { path: '/ops', Component: Ops, loader: opsLoader },
-            { path: '/ops/access', Component: Traffic, loader: trafficLoader },
-            { path: '/ops/whatsapp', Component: WhatsApp, loader: whatsappLoader },
-            { path: '/ops/dlq', Component: DeadLetters, loader: deadLettersLoader },
-            { path: '/ops/curation', Component: Curation, loader: curationLoader },
+            {
+              id: ADMINISTRATION,
+              Component: Administration,
+              loader: administrationLoader,
+              children: [
+                { path: '/ops', Component: Ops, loader: opsLoader },
+                { path: '/ops/access', Component: Traffic, loader: trafficLoader },
+                // Where the pairing was before, and saved links still point.
+                { path: '/ops/whatsapp', loader: () => redirect('/ops') },
+                { path: '/ops/dlq', Component: DeadLetters, loader: deadLettersLoader },
+                { path: '/ops/flags', Component: Flags, loader: flagsLoader },
+                { path: '/ops/people', Component: People, loader: peopleLoader },
+                { path: '/ops/health', Component: Health, loader: healthLoader },
+                { path: '/ops/audit', Component: Audit, loader: auditLoader },
+                { path: '/ops/curation', Component: Curation, loader: curationLoader },
+              ],
+            },
             { path: '*', Component: Unavailable },
           ],
         },

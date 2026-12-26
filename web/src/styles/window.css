@@ -130,6 +130,37 @@
   flex: 1;
 }
 
+/* Wide and short, as an error box was. */
+.dialog[open] {
+  display: flex;
+  width: min(460px, 100vw - 24px);
+  max-width: none;
+  border: 0;
+  color: var(--ink);
+  text-align: left;
+  animation: open 0.2s steps(5);
+}
+
+.dialog::backdrop {
+  background: repeating-conic-gradient(#0a0a0a 0 25%, transparent 0 50%) 0 0 / 4px 4px;
+}
+
+.dialog .message-body {
+  align-items: center;
+  padding: 18px 16px 12px;
+}
+
+.dialog p {
+  flex: 1;
+  margin: 0;
+}
+
+.dialog > button {
+  align-self: center;
+  min-width: 100px;
+  margin-bottom: 14px;
+}
+
 /* In five jumps, as Windows drew it. */
 @keyframes open {
   from {

@@ -1,9 +1,15 @@
+from uuid import UUID
+
 import pytest
 
+from bot.application.bot_switches import BotSwitches
 from bot.application.config_service import ConfigService
-from bot.domain.commands.base import CommandConfig, CommandScope
+from bot.domain.commands.base import CommandConfig, CommandScope, Platform
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig, ChatPolicy
+from bot.domain.models.global_block import BlockKind, GlobalBlock
+from bot.domain.models.switches import Switches
+from bot.infrastructure.switch_store import SqlSwitchStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 PN = '5527900000003@s.whatsapp.net'
@@ -27,7 +33,7 @@ class TestNonTogglable:
     @pytest.mark.anyio
     async def test_locked_scope_is_always_enabled_without_loading(self, mocker, data):
         store = mocker.AsyncMock()
-        service = ConfigService(store)
+        service = ConfigService(store, BotSwitches(SqlSwitchStore()))
 
         enabled = await service.is_enabled(data, CommandConfig(name='dev', scope=CommandScope.DEV))
 
@@ -40,7 +46,7 @@ class TestOpenPolicy:
     async def test_public_command_defaults_on(self, mocker, data):
         store = mocker.AsyncMock()
         store.load.return_value = ChatConfig(policy=ChatPolicy.OPEN)
-        service = ConfigService(store)
+        service = ConfigService(store, BotSwitches(SqlSwitchStore()))
 
         enabled = await service.is_enabled(data, public())
 
@@ -51,7 +57,7 @@ class TestOpenPolicy:
     async def test_nsfw_command_defaults_off(self, mocker, data):
         store = mocker.AsyncMock()
         store.load.return_value = ChatConfig(policy=ChatPolicy.OPEN)
-        service = ConfigService(store)
+        service = ConfigService(store, BotSwitches(SqlSwitchStore()))
 
         enabled = await service.is_enabled(data, nsfw())
 
@@ -63,7 +69,7 @@ class TestOverride:
     async def test_override_enables_nsfw(self, mocker, data):
         store = mocker.AsyncMock()
         store.load.return_value = ChatConfig(policy=ChatPolicy.OPEN, overrides={'hentai': True})
-        service = ConfigService(store)
+        service = ConfigService(store, BotSwitches(SqlSwitchStore()))
 
         enabled = await service.is_enabled(data, nsfw())
 
@@ -73,7 +79,7 @@ class TestOverride:
     async def test_override_disables_public(self, mocker, data):
         store = mocker.AsyncMock()
         store.load.return_value = ChatConfig(policy=ChatPolicy.OPEN, overrides={'oi': False})
-        service = ConfigService(store)
+        service = ConfigService(store, BotSwitches(SqlSwitchStore()))
 
         enabled = await service.is_enabled(data, public())
 
@@ -85,7 +91,7 @@ class TestCuratedPolicy:
     async def test_public_command_off_without_override(self, mocker, data):
         store = mocker.AsyncMock()
         store.load.return_value = ChatConfig(policy=ChatPolicy.CURATED)
-        service = ConfigService(store)
+        service = ConfigService(store, BotSwitches(SqlSwitchStore()))
 
         enabled = await service.is_enabled(data, public())
 
@@ -95,7 +101,7 @@ class TestCuratedPolicy:
     async def test_override_is_the_allow_list(self, mocker, data):
         store = mocker.AsyncMock()
         store.load.return_value = ChatConfig(policy=ChatPolicy.CURATED, overrides={'oi': True})
-        service = ConfigService(store)
+        service = ConfigService(store, BotSwitches(SqlSwitchStore()))
 
         enabled = await service.is_enabled(data, public())
 
@@ -109,7 +115,7 @@ class TestIsBlocked:
         store.load.return_value = ChatConfig(blocked=(BlockedMember(key=PN, alt_key=LID),))
         data = GroupCommandDataFactory(platform='whatsapp', sender_jid=LID, participant=LID)
 
-        blocked = await ConfigService(store).is_blocked(data)
+        blocked = await ConfigService(store, BotSwitches(SqlSwitchStore())).is_blocked(data)
 
         assert blocked is True
         store.load.assert_awaited_once_with('whatsapp', data.jid)
@@ -120,14 +126,23 @@ class TestIsBlocked:
         store.load.return_value = ChatConfig(blocked=(BlockedMember(key=PN, alt_key=LID),))
         data = GroupCommandDataFactory(platform='whatsapp')
 
-        assert await ConfigService(store).is_blocked(data) is False
+        assert await ConfigService(store, BotSwitches(SqlSwitchStore())).is_blocked(data) is False
 
     @pytest.mark.anyio
     async def test_a_private_chat_never_blocks_without_loading(self, mocker):
         store = mocker.AsyncMock()
         data = PrivateCommandDataFactory(platform='whatsapp')
 
-        blocked = await ConfigService(store).is_blocked(data)
+        blocked = await ConfigService(store, BotSwitches(SqlSwitchStore())).is_blocked(data)
 
         assert blocked is False
         store.load.assert_not_called()
+
+    @pytest.mark.anyio
+    async def test_a_global_block_counts_in_private_too(self, mocker):
+        person = '5511999990000@s.whatsapp.net'
+        service = ConfigService(mocker.AsyncMock(), BotSwitches(SqlSwitchStore()))
+        blocked = GlobalBlock(UUID(int=1), Platform.WHATSAPP, BlockKind.PERSON, person)
+        service.switches.current = Switches(blocks=(blocked,))
+
+        assert await service.is_blocked(PrivateCommandDataFactory(sender_jid=person)) is True

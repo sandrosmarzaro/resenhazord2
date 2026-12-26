@@ -35,6 +35,10 @@ class DiscordInteractionAdapter:
         self._ephemeral = ephemeral
         self._deferred = True
 
+    async def dismiss(self) -> None:
+        """Take back the deferred answer, which would show as thinking until it fails."""
+        await self._interaction.delete_original_response()
+
     async def send_followup(
         self,
         text: str | None = None,

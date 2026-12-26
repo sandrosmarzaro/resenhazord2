@@ -1,11 +1,14 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { open } from './open.js';
 import { server } from './server.js';
 
 const start = () => screen.findByRole('button', { name: 'Iniciar' });
-const administration = () => screen.queryByRole('link', { name: 'Administração' });
+const administration = () =>
+  within(screen.getByRole('navigation', { name: 'Barra de tarefas' })).queryByRole('link', {
+    name: 'Administração',
+  });
 
 describe('taskbar', () => {
   beforeEach(() => {

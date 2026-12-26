@@ -2535,7 +2535,7 @@ wheels = [
 
 [[package]]
 name = "resenhazord2-core"
-version = "2.32.0"
+version = "2.33.0"
 source = { editable = "." }
 dependencies = [
     { name = "aio-pika" },

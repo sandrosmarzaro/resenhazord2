@@ -13,6 +13,7 @@ export default function Window({
   heading: Heading = 'h1',
   status = [],
   className = '',
+  id: anchor,
   desktop,
 }: {
   title: string;
@@ -21,6 +22,7 @@ export default function Window({
   heading?: 'h1' | 'h2' | 'strong';
   status?: ReactNode[];
   className?: string;
+  id?: string;
   /** Set when it shares the desktop with others: it can be dragged, raised and dismissed. */
   desktop?: { front: boolean; raise: () => void; dismiss: () => void };
 }) {
@@ -31,6 +33,7 @@ export default function Window({
   const back = desktop && !desktop.front ? 'back' : '';
   return (
     <section
+      id={anchor}
       className={`window ${size} ${back} ${className}`}
       aria-labelledby={id}
       style={size === 'maximized' ? undefined : { translate }}

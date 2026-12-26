@@ -46,6 +46,44 @@ describe('groups', () => {
     },
   );
 
+  it.each(['Configurações', 'Mais usados', 'Ensinar o bot'])(
+    'stops who opens %s before choosing a group',
+    async (section) => {
+      listAnswers(GROUPS);
+      server.use(http.get('*/v1/me', () => new HttpResponse(null, { status: 409 })));
+      open('/panel/groups');
+
+      await userEvent.click(await screen.findByRole('link', { name: section }));
+
+      const warning = screen.getByRole('alertdialog', { name: 'Painel do grupo' });
+      expect(warning.textContent).toContain('Escolhe um grupo da lista primeiro.');
+      expect(window.location.pathname).toBe('/panel/groups');
+
+      const accept = screen.getByRole('button', { name: 'OK' });
+      expect(document.activeElement).toBe(accept);
+
+      await userEvent.click(accept);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Abrir Resenha' })).toBeTruthy();
+    },
+  );
+
+  it.each([
+    ['has a group', () => HttpResponse.json(GROUPS[0])],
+    ['may have one', () => HttpResponse.error()],
+  ])('lets who %s walk around', async (_case, me) => {
+    listAnswers(GROUPS);
+    server.use(
+      http.get('*/v1/me', me),
+      http.get('*/v1/stats', () => HttpResponse.json([])),
+    );
+    open('/panel/groups');
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Mais usados' }));
+
+    expect(await screen.findByRole('heading', { name: 'O que o grupo mais usa' })).toBeTruthy();
+  });
+
   it('opens the panel of the group that was chosen', async () => {
     listAnswers(GROUPS);
     const choices = choiceAnswers(204);

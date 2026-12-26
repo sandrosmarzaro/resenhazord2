@@ -15,7 +15,9 @@ how to message many chats from one WhatsApp number.
 
 `CommandGate` checks a bot-wide flag before the chat's config, and off wins. The core
 is one process, so a write updates the copy in memory and takes effect on the next message. The
-copy is reloaded every minute, in case someone edits the table. If Postgres can't answer, the
+copy is reloaded every hour, in case someone edits the table, and every minute after a failed
+load. Neon sleeps after five idle minutes, so reading it every minute would keep it awake for
+about 720 hours a month, and its free plan has 400 at the smallest size. If Postgres can't answer, the
 last copy stays, and at startup with no copy every command is on: a database outage must not
 silence the bot.
 
@@ -29,6 +31,8 @@ owner. Devs aren't needed for a re-pair, and the platform already vouches for wh
 
 - The dev's cookie is `__Host-staff`, with its own audience, so it can't pass as the
   owner's or a member's. It lasts as long as a member's, with the same one-hour limit.
+- `POST /v1/staff/session` trades the member's session for it when the person is on the dev
+  list, and renews it. The groups page offers the way in only to them.
 - Its scopes are `flags`, `chats`, `announcements`, `health` and `audit`. The owner has these
   plus `blocks`, `devs`, `ops` and `curation`.
 - Every request checks the dev list again, so removing a dev takes effect at once.
@@ -60,6 +64,16 @@ database reveals no phone number.
 
 The audit entry is written in the same transaction as the change, so neither exists
 without the other. It names the actor as `owner` or by the dev's key.
+
+The dev list is the exception, since it lives in MongoDB. Its entry is written first and
+committed after the change, so an audit that can't be written stops the change. Only a
+crash or a failed commit after it can leave a change without its entry.
+
+### 6. Command health is counted in Redis
+
+Grafana Cloud already has the numbers, but its API was slow or down when they were needed, and
+the core would need one more token. Counting next to the usage counts costs one small hash per
+hour, kept for 8 days.
 
 ## Considered options
 

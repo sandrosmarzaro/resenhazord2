@@ -86,13 +86,21 @@ the rest. Devs keep using it.
 A blocked person or group gets no reply, as in the per-group block. Devs can't be
 blocked. A WhatsApp person is blocked by phone and LID, since a message may bring either.
 
+The owner types the phone number, and WhatsApp says which one is registered and its LID. If the
+LID can't be found, the screen says that the block covers only the number. A blocked person's
+open panel session ends on the next request. A group is picked from those where the bot was
+used or configured.
+
 The dev screen adds and removes devs in the same list `,dev` uses. A removed dev loses the
 panel on the next request.
 
 ### 6.3 Health
 
 For each command: runs, failures and the most common error of the last 24 hours and 7 days.
-The data source is an open question (section 10).
+The core counts them in Redis by the hour, next to the usage counts, and drops them after 8
+days. A failure is an upstream or an unexpected error, never a user's mistake. Each retry
+counts as a run. A command that catches its own error and answers with an apology counts as a
+success.
 
 ### 6.4 Chats
 
@@ -143,19 +151,21 @@ Plural resources, HTTP verbs, errors declared in `responses=`, and dependencies 
 |---|---|
 | Flags | `GET /v1/flags`, `PUT` + `DELETE /v1/flags/{name}` |
 | Maintenance | `GET` + `PUT /v1/maintenance` |
-| Blocks | `GET` + `POST /v1/blocks`, `DELETE /v1/blocks/{id}` |
+| Blocks | `GET` + `POST /v1/blocks`, `GET /v1/blocks/groups`, `DELETE /v1/blocks/{id}` |
 | Devs | `GET` + `POST /v1/devs`, `DELETE /v1/devs/{id}` |
 | Health | `GET /v1/health/commands?days=` |
 | Chats | `GET /v1/chats`, `POST /v1/chats/import`, `DELETE /v1/chats/{id}` (leave) |
 | Announcements | `GET` + `POST /v1/announcements`, `GET` + `PATCH` + `DELETE /v1/announcements/{id}`, `POST /v1/announcements/{id}/test`, `/send`, `/stop`, `/retract` |
+| Dev session | `GET /v1/staff/me`, `GET` + `POST /v1/staff/session` |
 | Audit | `GET /v1/audit` |
 
 ## 8. Data model
 
 ```
-flag               name, platform null, enabled, reason           unique (name, platform)
+flag               name, platform or all, enabled, reason           unique (name, platform)
 maintenance        enabled, message                               one row
-global_block       platform, native_id, kind (person | group)     unique (platform, native_id)
+global_block       platform, kind (person | group), native_id, alt_id null
+                                                                  unique (platform, native_id)
 chat               + name, announcements, last_seen_on, left_at
 announcement       text, media_key null, audience jsonb, status, scheduled_for null, created_by
 announcement_delivery
@@ -187,9 +197,6 @@ Each phase is useful alone and split into PRs of up to 5 production files.
   request, encrypted, and deleted on `,avisos off`.
 - **Neon's free plan** suspends when idle. Flags are read on every command, so they come
   from memory, never from a query per message.
-- **Where health comes from.** Grafana Cloud already has the counts, but its API has been slow
-  or down when needed. The alternative is counting failures in Redis, next to
-  `UsageCounter`. To be decided in phase 2.
 - **How long each platform lets a bot delete its message** has to be measured on WhatsApp.
   Telegram documents 48 hours.
 
