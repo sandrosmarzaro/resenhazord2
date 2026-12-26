@@ -83,6 +83,7 @@ class DeadLetters:
         async with (
             self._reading,
             await aio_pika.connect(self._url) as connection,
-            connection.channel(publisher_confirms=True) as channel,
+            # Raising on a return: a replay no queue took must not be acked off the DLQ.
+            connection.channel(publisher_confirms=True, on_return_raises=True) as channel,
         ):
             return await action(channel)
