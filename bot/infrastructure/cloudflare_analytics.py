@@ -25,9 +25,10 @@ class CloudflareAnalytics:
     token: str = field(repr=False)
 
     _API: ClassVar[str] = 'https://api.cloudflare.com/client/v4'
-    _TOP: ClassVar[int] = 10
+    _MAX_ROWS: ClassVar[int] = 10
     _MAX_EVENTS: ClassVar[int] = 10_000
     _MAX_COUNTRIES: ClassVar[int] = 300
+    _MAX_DAYS: ClassVar[int] = 7
     # What the Worker writes in each position: workers/decoy/src/index.ts.
     _PROBE_COLUMNS: ClassVar[frozendict[str, tuple[str, ...]]] = frozendict(
         paths=('blob2',),
@@ -74,7 +75,7 @@ class CloudflareAnalytics:
         rows = await self._sql(
             f'SELECT {names}, SUM(_sample_interval) AS hits',
             days,
-            f'GROUP BY {names} ORDER BY hits DESC LIMIT {self._TOP}',
+            f'GROUP BY {names} ORDER BY hits DESC LIMIT {self._MAX_ROWS}',
         )
         return [
             Tally(name=', '.join(filter(None, map(row.get, columns))), count=int(row['hits']))
@@ -98,10 +99,10 @@ class CloudflareAnalytics:
         response.raise_for_status()
         # A refused query also answers 200, with a null data and the reasons in errors.
         [zone] = response.json()['data']['viewer']['zones']
-        listed = [zone[f'blocked{day}'] for day in range(days)]
+        listed = [zone[f'blocked{day}'] for day in self._days_ago(days)]
         events = [event for day in listed for event in day]
         visitors = Counter[str]()
-        for day in range(days):
+        for day in self._days_ago(days):
             for group in zone[f'visitors{day}']:
                 visitors[group['dimensions']['clientCountryName']] += group['count']
         blocked = Blocked(
@@ -120,7 +121,7 @@ class CloudflareAnalytics:
         spans = [
             f'datetime_geq: "{(now - timedelta(days=day + 1)).isoformat()}", '
             f'datetime_lt: "{(now - timedelta(days=day)).isoformat()}"'
-            for day in range(days)
+            for day in self._days_ago(days)
         ]
         stopped = ', '.join(f'"{action}"' for action in self._STOPPED)
         fields = ' '.join(self._BLOCKED_FIELDS.values())
@@ -137,8 +138,12 @@ class CloudflareAnalytics:
         body = '\n'.join(parts)
         return f'{{ viewer {{ zones(filter: {{zoneTag: "{self.zone_id}"}}) {{\n{body}\n}} }} }}'
 
+    def _days_ago(self, days: int) -> list[int]:
+        # The days asked for only filter, so no request sets how long a loop runs.
+        return [day for day in range(self._MAX_DAYS) if day < days]
+
     def _top(self, counts: Iterable[tuple[str, int]]) -> list[Tally]:
-        ranked = sorted(counts, key=lambda item: -item[1])[: self._TOP]
+        ranked = sorted(counts, key=lambda item: -item[1])[: self._MAX_ROWS]
         return [Tally(name=name, count=count) for name, count in ranked]
 
     @property

@@ -35,11 +35,13 @@ export default class SessionLink {
   }
 
   // Not awaited: pairing replaces the broker connection this message is acked on.
-  private async repair(): Promise<void> {
-    if (!this.lost) return;
-    this.lost = false;
-    logger.warn({ event: 'repair_requested' });
-    setTimeout(this.onRepair);
+  private repair(): Promise<void> {
+    if (this.lost) {
+      this.lost = false;
+      logger.warn({ event: 'repair_requested' });
+      setTimeout(this.onRepair);
+    }
+    return Promise.resolve();
   }
 
   private async publish(event: string, fields: Record<string, string> = {}): Promise<void> {

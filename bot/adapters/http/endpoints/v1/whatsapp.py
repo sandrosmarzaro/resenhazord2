@@ -33,7 +33,6 @@ async def read_link(link: Link) -> LinkState:
 @router.post(
     '/repair',
     status_code=HTTPStatus.ACCEPTED,
-    response_model=None,
     dependencies=[Depends(owner_from_the_panel)],
 )
 async def repair(link: Link) -> None:
