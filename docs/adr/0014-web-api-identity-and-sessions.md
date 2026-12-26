@@ -42,8 +42,8 @@ told to do it first.
 ### 2. The owner logs in through Cloudflare Access, never through the bot
 
 The owner-only scopes (`ops`, `curation`) come from `/v1/owner/session`, the one
-route behind a Cloudflare Access application (GitHub or email OTP identity
-providers). Access forwards a Cloudflare-signed `Cf-Access-Jwt-Assertion`. The API
+route behind a Cloudflare Access application (Cloudflare account or email OTP
+identity providers). Access forwards a Cloudflare-signed `Cf-Access-Jwt-Assertion`. The API
 verifies it against the team's JWKS and `aud` tag, checks the email against an
 allow-list, and sets the owner cookie. This path works with every chat platform
 down, which is the precondition for re-pairing WhatsApp. Cloudflare acts as the
