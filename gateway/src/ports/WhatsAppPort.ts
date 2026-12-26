@@ -37,7 +37,7 @@ export default interface WhatsAppPort {
 
   updateProfilePicture(jid: string, content: Buffer): Promise<void>;
 
-  onWhatsApp(...jids: string[]): Promise<{ exists: boolean; jid: string }[]>;
+  onWhatsApp(...jids: string[]): Promise<{ exists: boolean; jid: string; lid: string | null }[]>;
 
   updateMediaMessage(message: WAMessage): Promise<WAMessage>;
 
