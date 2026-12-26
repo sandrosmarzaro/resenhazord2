@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from datetime import UTC, datetime
 from typing import ClassVar
 
 import aio_pika
@@ -62,7 +63,11 @@ class RabbitBroker:
         self, exchange: str, routing_key: str, body: bytes, correlation_id: str | None = None
     ) -> None:
         message = aio_pika.Message(
-            body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT, correlation_id=correlation_id
+            body,
+            delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+            correlation_id=correlation_id,
+            # Dates a command parked in the DLQ, which no queue dead-lettered.
+            timestamp=datetime.now(UTC),
         )
         await self._publish(exchange, routing_key, message)
 

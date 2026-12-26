@@ -64,3 +64,10 @@ class MemberBody(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     member: str = Field(repr=False)
+
+
+class ReplayBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    # One at a time: an old command's reply may surprise its chat, so the owner picks.
+    id: str = Field(min_length=1)

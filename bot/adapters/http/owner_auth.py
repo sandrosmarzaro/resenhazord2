@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import APIKeyCookie
 
 from bot.domain.models.owner_scope import OwnerScope
@@ -45,3 +45,12 @@ def owner_with(scope: OwnerScope) -> Callable[..., None]:
             raise HTTPException(HTTPStatus.FORBIDDEN)
 
     return check
+
+
+def owner_from_the_panel(
+    auth: Annotated[OwnerAuth, Depends(owner_auth)],
+    origin: Annotated[str | None, Header()] = None,
+) -> None:
+    # SameSite lets a sibling subdomain through, so a write also names its origin.
+    if origin != auth.origin:
+        raise HTTPException(HTTPStatus.FORBIDDEN)

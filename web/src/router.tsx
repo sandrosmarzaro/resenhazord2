@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 import Layout from './Layout.js';
+import DeadLetters, { deadLettersLoader } from './pages/DeadLetters.js';
 import Group, { groupLoader, logout } from './pages/Group.js';
 import Home from './pages/Home.js';
 import Login, { loginLoader } from './pages/Login.js';
@@ -21,6 +22,7 @@ export function createPanelRouter() {
             { path: '/login', Component: Login, loader: loginLoader },
             { path: '/ops', Component: Ops, loader: opsLoader },
             { path: '/ops/access', Component: Traffic, loader: trafficLoader },
+            { path: '/ops/dlq', Component: DeadLetters, loader: deadLettersLoader },
             { path: '*', Component: Unavailable },
           ],
         },

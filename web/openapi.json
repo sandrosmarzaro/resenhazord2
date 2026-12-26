@@ -101,6 +101,87 @@
         }
       }
     },
+    "/v1/ops/dlq": {
+      "get": {
+        "summary": "List Dead Letters",
+        "operationId": "list_dead_letters_v1_ops_dlq_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeadLetter"
+                  },
+                  "type": "array",
+                  "title": "Response List Dead Letters V1 Ops Dlq Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          }
+        ]
+      }
+    },
+    "/v1/ops/dlq/replay": {
+      "post": {
+        "summary": "Replay",
+        "operationId": "replay_v1_ops_dlq_replay_post",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/media/{media_id}": {
       "get": {
         "summary": "Media",
@@ -797,6 +878,43 @@
         ],
         "title": "ConfigResponse"
       },
+      "DeadLetter": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "chat": {
+            "type": "string",
+            "title": "Chat"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "failed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "chat",
+          "text",
+          "failed_at"
+        ],
+        "title": "DeadLetter",
+        "description": "A command that failed every attempt. Its media stays in the queue."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -974,6 +1092,21 @@
         ],
         "title": "Probes",
         "description": "Who asked for the paths only scanners want (ADR 0018)."
+      },
+      "ReplayBody": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "ReplayBody"
       },
       "SwitchBody": {
         "properties": {
