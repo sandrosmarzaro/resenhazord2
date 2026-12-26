@@ -4,6 +4,15 @@ import { server } from './server.js';
 // The default of one second is too short on a busy machine.
 configure({ asyncUtilTimeout: 4000 });
 
+// jsdom draws nothing, so it has neither of these.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.dispatchEvent(new Event('close'));
+};
+Element.prototype.scrollIntoView = () => {};
+
 // Not in beforeAll: the API client keeps the fetch it finds when it is imported.
 server.listen({ onUnhandledFrame: 'error' });
 

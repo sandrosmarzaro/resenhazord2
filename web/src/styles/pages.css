@@ -131,6 +131,10 @@
   display: none;
 }
 
+.rows + .group-box {
+  margin-top: 22px;
+}
+
 .rows li {
   display: flex;
   flex-wrap: wrap;

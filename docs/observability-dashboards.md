@@ -276,7 +276,7 @@ templates with `missingkey=invalid`, so a bare `$values.A.Value` fails to expand
 | Event loop lagging | p99 `event_loop_lag_milliseconds` > 500 | 10m | CPU on the loop is holding every command back |
 | Gateway memory high | `max(process_memory_rss_bytes{service_name="whatsapp"}) > 320 MiB` | 15m | The gateway nears its 384 MiB limit, past which it is OOM-killed and restarts. Split RSS against heap and external on the [Gateway memory](#gateway-memory) panel. RSS growing alone is native memory a heap snapshot does not show ([#393](https://github.com/sandrosmarzaro/resenhazord2/issues/393)). No data keeps the last state |
 | Gateway down | `absent_over_time(process_memory_rss_bytes{service_name="whatsapp"}[5m])` | 5m | The gateway pushes its metrics by OTLP, so it has no `up` series and Scrape target down never sees it. Fires about 10 minutes after the last sample, so a deploy restart stays quiet. Check `docker logs whatsapp` and the `replies.quorum` queue for an OOM-kill loop ([#437](https://github.com/sandrosmarzaro/resenhazord2/issues/437)) |
-| WhatsApp session lost | `sum(count_over_time({service_name="bot"} \|= "whatsapp_session_lost" [10m])) > 0`, on Loki | 0m | WhatsApp dropped the pairing, and nothing reconnects until the owner pairs again at `/ops/whatsapp` |
+| WhatsApp session lost | `sum(count_over_time({service_name="bot"} \|= "whatsapp_session_lost" [10m])) > 0`, on Loki | 0m | WhatsApp dropped the pairing, and nothing reconnects until the owner pairs again at `/ops` |
 
 ### SLOs and burn rate
 

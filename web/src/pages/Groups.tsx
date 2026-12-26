@@ -16,8 +16,14 @@ const refusals: Record<number, string> = {
 };
 
 export async function groupsLoader() {
-  const { data, response } = await api.GET('/v1/groups');
-  if (data) return data;
+  const [{ data, response }, chosen] = await Promise.all([
+    api.GET('/v1/groups'),
+    api.GET('/v1/me').then(
+      (me) => me.response.status !== 409,
+      () => true,
+    ),
+  ]);
+  if (data) return { groups: data, chosen };
   if (response.status === 401) return redirect('/login');
   throw response;
 }
@@ -31,11 +37,15 @@ export async function chooseGroup({ request }: ActionFunctionArgs) {
 }
 
 export default function Groups() {
-  const groups = useLoaderData<typeof groupsLoader>();
+  const { groups, chosen } = useLoaderData<typeof groupsLoader>();
   const problem = useActionData<typeof chooseGroup>();
   const { state } = useNavigation();
   return (
-    <Page of="member" title="Qual grupo?">
+    <Page
+      of="member"
+      title="Qual grupo?"
+      locked={chosen ? undefined : 'Escolhe um grupo da lista primeiro. As outras telas são dele.'}
+    >
       <p>Falta algum? Usa um comando do bot lá e abre esta página de novo.</p>
       <p role="alert">{problem}</p>
       {groups.length === 0 && <p>Não achei nenhum grupo com você e o bot.</p>}

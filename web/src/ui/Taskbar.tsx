@@ -52,7 +52,7 @@ export default function Taskbar() {
                 </li>
               ))}
               <li>
-                <a href={REPOSITORY}>
+                <a href={REPOSITORY} target="_blank" rel="noreferrer" onClick={close}>
                   <Icon name="folder" size={24} />
                   Código no GitHub
                 </a>
