@@ -9,8 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from bot.adapters.http.endpoints.v1.devs import Roster, person_ids
 from bot.adapters.http.endpoints.v1.flags import Switches
-from bot.adapters.http.owner_auth import ACTOR, owner_from_the_panel, owner_with
+from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.schemas import BlockBody, ListedBlock, NamedGroup
+from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.people import People
 from bot.domain.commands.base import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
@@ -18,7 +19,9 @@ from bot.domain.models.owner_scope import OwnerScope
 from bot.infrastructure.block_store import SqlBlockStore
 from bot.infrastructure.known_groups import known_groups
 
-router = APIRouter(prefix='/v1/blocks', dependencies=[Depends(owner_with(OwnerScope.BLOCKS))])
+Person = Annotated[Staff, Depends(staff)]
+
+router = APIRouter(prefix='/v1/blocks', dependencies=[Depends(staff_with(OwnerScope.BLOCKS))])
 
 Store = Annotated[SqlBlockStore, Depends()]
 
@@ -53,6 +56,21 @@ async def _groups_of(platform: Platform, request: Request) -> list[NamedGroup]:
     return [NamedGroup(platform=platform, id=one, name=names.get(one, '')) for one in ids]
 
 
+async def requested_block(body: BlockBody, request: Request, roster: Roster) -> GlobalBlock:
+    ids = await _ids_to_block(body, request.app.state.people)
+    if await roster.has_any(ids):
+        raise HTTPException(HTTPStatus.CONFLICT)
+    return GlobalBlock(uuid7(), body.platform, body.kind, *ids)
+
+
+async def _ids_to_block(body: BlockBody, people: People) -> list[str]:
+    if body.kind is BlockKind.PERSON:
+        return await person_ids(people, body.platform, body.id)
+    if body.id not in await known_groups(body.platform):
+        raise HTTPException(HTTPStatus.NOT_FOUND)
+    return [body.id]
+
+
 @router.post(
     '',
     status_code=HTTPStatus.NO_CONTENT,
@@ -64,22 +82,13 @@ async def _groups_of(platform: Platform, request: Request) -> list[NamedGroup]:
     },
 )
 async def add_block(
-    body: BlockBody, request: Request, switches: Switches, store: Store, roster: Roster
+    person: Person,
+    block: Annotated[GlobalBlock, Depends(requested_block)],
+    switches: Switches,
+    store: Store,
 ) -> None:
     """Blocking someone already blocked changes nothing."""
-    ids = await _ids_to_block(body, request.app.state.people)
-    if await roster.has_any(ids):
-        raise HTTPException(HTTPStatus.CONFLICT)
-    block = GlobalBlock(uuid7(), body.platform, body.kind, *ids)
-    await switches.apply(store.add(ACTOR, block))
-
-
-async def _ids_to_block(body: BlockBody, people: People) -> list[str]:
-    if body.kind is BlockKind.PERSON:
-        return await person_ids(people, body.platform, body.id)
-    if body.id not in await known_groups(body.platform):
-        raise HTTPException(HTTPStatus.NOT_FOUND)
-    return [body.id]
+    await switches.apply(store.add(person.actor, block))
 
 
 @router.delete(
@@ -87,6 +96,6 @@ async def _ids_to_block(body: BlockBody, people: People) -> list[str]:
     status_code=HTTPStatus.NO_CONTENT,
     dependencies=[Depends(owner_from_the_panel)],
 )
-async def remove_block(block_id: UUID, switches: Switches, store: Store) -> None:
-    if not await switches.apply(store.remove(ACTOR, block_id)):
+async def remove_block(person: Person, block_id: UUID, switches: Switches, store: Store) -> None:
+    if not await switches.apply(store.remove(person.actor, block_id)):
         raise HTTPException(HTTPStatus.NOT_FOUND)

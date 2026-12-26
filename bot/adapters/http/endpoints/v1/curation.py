@@ -7,8 +7,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from bot.adapters.http.member_auth import chat_key, suggester
-from bot.adapters.http.owner_auth import owner_from_the_panel, owner_with
+from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.schemas import ApprovalBody, SuggestionBody
+from bot.adapters.http.staff_auth import staff_with
 from bot.application.chat_settings import UnknownCommandError
 from bot.application.curation import Curation
 from bot.domain.models.chat_config import ChatKey
@@ -18,7 +19,7 @@ from bot.ports.example_index_port import ExampleIndexError
 
 member_router = APIRouter(prefix='/v1')
 router = APIRouter(
-    prefix='/v1/curation/items', dependencies=[Depends(owner_with(OwnerScope.CURATION))]
+    prefix='/v1/curation/items', dependencies=[Depends(staff_with(OwnerScope.CURATION))]
 )
 
 

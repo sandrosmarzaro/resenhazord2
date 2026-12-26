@@ -5,6 +5,7 @@ from http import HTTPStatus
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.security import APIKeyCookie
 
 from bot.adapters.http.member_auth import (
     MemberAuth,
@@ -16,6 +17,7 @@ from bot.adapters.http.member_auth import (
     within_the_limit,
 )
 from bot.adapters.http.schemas import ChatChoice, LoginToken, MeResponse
+from bot.adapters.http.staff_auth import staff_cookie
 from bot.application.live_roles import RoleUnavailableError
 from bot.application.member_groups import MemberGroup
 from bot.domain.models.member_session import MemberSession
@@ -52,7 +54,7 @@ async def renew(
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE) from error
     if role is None:
         response.status_code = HTTPStatus.UNAUTHORIZED
-        _end(response)
+        _end(response, member_cookie)
         return
     _start(response, auth, replace(session, role=role))
 
@@ -87,7 +89,9 @@ async def choose_group(
     '/auth/logout', status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(from_the_panel)]
 )
 async def logout(response: Response) -> None:
-    _end(response)
+    _end(response, member_cookie)
+    # A dev entered the administration from here.
+    _end(response, staff_cookie)
 
 
 @router.get('/me')
@@ -106,5 +110,5 @@ def _start(response: Response, auth: MemberAuth, session: MemberSession) -> None
     )
 
 
-def _end(response: Response) -> None:
-    response.delete_cookie(member_cookie.model.name, secure=True, httponly=True, samesite='strict')
+def _end(response: Response, cookie: APIKeyCookie) -> None:
+    response.delete_cookie(cookie.model.name, secure=True, httponly=True, samesite='strict')
