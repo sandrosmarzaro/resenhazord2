@@ -6,9 +6,11 @@ import DeadLetters, { deadLettersLoader } from './pages/DeadLetters.js';
 import Flags, { flagsLoader } from './pages/Flags.js';
 import Group, { groupLoader, logout } from './pages/Group.js';
 import Groups, { chooseGroup, groupsLoader } from './pages/Groups.js';
+import Health, { healthLoader } from './pages/Health.js';
 import Home, { homeLoader } from './pages/Home.js';
 import Login, { loginLoader } from './pages/Login.js';
 import Ops, { opsLoader } from './pages/Ops.js';
+import People, { peopleLoader } from './pages/People.js';
 import Stats, { statsLoader } from './pages/Stats.js';
 import Suggest, { suggestLoader } from './pages/Suggest.js';
 import Traffic, { trafficLoader } from './pages/Traffic.js';
@@ -40,6 +42,8 @@ export function createPanelRouter() {
             { path: '/ops/whatsapp', loader: () => redirect('/ops') },
             { path: '/ops/dlq', Component: DeadLetters, loader: deadLettersLoader },
             { path: '/ops/flags', Component: Flags, loader: flagsLoader },
+            { path: '/ops/people', Component: People, loader: peopleLoader },
+            { path: '/ops/health', Component: Health, loader: healthLoader },
             { path: '/ops/audit', Component: Audit, loader: auditLoader },
             { path: '/ops/curation', Component: Curation, loader: curationLoader },
             { path: '*', Component: Unavailable },

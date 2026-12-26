@@ -1,7 +1,7 @@
 import { redirect, useLoaderData } from 'react-router';
 import type { components } from '../api/schema.js';
 import { api } from '../api/client.js';
-import { flagName, flagPlatformName } from '../names.js';
+import { flagName, flagPlatformName, personName, platformName } from '../names.js';
 import Page from '../Page.js';
 
 type Change = components['schemas']['Change'];
@@ -25,18 +25,33 @@ const flagTarget = (target: string) => {
   return `${inside(flagName(name))} (${inside(places[platform] ?? platform)})`;
 };
 
+const blockTarget = (target: string) => {
+  const [platform = '', kind = ''] = target.split(':');
+  return `${kind === 'group' ? 'um grupo' : 'uma pessoa'} no ${platformName(platform)}`;
+};
+
 const sentences: Record<string, (change: Change) => string> = {
   'flag.set': ({ target, after }) =>
     `${after?.enabled ? 'ligou' : 'desligou'} ${flagTarget(target)}`,
   'flag.clear': ({ target }) => `ligou ${flagTarget(target)}`,
   'maintenance.set': ({ after }) => `${after?.enabled ? 'ligou' : 'desligou'} a manutenção`,
+  'block.add': ({ target }) => `bloqueou ${blockTarget(target)}`,
+  'block.remove': ({ target }) => `desbloqueou ${blockTarget(target)}`,
+  'dev.add': ({ target }) => `adicionou um dev no ${platformName(target)}`,
+  'dev.remove': ({ target }) => `tirou um dev no ${platformName(target)}`,
 };
 
 // An action this version doesn't know yet still shows up, by its own name.
 const sentence = (change: Change) =>
   sentences[change.action]?.(change) ?? `${change.action} ${change.target}`;
 
-const words = ({ after }: Change) => String(after?.reason ?? after?.message ?? '');
+const who = (values: Change['after']) => {
+  const id = (values?.ids as string[] | undefined)?.[0] ?? values?.native_id;
+  return id ? personName(String(id)) : undefined;
+};
+
+const words = ({ before, after }: Change) =>
+  String(after?.reason ?? after?.message ?? who(after) ?? who(before) ?? '');
 
 export default function Audit() {
   const entries = useLoaderData<typeof auditLoader>();

@@ -34,6 +34,13 @@ export const categoryName: Record<Schemas['Category'], string> = {
 
 export const commandName = (name: string) => `,${name}`;
 
+// Discord and Telegram ids carry their platform, and WhatsApp's say what they are.
+export const personName = (id: string) => {
+  const name = id.replace(/^\w+:/, '').replace(/@.*$/, '');
+  if (id.endsWith('@s.whatsapp.net')) return `+${name}`;
+  return id.endsWith('@lid') ? `LID ${name}` : name;
+};
+
 export const flagPlatformName: Record<Schemas['Platform'], string> = {
   all: 'Em todo lugar',
   whatsapp: 'Só no WhatsApp',
