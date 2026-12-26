@@ -124,11 +124,9 @@ class TestPublic:
         store.ranking.assert_awaited_once_with(date(2026, 12, 1))
 
     @pytest.mark.anyio
-    async def test_does_not_exist_without_redis(self):
-        report = app.state.usage_report
-        app.state.usage_report = None
+    async def test_does_not_exist_without_redis(self, monkeypatch):
+        monkeypatch.setattr(app.state, 'usage_report', None)
 
         response = await _get('/v1/public/ranking')
 
-        app.state.usage_report = report
         assert response.status_code == HTTPStatus.NOT_FOUND

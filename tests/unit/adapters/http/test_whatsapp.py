@@ -84,13 +84,13 @@ class TestRead:
 
 class TestRepair:
     @pytest.mark.anyio
-    async def test_asks_for_a_new_pairing(self, mocker):
-        app.state.whatsapp_link = mocker.create_autospec(WhatsAppLink, instance=True)
-        app.state.whatsapp_link.repair.return_value = True
+    async def test_asks_for_a_new_pairing(self, mocker, monkeypatch):
+        link = mocker.create_autospec(WhatsAppLink, instance=True)
+        link.repair.return_value = True
+        monkeypatch.setattr(app.state, 'whatsapp_link', link, raising=False)
 
         response = await _call('POST', '/repair')
 
-        del app.state.whatsapp_link
         assert response.status_code == HTTPStatus.ACCEPTED
 
     @pytest.mark.anyio
