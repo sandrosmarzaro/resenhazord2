@@ -37,6 +37,24 @@ describe('suggest', () => {
     expect([(await request()).value, (await command()).value]).toEqual(['', '']);
   });
 
+  it('takes no edit while it sends, so the clearing loses nothing', async () => {
+    form();
+    let resolve = () => {};
+    const promise = new Promise<void>((done) => (resolve = done));
+    server.use(
+      http.post('*/v1/suggestions', async () => {
+        await promise;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await send();
+
+    expect([(await request()).disabled, (await command()).disabled]).toEqual([true, true]);
+    resolve();
+    expect(await screen.findByText(/^Valeu!/)).toBeTruthy();
+  });
+
   it('completes with the commands of the chat', async () => {
     form();
 

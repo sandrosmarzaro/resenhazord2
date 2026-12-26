@@ -184,8 +184,8 @@ keys, which is an additive queue-contract change. Consumers ship before producer
   media sweep, deletes older rows (indexed on `day`), so cleanup doesn't wait for a new
   insert.
 - **Actions:** approve, correct-and-approve, reject. Approving writes `agent_example`
-  and upserts that one example to Upstash. The upsert goes first, keyed by the item id,
-  and the database commit after it. If either fails the item stays pending, and approving
+  and upserts that one example to Upstash. The upsert goes first, keyed by the text so it
+  replaces an example that says otherwise, and the database commit after it. If either fails the item stays pending, and approving
   it again is safe. The command must be one the bot would run and the agent may pick.
   `agent_examples.py` stays as the seed, and `index_examples.py` unions both. An approved
   example wins over a seed with the same text.

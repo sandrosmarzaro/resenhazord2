@@ -26,7 +26,7 @@ def retriever(mocker):
 class TestIndexExampleBank:
     @pytest.mark.anyio
     async def test_keeps_what_the_owner_approved(self, retriever, mocker):
-        approved = RetrievedExample('toca rock', ',música rock', key='item-1')
+        approved = RetrievedExample('toca rock', ',música rock')
         store = mocker.patch.object(index_examples, 'SqlCurationStore').return_value
         store.examples = mocker.AsyncMock(return_value=[approved])
 

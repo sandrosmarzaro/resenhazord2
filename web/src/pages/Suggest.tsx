@@ -50,6 +50,7 @@ export default function Suggest() {
           <input
             placeholder="toca um rock aí"
             required
+            disabled={busy}
             minLength={3}
             maxLength={200}
             value={text}
@@ -62,6 +63,7 @@ export default function Suggest() {
             placeholder=",música rock"
             list="commands"
             required
+            disabled={busy}
             maxLength={100}
             autoCapitalize="none"
             value={command}

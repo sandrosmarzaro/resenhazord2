@@ -81,7 +81,7 @@ class TestHandAugmentation:
 
 class TestApproved:
     def test_wins_over_a_seed_with_the_same_text(self, registry):
-        approved = RetrievedExample('Rock Pauleira', ',música metal', key='item-1')
+        approved = RetrievedExample('Rock Pauleira', ',música metal')
 
         bank = build_example_bank(
             registry, hand_examples=[('rock pauleira', ',música rock')], approved=[approved]

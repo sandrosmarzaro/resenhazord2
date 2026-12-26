@@ -47,7 +47,7 @@ class Curation:
             command = self._runnable(correction or item.command)
             if self._index is None:
                 raise ExampleIndexError
-            await self._index.add(RetrievedExample(item.text, command, key=str(item.id)))
+            await self._index.add(RetrievedExample(item.text, command))
             return command
 
         return await self.store.approve(item_id, publish)

@@ -38,5 +38,10 @@ class TestAnonymize:
     def test_leaves_one_printable_line(self):
         assert anonymize('toca\n\n rock\x00\t aí ') == 'toca rock aí'
 
+    def test_hides_a_name_the_limit_cuts_in_half(self):
+        text = f'{"a" * 1980} @\u2068Ana Silva Souza Lima\u2069'
+
+        assert anonymize(text) == f'{"a" * 1980} [pessoa]'
+
     def test_stops_at_what_the_agent_reads(self):
         assert len(anonymize('a' * 5000)) == 2000

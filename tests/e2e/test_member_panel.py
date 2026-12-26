@@ -107,6 +107,8 @@ class TestConfig:
 class TestSuggestion:
     def test_a_member_teaches_the_bot(self, panel, group: Group):
         group.demote()
+        panel.reload()
+        expect_inside(panel, 'membro')
         panel.get_by_role('link', name='Ensinar um pedido pro bot').click()
 
         panel.get_by_label('Quando alguém pedir').fill('rola um dado aí')

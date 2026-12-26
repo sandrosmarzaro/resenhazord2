@@ -56,7 +56,7 @@ class UpstashExampleRetriever:
     @staticmethod
     def _vector(example: RetrievedExample) -> Data:
         return Data(
-            id=example.key or example.text,
+            id=example.text,
             data=example.text,
             metadata={'command': example.command},
         )

@@ -129,23 +129,9 @@ class TestIndexExamples:
             if log['event'] == 'example_bank_indexed'
         ] == [(1, 1)]
 
-    @pytest.mark.anyio
-    async def test_an_example_with_a_key_is_stored_under_it(
-        self, retriever, respx_mock, upsert_route, delete_route
-    ):
-        respx_mock.post(f'{_INDEX_URL}/range').mock(
-            return_value=_range_page(['item-1'], next_cursor='')
-        )
-
-        await retriever.index_examples([RetrievedExample('toca rock', ',música', key='item-1')])
-
-        [vector] = json.loads(upsert_route.calls.last.request.content)
-        assert (vector['id'], vector['data']) == ('item-1', 'toca rock')
-        assert not delete_route.called
-
 
 class TestAdd:
-    EXAMPLE = RetrievedExample('toca rock', ',música rock', key='item-1')
+    EXAMPLE = RetrievedExample('toca rock', ',música rock')
 
     @pytest.fixture
     def retriever(self, mocker) -> UpstashExampleRetriever:
@@ -154,13 +140,13 @@ class TestAdd:
         return UpstashExampleRetriever.from_credentials(_INDEX_URL, 'token')
 
     @pytest.mark.anyio
-    async def test_upserts_only_that_example(self, retriever, respx_mock):
+    async def test_replaces_whatever_had_the_same_text(self, retriever, respx_mock):
         route = respx_mock.post(f'{_INDEX_URL}/upsert-data').respond(json={'result': 'Success'})
 
         await retriever.add(self.EXAMPLE)
 
         assert json.loads(route.calls.last.request.content) == [
-            {'id': 'item-1', 'data': 'toca rock', 'metadata': {'command': ',música rock'}}
+            {'id': 'toca rock', 'data': 'toca rock', 'metadata': {'command': ',música rock'}}
         ]
 
     @pytest.mark.anyio

@@ -245,11 +245,11 @@ class TestApprove:
             (DENIED, {'command': ',música rock'}, ',música rock'),
         ],
     )
-    async def test_indexes_the_example_under_the_items_id(self, index, item, body, command):
+    async def test_indexes_the_example(self, index, item, body, command):
         response = await _call('POST', f'{ITEMS}/{item.id}/approve', body, cookie=owner())
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        index.add.assert_awaited_once_with(RetrievedExample('toca rock', command, key=str(item.id)))
+        index.add.assert_awaited_once_with(RetrievedExample('toca rock', command))
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(

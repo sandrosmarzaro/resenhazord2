@@ -25,6 +25,10 @@ async def publish(pending: CurationItem) -> str:
     return pending.command
 
 
+async def correct(_pending: CurationItem) -> str:
+    return ',oi'
+
+
 @pytest.fixture
 async def store(postgres_url):
     Database.reset()
@@ -82,9 +86,7 @@ class TestApprove:
         assert await store.approve(ONE, publish)
 
         assert await store.pending() == []
-        assert await store.examples() == [
-            RetrievedExample('toca rock', ',música rock', key=str(ONE))
-        ]
+        assert await store.examples() == [RetrievedExample('toca rock', ',música rock')]
 
     @pytest.mark.anyio
     async def test_stays_pending_when_publishing_fails(self, store):
@@ -115,9 +117,6 @@ class TestApprove:
 
     @pytest.mark.anyio
     async def test_an_item_that_came_back_replaces_its_example(self, store):
-        async def correct(_pending: CurationItem) -> str:
-            return ',oi'
-
         await store.add(item())
         await store.approve(ONE, publish)
         await store.add(item(source=CurationSource.DENIED))
@@ -130,11 +129,11 @@ class TestApprove:
 class TestExamples:
     @pytest.mark.anyio
     async def test_lists_the_latest_approval_first(self, store):
-        for item_id in (ONE, TWO):
+        for item_id, publisher in ((ONE, publish), (TWO, correct)):
             await store.add(item(item_id))
-            await store.approve(item_id, publish)
+            await store.approve(item_id, publisher)
 
-        assert [example.key for example in await store.examples()] == [str(TWO), str(ONE)]
+        assert [example.command for example in await store.examples()] == [',oi', ',música rock']
 
 
 class TestReject:

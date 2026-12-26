@@ -85,10 +85,7 @@ class SqlCurationStore:
         """The approved ones, the latest first."""
         query = select(AgentExampleRow).order_by(AgentExampleRow.updated_at.desc())
         async with Database.session() as session:
-            return [
-                RetrievedExample(row.text, row.command, key=str(row.id))
-                for row in await session.scalars(query)
-            ]
+            return [RetrievedExample(row.text, row.command) for row in await session.scalars(query)]
 
     @staticmethod
     def _item(row: CurationItemRow) -> CurationItem:
