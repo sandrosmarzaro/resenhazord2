@@ -68,11 +68,45 @@ This project uses a **two-permanent-branch** flow. Direct pushes to either are b
 1. Sync: `git checkout develop && git pull`
 2. Branch: `git checkout -b feat/description`
 3. Commit using Conventional Commits (atomic — one logical change per commit)
-4. Push and open PR **targeting `develop`**, assigned to the repo owner
+4. Review it locally with CodeRabbit, in a batch, and fix the valid findings (see
+   [Local review](#local-review-before-the-push))
+5. Push and open PR **targeting `develop`**, assigned to the repo owner
    (`gh pr create --assignee @me`). When the work comes from an issue, end the body
    with `Closes #N` so the merge closes it.
-5. Require CI green + 1 approval, then **squash merge**
-6. Delete branch after merge
+6. Require CI green + 1 approval, then **squash merge**
+7. Delete branch after merge
+
+### Local review before the push
+
+CodeRabbit doesn't review pull requests on its own in a public repository under 10 stars, so
+until this one gets there **every PR goes through its CLI before the push**. The free plan
+allows 3 reviews per rolling hour (`coderabbit usage`) and 150 files per review. To make
+them last, one review covers a batch of **up to 3 PRs**:
+
+```bash
+uv run task review feat/one fix/two docs/three
+```
+
+The command merges the local branches into a temporary checkout of `origin/develop`, stops
+if they conflict or pass 150 files, and reviews the result. Your branches stay as they are.
+
+1. Plan the work in groups of 3 PRs. Commit each one on its branch, run its tests and
+   pre-push hooks, and **leave it unpushed** until the batch is ready.
+2. Review the batch, then fix each valid finding on the branch it belongs to. Small fixes
+   don't need another review; a redesign goes into the next batch.
+3. Push the branches and open the PRs. The Test plan of each one names the branches
+   reviewed together and what came out of it.
+
+- **A stack** is reviewed by its top branch, which already carries the parents:
+  `uv run task review feat/top`. It still counts as up to 3 PRs.
+- **Fewer than 3 PRs** is fine when nothing else is coming or the work is urgent. Don't hold
+  a finished PR for days to fill a batch.
+- **Over 150 files**, make the batch smaller. A single PR that large should be split.
+- **No quota left**: wait for the time `coderabbit usage` shows. Don't push unreviewed.
+- **A hotfix** starts from `main`, so review it alone, on its branch:
+  `coderabbit review --agent --committed --base origin/main`. If production is down and
+  there is no quota, ship it and review it right after.
+- **A release PR** needs no review of its own, since its PRs were already reviewed.
 
 ### Stacked PRs
 

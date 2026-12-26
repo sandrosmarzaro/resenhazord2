@@ -15,6 +15,9 @@ proving the code works. Frameworks in use: pytest + anyio (Python), Vitest (Gate
   `uv run pre-commit run --hook-stage pre-push --from-ref origin/develop --to-ref HEAD`.
   They mirror CI, including 100% patch coverage via diff-cover (what Codecov
   comments on). Every changed line needs a test.
+- **Then the local CodeRabbit review**, once the hooks pass on every branch of the batch:
+  `uv run task review <branches>`. A fix that comes out of it gets its test and the hooks
+  again. See [docs/git-flow.md](../../docs/git-flow.md#local-review-before-the-push).
 
 ## What to test
 
