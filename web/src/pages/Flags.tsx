@@ -17,7 +17,7 @@ export async function flagsLoader() {
     api.GET('/v1/flags'),
     api.GET('/v1/maintenance'),
   ]);
-  if (flags.response.status === 401) return redirect('/ops');
+  if ([flags, maintenance].some(({ response }) => response.status === 401)) return redirect('/ops');
   if (!flags.data) throw flags.response;
   if (!maintenance.data) throw maintenance.response;
   return { ...flags.data, maintenance: maintenance.data };
@@ -50,7 +50,12 @@ function TurnOff({
       >
         <label>
           O quê
-          <select required value={name} onChange={(event) => setName(event.target.value)}>
+          <select
+            required
+            disabled={busy}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          >
             <option value="">Escolhe um comando</option>
             {commands.map((command) => (
               <option key={command.name} value={command.name}>
@@ -62,6 +67,7 @@ function TurnOff({
         <label>
           Onde
           <select
+            disabled={busy}
             value={platform}
             onChange={(event) => setPlatform(event.target.value as Schemas['Platform'])}
           >
@@ -76,6 +82,7 @@ function TurnOff({
           O que o bot responde
           <input
             maxLength={300}
+            disabled={busy}
             placeholder="Está desligado por enquanto."
             value={reason}
             onChange={(event) => setReason(event.target.value)}
@@ -115,6 +122,7 @@ function Maintenance({
           Mensagem
           <input
             maxLength={500}
+            disabled={busy}
             placeholder="Estou em manutenção e já volto."
             value={message}
             onChange={(event) => setMessage(event.target.value)}

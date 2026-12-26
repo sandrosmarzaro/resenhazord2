@@ -109,6 +109,7 @@ describe('maintenance', () => {
 describe('the way in', () => {
   it.each([
     ['*/v1/flags', 401, 'Só para o dono'],
+    ['*/v1/maintenance', 401, 'Só para o dono'],
     ['*/v1/flags', 503, 'O painel não respondeu'],
     ['*/v1/maintenance', 503, 'O painel não respondeu'],
   ])('when %s answers %i, shows "%s"', async (address, status, heading) => {
