@@ -19,6 +19,7 @@ platform adapters translate native messages into a unified command surface.
   and routes `/name` commands through the same `CommandRegistry`.
 - **`web/`** (React + Vite) — the web panel. Its API types come from `web/openapi.json`:
   after changing a route or schema, run `uv run task web:types`.
+  Its look and components are in [docs/design-system.md](docs/design-system.md).
 - **`workers/decoy/`** (Cloudflare Worker) — answers the paths only scanners ask for and
   records them ([ADR 0018](docs/adr/0018-scanner-decoys-at-the-edge.md)).
 

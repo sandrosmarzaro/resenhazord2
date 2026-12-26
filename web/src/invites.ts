@@ -8,3 +8,5 @@ export const invites = [
   },
   { label: 'Abrir no Telegram', href: 'https://t.me/resenhazord_bot' },
 ];
+
+export const REPOSITORY = 'https://github.com/sandrosmarzaro/resenhazord2';

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { redirect, useLoaderData } from 'react-router';
 import type { components } from '../api/schema.js';
 import { api } from '../api/client.js';
-import Sections from '../Sections.js';
+import Page from '../Page.js';
 import { useChange } from '../useChange.js';
 
 type Item = components['schemas']['CurationItem'];
@@ -62,13 +62,12 @@ function Pending({
           value={command}
           onChange={(event) => setCommand(event.target.value)}
         />
-        <div>
+        <div className="buttons">
           <button aria-label={`Aprovar: ${item.text}`} disabled={busy}>
             Aprovar
           </button>
           <button
             type="button"
-            className="quiet"
             aria-label={`Recusar: ${item.text}`}
             disabled={busy}
             onClick={() =>
@@ -87,17 +86,15 @@ export default function Curation() {
   const items = useLoaderData<typeof curationLoader>();
   const { busy, problem, change } = useChange({ 422: 'Esse comando não existe.' });
   return (
-    <div className="wide">
-      <Sections of="owner" />
-      <h1>O que ensinar pro bot</h1>
+    <Page of="owner" title="O que ensinar pro bot">
       <p>O que você aprovar vira exemplo na hora. O resto some em 30 dias.</p>
       <p role="alert">{problem}</p>
       {items.length === 0 && <p>Nada para olhar.</p>}
-      <ul className="options" aria-label="Pedidos">
+      <ul className="cards" aria-label="Pedidos">
         {items.map((item) => (
           <Pending key={item.id} item={item} busy={busy} change={change} />
         ))}
       </ul>
-    </div>
+    </Page>
   );
 }

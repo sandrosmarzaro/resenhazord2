@@ -51,6 +51,7 @@ curation, usage stats, and watching who probes the site. Decisions of record: [A
 - **Attacking back.** Decoys only answer requests sent to our own hosts.
 
 Deferred, with its own decision when it starts: host configuration as code (Ansible).
+Running the whole bot from the panel has its own [PRD](./prd-bot-admin.md).
 
 ## 4. Domain language
 
@@ -289,6 +290,7 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 `/` is the public home, with the invite to each platform. The member's screens start at
 `/panel` and the owner's at `/ops`. Search engines may index only the home.
 Addresses are in English, and the text on the page in Portuguese.
+The look and the components are in [design-system.md](./design-system.md).
 
 ## 11. Phased plan (PRs ≤ 5 production files)
 

@@ -7,7 +7,7 @@ import { server } from './server.js';
 const menu = async () => within(await screen.findByRole('navigation', { name: 'Painel' }));
 
 describe('sections', () => {
-  it.each(['/panel/stats', '/panel/suggest'])('lead a member from %s to the home', async (page) => {
+  it.each(['/panel/stats', '/panel/suggest'])('lead back from %s to the home', async (page) => {
     server.use(
       http.get('*/v1/stats', () => HttpResponse.json([])),
       http.get('*/v1/commands', () => HttpResponse.json([])),
@@ -17,7 +17,7 @@ describe('sections', () => {
     const links = await menu();
     expect(links.getByRole('link', { current: 'page' }).getAttribute('href')).toBe(page);
 
-    await userEvent.click(links.getByRole('link', { name: 'Início' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Fechar' }));
 
     expect(await screen.findByRole('link', { name: 'Entra no painel' })).toBeTruthy();
   });
@@ -41,7 +41,7 @@ describe('sections', () => {
     open('/ops');
 
     await screen.findByRole('heading', { name: 'Só para o dono' });
-    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Painel' })).toBeNull();
   });
 
   it('give the login page a way back', async () => {

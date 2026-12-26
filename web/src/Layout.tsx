@@ -1,14 +1,15 @@
 import { Outlet } from 'react-router';
+import Taskbar from './ui/Taskbar.js';
 import { useLoginLink } from './useLoginLink.js';
 
 export default function Layout() {
   useLoginLink();
   return (
-    <div className="scene">
+    <>
       <main>
         <Outlet />
       </main>
-      <img className="mascot" src="/mascot.svg" alt="" />
-    </div>
+      <Taskbar />
+    </>
   );
 }

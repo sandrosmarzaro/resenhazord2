@@ -1,0 +1,60 @@
+# Design system: Resenhazord 98
+
+The site looks like a Windows desktop from the late nineties: gray windows on a black
+desktop, with the pink of the mascot in the title bars. Every screen is built from the
+pieces below. A new screen reuses them before it adds one.
+
+## Ideas
+
+- **Each screen is the program that did that job.** Settings are a control panel with tabs and
+  check boxes. Failures are a list with a toolbar. A thing to say is a message box.
+- **Depth comes from bevels.** What can be pressed is raised, and what holds content is sunken.
+  There are no rounded corners, blurs or soft shadows.
+- **Pink means active.** The front window, the chosen item and the one main action are
+  pink. Green belongs to the terminal and to the lamp of a platform that is up.
+- **Things move in steps.** Windows open in five jumps, meters fill in blocks and commands type
+  themselves. Nothing moves for who asked the system for less motion.
+
+## Tokens
+
+They are in `web/src/styles/base.css`.
+
+| Token | Use |
+|---|---|
+| `--desk`, `--dot` | the black desktop and its dots |
+| `--face`, `--paper` | windows and controls, and the white sheets inside them |
+| `--pink`, `--pink-dark`, `--pink-light` | title bars, selection, the main button |
+| `--phosphor` | the terminal's text |
+| `--raised`, `--sunken`, `--etched` | the three bevels |
+| `--label` | the pixel font, for titles, buttons and names |
+| `--text` | Verdana, for anything longer than a line |
+
+White text goes on `--pink-dark`, and black text on `--pink-light`. Neither reads well on the
+plain `--pink`.
+
+## Components
+
+They are in `web/src/ui/`.
+
+| Component | Use |
+|---|---|
+| `Window` | everything with a title bar. The title is the page's heading. With `desktop` it can be dragged, raised and closed |
+| `Message` | one thing to say, with an icon: login, errors |
+| `Tabs` | views of the same thing |
+| `GroupBox` | a frame with a name around related things |
+| `Taskbar` | the way around the site, on every page. The administration appears in it only to who is there |
+| `Icon` | the pixel icons, drawn in `icons.ts` as text, 16 by 16 |
+
+`Page` (`web/src/Page.tsx`) is a panel screen: a window with the list of sections beside its
+content. A new section is a line in its table.
+
+The classes that need no component: `button`, `.primary` for the one main action of a screen,
+`.quiet` for one that looks like a link, `.toolbar`, `.checks`, `.rows`, `.cards`, `.lamp`,
+`.meter` and `.terminal`.
+
+## Limits
+
+- The policy in `web/public/_headers` allows only files from the site itself, so fonts come from
+  npm packages and there are no `data:` addresses.
+- Below 1360 px the windows of the home stack. Below 760 px the sections go above the content.
+- With a finger, the title bar and its buttons grow.

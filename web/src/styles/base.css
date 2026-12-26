@@ -1,0 +1,119 @@
+@font-face {
+  font-family: 'Sans 98';
+  src: url('98.css/dist/ms_sans_serif.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Sans 98';
+  src: url('98.css/dist/ms_sans_serif_bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'VT323';
+  src: url('@fontsource/vt323/files/vt323-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --desk: #0a0a0a;
+  --dot: #333;
+  --face: #c3c3c3;
+  --paper: #fff;
+  --ink: #0a0a0a;
+  --light: #fff;
+  --soft: #dfdfdf;
+  --shade: #808080;
+  --pink: #ff0080;
+  --pink-dark: #a8005a;
+  --pink-light: #ff5cab;
+  --phosphor: #39ff6a;
+
+  /* The light comes from the top left, so these three say raised, sunken and barely sunken. */
+  --raised:
+    inset -1px -1px var(--ink), inset 1px 1px var(--light), inset -2px -2px var(--shade),
+    inset 2px 2px var(--soft);
+  --sunken:
+    inset -1px -1px var(--light), inset 1px 1px var(--shade), inset -2px -2px var(--soft),
+    inset 2px 2px var(--ink);
+  --etched: inset -1px -1px var(--light), inset 1px 1px var(--shade);
+
+  --label: 'Sans 98', Tahoma, Verdana, sans-serif;
+  --text: Verdana, Tahoma, 'DejaVu Sans', sans-serif;
+  --taskbar: 44px;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--desk) radial-gradient(var(--dot) 1px, transparent 1.5px) 0 0 / 16px 16px;
+  color: var(--ink);
+  font: 0.875rem/1.5 var(--text);
+}
+
+main {
+  min-height: calc(100% - var(--taskbar));
+  padding: 16px 12px 24px;
+}
+
+h1,
+h2,
+strong,
+b {
+  font-family: var(--label);
+}
+
+p {
+  max-width: 62ch;
+  margin: 0 0 12px;
+}
+
+p:empty {
+  display: none;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--pink-dark);
+}
+
+small {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.icon {
+  flex: none;
+}
+
+:focus-visible {
+  outline: 2px dotted var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
+}

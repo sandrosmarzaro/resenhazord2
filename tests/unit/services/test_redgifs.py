@@ -66,7 +66,9 @@ class TestRandomMedia:
 
     @pytest.mark.anyio
     async def test_searches_the_tag_with_the_temporary_token(self, respx_mock, auth_route):
-        search = respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(_item('A')))
+        search = respx_mock.get(url__startswith=SEARCH_URL).mock(
+            return_value=_page(_item('A', tags=['Redhead']))
+        )
 
         await RedGifs().random_media('Redhead')
 
@@ -97,7 +99,9 @@ class TestRandomMedia:
 
     @pytest.mark.anyio
     async def test_asks_only_for_videos_when_told_to(self, respx_mock, auth_route):
-        search = respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(_item('A')))
+        search = respx_mock.get(url__startswith=SEARCH_URL).mock(
+            return_value=_page(_item('A', tags=['Sex']))
+        )
 
         await RedGifs().random_media('Sex', video_only=True)
 
@@ -165,6 +169,81 @@ class TestPages:
             await redgifs.random_media('Xqzvwk')
 
 
+class TestRelevance:
+    @pytest.fixture
+    def first_choice(self, mocker):
+        # The excluded item comes first, so luck can't hide a broken filter.
+        return mocker.patch.object(random, 'choice', side_effect=lambda items: items[0])
+
+    # RedGifs answers a tag it doesn't know with hundreds of unrelated items.
+    @pytest.mark.anyio
+    async def test_skips_items_without_the_tag(self, respx_mock, auth_route, first_choice):
+        respx_mock.get(url__startswith=SEARCH_URL).mock(
+            return_value=_page(_item('Other', tags=['Amateur']), _item('Right'))
+        )
+
+        media = await RedGifs().random_media('feet')
+
+        assert media.url == 'https://media.redgifs.com/Right-mobile.mp4'
+
+    @pytest.mark.anyio
+    async def test_finds_the_words_of_a_search_in_different_tags(self, respx_mock, auth_route):
+        item = _item('Clip', tags=['Amateur', 'Redhead'])
+        respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(item))
+
+        media = await RedGifs().random_media('redhead amateur')
+
+        assert media.url == 'https://media.redgifs.com/Clip-mobile.mp4'
+
+    @pytest.mark.anyio
+    async def test_accepts_the_tag_as_a_niche(self, respx_mock, auth_route):
+        item = {**_item('Clip', tags=['Amateur']), 'niches': ['yoga-pants']}
+        respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(item))
+
+        media = await RedGifs().random_media('yoga pants')
+
+        assert media.url == 'https://media.redgifs.com/Clip-mobile.mp4'
+
+    @pytest.mark.anyio
+    async def test_raises_not_found_when_nothing_has_the_tag(self, respx_mock, auth_route):
+        respx_mock.get(url__startswith=SEARCH_URL).mock(
+            return_value=_page(_item('Other', tags=['Amateur']))
+        )
+        redgifs = RedGifs()
+
+        with pytest.raises(MediaNotFoundError):
+            await redgifs.random_media('one piece')
+
+    @pytest.mark.anyio
+    async def test_falls_back_to_the_first_page_when_the_drawn_one_has_none(
+        self, respx_mock, auth_route, mocker
+    ):
+        respx_mock.get(url__startswith=SEARCH_URL).mock(
+            side_effect=[
+                _page(_item('First'), pages=3),
+                _page(_item('Other', tags=['Amateur']), pages=3),
+            ]
+        )
+        mocker.patch.object(random, 'randint', return_value=3)
+
+        media = await RedGifs().random_media('Feet')
+
+        assert media.url == 'https://media.redgifs.com/First-mobile.mp4'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('tag', ['Gay', 'Lesbian', 'Trans'])
+    async def test_skips_an_item_redgifs_files_under_another_sexuality(
+        self, respx_mock, auth_route, first_choice, tag
+    ):
+        mislabelled = {**_item('Straight', tags=[tag]), 'sexuality': ['straight']}
+        right = {**_item('Right', tags=[tag]), 'sexuality': [tag.lower()]}
+        respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(mislabelled, right))
+
+        media = await RedGifs().random_media(tag)
+
+        assert media.url == 'https://media.redgifs.com/Right-mobile.mp4'
+
+
 class TestMinors:
     @pytest.mark.anyio
     async def test_skips_items_tagged_with_a_minor_term(self, respx_mock, auth_route):
@@ -188,7 +267,7 @@ class TestMinors:
     @pytest.mark.anyio
     async def test_raises_when_nothing_safe_is_left(self, respx_mock, auth_route):
         respx_mock.get(url__startswith=SEARCH_URL).mock(
-            return_value=_page(_item('Unsafe', tags=['Petite', 'Teen']))
+            return_value=_page(_item('Unsafe', tags=['Feet', 'Teen']))
         )
         redgifs = RedGifs()
 

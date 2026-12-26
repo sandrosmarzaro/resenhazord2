@@ -1,7 +1,9 @@
 import pytest
 
 from bot.application.command_registry import CommandRegistry
+from bot.domain.commands.audio import AudioCommand
 from bot.domain.commands.menu import MenuCommand
+from bot.domain.commands.porno import PornoCommand
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 
@@ -25,6 +27,7 @@ class TestMatches:
             (', menu grupo', True),
             (', menu bíblia', True),
             (', menu biblia', True),
+            (', menu porno', True),
             ('menu', False),
             ('hello', False),
         ],
@@ -55,6 +58,47 @@ class TestSectionMenus:
         assert 'COMANDOS DE BÍBLIA' in text
         assert ',biblia' in text
         assert 'Bíblia Livre' in text
+
+
+class TestOneCommand:
+    @pytest.fixture(autouse=True)
+    def commands(self, registry):
+        for command in (PornoCommand(), AudioCommand()):
+            registry.register(command)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('asked', ['porno', 'PORN', ',porno'])
+    async def test_shows_only_that_command_with_every_flag(self, command, asked):
+        data = GroupCommandDataFactory.build(text=f', menu {asked}')
+
+        [message] = await command.run(data)
+
+        assert message.content.text == (
+            '- *,porno* ou *,porn* +show +dm +status [busca]\n'
+            '> Recebe um vídeo adulto aleatório, ou um da sua busca (18+).'
+        )
+
+    @pytest.mark.anyio
+    async def test_finds_a_command_typed_without_its_accent(self, command):
+        [message] = await command.run(GroupCommandDataFactory.build(text=', menu audio'))
+
+        assert message.content.text.startswith('- *,áudio*')
+
+    @pytest.mark.anyio
+    async def test_leaves_out_the_flags_only_whatsapp_has(self, command):
+        data = GroupCommandDataFactory.build(text=', menu porno', platform='discord')
+
+        [message] = await command.run(data)
+
+        assert '+show' not in message.content.text
+
+    @pytest.mark.anyio
+    async def test_says_when_there_is_no_such_command(self, command):
+        [message] = await command.run(GroupCommandDataFactory.build(text=', menu scarra'))
+
+        assert message.content.text == (
+            'Não conheço o comando *,scarra* 🤔\nManda *,menu* pra ver todos.'
+        )
 
 
 class TestDynamicMenu:

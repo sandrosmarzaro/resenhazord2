@@ -1,5 +1,6 @@
 import { Link, redirect, useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
+import Message from '../ui/Message.js';
 
 const refusals = {
   expired: {
@@ -28,17 +29,19 @@ export async function loginLoader() {
 export default function Login() {
   const { refusal } = useLoaderData<typeof loginLoader>();
   return (
-    <>
-      <h1>{refusal?.title ?? 'O painel dos seus grupos'}</h1>
+    <Message
+      title={refusal?.title ?? 'O painel dos seus grupos'}
+      icon={refusal ? 'warning' : 'key'}
+    >
       <p>{refusal?.advice ?? 'Para entrar, manda isto no privado do bot e escolhe o grupo:'}</p>
-      <p className="bubble">
-        <span>,login</span>
+      <p className="terminal">
+        <b>,login</b>
         <small>No Discord e no Telegram, /login</small>
       </p>
       <p>Se mandar num grupo, o link chega no privado e já abre nele.</p>
       <Link className="button" to="/">
         Voltar ao início
       </Link>
-    </>
+    </Message>
   );
 }

@@ -1,7 +1,8 @@
 import { useLoaderData } from 'react-router';
 import { api, apiOrigin } from '../api/client.js';
 import { platformName, statusName } from '../names.js';
-import Sections from '../Sections.js';
+import Page from '../Page.js';
+import Message from '../ui/Message.js';
 
 export async function opsLoader() {
   const { data, response } = await api.GET('/v1/ops/platforms');
@@ -14,27 +15,24 @@ export default function Ops() {
   const platforms = useLoaderData<typeof opsLoader>();
   if (!platforms) {
     return (
-      <>
-        <h1>Só para o dono</h1>
+      <Message title="Só para o dono" icon="key">
         <p>A Cloudflare confirma quem você é e te traz de volta.</p>
         <a className="button" href={`${apiOrigin}/v1/owner/session`}>
           Entrar pela Cloudflare
         </a>
-      </>
+      </Message>
     );
   }
   return (
-    <>
-      <Sections of="owner" />
-      <h1>Plataformas</h1>
+    <Page of="owner" title="Plataformas">
       {platforms.length === 0 && <p>Nenhuma plataforma configurada.</p>}
-      <ul className="platforms">
+      <ul className="rows platforms">
         {platforms.map(({ name, status }) => (
           <li key={name}>
-            {platformName(name)} <strong className={status}>{statusName[status]}</strong>
+            {platformName(name)} <strong className={`lamp ${status}`}>{statusName[status]}</strong>
           </li>
         ))}
       </ul>
-    </>
+    </Page>
   );
 }
