@@ -50,6 +50,9 @@ waste their time. The core node has little memory to spare
 
 - The WAF and Bot Fight Mode run first and stop some probes before the Worker. The
   screen shows both counts, since neither is the whole picture.
+- The fake `.env` and the maze answer 200, so the visitor counts leave their paths out.
+- The maze is only on the front's host, since the apex serves no `robots.txt`. It has 781
+  pages, so following all of it takes about 2,300 of the day's 100,000 requests.
 - `robots.txt` lists the maze's path, so a scanner that reads it can find or avoid it.
 - Probes sent straight to Oracle's IPs don't appear here. Only SSH answers on them.
 - The Worker is deployed by `wrangler` in the release pipeline, next to the front.

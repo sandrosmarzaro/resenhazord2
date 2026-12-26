@@ -57,6 +57,18 @@ the jobs on:
   dataset come from `workers/decoy/wrangler.jsonc`
   ([ADR 0018](adr/0018-scanner-decoys-at-the-edge.md)).
 
+## Left to turn on the canary keys
+
+Until both secrets exist, the decoy answers 404 to `/.env`.
+
+1. On [canarytokens.org](https://canarytokens.org), create an **AWS Keys** token with the
+   address that gets the alert. Its reminder shows in the alert, so say where the keys are.
+2. In **Workers & Pages > resenhazord-decoy > Settings > Variables and Secrets**, add
+   `CANARY_KEY_ID` and `CANARY_SECRET` with the type **Secret**. Never commit the pair:
+   scanners of public repositories would try it and hide the real alerts.
+
+An alert means that someone read the file and tried the keys. It can take up to 30 minutes.
+
 ## Left to turn on the traffic screen
 
 The owner's `/ops/access` page needs a token of its own, which only reads. Until the core
