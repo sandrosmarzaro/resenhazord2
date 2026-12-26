@@ -74,8 +74,10 @@ class TestOf:
 class TestUnavailable:
     @pytest.mark.anyio
     async def test_a_platform_that_never_connected(self, roles):
+        session = _session()
+
         with pytest.raises(RoleUnavailableError):
-            await roles.of(_session())
+            await roles.of(session)
 
     @pytest.mark.anyio
     async def test_a_platform_that_fails(self, roles, mocker):

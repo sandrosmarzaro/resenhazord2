@@ -38,7 +38,9 @@ The custom rules all have the action **Block**. `API` stands for
 `http.host eq "resenhazord-api.smarzaro.dev"`:
 
 - `API and not http.request.method in {"GET" "POST" "PUT" "DELETE" "OPTIONS"}`
-- `API and not starts_with(http.request.uri.path, "/v1/")`
+- `API and not starts_with(http.request.uri.path, "/v1/") and not
+  starts_with(http.request.uri.path, "/cdn-cgi/access/")`. Access finishes a login on that
+  second path, so blocking it locks the owner out
 - `ip.src.country in {"RU" "CN" "KP" "IR" "SA" "AE" "QA" "KW" "BH" "OM" "YE" "IQ" "SY"
   "JO" "LB" "PS" "EG" "LY" "TN" "DZ" "MA" "SD" "MR" "SO" "DJ" "KM" "AF" "PK" "BD" "NP"
   "BT" "LK" "MV" "MM" "KH" "LA" "VN" "BN" "TL" "MN" "KZ" "KG" "TJ" "TM" "UZ"}`, on every
