@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
 import { commandName } from '../names.js';
-import Sections from '../Sections.js';
+import Page from '../Page.js';
 import { wayIn } from '../session.js';
 import { useChange } from '../useChange.js';
 import { useRenewal } from '../useRenewal.js';
@@ -35,9 +35,7 @@ export default function Suggest() {
     setCommand('');
   };
   return (
-    <div className="wide">
-      <Sections of="member" />
-      <h1>Ensina o bot</h1>
+    <Page of="member" title="Ensina o bot">
       <p>Conta como você pediria e qual comando ele tinha que rodar. O dono do bot olha antes.</p>
       <form
         className="fields"
@@ -76,10 +74,12 @@ export default function Suggest() {
             <option key={name} value={commandName(name)} />
           ))}
         </datalist>
-        <button disabled={busy}>Mandar</button>
+        <button className="primary" disabled={busy}>
+          Mandar
+        </button>
       </form>
       <p role="alert">{problem}</p>
       <p role="status">{sent && 'Valeu! Se o dono aprovar, o bot aprende.'}</p>
-    </div>
+    </Page>
   );
 }

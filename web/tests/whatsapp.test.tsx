@@ -26,7 +26,7 @@ describe('whatsapp', () => {
 
     expect(await screen.findByText('O WhatsApp está conectado')).toBeTruthy();
     expect(screen.getByText(/^Desde 26\/12\/2026/)).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Conectar de novo' })).toBeNull();
   });
 
   it('pairs a lost session with the code that arrives', async () => {

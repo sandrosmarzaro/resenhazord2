@@ -1,9 +1,14 @@
-import { Suspense } from 'react';
-import { Await, Link, useLoaderData } from 'react-router';
+import { Suspense, useState } from 'react';
+import { Await, Link, useLoaderData, useLocation } from 'react-router';
 import { api } from '../api/client.js';
-import { invites } from '../invites.js';
+import Demo from '../Demo.js';
+import { invites, REPOSITORY } from '../invites.js';
 import { commandName } from '../names.js';
 import Ranking from '../Ranking.js';
+import Icon from '../ui/Icon.js';
+import Window from '../ui/Window.js';
+
+type Program = 'invite' | 'ranking' | 'panel' | 'demo';
 
 // Not awaited: the invites show at once, and stay when the API is down.
 export function homeLoader() {
@@ -14,38 +19,111 @@ export function homeLoader() {
   return { ranking };
 }
 
-export default function Home() {
+function Desktop() {
   const { ranking } = useLoaderData<typeof homeLoader>();
+  const [front, setFront] = useState<Program>('invite');
+  const [closed, setClosed] = useState<Program[]>([]);
+  const dismiss = (program: Program) => setClosed((before) => [...before, program]);
+  const placed = (program: Program) => ({
+    className: `on-desktop ${program}`,
+    desktop: {
+      front: front === program,
+      raise: () => setFront(program),
+      dismiss: () => dismiss(program),
+    },
+  });
+  const isOpen = (program: Program) => !closed.includes(program);
   return (
-    <>
-      <h1>Bota o Resenhazord na resenha</h1>
-      <p>Memes, downloads, figurinhas, jogos e mais uns cinquenta comandos no seu grupo.</p>
-      <ul className="invites">
-        {invites.map(({ label, href }) => (
-          <li key={href}>
-            <a className="button" href={href}>
-              {label}
-            </a>
-          </li>
-        ))}
+    <div className="desktop">
+      <ul className="shortcuts">
+        <li>
+          <Link to="/panel">
+            <Icon name="gear" size={40} />
+            <span>Painel do grupo</span>
+          </Link>
+        </li>
+        <li>
+          <a href={REPOSITORY}>
+            <Icon name="folder" size={40} />
+            <span>Código no GitHub</span>
+          </a>
+        </li>
       </ul>
-      <p>
-        Já tem o bot no grupo?{' '}
-        <Link className="button" to="/panel">
-          Entra no painel
-        </Link>
-      </p>
+      {isOpen('invite') && (
+        <Window
+          title="Resenhazord"
+          icon="face"
+          heading="strong"
+          status={['WhatsApp, Discord e Telegram', 'De graça']}
+          {...placed('invite')}
+        >
+          <div className="invite-body">
+            <div>
+              <h1>Bota o Resenhazord na resenha</h1>
+              <p>Memes, downloads, figurinhas, jogos e mais uns cinquenta comandos no seu grupo.</p>
+              <ul className="invites">
+                {invites.map(({ label, href }) => (
+                  <li key={href}>
+                    <a className="button primary" href={href}>
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <img src="/mascot.svg" alt="" />
+          </div>
+        </Window>
+      )}
       <Suspense>
         <Await resolve={ranking}>
           {(tallies) =>
-            tallies.length > 0 && (
-              <div className="rankings">
-                <Ranking title="Os mais usados do mês" tallies={tallies} label={commandName} />
-              </div>
+            tallies.length > 0 &&
+            isOpen('ranking') && (
+              <Window
+                title="Os mais usados do mês"
+                icon="chart"
+                heading="h2"
+                {...placed('ranking')}
+              >
+                <Ranking label="Os mais usados do mês" tallies={tallies} name={commandName} />
+              </Window>
             )
           }
         </Await>
       </Suspense>
-    </>
+      {isOpen('panel') && (
+        <Window title="Painel do grupo" icon="key" heading="h2" {...placed('panel')}>
+          <div className="message-body">
+            <Icon name="key" size={40} />
+            <div>
+              <p>
+                Já tem o bot no grupo? Manda <strong>,login</strong> no privado dele e escolhe o
+                grupo.
+              </p>
+              <div className="buttons">
+                <Link className="button" to="/panel">
+                  Entra no painel
+                </Link>
+                <button type="button" onClick={() => dismiss('panel')}>
+                  Agora não
+                </button>
+              </div>
+            </div>
+          </div>
+        </Window>
+      )}
+      {isOpen('demo') && (
+        <Window title="Prompt da resenha" icon="terminal" heading="h2" {...placed('demo')}>
+          <Demo />
+        </Window>
+      )}
+    </div>
   );
+}
+
+export default function Home() {
+  const { key } = useLocation();
+  // Coming back through the taskbar opens again what was closed.
+  return <Desktop key={key} />;
 }

@@ -1,0 +1,200 @@
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--face);
+  box-shadow: var(--raised);
+  color: var(--ink);
+  font: 0.9375rem/1.2 var(--label);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:active:not(:disabled),
+.button:active {
+  box-shadow: var(--sunken);
+}
+
+button:disabled {
+  color: var(--shade);
+  text-shadow: 1px 1px var(--light);
+  cursor: default;
+}
+
+/* The one thing the screen is for. */
+.primary {
+  background: var(--pink-light);
+  box-shadow:
+    0 0 0 1px var(--ink),
+    var(--raised);
+  font-weight: 700;
+}
+
+.primary:disabled {
+  background: var(--face);
+}
+
+.quiet {
+  min-height: 24px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pink-dark);
+  text-decoration: underline;
+}
+
+.quiet:active:not(:disabled) {
+  box-shadow: none;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+input,
+select {
+  width: min(100%, 340px);
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+  box-shadow: var(--sunken);
+  color: var(--ink);
+  font: 0.875rem/1.4 var(--text);
+}
+
+select {
+  flex: none;
+  width: auto;
+}
+
+::placeholder {
+  color: #5c5c5c;
+}
+
+.check,
+input[type='checkbox'] {
+  position: relative;
+  flex: none;
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: var(--paper);
+  box-shadow: var(--sunken);
+}
+
+.check:disabled {
+  background: var(--face);
+}
+
+/* A finger needs more room than the drawing shows. */
+.check::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}
+
+.check[aria-checked='true']::before,
+input[type='checkbox']:checked::before {
+  content: '';
+  position: absolute;
+  inset: 4px 5px 5px 5px;
+  background: var(--ink);
+  clip-path: polygon(0 40%, 0 72%, 36% 100%, 100% 36%, 100% 4%, 36% 68%);
+}
+
+.check:disabled::before {
+  background: var(--shade) !important;
+}
+
+.meter {
+  height: 18px;
+  padding: 3px;
+  background: var(--paper);
+  box-shadow: var(--sunken);
+}
+
+.meter div {
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--pink) 0 8px, transparent 8px 10px);
+  animation: fill 0.8s steps(10);
+}
+
+@keyframes fill {
+  from {
+    width: 0;
+  }
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tabs button {
+  position: relative;
+  padding-inline: 14px;
+  box-shadow:
+    inset 1px 1px var(--light),
+    inset -1px 0 var(--ink),
+    inset -2px 0 var(--shade);
+}
+
+.tabs button[aria-selected='true'] {
+  z-index: 1;
+  margin: -2px -2px -2px 0;
+  padding-block: 8px 10px;
+  font-weight: 700;
+}
+
+.sheet {
+  padding: 14px;
+  box-shadow: var(--raised);
+}
+
+.group-box {
+  margin: 10px 0 18px;
+  padding: 0 12px 12px;
+  box-shadow:
+    inset 1px 1px var(--shade),
+    inset -1px -1px var(--light),
+    inset 2px 2px var(--light),
+    inset -2px -2px var(--shade);
+}
+
+.group-box h2 {
+  display: inline-block;
+  margin: 0 0 8px -4px;
+  padding: 0 5px;
+  background: var(--face);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  translate: 0 -50%;
+}
+
+.terminal {
+  padding: 12px;
+  background: #000;
+  box-shadow: var(--sunken);
+  color: var(--phosphor);
+  font:
+    1.25rem/1.15 VT323,
+    monospace;
+}
+
+.terminal small {
+  color: var(--face);
+  font-size: 1.125rem;
+}

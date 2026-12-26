@@ -1,0 +1,150 @@
+.window {
+  display: flex;
+  flex-direction: column;
+  padding: 3px;
+  background: var(--face);
+  box-shadow: var(--raised);
+}
+
+.window .content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.window .content[hidden] {
+  display: none;
+}
+
+.title-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 3px 0 6px;
+  background: linear-gradient(90deg, var(--pink-dark), var(--pink));
+  color: var(--light);
+  user-select: none;
+}
+
+.back > .title-bar {
+  background: linear-gradient(90deg, #5c5c5c, #767676);
+}
+
+.title-bar > :is(h1, h2, strong) {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font: 700 0.9375rem/1.2 var(--label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.controls {
+  display: flex;
+  gap: 2px;
+}
+
+.controls > * {
+  position: relative;
+  width: 22px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  background: var(--face);
+  box-shadow: var(--raised);
+}
+
+.controls > *:active {
+  box-shadow: var(--sunken);
+}
+
+.controls :focus-visible {
+  outline: 2px dotted var(--ink);
+  outline-offset: -5px;
+}
+
+.controls > *::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 11px;
+  height: 10px;
+  margin: auto;
+}
+
+.minimize::before {
+  border-bottom: 2px solid var(--ink);
+}
+
+.maximize::before {
+  border: solid var(--ink);
+  border-width: 2px 1px 1px;
+}
+
+/* Sunken while on, as a pressed button. */
+.controls [aria-pressed='true'] {
+  box-shadow: var(--sunken);
+}
+
+.close::before {
+  background:
+    linear-gradient(45deg, transparent 42%, var(--ink) 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, var(--ink) 42% 58%, transparent 58%);
+}
+
+.status-bar {
+  display: flex;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.status-bar span {
+  padding: 5px 8px;
+  box-shadow: var(--etched);
+  font: 0.9375rem/1.2 var(--label);
+}
+
+.status-bar span:first-child {
+  flex: 1;
+}
+
+.message {
+  max-width: 520px;
+  margin: min(16vh, 140px) auto 0;
+  animation: open 0.2s steps(5);
+}
+
+.message.maximized {
+  max-width: none;
+  margin-top: 0;
+}
+
+.message-body {
+  display: flex;
+  gap: 16px;
+  padding: 18px 16px;
+}
+
+.message-body > div {
+  flex: 1;
+}
+
+/* In five jumps, as Windows drew it. */
+@keyframes open {
+  from {
+    scale: 0.2;
+    opacity: 0.4;
+  }
+}
+
+@media (pointer: coarse) {
+  .title-bar {
+    min-height: 42px;
+  }
+
+  .controls > * {
+    width: 36px;
+    height: 36px;
+  }
+}

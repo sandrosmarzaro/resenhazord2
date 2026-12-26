@@ -163,4 +163,29 @@ describe('group config', () => {
 
     expect(await screen.findByText('O painel não respondeu')).toBeTruthy();
   });
+
+  it('shows one kind of command at a time', async () => {
+    group('admin');
+
+    await userEvent.click(await screen.findByRole('tab', { name: 'Downloads' }));
+
+    expect(screen.getByRole('switch', { name: ',dl' })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: ',d20' })).toBeNull();
+  });
+
+  it.each([
+    ['{ArrowRight}', 'Downloads'],
+    ['{ArrowLeft}', 'Outros'],
+    ['{ArrowLeft}{ArrowRight}', 'Todos'],
+    ['{Home}', 'Todos'],
+  ])('walks the tabs with %s', async (key, name) => {
+    group('admin');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Todos' }));
+
+    await userEvent.keyboard(key);
+
+    const tab = screen.getByRole('tab', { name });
+    expect(tab.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tab);
+  });
 });

@@ -290,6 +290,7 @@ Deployed with `wrangler pages deploy` on releases, no previews.
 `/` is the public home, with the invite to each platform. The member's screens start at
 `/panel` and the owner's at `/ops`. Search engines may index only the home.
 Addresses are in English, and the text on the page in Portuguese.
+The look and the components are in [design-system.md](./design-system.md).
 
 ## 11. Phased plan (PRs ≤ 5 production files)
 

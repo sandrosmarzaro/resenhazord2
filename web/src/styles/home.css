@@ -1,0 +1,247 @@
+.desktop {
+  display: grid;
+  gap: 14px;
+}
+
+.shortcuts {
+  display: flex;
+  gap: 8px;
+}
+
+.shortcuts a {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  width: 96px;
+  padding: 4px;
+  color: var(--light);
+  font: 0.875rem/1.15 var(--label);
+  text-align: center;
+  text-decoration: none;
+}
+
+.shortcuts span {
+  padding: 2px 4px;
+}
+
+.shortcuts a:is(:hover, :focus-visible) span {
+  background: var(--pink-dark);
+}
+
+.shortcuts :focus-visible {
+  outline-color: var(--light);
+}
+
+.on-desktop {
+  animation: open 0.2s steps(5);
+}
+
+.invite-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 210px;
+  gap: 18px;
+  padding-left: 18px;
+}
+
+.invite-body > div {
+  padding: 26px 0 22px;
+}
+
+.invite-body h1 {
+  margin: 0 0 14px;
+  font-size: 2.75rem;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.invite-body img {
+  width: 100%;
+  height: 360px;
+  padding: 14px 2px 2px 8px;
+  background: #000 radial-gradient(#3a3a3a 1px, transparent 1.5px) 0 0 / 10px 10px;
+  box-shadow: var(--sunken);
+  object-fit: contain;
+  object-position: right top;
+}
+
+.invites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.invites .button {
+  padding-inline: 14px;
+}
+
+.on-desktop > .content > .ranking {
+  padding: 14px;
+}
+
+.on-desktop .terminal {
+  flex: 1;
+}
+
+.terminal p {
+  max-width: none;
+  margin: 0;
+}
+
+.terminal div p:last-child {
+  margin-bottom: 14px;
+  color: var(--face);
+}
+
+.terminal p b {
+  color: var(--pink-light);
+  font: inherit;
+}
+
+.typed {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* The commands type themselves, one after the other, each answer after its command. */
+.terminal > * {
+  --turn: 0;
+}
+
+.terminal > :nth-child(2) {
+  --turn: 1;
+}
+
+.terminal > :nth-child(3) {
+  --turn: 2;
+}
+
+.terminal > :nth-child(4) {
+  --turn: 3;
+}
+
+.demo .typed {
+  animation: type 0.9s steps(22) calc(var(--turn) * 1.6s + 0.3s) backwards;
+}
+
+.demo div p:last-child {
+  animation: appear 0.01s calc(var(--turn) * 1.6s + 1.4s) backwards;
+}
+
+@keyframes type {
+  from {
+    max-width: 0;
+  }
+
+  to {
+    max-width: 24ch;
+  }
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+.cursor {
+  display: inline-block;
+  width: 10px;
+  height: 16px;
+  background: var(--phosphor);
+  vertical-align: -2px;
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Room for the windows to stand where they were left. */
+@media (min-width: 1360px) {
+  .desktop {
+    position: relative;
+    display: block;
+    height: 780px;
+  }
+
+  .shortcuts {
+    flex-direction: column;
+    width: 96px;
+  }
+
+  .on-desktop {
+    position: absolute;
+  }
+
+  .on-desktop:not(.back) {
+    z-index: 1;
+  }
+
+  .on-desktop .title-bar {
+    cursor: move;
+  }
+
+  .on-desktop.maximized {
+    inset: 0 !important;
+    width: auto;
+  }
+
+  .invite {
+    top: 24px;
+    left: 116px;
+    width: 850px;
+  }
+
+  .ranking.on-desktop {
+    top: 48px;
+    left: min(1000px, 100% - 330px);
+    width: 320px;
+  }
+
+  .panel {
+    top: 504px;
+    left: 190px;
+    width: 400px;
+  }
+
+  .demo {
+    top: 468px;
+    left: 690px;
+    width: 540px;
+    height: 290px;
+  }
+
+  .on-desktop.minimized {
+    height: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .invite-body {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 0 10px 10px;
+  }
+
+  .invite-body > div {
+    padding: 18px 0 0;
+  }
+
+  .invite-body h1 {
+    font-size: 2.0625rem;
+  }
+
+  .invite-body img {
+    height: 220px;
+    object-fit: cover;
+  }
+
+  .invites li,
+  .invites .button {
+    width: 100%;
+    min-height: 44px;
+  }
+}

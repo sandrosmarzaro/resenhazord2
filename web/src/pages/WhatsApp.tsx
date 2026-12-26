@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { redirect, useLoaderData, useRevalidator } from 'react-router';
 import type { components } from '../api/schema.js';
 import { api } from '../api/client.js';
-import Sections from '../Sections.js';
+import Page from '../Page.js';
 import { useChange } from '../useChange.js';
 
 const POLLING_MS = 3000;
@@ -38,22 +38,20 @@ export default function WhatsApp() {
 
   if (!link) {
     return (
-      <>
-        <Sections of="owner" />
-        <h1>O bot está sem WhatsApp</h1>
-      </>
+      <Page of="owner" title="O bot está sem WhatsApp">
+        <p>Esta instalação não usa o WhatsApp.</p>
+      </Page>
     );
   }
   return (
-    <>
-      <Sections of="owner" />
-      <h1>{titles[link.status]}</h1>
+    <Page of="owner" title={titles[link.status]}>
       {link.since && <p>Desde {when.format(new Date(link.since))}.</p>}
       {link.status === 'lost' && (
         <>
           <p>Conectar de novo apaga a sessão que caiu. Fica com o celular do bot na mão.</p>
           <button
             type="button"
+            className="primary"
             disabled={busy}
             onClick={() => void change(() => api.POST('/v1/ops/whatsapp/repair'))}
           >
@@ -68,12 +66,12 @@ export default function WhatsApp() {
             No celular do bot, abre Aparelhos conectados, Conectar um aparelho, Conectar com número
             de telefone, e digita:
           </p>
-          <p className="code">
+          <p className="terminal code">
             {link.pairing_code.slice(0, 4)}-{link.pairing_code.slice(4)}
           </p>
         </>
       )}
       <p role="alert">{problem}</p>
-    </>
+    </Page>
   );
 }

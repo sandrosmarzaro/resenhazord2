@@ -13,7 +13,7 @@ export default function Switch({
     <button
       type="button"
       role="switch"
-      className="switch"
+      className="check"
       aria-checked={on}
       aria-label={label}
       disabled={disabled}
