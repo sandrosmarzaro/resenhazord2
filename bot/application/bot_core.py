@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_service import ConfigService
+from bot.application.live_roles import LiveRoles
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 
@@ -14,3 +15,4 @@ class BotCore:
     executions: ExecutionStore
     config: ConfigService
     registry: CommandRegistry
+    roles: LiveRoles

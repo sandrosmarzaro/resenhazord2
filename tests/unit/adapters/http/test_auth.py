@@ -1,14 +1,19 @@
 import time
+from dataclasses import replace
 from http import HTTPStatus
 
 import fakeredis
 import httpx
+import jwt
 import pytest
 
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.schemas import LoginToken
+from bot.application.live_roles import LiveRoles
+from bot.domain.commands.base import Platform
 from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import SessionTokens
 
@@ -22,10 +27,19 @@ def anyio_backend():
 
 
 @pytest.fixture
-def auth():
+def standing(mocker):
+    return mocker.AsyncMock(return_value=MemberRole.ADMIN)
+
+
+@pytest.fixture
+def auth(mocker, standing):
+    store = mocker.AsyncMock(load=mocker.AsyncMock(return_value=mocker.Mock(dev_admin=False)))
+    roles = LiveRoles(GroupAdminService(store))
+    roles.register(Platform.WHATSAPP, standing)
     app.state.member_auth = MemberAuth(
         tokens=SessionTokens(b's' * 32),
         links=LoginLinks(fakeredis.FakeAsyncRedis()),
+        roles=roles,
         origin=ORIGIN,
     )
     yield app.state.member_auth
@@ -105,6 +119,65 @@ class TestExchange:
         response = await _exchange({'token': 'x'})
 
         assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+async def _renew(auth, session, origin: str = ORIGIN) -> httpx.Response:
+    headers = {'Cookie': f'{COOKIE}={auth.tokens.issue(session)}', 'Origin': origin}
+    return await _request('POST', '/v1/auth/renew', headers=headers)
+
+
+class TestRenew:
+    @pytest.mark.anyio
+    async def test_reissues_the_session_with_the_role_of_now(self, auth, session, standing):
+        standing.return_value = MemberRole.MEMBER
+
+        response = await _renew(auth, session)
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        renewed = auth.tokens.read(response.cookies[COOKIE])
+        assert renewed == replace(session, role=MemberRole.MEMBER)
+        standing.assert_awaited_once_with('120363@g.us', '5511999990000@s.whatsapp.net')
+
+    @pytest.mark.anyio
+    async def test_never_outlives_an_hour_from_the_login(self, auth, session):
+        login_at = int(time.time()) - SessionTokens.MAX_SECONDS + 60
+
+        response = await _renew(auth, replace(session, login_at=login_at))
+
+        claims = jwt.decode(response.cookies[COOKIE], options={'verify_signature': False})
+        assert claims['exp'] == login_at + SessionTokens.MAX_SECONDS
+
+    @pytest.mark.anyio
+    async def test_ends_the_session_of_someone_who_left(self, auth, session, standing):
+        standing.return_value = None
+
+        response = await _renew(auth, session)
+
+        assert response.status_code == HTTPStatus.UNAUTHORIZED
+        assert f'{COOKIE}=""' in response.headers['set-cookie']
+
+    @pytest.mark.anyio
+    async def test_keeps_the_session_while_the_platform_is_down(self, auth, session, standing):
+        standing.side_effect = ConnectionError
+
+        response = await _renew(auth, session)
+
+        assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+        assert 'set-cookie' not in response.headers
+
+    @pytest.mark.anyio
+    async def test_needs_a_session(self, auth, standing):
+        response = await _request('POST', '/v1/auth/renew', headers={'Origin': ORIGIN})
+
+        assert response.status_code == HTTPStatus.UNAUTHORIZED
+        standing.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_another_origin_is_refused(self, auth, session, standing):
+        response = await _renew(auth, session, 'https://evil.test')
+
+        assert response.status_code == HTTPStatus.FORBIDDEN
+        standing.assert_not_awaited()
 
 
 class TestMe:

@@ -10,6 +10,7 @@ from bot.application.command_registry import CommandRegistry
 from bot.application.config_editor import ConfigEditor
 from bot.application.config_service import ConfigService
 from bot.application.example_selector import ExampleSelector
+from bot.application.live_roles import LiveRoles
 from bot.application.llm_command_mapper import LLMCommandMapper
 from bot.application.member_blocks import MemberBlocks
 from bot.domain.commands.add import AddCommand
@@ -109,13 +110,13 @@ def register_all_commands(
     _register_configured_commands(registry, settings, media_spool)
     registry.register(_config_command(config_store, registry))
     registry.register(_bug_report_command(settings, executions))
+    admin = GroupAdminService(config_store)
     if (redis := _redis(settings)) and settings.panel_ready:
-        admin = GroupAdminService(config_store)
         registry.register(LoginCommand(admin, LoginLinks(redis), settings.web_origin))
 
     # After commands are registered, so the mapper sees the full tool set.
     agent = build_agent_graph(registry, settings, settings.redis_url)
-    return BotCore(agent, executions, ConfigService(config_store), registry)
+    return BotCore(agent, executions, ConfigService(config_store), registry, LiveRoles(admin))
 
 
 def build_agent_graph(

@@ -7,6 +7,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.adapters.discord.bot import DiscordBot
+from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 
 
@@ -326,3 +327,13 @@ class TestStop:
         await bot.stop()
 
         bot._client.close.assert_awaited_once_with()
+
+
+class TestStanding:
+    @pytest.mark.anyio
+    async def test_looks_the_person_up_with_its_own_client(self, bot, mocker):
+        lookup = mocker.patch('bot.adapters.discord.bot.standing', mocker.AsyncMock())
+        lookup.return_value = MemberRole.ADMIN
+
+        assert await bot.standing('10', '42') is MemberRole.ADMIN
+        lookup.assert_awaited_once_with(bot._client, '10', '42')

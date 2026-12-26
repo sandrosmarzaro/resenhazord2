@@ -9,6 +9,7 @@ from telegram.ext import ChatMemberHandler
 from bot.adapters.telegram.bot import TelegramBot
 from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import CommandScope, Platform
+from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 from tests.unit.adapters.telegram.conftest import FakeCommand
 
@@ -363,3 +364,15 @@ class TestErrorHandler:
         mock_logger.warning.assert_called_once_with('telegram_error_missing')
         mock_logger.exception.assert_not_called()
         capture.assert_not_called()
+
+
+class TestStanding:
+    @pytest.mark.anyio
+    async def test_looks_the_person_up_through_its_adapter(self, mocker):
+        adapter = mocker.patch('bot.adapters.telegram.bot.TelegramBotAdapter')
+        adapter.return_value.standing = mocker.AsyncMock(return_value=MemberRole.ADMIN)
+        bot = _make_bot(mocker)
+
+        assert await bot.standing('-100', '42') is MemberRole.ADMIN
+        adapter.assert_called_once_with(bot._app.bot)
+        adapter.return_value.standing.assert_awaited_once_with('-100', '42')

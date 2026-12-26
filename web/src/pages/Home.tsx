@@ -1,6 +1,7 @@
 import { Form, redirect, useLoaderData, useNavigation } from 'react-router';
 import { api } from '../api/client.js';
 import { platformName, roleName } from '../names.js';
+import { useRenewal } from '../useRenewal.js';
 
 export async function homeLoader() {
   const { data, response } = await api.GET('/v1/me');
@@ -18,6 +19,7 @@ export async function logout() {
 export default function Home() {
   const { chat, role } = useLoaderData<typeof homeLoader>();
   const { state } = useNavigation();
+  useRenewal();
   return (
     <>
       <h1>Você entrou</h1>

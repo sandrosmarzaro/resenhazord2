@@ -52,8 +52,8 @@ def registry(mocker):
 
 
 @pytest.fixture
-def core(agent, mock_config_service, registry) -> BotCore:
-    return BotCore(agent, ExecutionStore(None), mock_config_service, registry)
+def core(mocker, agent, mock_config_service, registry) -> BotCore:
+    return BotCore(agent, ExecutionStore(None), mock_config_service, registry, mocker.Mock())
 
 
 @pytest.fixture
