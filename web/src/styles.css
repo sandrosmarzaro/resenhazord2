@@ -1,10 +1,11 @@
 :root {
   color-scheme: light dark;
-  --sky: light-dark(#ff8a73, #2a1236);
-  --sun: light-dark(#ffd23f, #ffb35c);
-  --sea: light-dark(#1f9e97, #0e4a56);
-  --ink: light-dark(#2b1230, #ffeee6);
-  --bubble: light-dark(#fff, #46245a);
+  --back: light-dark(#ff0080, #0a0a0a);
+  --ground: light-dark(#0a0a0a, #ff0080);
+  --ink: light-dark(#0a0a0a, #fff);
+  --card: light-dark(#fff, #1c1c1c);
+  --action: light-dark(#0a0a0a, #ff0080);
+  --on-action: light-dark(#fff, #0a0a0a);
 }
 
 * {
@@ -20,14 +21,13 @@ body,
 
 body {
   margin: 0;
-  background: var(--sky);
+  background: var(--back);
   color: var(--ink);
   font:
     1.0625rem/1.5 system-ui,
     sans-serif;
 }
 
-/* The sun sits behind the moai and the sea runs along the bottom of the screen. */
 .scene {
   position: relative;
   display: grid;
@@ -35,24 +35,19 @@ body {
   align-items: center;
   min-height: 100%;
   overflow: clip;
-  background:
-    linear-gradient(var(--sea), var(--sea)) bottom / 100% 14% no-repeat,
-    radial-gradient(
-      circle at 75% 48%,
-      var(--sun) min(30vh, 24vw),
-      transparent calc(min(30vh, 24vw) + 1px)
-    );
+  background: linear-gradient(var(--ground), var(--ground)) bottom / 100% 14% no-repeat;
 }
 
 main {
   padding: 32px 24px 20vh max(6vw, 24px);
 }
 
-.moai {
+.mascot {
   align-self: end;
   justify-self: center;
   width: min(90%, 62vh);
-  max-height: 84vh;
+  max-height: 88vh;
+  padding-bottom: 5vh;
 }
 
 h1 {
@@ -72,7 +67,7 @@ p {
   display: inline-block;
   padding: 14px 20px;
   border-radius: 20px 20px 4px;
-  background: var(--bubble);
+  background: var(--card);
 }
 
 .bubble span {
@@ -93,8 +88,8 @@ button,
   padding: 11px 24px;
   border: 0;
   border-radius: 24px;
-  background: var(--ink);
-  color: var(--sky);
+  background: var(--action);
+  color: var(--on-action);
   font: inherit;
   font-weight: 700;
   text-decoration: none;
@@ -116,7 +111,7 @@ button:disabled {
   margin: 0;
   padding: 4px 20px;
   border-radius: 20px;
-  background: var(--bubble);
+  background: var(--card);
   list-style: none;
 }
 
@@ -131,28 +126,25 @@ button:disabled {
 }
 
 .platforms .up {
-  color: light-dark(#0b6e69, #6fe0d6);
+  color: light-dark(#0b6e69, #5cb8d3);
 }
 
 .platforms .failed {
-  color: light-dark(#b3261e, #ffb4a8);
+  color: light-dark(#b3261e, #ff8a8a);
 }
 
 @media (max-width: 640px) {
   .scene {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr auto;
-    background-position:
-      bottom,
-      0 26vh;
   }
 
   main {
     padding: 48px 24px 24px;
   }
 
-  .moai {
+  .mascot {
     width: auto;
-    height: 38vh;
+    height: 46vh;
   }
 }

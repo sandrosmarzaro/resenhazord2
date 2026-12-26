@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 760" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <path id="rod" d="M196 596 66 66"/>
+    <path id="line" d="M66 66C18 120 40 190 74 214s50-34 16-38-62 70-48 150"/>
+    <path id="hook" d="M42 330v44c0 34 44 34 44 0l-14 10"/>
+    <path id="horns" d="M312 122C236 132 176 96 200 14c18 46 62 56 128 54ZM478 122c76 10 136-26 112-108-18 46-62 56-128 54Z"/>
+    <path id="head" d="M262 164c0-44 24-64 66-66l130-2c44 2 68 24 72 68l12 160c26 6 30 34 26 62-4 30-16 46-36 48l-8 116c-84 30-168 30-252 0l-6-116c-22-4-34-22-36-50-2-30 8-54 26-60Z"/>
+    <path id="legs" d="M322 548h50v140h-50ZM422 548h50v140h-50Z"/>
+    <path id="shoes" d="M374 676h-54c-10 16-34 24-54 30-14 6-16 32-8 38h116c8-20 8-48 0-68ZM420 676h54c10 16 34 24 54 30 14 6 16 32 8 38H420c-8-20-8-48 0-68Z"/>
+    <path id="arm" d="M262 440 214 512l-36-6"/>
+  </defs>
+  <g stroke="#fff" fill="#fff" stroke-width="22">
+    <use href="#horns"/><use href="#head"/><use href="#legs"/><use href="#shoes"/>
+    <g fill="none"><use href="#rod" stroke-width="24"/><use href="#line" stroke-width="12"/><use href="#hook" stroke-width="20"/><use href="#arm" stroke-width="58"/></g>
+  </g>
+  <g fill="none">
+    <use href="#rod" stroke="#0a0a0a" stroke-width="13"/>
+    <path stroke="#ff0080" stroke-width="4" d="M150 408 66 66"/>
+    <use href="#line" stroke="#0a0a0a" stroke-width="4"/>
+    <use href="#hook" stroke="#0a0a0a" stroke-width="10"/><use href="#hook" stroke="#c9ccd1" stroke-width="5"/>
+  </g>
+  <use href="#legs" fill="#a9adb5" stroke="#0a0a0a" stroke-width="6"/>
+  <path fill="none" stroke="#0a0a0a" stroke-width="5" d="M322 650h50M422 650h50M334 664h26M434 664h26"/>
+  <circle cx="347" cy="616" r="15" fill="#e3e5e8" stroke="#0a0a0a" stroke-width="6"/>
+  <circle cx="447" cy="616" r="15" fill="#e3e5e8" stroke="#0a0a0a" stroke-width="6"/>
+  <use href="#shoes" fill="#5cb8d3" stroke="#0a0a0a" stroke-width="6"/>
+  <path fill="none" stroke="#ff0080" stroke-width="9" d="M262 732h106M426 732h106M340 688l-22 26M454 688l22 26"/>
+  <use href="#horns" fill="#0a0a0a"/>
+  <use href="#head" fill="#8f939b" stroke="#0a0a0a" stroke-width="7"/>
+  <path fill="#6b6f78" d="M458 100c38 2 64 22 68 64l12 164c24 4 28 32 24 58-4 26-14 40-34 42l-8 118c-20 8-40 13-60 16 12-150 12-310-2-462Z"/>
+  <path fill="none" stroke="#0a0a0a" stroke-width="5" d="M300 134l24 4M494 150l-16 10M286 398l18 6M500 500l-18-10M306 520l20-8"/>
+  <path fill="#aeb2b9" stroke="#0a0a0a" stroke-width="6" d="M374 260l-14 136c22 18 52 18 74 0l-16-136Z"/>
+  <path fill="#0a0a0a" d="M250 226h290l-4 32-22 46c-26 14-56 12-78-4l-14-36h-50l-14 36c-22 16-52 18-78 4l-22-46Z"/>
+  <path fill="none" stroke="#fff" stroke-width="7" d="M286 250l20 34M470 250l20 34"/>
+  <path fill="none" stroke="#0a0a0a" stroke-width="11" d="M330 474c40-22 94-22 134 0"/>
+  <path fill="none" stroke="#0a0a0a" stroke-width="5" d="M364 508c22 8 44 8 66 0"/>
+  <g fill="none"><use href="#arm" stroke="#0a0a0a" stroke-width="44"/><use href="#arm" stroke="#a9adb5" stroke-width="32"/></g>
+  <circle cx="214" cy="512" r="13" fill="#e3e5e8" stroke="#0a0a0a" stroke-width="6"/>
+  <path fill="none" stroke="#0a0a0a" stroke-width="5" d="M168 494l22 4M166 508l22 3M170 520l20-1"/>
+</svg>

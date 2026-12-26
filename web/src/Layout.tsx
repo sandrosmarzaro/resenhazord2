@@ -6,7 +6,7 @@ export default function Layout() {
       <main>
         <Outlet />
       </main>
-      <img className="moai" src="/moai.svg" alt="" />
+      <img className="mascot" src="/mascot.svg" alt="" />
     </div>
   );
 }
