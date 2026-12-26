@@ -1,6 +1,8 @@
 import asyncio
 
 import pytest
+from fakeredis.aioredis import FakeRedis
+from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from structlog.testing import capture_logs
 
@@ -8,6 +10,7 @@ from bot.application.bot_switches import BotSwitches
 from bot.domain.commands.base import Platform
 from bot.domain.models.switches import Flag, Maintenance, Switches
 from bot.infrastructure.switch_store import SqlSwitchStore
+from tests.factories.command_data import GroupCommandDataFactory
 
 OFF = Flag('short', enabled=False)
 LOADED = Switches((OFF,))
@@ -136,3 +139,35 @@ class TestRun:
         await run_for(BotSwitches.RETRY_SECONDS)
 
         assert switches.current == Switches()
+
+
+class TestFirstNotice:
+    @pytest.mark.anyio
+    async def test_a_restart_does_not_tell_the_chat_again(self, store):
+        redis = FakeRedis()
+        data = GroupCommandDataFactory(jid='1@g.us')
+
+        assert await BotSwitches(store, redis).first_notice('maintenance', data) is True
+        assert await BotSwitches(store, redis).first_notice('maintenance', data) is False
+        assert await BotSwitches(store, redis).first_notice('agent', data) is True
+
+    @pytest.mark.anyio
+    async def test_the_chat_is_told_again_hours_later(self, store):
+        redis = FakeRedis()
+        data = GroupCommandDataFactory(jid='1@g.us', platform='whatsapp')
+
+        await BotSwitches(store, redis).first_notice('maintenance', data)
+
+        (key,) = await redis.keys()
+        assert await redis.ttl(key) == BotSwitches.NOTICE_SECONDS
+
+    @pytest.mark.anyio
+    async def test_stays_quiet_when_redis_is_down(self, store, mocker):
+        redis = mocker.AsyncMock()
+        redis.set.side_effect = RedisError
+
+        told = await BotSwitches(store, redis).first_notice(
+            'maintenance', GroupCommandDataFactory()
+        )
+
+        assert told is False

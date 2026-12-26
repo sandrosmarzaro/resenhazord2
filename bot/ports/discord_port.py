@@ -14,6 +14,8 @@ class DiscordPort(Protocol):
 
     async def defer(self, *, ephemeral: bool = False) -> None: ...
 
+    async def dismiss(self) -> None: ...
+
     async def send_followup(
         self,
         text: str | None = None,

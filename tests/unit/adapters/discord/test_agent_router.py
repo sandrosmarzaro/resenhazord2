@@ -3,10 +3,13 @@ import pytest
 
 from bot.adapters.discord.agent_router import DiscordAgentRouter
 from bot.adapters.discord.renderer import DiscordReply
+from bot.application.bot_switches import BotSwitches
 from bot.domain.commands.base import CommandScope
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
+from bot.domain.models.switches import Flag, Switches
+from bot.infrastructure.switch_store import SqlSwitchStore
 
 
 @pytest.fixture
@@ -46,6 +49,7 @@ def registry(mocker):
 def _core(mocker, agent, registry):
     config = mocker.AsyncMock()
     config.is_blocked.return_value = False
+    config.switches = BotSwitches(SqlSwitchStore())
     return mocker.Mock(agent=agent, registry=registry, config=config)
 
 
@@ -180,6 +184,20 @@ class TestGate:
         strategy, _ = await run(CommandScope.NSFW)
 
         strategy.run.assert_awaited_once()
+
+
+class TestAgentOff:
+    @pytest.mark.anyio
+    async def test_answers_the_reason_without_the_agent(self, mocker, message, registry):
+        agent = _stub_agent(mocker, text=',d20')
+        core = _core(mocker, agent, registry)
+        core.config.switches.current = Switches((Flag('agent', enabled=False, reason='Sem IA.'),))
+        msg = message('oi')
+
+        await DiscordAgentRouter(core).handle_dm(msg)
+
+        msg.reply.assert_awaited_once_with('Sem IA.')
+        agent.run.assert_not_awaited()
 
 
 class TestPrivateCommand:

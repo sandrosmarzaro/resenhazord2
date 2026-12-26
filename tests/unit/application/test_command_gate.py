@@ -1,9 +1,10 @@
 import pytest
 
 from bot.application.command_gate import CommandGate
-from bot.domain.commands.base import Command, CommandConfig, CommandScope, ParsedCommand
+from bot.domain.commands.base import Command, CommandConfig, CommandScope, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.models.switches import Flag, Maintenance, Switches
 from tests.factories.command_data import GroupCommandDataFactory
 
 
@@ -30,7 +31,15 @@ def rejections(mocker):
 
 
 @pytest.fixture
-def gate(mock_dev_list, mock_config_service):
+def gate(mock_dev_list, mock_config_service, mocker):
+    told = set()
+
+    async def first_notice(notice, data) -> bool:
+        first = (notice, data.jid) not in told
+        told.add((notice, data.jid))
+        return first
+
+    mocker.patch.object(mock_config_service.switches, 'first_notice', first_notice)
     return CommandGate(mock_dev_list, mock_config_service)
 
 
@@ -100,25 +109,96 @@ class TestBlockedSender:
         mock_dev_list.is_dev.assert_awaited_once_with(data.sender_jid)
 
 
-class TestBlocksAgent:
+class TestFlags:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('reason', 'answer'),
+        [('RedGifs fora do ar.', 'RedGifs fora do ar.'), ('', 'desligado')],
+    )
+    async def test_a_flag_that_is_off_answers_its_reason(
+        self, gate, rejections, mock_config_service, reason, answer
+    ):
+        flag = Flag('porno', enabled=False, reason=reason)
+        mock_config_service.switches.current = Switches((flag,))
+
+        text = await gate.rejection_text(_Scoped(CommandScope.PUBLIC), GroupCommandDataFactory())
+
+        assert answer in text
+        _counted(rejections, 'flag_off', CommandScope.PUBLIC)
+
+    @pytest.mark.anyio
+    async def test_it_binds_devs_too(self, gate, mock_config_service, mock_dev_list):
+        mock_dev_list.is_dev.return_value = True
+        mock_config_service.switches.current = Switches((Flag('porno', enabled=False),))
+
+        assert await gate.rejection_text(_Scoped(CommandScope.DEV), GroupCommandDataFactory())
+
+    @pytest.mark.anyio
+    async def test_the_other_platforms_keep_the_command(self, gate, mock_config_service):
+        flag = Flag('porno', enabled=False, platform=Platform.DISCORD)
+        mock_config_service.switches.current = Switches((flag,))
+        data = GroupCommandDataFactory(platform='telegram')
+
+        assert await gate.rejection_text(_Scoped(CommandScope.PUBLIC), data) is None
+
+
+class TestMaintenance:
+    @pytest.fixture(autouse=True)
+    def _closed(self, mock_config_service):
+        mock_config_service.switches.current = Switches(
+            maintenance=Maintenance(enabled=True, message='Já volto.')
+        )
+
+    @pytest.mark.anyio
+    async def test_answers_even_without_a_message(self, gate, mock_config_service):
+        mock_config_service.switches.current = Switches(maintenance=Maintenance(enabled=True))
+
+        text = await gate.rejection_text(_Scoped(CommandScope.PUBLIC), GroupCommandDataFactory())
+
+        assert 'manutenção' in text
+
+    @pytest.mark.anyio
+    async def test_a_chat_is_told_once(self, gate, rejections):
+        data = GroupCommandDataFactory()
+        command = _Scoped(CommandScope.PUBLIC)
+
+        assert await gate.rejection_text(command, data) == 'Já volto.'
+        assert await gate.rejection_text(command, data) == ''
+        assert await gate.agent_rejection(data) == ''
+        assert rejections.add.call_count == 3
+
+    @pytest.mark.anyio
+    async def test_devs_keep_using_the_bot(self, gate, mock_dev_list):
+        mock_dev_list.is_dev.return_value = True
+        data = GroupCommandDataFactory()
+
+        assert await gate.rejection_text(_Scoped(CommandScope.PUBLIC), data) is None
+        assert await gate.agent_rejection(data) is None
+
+    @pytest.mark.anyio
+    async def test_a_blocked_member_still_hears_nothing(self, gate, mock_config_service):
+        mock_config_service.is_blocked.return_value = True
+
+        text = await gate.rejection_text(_Scoped(CommandScope.PUBLIC), GroupCommandDataFactory())
+
+        assert text == ''
+
+
+class TestAgentRejection:
     @pytest.mark.anyio
     async def test_a_blocked_sender_is_turned_away_and_counted(
         self, gate, rejections, mock_config_service
     ):
         mock_config_service.is_blocked.return_value = True
 
-        blocked = await gate.blocks_agent(GroupCommandDataFactory())
-
-        assert blocked is True
+        assert await gate.agent_rejection(GroupCommandDataFactory()) == ''
         rejections.add.assert_called_once_with(
             1, {'reason': 'blocked', 'command.name': 'agent', 'command.scope': 'agent'}
         )
 
     @pytest.mark.anyio
     async def test_an_unblocked_sender_passes_uncounted(self, gate, rejections):
-        blocked = await gate.blocks_agent(GroupCommandDataFactory())
-
-        assert blocked is False
+        assert await gate.agent_rejection(GroupCommandDataFactory()) is None
         rejections.add.assert_not_called()
 
     @pytest.mark.anyio
@@ -126,4 +206,14 @@ class TestBlocksAgent:
         mock_config_service.is_blocked.return_value = True
         mock_dev_list.is_dev.return_value = True
 
-        assert await gate.blocks_agent(GroupCommandDataFactory()) is False
+        assert await gate.agent_rejection(GroupCommandDataFactory()) is None
+
+    @pytest.mark.anyio
+    async def test_the_agent_off_tells_each_chat_once(self, gate, mock_config_service):
+        flag = Flag('agent', enabled=False, reason='Sem cota da IA hoje.')
+        mock_config_service.switches.current = Switches((flag,))
+        one, other = GroupCommandDataFactory(jid='1@g.us'), GroupCommandDataFactory(jid='2@g.us')
+
+        told = [await gate.agent_rejection(data) for data in (one, one, other)]
+
+        assert told == ['Sem cota da IA hoje.', '', 'Sem cota da IA hoje.']

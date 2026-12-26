@@ -48,7 +48,11 @@ class CommandHandler:
         logger.debug('handle_raw', text=repr(data.text))
 
         if self._agent_routing.should_route(data):
-            mapped = await self._map_by_agent(data)
+            refusal = await self._gate.agent_rejection(data)
+            if refusal is not None:
+                return [Reply.to(data).text(refusal)] if refusal else None
+            logger.info('agent_routing', text=data.text)
+            mapped = await self._agent_routing.map(data)
             if mapped is None:
                 return None
             data = mapped
@@ -69,12 +73,6 @@ class CommandHandler:
             return None
 
         return await self._dispatch(command, data, repeat, on_match)
-
-    async def _map_by_agent(self, data: CommandData) -> CommandData | None:
-        if await self._gate.blocks_agent(data):
-            return None
-        logger.info('agent_routing', text=data.text)
-        return await self._agent_routing.map(data)
 
     async def _dispatch(
         self,

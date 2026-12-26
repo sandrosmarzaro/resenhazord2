@@ -9,11 +9,13 @@ from PIL import Image
 from pydantic import BaseModel
 
 from bot.application.bot_core import BotCore
+from bot.application.bot_switches import BotSwitches
 from bot.application.command_registry import CommandRegistry
 from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.http_client import HttpClient
 from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.switch_store import SqlSwitchStore
 
 TEST_BOT_JID = '5500000000000@s.whatsapp.net'
 
@@ -65,6 +67,7 @@ def mock_config_service(mocker):
     service = mocker.AsyncMock()
     service.is_enabled.return_value = True
     service.is_blocked.return_value = False
+    service.switches = BotSwitches(SqlSwitchStore())
     return service
 
 

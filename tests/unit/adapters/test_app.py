@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from structlog.testing import capture_logs
 
 from bot.adapters.http import app
+from bot.application.bot_switches import BotSwitches
 from bot.domain.commands.base import Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.broker import BrokerConnectionError
@@ -273,7 +274,9 @@ class TestConnectDiscord:
 class TestLifespan:
     @pytest.fixture(autouse=True)
     def startup(self, mocker, tmp_path):
-        mocker.patch.object(app, 'register_all_commands')
+        core = mocker.patch.object(app, 'register_all_commands').return_value
+        # Never the database in .env: the switches are read at startup.
+        core.config.switches = mocker.create_autospec(BotSwitches, instance=True)
         mocker.patch.object(app.settings, 'media_spool_dir', str(tmp_path))
         mocker.patch.object(app.SchemaMigrator, 'upgrade')
         mocker.patch.object(app.Database, 'engine')
@@ -359,6 +362,23 @@ class TestLifespan:
 
         async with app.lifespan(fastapi_app):
             assert fastapi_app.state.media_links.base_url == 'http://10.0.0.2:8000'
+
+    @pytest.mark.anyio
+    async def test_reads_the_switches_before_any_platform_starts(self, mocker):
+        mocker.patch.object(app.settings, 'telegram_token', 'token')
+        switches = app.register_all_commands.return_value.config.switches
+        seen = []
+
+        def start(*_args) -> None:
+            seen.append(switches.reload.await_count)
+
+        mocker.patch.object(app.PlatformSupervisor, 'start', side_effect=start)
+
+        async with app.lifespan(FastAPI()):
+            await asyncio.sleep(0)
+
+        assert seen == [1]
+        switches.run.assert_awaited_once_with()
 
     @pytest.mark.anyio
     async def test_drops_old_curation_items_from_the_start(self, mocker):

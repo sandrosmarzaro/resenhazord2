@@ -101,7 +101,10 @@ class TelegramUpdateHandler:
         if not (is_dm or TelegramAgentRouter.is_agent_mention(message, self._bot_username)):
             return
         data = self._build_command_data(message, chat, user, message.text or '')
-        if await self._gate.blocks_agent(data):
+        refusal = await self._gate.agent_rejection(data)
+        if refusal:
+            await self._reply_text(port, chat.id, refusal)
+        if refusal is not None:
             return
         await self._router.route(port, message, chat, data)
 
