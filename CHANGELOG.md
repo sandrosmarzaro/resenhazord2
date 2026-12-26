@@ -2,6 +2,18 @@
 
 <!-- version list -->
 
+## v2.32.0 (2026-12-26)
+
+### Feat
+
+- **web**: rebuild the site as a Windows 98 desktop (#666)
+- **commands**: show a single command with ,menu <command> (#663)
+
+### Fix
+
+- **web**: keep the three invites on one line (#664)
+- **commands**: make the porno search return what was asked (#662)
+
 ## v2.31.0 (2026-12-26)
 
 ### Feat
