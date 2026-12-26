@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from bot.adapters.http.owner_auth import owner_from_the_panel, owner_with
+from bot.adapters.http.owner_auth import ACTOR, owner_from_the_panel, owner_with
 from bot.adapters.http.schemas import FlagBody, FlagsResponse, MaintenanceBody
 from bot.application.bot_switches import BotSwitches
 from bot.application.switchable_commands import SwitchableCommands
@@ -14,9 +14,6 @@ from bot.domain.models.owner_scope import OwnerScope
 from bot.domain.models.switches import Flag, Maintenance
 
 router = APIRouter(prefix='/v1', dependencies=[Depends(owner_with(OwnerScope.FLAGS))])
-
-# Only the owner gets here until devs have a session of their own.
-ACTOR = 'owner'
 
 
 def bot_switches(request: Request) -> BotSwitches:

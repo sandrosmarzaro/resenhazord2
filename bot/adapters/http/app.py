@@ -20,9 +20,11 @@ from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.audit import router as audit_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
+from bot.adapters.http.endpoints.v1.blocks import router as blocks_router
 from bot.adapters.http.endpoints.v1.config import router as config_router
 from bot.adapters.http.endpoints.v1.curation import member_router as suggestions_router
 from bot.adapters.http.endpoints.v1.curation import router as curation_router
+from bot.adapters.http.endpoints.v1.devs import router as devs_router
 from bot.adapters.http.endpoints.v1.dlq import router as dlq_router
 from bot.adapters.http.endpoints.v1.flags import router as flags_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
@@ -44,6 +46,7 @@ from bot.application.command_handler import CommandHandler
 from bot.application.command_registry import CommandRegistry
 from bot.application.curation import Curation
 from bot.application.member_groups import MemberGroups
+from bot.application.people import People
 from bot.application.register_commands import example_index, register_all_commands
 from bot.application.switchable_commands import SwitchableCommands
 from bot.application.throttled_agent import ThrottledAgent
@@ -81,12 +84,15 @@ logger = structlog.get_logger()
 settings = Settings()
 
 
-async def _connect_whatsapp(core: BotCore, media_links: MediaLinks | None = None) -> Shutdown:
+async def _connect_whatsapp(
+    core: BotCore, people: People, media_links: MediaLinks | None = None
+) -> Shutdown:
     broker = RabbitBroker()
     try:
         await broker.connect(settings.rabbitmq_url)
         whatsapp = BrokerWhatsAppClient(broker)
         core.registry.set_whatsapp(whatsapp)
+        people.whatsapp = whatsapp
         core.roles.register(
             Platform.WHATSAPP,
             partial(whatsapp_standing, whatsapp),
@@ -242,6 +248,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.member_auth = _member_auth(core)
     fastapi_app.state.chat_settings = core.chat_settings
     fastapi_app.state.group_names = core.group_names
+    people = People()
+    fastapi_app.state.people = people
     await SchemaMigrator.upgrade(Database.engine())
     switches = core.config.switches
     fastapi_app.state.switches = switches
@@ -258,7 +266,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         fastapi_app.state.dead_letters = DeadLetters(settings.rabbitmq_url)
         fastapi_app.state.whatsapp_link = _whatsapp_link()
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
-        platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, core, media_links))
+        platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, core, people, media_links))
     if settings.discord_token and settings.discord_server_guild_id:
         platforms.start(Platform.DISCORD, partial(_connect_discord, core))
     if settings.telegram_token:
@@ -312,3 +320,5 @@ app.include_router(suggestions_router)
 app.include_router(curation_router)
 app.include_router(audit_router)
 app.include_router(flags_router)
+app.include_router(blocks_router)
+app.include_router(devs_router)

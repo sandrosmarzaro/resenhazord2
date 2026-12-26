@@ -6,3 +6,5 @@ class OwnerScope(StrEnum):
     CURATION = 'curation'
     FLAGS = 'flags'
     AUDIT = 'audit'
+    BLOCKS = 'blocks'
+    DEVS = 'devs'
