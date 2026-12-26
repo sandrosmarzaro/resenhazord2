@@ -28,7 +28,10 @@ class HealthLog:
 
     def record(self, command: str, failure: BaseException | None) -> None:
         """Count in the background, so the reply never waits for a statistic."""
-        task = asyncio.create_task(self._count(command, failure))
+        # What a library raised says more than the error the bot wraps it in. Only the type:
+        # a message may carry a URL, and the error itself holds the command's media.
+        error = type(failure.__cause__ or failure).__name__ if failure else ''
+        task = asyncio.create_task(self._count(command, error))
         self._writing.add(task)
         task.add_done_callback(self._writing.discard)
 
@@ -50,10 +53,7 @@ class HealthLog:
         listed = [self._health(name, total, errors[name]) for name, total in runs.items()]
         return sorted(listed, key=lambda one: (-one.failures, -one.runs, one.name))
 
-    async def _count(self, command: str, failure: BaseException | None) -> None:
-        # What a library raised says more than the error the bot wraps it in. Only the
-        # type: a message may carry a URL, query secrets and all.
-        error = type(failure.__cause__ or failure).__name__ if failure else ''
+    async def _count(self, command: str, error: str) -> None:
         key = self._key(self._hour())
         try:
             async with self._redis.pipeline() as pipeline:

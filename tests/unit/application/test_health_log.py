@@ -75,6 +75,21 @@ class TestOfLast:
 
         assert bool(await log.of_last(days)) is seen
 
+    @pytest.mark.anyio
+    async def test_adds_up_the_hours_of_the_period(self, log, clock):
+        for hour, failure in (
+            (0, OSError()),
+            (1, TimeoutError()),
+            (20, TimeoutError()),
+            (24, None),
+        ):
+            clock.return_value = NOW + hour * HOUR
+            await record(log, ('dl', failure))
+
+        assert await log.of_last(1) == [
+            CommandHealth('dl', runs=3, failures=2, common_error='TimeoutError')
+        ]
+
 
 class TestRecord:
     @pytest.mark.anyio

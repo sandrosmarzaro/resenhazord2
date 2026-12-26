@@ -64,8 +64,8 @@ The audit entry is written in the same transaction as the change, so neither exi
 without the other. It names the actor as `owner` or by the dev's key.
 
 The dev list is the exception, since it lives in MongoDB. Its entry is written first and
-committed after the change, so an audit that can't be written stops the change. Only a crash
-between the two can leave a change without its entry.
+committed after the change, so an audit that can't be written stops the change. Only a
+crash or a failed commit after it can leave a change without its entry.
 
 ### 6. Command health is counted in Redis
 
