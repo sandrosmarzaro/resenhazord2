@@ -2,12 +2,16 @@ from pathlib import Path
 
 import pytest
 from alembic import command
+from alembic.autogenerate import compare_metadata
 from alembic.config import Config
+from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.postgres import PostgresContainer
 
+from bot.infrastructure import config_tables, curation_tables, usage_tables  # noqa: F401
+from bot.infrastructure.models import Base
 from bot.infrastructure.schema_migrator import SchemaMigrator
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / 'alembic.ini'
@@ -15,6 +19,7 @@ CHAT_TABLES = '21e07392eca2'
 DEV_ADMIN = '04501864102e'
 BLOCKED_USERS = 'f0bad2d6baa2'
 COMMAND_USAGE = 'c3a94e17b5d8'
+CURATION = '8d2f6b1c40e7'
 
 
 @pytest.fixture(scope='module')
@@ -153,3 +158,30 @@ class TestCommandUsageRevision:
 
         _, tables = await _schema(engine)
         assert 'command_usage_daily' not in tables
+
+
+class TestCurationRevision:
+    @pytest.mark.anyio
+    async def test_creates_what_the_models_declare(self, engine):
+        await _migrate(engine, command.downgrade, 'base')
+
+        await _migrate(engine, command.upgrade, CURATION)
+
+        async with engine.connect() as connection:
+            indexes = await connection.run_sync(
+                lambda sync: inspect(sync).get_indexes('curation_item')
+            )
+            differences = await connection.run_sync(
+                lambda sync: compare_metadata(MigrationContext.configure(sync), Base.metadata)
+            )
+        assert [index['column_names'] for index in indexes] == [['day']]
+        assert differences == []
+
+    @pytest.mark.anyio
+    async def test_downgrade_drops_the_tables(self, engine):
+        await _migrate(engine, command.upgrade, CURATION)
+
+        await _migrate(engine, command.downgrade, COMMAND_USAGE)
+
+        _, tables = await _schema(engine)
+        assert not {'curation_item', 'agent_example'} & tables
