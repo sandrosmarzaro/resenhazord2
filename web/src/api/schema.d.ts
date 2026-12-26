@@ -168,6 +168,8 @@ export interface components {
         Blocked: {
             /** Total */
             total: number;
+            /** Capped */
+            capped: boolean;
             /** Paths */
             paths: components["schemas"]["Tally"][];
             /** Countries */

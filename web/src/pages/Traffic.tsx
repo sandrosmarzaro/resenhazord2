@@ -82,7 +82,10 @@ export default function Traffic() {
         <Ranking title="Programas" tallies={probes.user_agents} />
       </div>
 
-      <h2>Barrados pela Cloudflare: {blocked.total.toLocaleString('pt-BR')}</h2>
+      <h2>
+        Barrados pela Cloudflare: {blocked.capped && 'mais de '}
+        {blocked.total.toLocaleString('pt-BR')}
+      </h2>
       <div className="rankings">
         <Ranking title="Endereços barrados" tallies={blocked.paths} />
         <Ranking title="Países barrados" tallies={blocked.countries} label={countryName} />

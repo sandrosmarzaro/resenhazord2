@@ -364,6 +364,10 @@
             "type": "integer",
             "title": "Total"
           },
+          "capped": {
+            "type": "boolean",
+            "title": "Capped"
+          },
           "paths": {
             "items": {
               "$ref": "#/components/schemas/Tally"
@@ -396,6 +400,7 @@
         "type": "object",
         "required": [
           "total",
+          "capped",
           "paths",
           "countries",
           "networks",

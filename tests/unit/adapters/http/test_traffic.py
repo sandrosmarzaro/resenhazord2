@@ -21,7 +21,7 @@ TRAFFIC = Traffic(
         addresses=[],
         user_agents=[],
     ),
-    blocked=Blocked(total=0, paths=[], countries=[], networks=[], sources=[]),
+    blocked=Blocked(total=0, capped=False, paths=[], countries=[], networks=[], sources=[]),
     visitors=[],
 )
 

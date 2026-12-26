@@ -107,13 +107,23 @@ class TestZone:
 
         traffic = await analytics.traffic(2)
 
-        assert traffic.blocked.total == 3
+        assert (traffic.blocked.total, traffic.blocked.capped) == (3, False)
         assert traffic.blocked.countries == [Tally(name='RU', count=3)]
         assert traffic.blocked.networks == [
             Tally(name='EXAMPLE-AS', count=2),
             Tally(name='', count=1),
         ]
         assert traffic.visitors == [Tally(name='BR', count=8), Tally(name='PT', count=4)]
+
+    @pytest.mark.anyio
+    async def test_says_when_a_day_had_more_than_cloudflare_lists(
+        self, analytics, probes, respx_mock
+    ):
+        respx_mock.post(GRAPHQL_URL).respond(json=_zone(blocked0=[EVENT] * 10_000, visitors0=[]))
+
+        traffic = await analytics.traffic(1)
+
+        assert traffic.blocked.capped
 
     @pytest.mark.anyio
     async def test_counts_only_the_visits_to_the_site(self, analytics, probes, zone):

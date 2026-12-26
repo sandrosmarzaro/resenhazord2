@@ -86,7 +86,7 @@ class CloudflareAnalytics:
         response = await HttpClient.post(
             f'{self._API}/accounts/{self.account_id}/analytics_engine/sql',
             headers=self._headers,
-            content=f'{select} FROM decoy_probes WHERE {since} {rest}'.strip(),
+            content=f'{select} FROM decoy_probes WHERE {since} {rest} FORMAT JSON',
         )
         response.raise_for_status()
         return response.json()['data']
@@ -98,13 +98,15 @@ class CloudflareAnalytics:
         response.raise_for_status()
         # A refused query also answers 200, with a null data and the reasons in errors.
         [zone] = response.json()['data']['viewer']['zones']
-        events = [event for day in range(days) for event in zone[f'blocked{day}']]
+        listed = [zone[f'blocked{day}'] for day in range(days)]
+        events = [event for day in listed for event in day]
         visitors = Counter[str]()
         for day in range(days):
             for group in zone[f'visitors{day}']:
                 visitors[group['dimensions']['clientCountryName']] += group['count']
         blocked = Blocked(
             total=len(events),
+            capped=any(len(day) >= self._MAX_EVENTS for day in listed),
             **{
                 name: self._top(Counter(event[column] or '' for event in events).items())
                 for name, column in self._BLOCKED_FIELDS.items()

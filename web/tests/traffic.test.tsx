@@ -17,7 +17,7 @@ const traffic = {
     addresses: [{ name: '203.0.113.7, BR', count: 2 }],
     user_agents: [{ name: '<b>scanner</b>', count: 1 }],
   },
-  blocked: { total: 0, paths: [], countries: [], networks: [], sources: [] },
+  blocked: { total: 0, capped: false, paths: [], countries: [], networks: [], sources: [] },
   visitors: [{ name: 'PT', count: 9 }],
 };
 
@@ -53,6 +53,15 @@ describe('traffic', () => {
     open('/ops/access');
 
     expect(await ranking('Programas')).toBe('<b>scanner</b> 1');
+  });
+
+  it('says when more was blocked than Cloudflare lists', async () => {
+    trafficAnswers({ ...traffic, blocked: { ...traffic.blocked, total: 10_000, capped: true } });
+
+    open('/ops/access');
+
+    const heading = 'Barrados pela Cloudflare: mais de 10.000';
+    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
   });
 
   it('changes the period', async () => {
