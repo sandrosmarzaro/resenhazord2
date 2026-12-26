@@ -51,6 +51,7 @@ and a restart instead of the edge swap-thrashing for minutes
 | edge | `node-exporter` | 32m | 9 MiB |
 | core | `bot` | 640m | 63 MiB now, 378 MiB peak plus 212 MiB swap since the last restart |
 | core | `alloy` | 150m | 149 MiB, pinned at its cap with 51 MiB in swap |
+| core | `cloudflared` | 64m | not live yet, so the cap is provisional |
 
 At the host level the lowest free memory over 30 days was 146 MiB on the edge and 176 MiB on
 the core, and swap use peaked at 623 MiB on the edge and 334 MiB on the core.
