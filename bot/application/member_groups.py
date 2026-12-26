@@ -46,6 +46,9 @@ class MemberGroups:
         slots = asyncio.Semaphore(self.AT_ONCE)
         found = await asyncio.gather(*(self._listed(candidate, slots) for candidate in known))
         shared = [entered for entered in found if entered]
+        # One the import hasn't named yet.
+        unnamed = [one.native_id for one in shared if not names[one.native_id]]
+        names |= await self._names.of(session.platform, unnamed)
         groups = [MemberGroup(one.chat, names[one.native_id], one.role) for one in shared]
         return sorted(groups, key=lambda group: (not group.name, group.name.casefold()))
 
