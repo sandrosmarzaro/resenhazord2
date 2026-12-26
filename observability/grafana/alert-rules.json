@@ -637,5 +637,50 @@
         "model": { "refId": "C", "type": "math", "expression": "$A > 0" }
       }
     ]
+  },
+  {
+    "uid": "rz2-whatsapp-session-lost",
+    "title": "WhatsApp session lost",
+    "ruleGroup": "resenhazord2",
+    "folderUID": "resenhazord2",
+    "condition": "C",
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "KeepLast",
+    "annotations": {
+      "summary": "WhatsApp dropped the bot's pairing",
+      "description": "The gateway lost its pairing and answers nobody on WhatsApp until it is paired again. Open the panel at /ops/whatsapp and pair with the code it shows."
+    },
+    "notification_settings": {
+      "receiver": "resenhazord2-email"
+    },
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-logs",
+        "relativeTimeRange": {
+          "from": 600,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "sum(count_over_time({service_name=\"whatsapp\"} |= \"session_unpaired\" [10m]))"
+        }
+      },
+      {
+        "refId": "C",
+        "datasourceUid": "__expr__",
+        "relativeTimeRange": {
+          "from": 0,
+          "to": 0
+        },
+        "model": {
+          "refId": "C",
+          "type": "math",
+          "expression": "$A > 0"
+        }
+      }
+    ]
   }
 ]
