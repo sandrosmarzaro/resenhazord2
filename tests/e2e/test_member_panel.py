@@ -104,6 +104,18 @@ class TestConfig:
         expect(panel.get_by_role('switch', name=',d20')).not_to_be_checked()
 
 
+class TestSuggestion:
+    def test_a_member_teaches_the_bot(self, panel, group: Group):
+        group.demote()
+        panel.get_by_role('link', name='Ensinar um pedido pro bot').click()
+
+        panel.get_by_label('Quando alguém pedir').fill('rola um dado aí')
+        panel.get_by_label('O bot roda').fill(',d20')
+        panel.get_by_role('button', name='Mandar').click()
+
+        expect(panel.get_by_text('Valeu!')).to_be_visible()
+
+
 class TestLogout:
     def test_the_button_ends_the_session(self, panel):
         panel.get_by_role('button', name='Sair').click()
