@@ -36,6 +36,9 @@ export default function Ops() {
       <p>
         <Link to="/ops/access">Ver quem bateu na porta</Link>
       </p>
+      <p>
+        <Link to="/ops/dlq">Ver comandos que falharam</Link>
+      </p>
     </>
   );
 }
