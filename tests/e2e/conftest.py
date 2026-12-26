@@ -42,6 +42,8 @@ def gateway(base_url, redis, tmp_path_factory) -> Iterator[Gateway]:
         settings = {
             'RABBITMQ_URL': broker_url,
             'REDIS_URL': f'redis://{redis.get_container_host_ip()}:{redis.get_exposed_port(redis.port)}',
+            # A closed port. The default is this machine's own Mongo, which isn't the test's.
+            'MONGODB_URI': 'mongodb://127.0.0.1:1/e2e?serverSelectionTimeoutMS=100',
             'DATABASE_URL': postgres.get_connection_url(),
             'WEB_ORIGIN': base_url,
             'JWT_SECRET': 'e2e-only-secret-of-at-least-32-bytes',

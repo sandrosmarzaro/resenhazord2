@@ -61,7 +61,8 @@ class TestCreate:
     async def test_a_token_expires_after_five_minutes(self, redis):
         token = await LoginLinks(redis).create(SESSION)
 
-        assert await redis.ttl(f'login:{token}') == 300
+        # The clock may tick between the two commands.
+        assert await redis.ttl(f'login:{token}') in (299, 300)
 
     @pytest.mark.anyio
     async def test_a_token_has_no_character_a_chat_reads_as_formatting(self, redis):
@@ -80,7 +81,7 @@ class TestLimit:
         with pytest.raises(TooManyLinksError):
             await links.create(SESSION)
 
-        assert await redis.ttl(f'login_count:{SESSION.sub}') == 600
+        assert await redis.ttl(f'login_count:{SESSION.sub}') in (599, 600)
 
     @pytest.mark.anyio
     async def test_another_person_still_gets_a_link(self, redis):

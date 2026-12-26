@@ -63,10 +63,11 @@ class TestRead:
         with pytest.raises(InvalidSessionError):
             tokens.read('garbage')
 
-    def test_a_token_missing_a_claim_is_refused(self):
-        token = jwt.encode(
-            {'sub': 'x', 'aud': 'member', 'exp': int(time.time()) + 60}, SECRET, algorithm='HS256'
-        )
+    @pytest.mark.parametrize('claim', ['sub', 'chat', 'role', 'login_at', 'aud', 'exp'])
+    def test_a_token_missing_a_claim_is_refused(self, claim):
+        claims = jwt.decode(_forged(), options={'verify_signature': False})
+        del claims[claim]
+        token = jwt.encode(claims, SECRET, algorithm='HS256')
         tokens = SessionTokens(SECRET)
 
         with pytest.raises(InvalidSessionError):

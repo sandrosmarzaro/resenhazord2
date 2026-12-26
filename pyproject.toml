@@ -100,7 +100,7 @@ complexity = "xenon --max-absolute B --max-modules B --max-average B bot/ script
 "check:py" = "task lint && task format:check && task typecheck && task complexity"
 "check:ts" = "cd gateway && bun lint && bun typecheck && bun format:check"
 "check:web" = "cd web && bun lint && bun typecheck && bun format:check && bun types:check"
-"web:types" = "python -m scripts.export_openapi > web/openapi.json && cd web && bun run types"
+"web:types" = "python -m scripts.export_openapi > web/openapi.json.new && mv web/openapi.json.new web/openapi.json && cd web && bun run types"
 "cov:web" = "cd web && bun run test:coverage && cd .. && diff-cover web/coverage/cobertura-coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
 "cov:py" = "pytest && diff-cover coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
 "cov:ts" = "cd gateway && bun run test:coverage && cd .. && diff-cover gateway/coverage/cobertura-coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
