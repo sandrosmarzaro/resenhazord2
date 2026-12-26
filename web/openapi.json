@@ -920,6 +920,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No valid session"
           }
         },
         "security": [
@@ -954,6 +957,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "No valid session"
           }
         }
       },
@@ -990,6 +996,9 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session"
           },
           "422": {
             "description": "Validation Error",

@@ -1744,6 +1744,13 @@ export interface operations {
                     "application/json": components["schemas"]["StaffResponse"];
                 };
             };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     may_enter_v1_staff_session_get: {
@@ -1764,6 +1771,13 @@ export interface operations {
                     "application/json": components["schemas"]["StaffEntry"];
                 };
             };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     enter_v1_staff_session_post: {
@@ -1779,6 +1793,13 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

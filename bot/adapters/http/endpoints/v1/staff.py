@@ -11,7 +11,10 @@ from bot.adapters.http.schemas import StaffEntry, StaffResponse
 from bot.adapters.http.staff_auth import Devs, Staff, Tokens, logged_in, staff, staff_cookie
 from bot.domain.models.member_session import MemberRole, MemberSession
 
-router = APIRouter(prefix='/v1/staff')
+router = APIRouter(
+    prefix='/v1/staff',
+    responses={HTTPStatus.UNAUTHORIZED: {'description': 'No valid session'}},
+)
 
 Person = Annotated[MemberSession, Depends(logged_in)]
 

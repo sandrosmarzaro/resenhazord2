@@ -205,16 +205,13 @@ class TestDevSession:
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
-        'cookies',
-        [
-            {'staff': MEMBERS.issue(DEV)},
-            {'owner': STAFF.issue(AS_STAFF)},
-            {'member': STAFF.issue(AS_STAFF)},
-        ],
+        ('cookie', 'tokens'),
+        [('staff', MEMBERS), ('owner', STAFF), ('member', STAFF)],
         ids=['member as staff', 'staff as owner', 'staff as member'],
     )
-    async def test_no_session_passes_as_another(self, client, cookies):
-        wear(client, **cookies)
+    async def test_no_session_passes_as_another(self, client, cookie, tokens):
+        # Issued now, so it is refused for what it is and not for being old.
+        wear(client, **{cookie: tokens.issue(replace(DEV, login_at=int(time.time())))})
 
         for address in ('/v1/staff/me', '/v1/staff/session'):
             assert (await client.get(address)).status_code == HTTPStatus.UNAUTHORIZED
