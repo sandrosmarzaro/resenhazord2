@@ -44,6 +44,8 @@ class CloudflareAnalytics:
         networks='clientASNDescription',
         sources='source',
     )
+    # The decoys that answer 200: workers/decoy/src/canary.ts and maze.ts.
+    _BAITS: ClassVar[tuple[str, ...]] = ('/.env', '/backup')
     _STOPPED: ClassVar[tuple[str, ...]] = (
         'block',
         'challenge',
@@ -125,13 +127,14 @@ class CloudflareAnalytics:
         ]
         stopped = ', '.join(f'"{action}"' for action in self._STOPPED)
         fields = ' '.join(self._BLOCKED_FIELDS.values())
+        baits = ', '.join(f'{{clientRequestPath_notlike: "{path}%"}}' for path in self._BAITS)
         parts = [
             f'blocked{day}: firewallEventsAdaptive(limit: {self._MAX_EVENTS}, '
             f'filter: {{{span}, action_in: [{stopped}]}}) {{ {fields} }}\n'
-            # A decoy or a block answers 4xx, so only real pages count as a visit.
+            # A block and most decoys answer 4xx. The baits answer 200 and are left out by path.
             f'visitors{day}: httpRequestsAdaptiveGroups(limit: {self._MAX_COUNTRIES}, '
             f'filter: {{{span}, clientRequestHTTPHost: "{self.site}", '
-            f'requestSource: "eyeball", edgeResponseStatus_lt: 400}}) '
+            f'requestSource: "eyeball", edgeResponseStatus_lt: 400, AND: [{baits}]}}) '
             '{ count dimensions { clientCountryName } }'
             for day, span in enumerate(spans)
         ]

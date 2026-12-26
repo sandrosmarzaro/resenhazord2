@@ -132,6 +132,10 @@ class TestZone:
         query = json.loads(zone.calls.last.request.content)['query']
         assert 'zoneTag: "zone"' in query
         assert 'clientRequestHTTPHost: "site.test"' in query
+        assert (
+            '{clientRequestPath_notlike: "/.env%"}, {clientRequestPath_notlike: "/backup%"}'
+            in query
+        )
 
 
 class TestUnavailable:
