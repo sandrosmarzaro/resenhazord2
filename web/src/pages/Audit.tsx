@@ -1,4 +1,5 @@
 import { redirect, useLoaderData } from 'react-router';
+import { useStaff } from '../Administration.js';
 import type { components } from '../api/schema.js';
 import { api } from '../api/client.js';
 import { flagName, flagPlatformName, personName, platformName } from '../names.js';
@@ -8,7 +9,10 @@ type Change = components['schemas']['Change'];
 
 const when = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
-const actorName: Record<string, string> = { owner: 'Você' };
+const actorName = (actor: string, me?: string) => {
+  if (actor === me) return 'Você';
+  return actor === 'owner' ? 'O dono' : personName(actor);
+};
 
 export async function auditLoader() {
   const { data, response } = await api.GET('/v1/audit');
@@ -55,6 +59,7 @@ const words = ({ before, after }: Change) =>
 
 export default function Audit() {
   const entries = useLoaderData<typeof auditLoader>();
+  const staff = useStaff();
   return (
     <Page of="owner" title="Quem mudou o quê">
       <p>As últimas 100 mudanças. Cada uma fica guardada por um ano.</p>
@@ -64,7 +69,7 @@ export default function Audit() {
           <li key={`${at} ${change.target}`}>
             <div>
               <strong>
-                {actorName[change.actor] ?? change.actor} {sentence(change)}
+                {actorName(change.actor, staff?.actor)} {sentence(change)}
               </strong>
               {words(change) && <small>{words(change)}</small>}
             </div>
