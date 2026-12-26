@@ -13,6 +13,8 @@ logger = structlog.get_logger()
 
 # (chat, person) -> admin or member, or None for someone who is not in the chat.
 type Standing = Callable[[str, str], Awaitable[MemberRole | None]]
+# (chat, person) -> the other id the chat knows the person by, if there is one.
+type OtherId = Callable[[str, str], Awaitable[str | None]]
 
 
 class RoleUnavailableError(Exception):
@@ -28,14 +30,21 @@ class LiveRoles:
     def __init__(self, admin: GroupAdminService) -> None:
         self._admin = admin
         self._standings: dict[str, Standing] = {}
+        self._other_ids: dict[str, OtherId] = {}
 
-    def register(self, platform: Platform, standing: Standing) -> None:
+    def register(
+        self, platform: Platform, standing: Standing, other_id: OtherId | None = None
+    ) -> None:
         self._standings[platform] = standing
+        if other_id:
+            self._other_ids[platform] = other_id
 
     async def of(self, session: MemberSession) -> MemberRole | None:
-        platform, _, chat = session.chat.partition(':')
-        person = session.sub.removeprefix(f'{platform}:')
-        standing = await self._ask(platform, chat, person)
+        platform, chat, person = session.platform, session.native_id, session.person
+        ask = self._standings.get(platform)
+        if ask is None:
+            raise RoleUnavailableError(platform)
+        standing = await self._ask(ask, session)
         if standing is None:
             return None
         data = CommandData(
@@ -48,15 +57,17 @@ class LiveRoles:
         )
         return await self._admin.role(data, None)
 
-    async def _ask(self, platform: str, chat: str, person: str) -> MemberRole | None:
-        ask = self._standings.get(platform)
-        if ask is None:
-            raise RoleUnavailableError(platform)
+    async def other_id(self, session: MemberSession) -> str | None:
+        ask = self._other_ids.get(session.platform)
+        return await self._ask(ask, session) if ask else None
+
+    async def _ask[T](self, ask: Callable[[str, str], Awaitable[T]], session: MemberSession) -> T:
+        platform = session.platform
         try:
             async with asyncio.timeout(self.TIMEOUT_SECONDS):
-                return await ask(chat, person)
+                return await ask(session.native_id, session.person)
         except Exception as error:
-            # Whatever broke, nobody confirmed the role, so nobody gets one.
+            # Whatever broke, nobody confirmed who the person is, so nobody gets a role.
             logger.warning(
                 'live_role_unavailable', platform=platform, error_type=type(error).__name__
             )

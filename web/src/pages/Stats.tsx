@@ -1,8 +1,9 @@
-import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from 'react-router';
+import { Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { api } from '../api/client.js';
 import { commandName } from '../names.js';
 import Ranking from '../Ranking.js';
 import Sections from '../Sections.js';
+import { wayIn } from '../session.js';
 
 const periods = [
   { days: 7, label: 'Últimos 7 dias' },
@@ -15,7 +16,8 @@ export async function statsLoader({ request }: LoaderFunctionArgs) {
   const days = asked ? Number(asked) : undefined;
   const { data, response } = await api.GET('/v1/stats', { params: { query: { days } } });
   if (data) return { days, tallies: data };
-  if (response.status === 401) return redirect('/login');
+  const way = wayIn(response);
+  if (way) return way;
   throw response;
 }
 

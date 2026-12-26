@@ -9,13 +9,15 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from bot.adapters.http.member_auth import (
     MemberAuth,
     from_the_panel,
+    group_seeker,
     member_auth,
     member_cookie,
     member_session,
     within_the_limit,
 )
-from bot.adapters.http.schemas import LoginToken, MeResponse
+from bot.adapters.http.schemas import ChatChoice, LoginToken, MeResponse
 from bot.application.live_roles import RoleUnavailableError
+from bot.application.member_groups import MemberGroup
 from bot.domain.models.member_session import MemberSession
 
 router = APIRouter(prefix='/v1')
@@ -32,7 +34,7 @@ async def exchange(
     session = await auth.links.redeem(body.token)
     if session is None:
         raise HTTPException(HTTPStatus.UNAUTHORIZED)
-    _start(response, auth, session)
+    _start(response, auth, await auth.groups.named(session))
 
 
 @router.post(
@@ -55,6 +57,32 @@ async def renew(
     _start(response, auth, replace(session, role=role))
 
 
+@router.get('/groups')
+async def groups(
+    auth: Annotated[MemberAuth, Depends(member_auth)],
+    person: Annotated[MemberSession, Depends(group_seeker)],
+) -> list[MemberGroup]:
+    return await auth.groups.of(person)
+
+
+@router.post(
+    '/auth/group', status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(from_the_panel)]
+)
+async def choose_group(
+    body: ChatChoice,
+    response: Response,
+    auth: Annotated[MemberAuth, Depends(member_auth)],
+    person: Annotated[MemberSession, Depends(group_seeker)],
+) -> None:
+    try:
+        session = await auth.groups.enter(person, body.chat)
+    except RoleUnavailableError as error:
+        raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE) from error
+    if session is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND)
+    _start(response, auth, session)
+
+
 @router.post(
     '/auth/logout', status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(from_the_panel)]
 )
@@ -64,7 +92,7 @@ async def logout(response: Response) -> None:
 
 @router.get('/me')
 async def me(session: Annotated[MemberSession, Depends(member_session)]) -> MeResponse:
-    return MeResponse(chat=session.chat, role=session.role)
+    return MeResponse(chat=session.chat, name=session.name, role=session.role)
 
 
 def _start(response: Response, auth: MemberAuth, session: MemberSession) -> None:

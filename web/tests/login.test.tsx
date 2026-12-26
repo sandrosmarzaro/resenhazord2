@@ -55,7 +55,7 @@ describe('login', () => {
   it('takes a new link pasted in the same tab', async () => {
     const tokens = exchangeAnswers(401);
     open('/login');
-    await screen.findByText('O painel do seu grupo');
+    await screen.findByText('O painel dos seus grupos');
 
     window.location.hash = '#t=second';
 

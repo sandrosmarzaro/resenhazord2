@@ -80,10 +80,22 @@ class TestConnectWhatsapp:
 
         await app._connect_whatsapp(core)
 
-        platform, standing = core.roles.register.call_args.args
+        platform, standing, other_id = core.roles.register.call_args.args
         assert platform is Platform.WHATSAPP
         assert await standing('120363@g.us', '5511@s.whatsapp.net') is MemberRole.ADMIN
-        core.group_names.connect.assert_called_once_with(whatsapp)
+        assert await other_id('120363@g.us', '5511@s.whatsapp.net') is None
+
+    @pytest.mark.anyio
+    async def test_names_the_groups_through_the_gateway(self, mocker, broker, consumers):
+        whatsapp = mocker.patch.object(app, 'BrokerWhatsAppClient').return_value
+        whatsapp.group_metadata = mocker.AsyncMock(return_value={'subject': 'Resenha'})
+        core = mocker.Mock()
+
+        await app._connect_whatsapp(core)
+
+        platform, lookup = core.group_names.register.call_args.args
+        assert platform is Platform.WHATSAPP
+        assert await lookup('120363@g.us') == 'Resenha'
 
     @pytest.mark.anyio
     async def test_handler_runs_the_agent_throttled_by_redis(self, mocker, broker, consumers):
@@ -229,6 +241,9 @@ class TestConnectTelegram:
         core.roles.register.assert_called_once_with(
             Platform.TELEGRAM, telegram_bot.return_value.standing
         )
+        core.group_names.register.assert_called_once_with(
+            Platform.TELEGRAM, telegram_bot.return_value.group_name
+        )
 
 
 class TestConnectDiscord:
@@ -249,6 +264,9 @@ class TestConnectDiscord:
         assert shutdown == discord_bot.return_value.stop
         core.roles.register.assert_called_once_with(
             Platform.DISCORD, discord_bot.return_value.standing
+        )
+        core.group_names.register.assert_called_once_with(
+            Platform.DISCORD, discord_bot.return_value.group_name
         )
 
 

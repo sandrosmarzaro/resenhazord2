@@ -1,7 +1,7 @@
 import discord
 import pytest
 
-from bot.adapters.discord.member_standing import standing
+from bot.adapters.discord.member_standing import group_name, standing
 from bot.domain.models.member_session import MemberRole
 
 
@@ -90,6 +90,23 @@ class TestStanding:
         client.fetch_channel.return_value = mocker.Mock(spec=discord.DMChannel)
 
         assert await standing(client, '10', '42') is None
+
+
+class TestGroupName:
+    @pytest.mark.anyio
+    async def test_is_the_server_and_the_channel(self, client, mocker):
+        found = mocker.Mock(spec=discord.TextChannel)
+        found.name, found.guild.name = 'geral', 'Resenha'
+        client.fetch_channel.return_value = found
+
+        assert await group_name(client, '10') == 'Resenha #geral'
+        client.fetch_channel.assert_awaited_once_with(10)
+
+    @pytest.mark.anyio
+    async def test_a_private_channel_has_none(self, client, mocker):
+        client.fetch_channel.return_value = mocker.Mock(spec=discord.DMChannel)
+
+        assert await group_name(client, '10') is None
 
 
 class TestThread:

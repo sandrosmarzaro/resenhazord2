@@ -174,6 +174,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Groups */
+        get: operations["groups_v1_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose Group */
+        post: operations["choose_group_v1_auth_group_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -465,6 +499,11 @@ export interface components {
          * @enum {string}
          */
         Category: "random" | "download" | "group" | "info" | "other";
+        /** ChatChoice */
+        ChatChoice: {
+            /** Chat */
+            chat: string;
+        };
         /**
          * ChatPolicy
          * @enum {string}
@@ -583,12 +622,22 @@ export interface components {
         MeResponse: {
             /** Chat */
             chat: string;
+            /** Name */
+            name: string;
             role: components["schemas"]["MemberRole"];
         };
         /** MemberBody */
         MemberBody: {
             /** Member */
             member: string;
+        };
+        /** MemberGroup */
+        MemberGroup: {
+            /** Chat */
+            chat: string;
+            /** Name */
+            name: string;
+            role: components["schemas"]["MemberRole"];
         };
         /**
          * MemberRole
@@ -936,6 +985,59 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    groups_v1_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberGroup"][];
+                };
+            };
+        };
+    };
+    choose_group_v1_auth_group_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatChoice"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

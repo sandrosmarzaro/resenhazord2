@@ -10,6 +10,7 @@ from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
 from bot.application.command_registry import CommandRegistry
 from bot.application.live_roles import LiveRoles
+from bot.application.member_groups import MemberGroups
 from bot.application.usage_report import UsageReport
 from bot.domain.commands.d20 import D20Command
 from bot.domain.commands.hentai import HentaiCommand
@@ -44,7 +45,12 @@ def panel(mocker, store):
     registry.register(HentaiCommand())
     redis = FakeRedis()
     app.state.member_auth = MemberAuth(
-        TOKENS, LoginLinks(redis), WriteLimit(redis), mocker.Mock(spec=LiveRoles), 'https://p.test'
+        TOKENS,
+        LoginLinks(redis),
+        WriteLimit(redis),
+        mocker.Mock(spec=LiveRoles),
+        mocker.Mock(spec=MemberGroups),
+        'https://p.test',
     )
     app.state.usage_report = UsageReport(store, registry, redis)
     yield

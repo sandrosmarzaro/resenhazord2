@@ -3,6 +3,7 @@ import Layout from './Layout.js';
 import Curation, { curationLoader } from './pages/Curation.js';
 import DeadLetters, { deadLettersLoader } from './pages/DeadLetters.js';
 import Group, { groupLoader, logout } from './pages/Group.js';
+import Groups, { chooseGroup, groupsLoader } from './pages/Groups.js';
 import Home, { homeLoader } from './pages/Home.js';
 import Login, { loginLoader } from './pages/Login.js';
 import Ops, { opsLoader } from './pages/Ops.js';
@@ -23,6 +24,12 @@ export function createPanelRouter() {
           children: [
             { path: '/', Component: Home, loader: homeLoader },
             { path: '/panel', Component: Group, loader: groupLoader, action: logout },
+            {
+              path: '/panel/groups',
+              Component: Groups,
+              loader: groupsLoader,
+              action: chooseGroup,
+            },
             { path: '/panel/stats', Component: Stats, loader: statsLoader },
             { path: '/panel/suggest', Component: Suggest, loader: suggestLoader },
             { path: '/login', Component: Login, loader: loginLoader },

@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-09-23
+amended: 2026-12-26
 ---
 
 # 0014 — Web API identity: chat-bound magic links, Access for the owner, cookie JWTs
@@ -18,7 +19,7 @@ exactly when WhatsApp is dead. So one login mechanism can't serve every user.
 
 ### 1. Members and admins log in with a chat-bound magic link from `,login`
 
-`,login` sent in a group DMs the sender a link
+`,login`, sent in a group or in private, DMs the sender a link
 `https://resenhazord.smarzaro.dev/login#t=<token>`. The token is 32 random bytes,
 single-use, and lives 5 minutes in Redis (`GETDEL`). It rides in the URL
 **fragment**, which browsers never send to servers or logs, and link-preview
@@ -28,10 +29,24 @@ POSTs it to `/v1/auth/exchange`, which sets the session cookie.
 The JWT is **bound to that chat**: `sub` (the person), `chat` (`platform:native_id`)
 and `role` (`admin` | `dev` | `member`). The role is computed at issue time by the existing
 `GroupAdminService`. `dev` is a trusted dev in a chat that turned `,config dev on`: it
-writes config like an admin and can turn that switch off but not on, as in chat. A second group means a second `,login`. That removes any
-"list my groups" lookup, which would need a per-platform group enumeration, and it
-removes chat ids from URLs, so there is no IDOR surface: routes read the chat from
+writes config like an admin and can turn that switch off but not on, as in chat. Chat ids stay out of URLs, so there is no IDOR surface: routes read the chat from
 the token.
+
+**Choosing the group (amended 2026-12-26).** A link asked for in a group opens that
+group. One asked for in private carries the platform and no group, and until the person
+picks one every group route answers 409. `GET /v1/groups` lists the groups, and
+`POST /v1/auth/group` reissues the cookie bound to the chosen one, without a new login.
+
+- The candidates are the groups of that platform in the core's own `chat` table: those
+  where a command ran since v2.29.0 or a setting was saved. A group where nobody used the
+  bot isn't listed.
+- For each one the core asks the platform for the person's current role, when listing and
+  again when opening. Who left the group, or is blocked there, doesn't see it or get in.
+- When listing, a group that doesn't answer in 5 seconds is left out, so one the bot has
+  left can't hold the others. When opening, no answer is a 503.
+- A person has 30 of these requests a minute, since each one asks the platform.
+- WhatsApp gives a person two ids, the phone number and the LID, and a block may be stored
+  under either, so the core checks the block against both.
 
 `,login` is not togglable by `,config`. An admin disabling it would lock their own
 panel. It works on all three platforms through `CommandRegistry`, and the link always
@@ -84,8 +99,9 @@ nothing.
   cookie and checks them itself. The front hides admin controls from members based
   on `/v1/me`, which is a convenience for the screen, and a member session that
   calls an admin write still gets 403.
-- Request bodies never carry identity or authority. No schema has a `sub`, `chat`,
-  `role` or `scope` field, and request models set `extra='forbid'`, so a smuggled
+- Request bodies never carry identity or authority. No schema has a `sub`, `role` or
+  `scope` field. Only `POST /v1/auth/group` has a `chat`: a choice, which the platform
+  confirms before the cookie changes. All request models set `extra='forbid'`, so a smuggled
   field is a 422 instead of being trusted or silently dropped.
 - The API validates everything the front validates. Command names are checked
   against `CommandRegistry` and the togglable set, `days` against its bounds, and
@@ -102,8 +118,9 @@ nothing.
 - **6- or 8-character typed code instead of a link.** At best about 41 bits, so it
   needs lockouts. Rejected for the 256-bit link, which takes one click and can't be
   brute forced.
-- **Person-only JWT with a "my groups" listing.** Rejected: WhatsApp would need an
-  RPC that enumerates groups and cross-references participants on every panel load.
+- **Person-only JWT, with the group in each request.** Rejected: every route would have to
+  check the group again. The listing itself was first rejected for needing an RPC that
+  enumerates WhatsApp groups. The `chat` table, which came later, gives the candidates.
 - **Owner `,login` via Telegram/Discord DM.** Rejected: it couples platforms that
   should not know about each other, and it still depends on the bot being healthy.
 - **`sessionStorage` + Bearer header.** Rejected: CSP mitigates XSS token theft but

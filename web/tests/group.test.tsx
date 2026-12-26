@@ -26,7 +26,7 @@ describe('group', () => {
   });
 
   it.each([
-    [204, 'O painel do seu grupo'],
+    [204, 'O painel dos seus grupos'],
     [503, 'O painel não respondeu'],
   ])('answers a logout that got %i with "%s"', async (status, heading) => {
     server.use(

@@ -73,10 +73,18 @@ class TestLink:
         assert (session.sub, session.chat) == ('discord:999', 'discord:42')
 
     @pytest.mark.anyio
-    async def test_a_private_chat_gets_no_link(self, command, admin):
-        [message] = await command.run(PrivateCommandDataFactory(text=',login'))
+    async def test_a_private_chat_gets_a_link_with_no_group_and_no_power(
+        self, command, admin, links
+    ):
+        data = PrivateCommandDataFactory(text=',login', jid=PERSON, platform='whatsapp')
 
-        assert 'grupo' in message.content.text
+        [message] = await command.run(data)
+
+        token = message.content.text.partition('#t=')[2].split()[0]
+        assert message.jid == PERSON
+        assert await links.redeem(token) == MemberSession(
+            sub=PERSON, chat='whatsapp:', role=MemberRole.MEMBER, login_at=NOW
+        )
         admin.role.assert_not_awaited()
 
 
