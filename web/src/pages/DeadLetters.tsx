@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { redirect, useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
 import type { components } from '../api/schema.js';
-import Sections from '../Sections.js';
+import Page from '../Page.js';
 import { useChange } from '../useChange.js';
 
 type Schemas = components['schemas'];
@@ -56,9 +56,7 @@ export default function DeadLetters() {
   };
 
   return (
-    <div className="wide">
-      <Sections of="owner" />
-      <h1>Comandos que falharam</h1>
+    <Page of="owner" title="Comandos que falharam" status={[`${listed.length} na fila`]}>
       <p>
         O bot tentou até desistir. Se reenviar, a resposta chega na conversa agora, mesmo que o
         pedido seja antigo.
@@ -67,7 +65,7 @@ export default function DeadLetters() {
       {!letters && <p>O bot está sem a fila de mensagens.</p>}
       {letters?.length === 0 && <p>Nenhum comando parado.</p>}
       {listed.length > 0 && (
-        <div className="bulk" role="group" aria-label="Todos os comandos">
+        <div className="toolbar" role="group" aria-label="Todos os comandos">
           <label>
             <input
               type="checkbox"
@@ -80,29 +78,28 @@ export default function DeadLetters() {
             Marcar todos
           </label>
           {actions.map((action) => (
-            <button
-              key={action}
-              type="button"
-              className="quiet"
-              disabled={busy}
-              onClick={() => choose(action)}
-            >
+            <button key={action} type="button" disabled={busy} onClick={() => choose(action)}>
               {actionName[action]} {checked.length ? `marcados (${checked.length})` : 'todos'}
             </button>
           ))}
           {chosen.length > 0 && (
             <>
-              <button type="button" disabled={busy} onClick={() => void apply()}>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={() => void apply()}
+              >
                 Confirmar: {summary}
               </button>
-              <button type="button" className="quiet" disabled={busy} onClick={clear}>
+              <button type="button" disabled={busy} onClick={clear}>
                 Desfazer escolhas
               </button>
             </>
           )}
         </div>
       )}
-      <ul className="options" aria-label="Comandos que falharam">
+      <ul className="rows letters" aria-label="Comandos que falharam">
         {listed.map((letter) => {
           const { id, chat, failed_at } = letter;
           const text = letter.text || 'Sem texto';
@@ -145,6 +142,6 @@ export default function DeadLetters() {
           );
         })}
       </ul>
-    </div>
+    </Page>
   );
 }

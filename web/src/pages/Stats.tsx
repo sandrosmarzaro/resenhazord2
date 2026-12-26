@@ -1,9 +1,10 @@
 import { Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { api } from '../api/client.js';
 import { commandName } from '../names.js';
+import Page from '../Page.js';
 import Ranking from '../Ranking.js';
-import Sections from '../Sections.js';
 import { wayIn } from '../session.js';
+import GroupBox from '../ui/GroupBox.js';
 
 const periods = [
   { days: 7, label: 'Últimos 7 dias' },
@@ -24,11 +25,10 @@ export async function statsLoader({ request }: LoaderFunctionArgs) {
 export default function Stats() {
   const { days, tallies } = useLoaderData<typeof statsLoader>();
   const total = tallies.reduce((sum, { count }) => sum + count, 0);
+  const title = `${total.toLocaleString('pt-BR')} comandos`;
   return (
-    <div className="wide">
-      <Sections of="member" />
-      <h1>O que o grupo mais usa</h1>
-      <nav aria-label="Período">
+    <Page of="member" title="O que o grupo mais usa">
+      <nav className="periods" aria-label="Período">
         {periods.map((period) => (
           <Link
             key={period.label}
@@ -40,13 +40,9 @@ export default function Stats() {
         ))}
       </nav>
       <p>Os números chegam aqui de hora em hora.</p>
-      <div className="rankings">
-        <Ranking
-          title={`${total.toLocaleString('pt-BR')} comandos`}
-          tallies={tallies}
-          label={commandName}
-        />
-      </div>
-    </div>
+      <GroupBox title={title}>
+        <Ranking label={title} tallies={tallies} name={commandName} />
+      </GroupBox>
+    </Page>
   );
 }

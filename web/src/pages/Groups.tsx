@@ -7,8 +7,8 @@ import {
   type ActionFunctionArgs,
 } from 'react-router';
 import { api } from '../api/client.js';
+import Page from '../Page.js';
 import { platformName, roleName } from '../names.js';
-import Sections from '../Sections.js';
 
 const refusals: Record<number, string> = {
   404: 'Você não está mais nesse grupo.',
@@ -35,14 +35,12 @@ export default function Groups() {
   const problem = useActionData<typeof chooseGroup>();
   const { state } = useNavigation();
   return (
-    <div className="wide">
-      <Sections of="member" />
-      <h1>Qual grupo?</h1>
+    <Page of="member" title="Qual grupo?">
       <p>Falta algum? Usa um comando do bot lá e abre esta página de novo.</p>
       <p role="alert">{problem}</p>
       {groups.length === 0 && <p>Não achei nenhum grupo com você e o bot.</p>}
       <Form method="post">
-        <ul className="options" aria-label="Grupos">
+        <ul className="rows" aria-label="Grupos">
           {groups.map(({ chat, name, role }) => {
             const title = name || `Grupo do ${platformName(chat.split(':')[0])}`;
             return (
@@ -65,6 +63,6 @@ export default function Groups() {
           })}
         </ul>
       </Form>
-    </div>
+    </Page>
   );
 }

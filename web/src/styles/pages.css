@@ -1,0 +1,287 @@
+.page {
+  max-width: 1180px;
+  min-height: calc(100vh - var(--taskbar) - 40px);
+  margin: 0 auto;
+}
+
+.page.maximized {
+  max-width: none;
+}
+
+.page.minimized {
+  min-height: 0;
+}
+
+.page-columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.sections {
+  padding: 8px;
+  background: var(--paper);
+  box-shadow: var(--sunken);
+  font: 0.9375rem/1 var(--label);
+}
+
+.sections a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sections a:hover {
+  text-decoration: underline;
+}
+
+.sections a[aria-current] {
+  background: var(--pink-dark);
+  color: var(--light);
+}
+
+.page-body {
+  padding: 12px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.toolbar p {
+  flex: 1;
+  max-width: none;
+  margin: 0;
+}
+
+.toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 14px;
+}
+
+.periods a {
+  padding: 9px 14px;
+  box-shadow: var(--raised);
+  color: var(--ink);
+  font: 0.9375rem/1.2 var(--label);
+  text-decoration: none;
+}
+
+.periods a[aria-current] {
+  background: repeating-conic-gradient(var(--light) 0 25%, var(--face) 0 50%) 0 0 / 2px 2px;
+  box-shadow: var(--sunken);
+  font-weight: 700;
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 14px 20px;
+}
+
+.checks li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 0 10px;
+  align-content: start;
+}
+
+.checks .check {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.checks strong {
+  font-size: 0.9375rem;
+  line-height: 20px;
+}
+
+.checks small {
+  overflow-wrap: anywhere;
+}
+
+/* A list with a white sheet under it and one line for each thing. */
+.rows {
+  background: var(--paper);
+  box-shadow: var(--sunken);
+  padding: 2px;
+}
+
+.rows:empty {
+  display: none;
+}
+
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+
+.rows li + li {
+  border-top: 1px dotted var(--shade);
+}
+
+.rows li:has(input:checked) {
+  background: #ffd9ec;
+}
+
+.rows li > div {
+  flex: 1;
+}
+
+.rows strong {
+  font-size: 0.9375rem;
+}
+
+.letters li > div {
+  display: grid;
+  flex: 1 1 200px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 0 14px;
+}
+
+.platforms {
+  max-width: 420px;
+}
+
+.lamp::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  background: #ffd34d;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.lamp.up::before {
+  background: #00b84a;
+}
+
+.lamp.failed::before {
+  background: #e0003c;
+}
+
+.ranking li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 4px 0;
+  font: 0.9375rem/1.2 var(--label);
+  overflow-wrap: anywhere;
+}
+
+.ranking .meter {
+  grid-column: 1 / -1;
+}
+
+.rankings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 0 14px;
+}
+
+.page-body > h2 {
+  margin: 18px 0 14px;
+  font-size: 1.375rem;
+  line-height: 1.1;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+
+.cards li {
+  padding: 14px;
+  box-shadow: var(--raised);
+  overflow-wrap: anywhere;
+}
+
+.cards form,
+.fields {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.fields {
+  max-width: 420px;
+  margin-bottom: 14px;
+}
+
+.fields label {
+  width: 100%;
+  font-family: var(--label);
+  font-size: 0.9375rem;
+}
+
+.fields input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.code {
+  width: max-content;
+  max-width: 100%;
+  font-size: 3rem;
+  letter-spacing: 0.1em;
+}
+
+[role='alert']:not(:empty),
+[role='status']:not(.loading, :empty) {
+  padding: 8px 12px;
+  background: #ffffe1;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+@media (max-width: 760px) {
+  .page-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .sections {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 4px;
+  }
+
+  .sections a {
+    min-height: 42px;
+  }
+
+  .page-body {
+    padding: 12px 6px;
+  }
+
+  .sheet {
+    padding: 10px 8px;
+  }
+}
