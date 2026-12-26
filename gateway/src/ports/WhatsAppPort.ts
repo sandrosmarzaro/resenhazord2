@@ -25,6 +25,11 @@ export default interface WhatsAppPort {
 
   groupMetadata(jid: string): Promise<GroupMetadata>;
 
+  /** Every group the bot is in. */
+  groupList(): Promise<{ id: string; subject: string }[]>;
+
+  groupLeave(jid: string): Promise<void>;
+
   groupParticipantsUpdate(
     jid: string,
     participants: string[],

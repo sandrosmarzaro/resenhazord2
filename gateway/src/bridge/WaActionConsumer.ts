@@ -59,6 +59,7 @@ export default class WaActionConsumer {
         this.whatsapp.groupUpdateSubject(action.jid, action.subject ?? ''),
       group_update_description: () =>
         this.whatsapp.groupUpdateDescription(action.jid, action.description ?? ''),
+      group_leave: () => this.whatsapp.groupLeave(action.jid),
       send_presence_update: () =>
         this.whatsapp.sendPresenceUpdate(action.type ?? 'available', action.jid),
     };

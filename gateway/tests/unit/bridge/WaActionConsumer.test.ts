@@ -106,6 +106,16 @@ describe('WaActionConsumer', () => {
     expect(whatsapp.groupUpdateDescription).toHaveBeenCalledWith('g@g.us', 'desc');
   });
 
+  it('leaves a group', async () => {
+    const { broker, deliver } = actionCapturingBroker();
+    const whatsapp = createMockWhatsAppPort();
+    await new WaActionConsumer(broker, whatsapp).start();
+
+    await deliver({ method: 'group_leave', jid: 'g@g.us' });
+
+    expect(whatsapp.groupLeave).toHaveBeenCalledWith('g@g.us');
+  });
+
   it('throws on an unknown action', async () => {
     const { broker, deliver } = actionCapturingBroker();
     await new WaActionConsumer(broker, createMockWhatsAppPort()).start();

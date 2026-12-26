@@ -37,6 +37,27 @@ describe('BaileysAdapter', () => {
     expect(getLIDForPN.mock.calls).toEqual([['5511@s.whatsapp.net']]);
   });
 
+  it('lists the groups without their participants', async () => {
+    const group = { id: 'g@g.us', subject: 'Resenha', participants: [{ id: '77@lid' }] };
+    const socket = {
+      updateMediaMessage: vi.fn(),
+      groupFetchAllParticipating: vi.fn().mockResolvedValue({ [group.id]: group }),
+    } as unknown as WASocket;
+
+    expect(await new BaileysAdapter(socket).groupList()).toEqual([
+      { id: 'g@g.us', subject: 'Resenha' },
+    ]);
+  });
+
+  it('leaves a group through the socket', async () => {
+    const groupLeave = vi.fn();
+    const socket = { updateMediaMessage: vi.fn(), groupLeave } as unknown as WASocket;
+
+    await new BaileysAdapter(socket).groupLeave('g@g.us');
+
+    expect(groupLeave).toHaveBeenCalledWith('g@g.us');
+  });
+
   it('finds nobody when WhatsApp answers nothing', async () => {
     const socket = {
       updateMediaMessage: vi.fn(),
