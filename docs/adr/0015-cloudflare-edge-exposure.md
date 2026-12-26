@@ -41,8 +41,10 @@ an attack.
   - Bot Fight Mode on. It can't be bypassed per path, which is why HTTP-as-a-platform
     machine clients are out of scope.
   - Free Managed WAF ruleset.
-  - Three of the 5 custom WAF rules, each scoped by `http.host`: only `/v1/*`; only
-    GET/POST/PUT/DELETE/OPTIONS; `/v1/auth/*` + `/v1/owner/*` from BR only.
+  - Three of the 5 custom WAF rules. Two are scoped to the API by `http.host`: only
+    `/v1/*`, and only GET/POST/PUT/DELETE/OPTIONS. The third blocks a list of countries on
+    the whole zone. It replaced a rule that took logins from BR only (changed on
+    2026-12-26).
   - AI bot blocking and AI Labyrinth, which are zone settings and use no custom rule.
   - TLS ≥ 1.2 and HSTS, also zone settings.
   - The single free rate-limit rule: 10 req / 10 s per IP on `/v1/auth/*` +
@@ -67,9 +69,8 @@ an attack.
 
 - **Free-tier limits are per zone, not per project.** The 5 custom rules and the one
   rate-limit rule are shared with anything else on `smarzaro.dev`, and this project
-  takes the only rate-limit rule. Every custom rule filters on `http.host` so the blog
-  isn't geo-blocked. No other project on the zone should use `/v1/auth/*` or
-  `/v1/owner/*`.
+  takes the only rate-limit rule. The country block covers the blog too. No other project
+  on the zone should use `/v1/auth/*` or `/v1/owner/*`.
 - Bot Fight Mode "may challenge API traffic", so it might hit the SPA's own `fetch`
   calls. If legitimate calls get challenged, turn it off. DDoS protection doesn't
   depend on it.
