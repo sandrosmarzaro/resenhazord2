@@ -2,6 +2,12 @@
 
 <!-- version list -->
 
+## v2.28.0 (2026-12-26)
+
+### Feat
+
+- **decoy**: record who asks for the paths only scanners want (#638)
+
 ## v2.27.0 (2026-12-26)
 
 ### Feat
