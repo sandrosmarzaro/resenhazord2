@@ -32,6 +32,7 @@ export default class ConnectionUpdateEvent {
 
     if (qr) {
       logger.info({ event: 'qr_received', qr });
+      await session.pairing.requestCode();
     }
 
     if (connection === 'close') {
@@ -96,7 +97,7 @@ export default class ConnectionUpdateEvent {
       );
       ConnectionWatchdog.disable();
       ConnectionUpdateEvent.reset();
-      await session.consumers.stop();
+      await session.consumers.sessionLost();
       return;
     }
 

@@ -22,6 +22,10 @@
     "wa_actions": {},
     "wa_rpc": {},
     "group_events": {},
+    "whatsapp_session": {},
+    "whatsapp_repairs": {
+      "x-message-ttl": 60000
+    },
     "commands.dlq": {},
     "commands.retry.5s": {
       "x-message-ttl": 5000,
@@ -59,6 +63,16 @@
       "exchange": "resenhazord.events",
       "pattern": "group.#",
       "queue": "group_events"
+    },
+    {
+      "exchange": "resenhazord.events",
+      "pattern": "whatsapp.#",
+      "queue": "whatsapp_session"
+    },
+    {
+      "exchange": "resenhazord.commands",
+      "pattern": "whatsapp.repair_requested",
+      "queue": "whatsapp_repairs"
     },
     {
       "exchange": "resenhazord.events",

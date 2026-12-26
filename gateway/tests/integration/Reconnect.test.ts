@@ -105,6 +105,26 @@ describe('Gateway reconnect on a real broker', () => {
     await vi.waitFor(() => expect(current.sendMessage).toHaveBeenCalled());
     expect(await ready(url, 'replies.dlq')).toBe(0);
   });
+
+  it('erases a lost session once when the owner asks to pair again', async () => {
+    vi.spyOn(ConnectionWatchdog, 'disable').mockImplementation(() => {});
+    const clear = vi.spyOn(CreateAuthState, 'clear').mockResolvedValue();
+    await purge(url, 'whatsapp_session');
+    await openSocket(session);
+    expect(await consumers(url, 'whatsapp_repairs')).toBe(0);
+    const error = new Boom('logged out', { statusCode: DisconnectReason.loggedOut });
+    await ConnectionUpdateEvent.run(
+      { connection: 'close', lastDisconnect: { error, date: new Date() } },
+      session,
+    );
+
+    await publish(url, 'resenhazord.commands', 'whatsapp.repair_requested', {});
+
+    await vi.waitFor(() => expect(clear).toHaveBeenCalledOnce());
+    await vi.waitFor(async () => expect(await consumers(url, 'whatsapp_repairs')).toBe(0));
+    expect(await ready(url, 'whatsapp_repairs')).toBe(0);
+    expect(await ready(url, 'whatsapp_session')).toBe(2);
+  });
 });
 
 function fakeSocket() {
@@ -147,14 +167,25 @@ async function inspect(url: string, queue: string) {
   return counts;
 }
 
+async function purge(url: string, queue: string): Promise<void> {
+  const connection = await connect(url);
+  const channel = await connection.createChannel();
+  await channel.purgeQueue(queue);
+  await connection.close();
+}
+
 async function publishReply(url: string): Promise<void> {
   const body = {
     id: 'corr-1',
     messages: [{ jid: 'g@g.us', content: { type: 'text', text: 'oi' } }],
   };
+  await publish(url, '', 'replies.quorum', body);
+}
+
+async function publish(url: string, exchange: string, key: string, body: object): Promise<void> {
   const connection = await connect(url);
   const channel = await connection.createConfirmChannel();
-  channel.publish('', 'replies.quorum', Buffer.from(JSON.stringify(body)));
+  channel.publish(exchange, key, Buffer.from(JSON.stringify(body)));
   await channel.waitForConfirms();
   await connection.close();
 }
