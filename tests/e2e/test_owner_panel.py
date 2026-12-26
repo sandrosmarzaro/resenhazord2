@@ -3,7 +3,7 @@ from http import HTTPStatus
 
 import jwt
 import pytest
-from playwright.sync_api import BrowserContext, Page, expect
+from playwright.sync_api import Browser, BrowserContext, Page, expect
 
 from tests.e2e.conftest import JWT_SECRET
 from tests.e2e.gateway import Gateway, Group
@@ -73,3 +73,28 @@ def test_a_blocked_person_is_ignored_until_let_back(owner: Page, group: Group):
     let_back.click()
     expect(owner.get_by_text('Ninguém.')).to_be_visible()
     assert not group.is_ignored()
+
+
+def test_a_dev_gets_in_through_the_bot_until_taken_off_the_list(
+    owner: Page, group: Group, browser: Browser, base_url: str
+):
+    number = group.person.removesuffix('@s.whatsapp.net')
+    owner.goto('/ops/people')
+    newcomer = owner.get_by_role('form', name='Novo dev')
+    newcomer.get_by_label('Número, com DDI e DDD').fill(number)
+    newcomer.get_by_role('button', name='Adicionar dev').click()
+    take_off = owner.get_by_role('button', name=f'Tirar +{number} dos devs')
+    expect(take_off).to_be_visible()
+
+    with browser.new_context(base_url=base_url) as elsewhere:
+        dev = elsewhere.new_page()
+        dev.goto(group.ask_for_link_in_private())
+        dev.get_by_role('button', name='Abrir o painel do bot').click()
+        expect(dev.get_by_role('heading', name='Ligar e desligar')).to_be_visible()
+        expect(dev.get_by_role('link', name='Pessoas')).to_have_count(0)
+
+        take_off.click()
+        expect(take_off).to_have_count(0)
+        dev.get_by_role('link', name='Histórico').click()
+
+        expect(dev.get_by_role('heading', name='Só para o dono')).to_be_visible()
