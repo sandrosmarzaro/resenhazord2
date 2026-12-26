@@ -69,6 +69,7 @@ dev = [
     "mutmut>=3.5.0",
     "testcontainers[rabbitmq]>=4.14.2",
     "diff-cover>=10.6.0",
+    "pytest-playwright>=0.10.0",
 ]
 
 [tool.uv]
@@ -109,6 +110,7 @@ logrotate = "docker compose logs --no-color --tail=0 > /dev/null && truncate -s 
 mutate = "mutmut run"
 "mutate:results" = "mutmut results"
 "test:external" = "pytest -m external --maxfail=1000 --no-cov -n8"
+"test:e2e" = "pytest -m e2e --no-cov -n0 --tracing=retain-on-failure tests/e2e"
 "test:container" = "pytest -m container --no-cov -n0 tests/container"
 "index:examples" = "python scripts/index_examples.py"
 "prompt:push" = "python scripts/push_prompt.py"

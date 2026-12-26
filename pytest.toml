@@ -7,7 +7,7 @@ addopts = [
     '-s',
     '-n4',
     '-m',
-    'not external and not eval and not container',
+    'not external and not eval and not container and not e2e',
     '--cov=bot',
     '--cov-report=term-missing',
     '--cov-report=xml',
@@ -16,6 +16,7 @@ addopts = [
 markers = [
     'external: hits a real third-party API; excluded by default (quota/flaky). Run via task test:external',
     'container: runs real binaries inside the built core image; excluded by default. Run via task test:container',
+    'e2e: drives the panel in a real browser against the running bot; excluded by default. Run via task test:e2e',
     'eval: runs the prompt regression eval against real LLM providers; excluded by default. Run via task prompt:eval',
 ]
 strict = true

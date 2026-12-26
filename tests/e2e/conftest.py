@@ -1,0 +1,59 @@
+from collections.abc import Iterator
+
+import pytest
+from testcontainers.postgres import PostgresContainer
+from testcontainers.rabbitmq import RabbitMqContainer
+from testcontainers.redis import RedisContainer
+
+from tests.e2e.gateway import Gateway, Group
+from tests.e2e.stack import bot_process, build_panel, free_port, pages_server
+
+
+@pytest.fixture(scope='session')
+def browser_type_launch_args(browser_type_launch_args):
+    # The Chrome already on the machine and on the CI runners, so there is no download.
+    return {'channel': 'chrome', **browser_type_launch_args}
+
+
+@pytest.fixture(scope='session')
+def base_url() -> str:
+    return f'http://localhost:{free_port()}'
+
+
+@pytest.fixture(scope='session')
+def gateway(base_url, tmp_path_factory) -> Iterator[Gateway]:
+    workdir = tmp_path_factory.mktemp('e2e')
+    api_port = free_port()
+    api_origin = f'http://localhost:{api_port}'
+    build_panel(workdir / 'panel', api_origin)
+    with (
+        RabbitMqContainer('rabbitmq:3.13') as rabbitmq,
+        RedisContainer('redis:7-alpine') as redis,
+        PostgresContainer('postgres:17-alpine', driver='asyncpg') as postgres,
+    ):
+        broker = rabbitmq.get_connection_params()
+        broker_url = f'amqp://{rabbitmq.username}:{rabbitmq.password}@{broker.host}:{broker.port}/'
+        settings = {
+            'RABBITMQ_URL': broker_url,
+            'REDIS_URL': f'redis://{redis.get_container_host_ip()}:{redis.get_exposed_port(6379)}',
+            'DATABASE_URL': postgres.get_connection_url(),
+            'WEB_ORIGIN': base_url,
+            'JWT_SECRET': 'e2e-only-secret-of-at-least-32-bytes',
+            'OWNER_EMAILS': 'owner@panel.test',
+            'CF_ACCESS_TEAM_DOMAIN': 'access.test',
+            'CF_ACCESS_AUD': 'e2e',
+        }
+        with (
+            bot_process(workdir, api_port, settings),
+            pages_server(workdir / 'panel', int(base_url.rpartition(':')[2]), api_origin),
+        ):
+            gateway = Gateway(broker_url)
+            yield gateway
+            gateway.close()
+
+
+@pytest.fixture
+def group(gateway) -> Group:
+    group = Group(gateway)
+    group.promote()
+    return group
