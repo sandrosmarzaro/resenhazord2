@@ -109,7 +109,7 @@ class TestSuggestion:
         group.demote()
         panel.reload()
         expect_inside(panel, 'membro')
-        panel.get_by_role('link', name='Ensinar um pedido pro bot').click()
+        panel.get_by_role('link', name='Ensinar o bot').click()
 
         panel.get_by_label('Quando alguém pedir').fill('rola um dado aí')
         panel.get_by_label('O bot roda').fill(',d20')

@@ -83,6 +83,19 @@ describe('group config', () => {
     await vi.waitFor(() => expect(writes).toEqual([write]));
   });
 
+  it.each([
+    ['Só +18', [',hentai']],
+    ['Sem +18', [',dl', ',d20']],
+    ['Com e sem +18', [',dl', ',d20', ',hentai']],
+  ])('filters the adult commands: %s', async (choice, names) => {
+    group('admin');
+
+    await userEvent.selectOptions(await screen.findByLabelText('Filtrar +18'), choice);
+
+    const shown = screen.getAllByRole('switch').map((one) => one.getAttribute('aria-label'));
+    expect(shown.filter((name) => name?.startsWith(','))).toEqual(names);
+  });
+
   it('goes back to the open policy', async () => {
     const { config, writes } = group('admin');
     config.policy = 'curated';
@@ -141,7 +154,7 @@ describe('group config', () => {
 
     await userEvent.type(screen.getByRole('searchbox'), 'zzz');
 
-    expect(screen.getByText('Nenhum comando com esse nome.')).toBeTruthy();
+    expect(screen.getByText('Nenhum comando assim.')).toBeTruthy();
   });
 
   it('says so when only the config fails', async () => {

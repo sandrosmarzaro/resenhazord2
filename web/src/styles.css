@@ -105,6 +105,23 @@ button:disabled {
   outline-offset: 3px;
 }
 
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.sections .button {
+  min-height: 44px;
+  padding: 9px 18px;
+}
+
+.sections .button:not([aria-current]) {
+  background: var(--card);
+  color: var(--ink);
+}
+
 .invites {
   display: flex;
   flex-wrap: wrap;
@@ -157,17 +174,17 @@ main a:not(.button) {
   display: none;
 }
 
-.wide nav {
+.wide nav:not(.sections) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
 }
 
-.wide nav a {
+.wide nav:not(.sections) a {
   padding: 12px 0;
 }
 
-.wide nav [aria-current] {
+.wide nav:not(.sections) [aria-current] {
   text-decoration: none;
 }
 
@@ -330,6 +347,12 @@ select {
   font: inherit;
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .bulk {
   display: flex;
   flex-wrap: wrap;
@@ -390,6 +413,11 @@ input {
 
   .mascot {
     height: min(62vh, 100vh - 340px);
+  }
+
+  /* The menu takes the room it would have. */
+  .scene:has(.sections) .mascot {
+    display: none;
   }
 
   /* The home has more text above it. */

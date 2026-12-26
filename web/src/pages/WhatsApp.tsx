@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
-import { Link, redirect, useLoaderData, useRevalidator } from 'react-router';
+import { redirect, useLoaderData, useRevalidator } from 'react-router';
 import type { components } from '../api/schema.js';
 import { api } from '../api/client.js';
+import Sections from '../Sections.js';
 import { useChange } from '../useChange.js';
 
 const POLLING_MS = 3000;
@@ -38,15 +39,14 @@ export default function WhatsApp() {
   if (!link) {
     return (
       <>
+        <Sections of="owner" />
         <h1>O bot está sem WhatsApp</h1>
-        <Link className="button" to="/ops">
-          Voltar
-        </Link>
       </>
     );
   }
   return (
     <>
+      <Sections of="owner" />
       <h1>{titles[link.status]}</h1>
       {link.since && <p>Desde {when.format(new Date(link.since))}.</p>}
       {link.status === 'lost' && (
@@ -74,9 +74,6 @@ export default function WhatsApp() {
         </>
       )}
       <p role="alert">{problem}</p>
-      <p>
-        <Link to="/ops">Plataformas</Link>
-      </p>
     </>
   );
 }

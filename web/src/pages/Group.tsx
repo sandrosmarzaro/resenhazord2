@@ -1,7 +1,8 @@
-import { Form, Link, redirect, useLoaderData, useNavigation } from 'react-router';
+import { Form, redirect, useLoaderData, useNavigation } from 'react-router';
 import { api } from '../api/client.js';
 import GroupConfig from '../GroupConfig.js';
 import { platformName, roleName } from '../names.js';
+import Sections from '../Sections.js';
 import { useRenewal } from '../useRenewal.js';
 
 export async function groupLoader() {
@@ -24,6 +25,7 @@ export default function Group() {
   useRenewal();
   return (
     <div className="wide">
+      <Sections of="member" />
       <h1>Você entrou</h1>
       <p>
         Grupo do {platformName(chat.split(':')[0])}, como {roleName[role]}.
@@ -31,12 +33,6 @@ export default function Group() {
       <Form method="post">
         <button disabled={state !== 'idle'}>Sair</button>
       </Form>
-      <p>
-        <Link to="/panel/stats">Ver os comandos mais usados</Link>
-      </p>
-      <p>
-        <Link to="/panel/suggest">Ensinar um pedido pro bot</Link>
-      </p>
       <GroupConfig config={config} role={role} />
     </div>
   );

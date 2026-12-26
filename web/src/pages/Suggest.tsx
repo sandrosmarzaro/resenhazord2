@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link, redirect, useLoaderData } from 'react-router';
+import { redirect, useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
 import { commandName } from '../names.js';
+import Sections from '../Sections.js';
 import { useChange } from '../useChange.js';
 import { useRenewal } from '../useRenewal.js';
 
@@ -33,10 +34,8 @@ export default function Suggest() {
   };
   return (
     <div className="wide">
+      <Sections of="member" />
       <h1>Ensina o bot</h1>
-      <nav aria-label="Grupo">
-        <Link to="/panel">Configurações</Link>
-      </nav>
       <p>Conta como você pediria e qual comando ele tinha que rodar. O dono do bot olha antes.</p>
       <form
         className="fields"

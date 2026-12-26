@@ -35,15 +35,17 @@ export default function GroupConfig({
 }) {
   const { busy, problem, change } = useChange();
   const [search, setSearch] = useState('');
+  const [audience, setAudience] = useState('all');
   const locked = busy || role === 'member';
-  const found = config.commands.filter(({ name, description }) =>
-    `${name} ${description}`.toLowerCase().includes(search.trim().toLowerCase()),
+  const found = config.commands.filter(
+    ({ name, description, nsfw }) =>
+      (audience === 'all' || nsfw === (audience === 'adult')) &&
+      `${name} ${description}`.toLowerCase().includes(search.trim().toLowerCase()),
   );
   return (
     <>
       {role === 'member' && <p>Só admin do grupo muda estas opções. Você pode ver tudo.</p>}
       <p role="alert">{problem}</p>
-
       <h2>Geral</h2>
       <ul className="options">
         <li>
@@ -77,7 +79,6 @@ export default function GroupConfig({
           />
         </li>
       </ul>
-
       {config.blocked.length > 0 && (
         <>
           <h2>Bloqueados</h2>
@@ -101,16 +102,26 @@ export default function GroupConfig({
           </ul>
         </>
       )}
-
       <h2>Comandos</h2>
-      <input
-        type="search"
-        aria-label="Procurar comando"
-        placeholder="Procurar comando"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      {found.length === 0 && <p>Nenhum comando com esse nome.</p>}
+      <div className="filters">
+        <input
+          type="search"
+          aria-label="Procurar comando"
+          placeholder="Procurar comando"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <select
+          aria-label="Filtrar +18"
+          value={audience}
+          onChange={(event) => setAudience(event.target.value)}
+        >
+          <option value="all">Com e sem +18</option>
+          <option value="adult">Só +18</option>
+          <option value="general">Sem +18</option>
+        </select>
+      </div>
+      {found.length === 0 && <p>Nenhum comando assim.</p>}
       {categories.map((category) => {
         const commands = found.filter((command) => command.category === category);
         if (commands.length === 0) return null;
