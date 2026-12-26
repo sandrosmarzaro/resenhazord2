@@ -3,7 +3,7 @@ from http import HTTPStatus
 import pytest
 from playwright.sync_api import Browser, BrowserContext, Page, expect
 
-from tests.e2e.gateway import Group
+from tests.e2e.gateway import GROUP_NAME, Group
 
 pytestmark = pytest.mark.e2e
 
@@ -12,12 +12,12 @@ SILENCE_MS = 15_000
 
 
 def expect_inside(page: Page, role: str = 'admin') -> None:
-    expect(page.get_by_role('heading', name='Você entrou')).to_be_visible()
+    expect(page.get_by_role('heading', name=GROUP_NAME)).to_be_visible()
     expect(page.get_by_text(f'Grupo do WhatsApp, como {role}.')).to_be_visible()
 
 
 def expect_login(page: Page) -> None:
-    expect(page.get_by_role('heading', name='O painel do seu grupo')).to_be_visible()
+    expect(page.get_by_role('heading', name='O painel dos seus grupos')).to_be_visible()
 
 
 @pytest.fixture
@@ -65,6 +65,31 @@ class TestLogin:
         page.goto(group.ask_for_link())
 
         expect_inside(page)
+
+
+class TestPrivateLogin:
+    def test_someone_chooses_the_group_and_comes_back_to_the_list(self, panel, group: Group):
+        # Saving a setting is what makes the group known to the bot.
+        panel.get_by_role('switch', name=',d20').click()
+        expect(panel.get_by_role('switch', name=',d20')).not_to_be_checked()
+
+        panel.goto(group.ask_for_link_in_private())
+        expect(panel.get_by_role('heading', name='Qual grupo?')).to_be_visible()
+        panel.get_by_role('button', name=f'Abrir {GROUP_NAME}').click()
+
+        expect_inside(panel)
+        expect(panel.get_by_role('switch', name=',d20')).not_to_be_checked()
+        panel.get_by_role('link', name='Trocar de grupo').click()
+        expect(panel.get_by_role('heading', name='Qual grupo?')).to_be_visible()
+
+    def test_who_left_the_group_does_not_see_it(self, panel, group: Group):
+        panel.get_by_role('switch', name=',d20').click()
+        expect(panel.get_by_role('switch', name=',d20')).not_to_be_checked()
+        group.remove()
+
+        panel.goto(group.ask_for_link_in_private())
+
+        expect(panel.get_by_text('Não achei nenhum grupo com você e o bot.')).to_be_visible()
 
 
 class TestRenewal:

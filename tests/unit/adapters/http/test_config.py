@@ -10,6 +10,7 @@ from bot.adapters.http.member_auth import MemberAuth
 from bot.application.chat_settings import ChatSettings
 from bot.application.command_registry import CommandRegistry
 from bot.application.live_roles import LiveRoles, RoleUnavailableError
+from bot.application.member_groups import MemberGroups
 from bot.application.togglable_commands import TogglableCommands
 from bot.domain.commands.d20 import D20Command
 from bot.domain.commands.hentai import HentaiCommand
@@ -57,14 +58,19 @@ def roles(mocker):
 
 
 @pytest.fixture(autouse=True)
-def panel(store, roles):
+def panel(mocker, store, roles):
     registry = CommandRegistry()
     for command in (OiCommand(), D20Command(), HentaiCommand(), MenuCommand(registry)):
         registry.register(command)
     redis = fakeredis.FakeAsyncRedis()
     app.state.chat_settings = ChatSettings(store, TogglableCommands(registry))
     app.state.member_auth = MemberAuth(
-        SessionTokens(b's' * 32), LoginLinks(redis), WriteLimit(redis), roles, ORIGIN
+        SessionTokens(b's' * 32),
+        LoginLinks(redis),
+        WriteLimit(redis),
+        roles,
+        mocker.Mock(MemberGroups),
+        ORIGIN,
     )
     yield
     del app.state.chat_settings, app.state.member_auth

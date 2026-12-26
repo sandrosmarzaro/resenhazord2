@@ -10,8 +10,12 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.schemas import LoginToken
+from bot.application.config_service import ConfigService
+from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
+from bot.application.member_groups import MemberGroups
 from bot.domain.commands.base import Platform
+from bot.domain.models.chat_config import ChatConfig
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.login_links import LoginLinks
@@ -33,8 +37,14 @@ def standing(mocker):
 
 
 @pytest.fixture
-def auth(mocker, standing):
-    store = mocker.AsyncMock(load=mocker.AsyncMock(return_value=mocker.Mock(dev_admin=False)))
+def names():
+    return GroupNames()
+
+
+@pytest.fixture
+def auth(mocker, standing, names):
+    store = mocker.AsyncMock(load=mocker.AsyncMock(return_value=ChatConfig()))
+    known = mocker.AsyncMock(return_value=['120363@g.us', '777@g.us'])
     roles = LiveRoles(GroupAdminService(store))
     roles.register(Platform.WHATSAPP, standing)
     app.state.member_auth = MemberAuth(
@@ -42,6 +52,7 @@ def auth(mocker, standing):
         links=LoginLinks(fakeredis.FakeAsyncRedis()),
         writes=WriteLimit(fakeredis.FakeAsyncRedis()),
         roles=roles,
+        groups=MemberGroups(known, roles, names, ConfigService(store)),
         origin=ORIGIN,
     )
     yield app.state.member_auth
@@ -83,6 +94,24 @@ class TestExchange:
 
         assert response.status_code == HTTPStatus.NO_CONTENT
         assert auth.tokens.read(response.cookies[COOKIE]) == session
+
+    @pytest.mark.anyio
+    async def test_the_session_learns_the_name_of_its_group(self, auth, session, names, mocker):
+        names.register(Platform.WHATSAPP, mocker.AsyncMock(return_value='Resenha'))
+        token = await auth.links.create(session)
+
+        response = await _exchange({'token': token})
+
+        assert auth.tokens.read(response.cookies[COOKIE]).name == 'Resenha'
+
+    @pytest.mark.anyio
+    async def test_a_link_from_a_private_chat_opens_no_group(self, auth, session):
+        newcomer = replace(session, chat='whatsapp:')
+        token = await auth.links.create(newcomer)
+
+        response = await _exchange({'token': token})
+
+        assert auth.tokens.read(response.cookies[COOKIE]) == newcomer
 
     @pytest.mark.anyio
     async def test_the_cookie_is_locked_to_the_api_host(self, auth, session):
@@ -218,7 +247,7 @@ class TestMe:
         response = await _request('GET', '/v1/me', headers={'Cookie': cookie})
 
         assert response.status_code == HTTPStatus.OK
-        assert response.json() == {'chat': 'whatsapp:120363@g.us', 'role': 'admin'}
+        assert response.json() == {'chat': 'whatsapp:120363@g.us', 'name': '', 'role': 'admin'}
 
     @pytest.mark.anyio
     @pytest.mark.parametrize('headers', [{}, {'Cookie': f'{COOKIE}=forged'}])
@@ -226,6 +255,109 @@ class TestMe:
         response = await _request('GET', '/v1/me', headers=headers)
 
         assert response.status_code == HTTPStatus.UNAUTHORIZED
+
+    @pytest.mark.anyio
+    async def test_asks_who_came_from_a_private_chat_to_choose_a_group(self, auth, session):
+        cookie = f'{COOKIE}={auth.tokens.issue(replace(session, chat="whatsapp:"))}'
+
+        response = await _request('GET', '/v1/me', headers={'Cookie': cookie})
+
+        assert response.status_code == HTTPStatus.CONFLICT
+
+
+@pytest.fixture
+def newcomer(auth, session):
+    # Logged in from a private chat, with no group yet.
+    newcomer = replace(session, chat='whatsapp:', role=MemberRole.MEMBER)
+    return {'Cookie': f'{COOKIE}={auth.tokens.issue(newcomer)}', 'Origin': ORIGIN}
+
+
+class TestGroups:
+    @pytest.mark.anyio
+    async def test_lists_the_groups_of_the_person(self, auth, newcomer, names, mocker):
+        names.register(Platform.WHATSAPP, mocker.AsyncMock(side_effect=['Resenha', 'Bola']))
+
+        response = await _request('GET', '/v1/groups', headers=newcomer)
+
+        assert response.json() == [
+            {'chat': 'whatsapp:777@g.us', 'name': 'Bola', 'role': 'admin'},
+            {'chat': 'whatsapp:120363@g.us', 'name': 'Resenha', 'role': 'admin'},
+        ]
+
+    @pytest.mark.anyio
+    async def test_needs_a_session(self, auth, standing):
+        response = await _request('GET', '/v1/groups')
+
+        assert response.status_code == HTTPStatus.UNAUTHORIZED
+        standing.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_limits_how_often_someone_looks(self, auth, newcomer):
+        seen = [await _request('GET', '/v1/groups', headers=newcomer) for _ in range(31)]
+
+        assert [one.status_code for one in seen[-2:]] == [
+            HTTPStatus.OK,
+            HTTPStatus.TOO_MANY_REQUESTS,
+        ]
+
+
+async def _choose(headers: dict[str, str], **body: str) -> httpx.Response:
+    return await _request('POST', '/v1/auth/group', headers=headers, json=body)
+
+
+class TestChooseGroup:
+    @pytest.mark.anyio
+    async def test_the_session_moves_to_the_group(self, auth, session, newcomer, names, mocker):
+        names.register(Platform.WHATSAPP, mocker.AsyncMock(return_value='Resenha'))
+
+        response = await _choose(newcomer, chat='whatsapp:120363@g.us')
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        assert auth.tokens.read(response.cookies[COOKIE]) == replace(session, name='Resenha')
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        'chat',
+        ['whatsapp:999@g.us', 'telegram:120363@g.us', '5511999990000@s.whatsapp.net', 'whatsapp:'],
+    )
+    async def test_refuses_a_group_the_bot_does_not_know(self, auth, newcomer, standing, chat):
+        response = await _choose(newcomer, chat=chat)
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
+        assert 'set-cookie' not in response.headers
+        standing.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_refuses_who_is_not_in_the_group(self, auth, newcomer, standing):
+        standing.return_value = None
+
+        response = await _choose(newcomer, chat='whatsapp:120363@g.us')
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
+        assert 'set-cookie' not in response.headers
+
+    @pytest.mark.anyio
+    async def test_waits_while_the_platform_cannot_say(self, auth, newcomer, standing):
+        standing.side_effect = ConnectionError
+
+        response = await _choose(newcomer, chat='whatsapp:120363@g.us')
+
+        assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+
+    @pytest.mark.anyio
+    async def test_a_body_carrying_a_role_is_refused(self, auth, newcomer):
+        response = await _choose(newcomer, chat='whatsapp:120363@g.us', role='admin')
+
+        assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+    @pytest.mark.anyio
+    async def test_another_origin_is_refused(self, auth, newcomer, standing):
+        response = await _choose(
+            {**newcomer, 'Origin': 'https://evil.test'}, chat='whatsapp:120363@g.us'
+        )
+
+        assert response.status_code == HTTPStatus.FORBIDDEN
+        standing.assert_not_awaited()
 
 
 class TestLogout:

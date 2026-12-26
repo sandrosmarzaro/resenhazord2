@@ -2,6 +2,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.application.group_names import GroupNames
+from bot.domain.commands.base import Platform
 
 
 @pytest.fixture
@@ -11,28 +12,28 @@ def anyio_backend():
 
 class TestOf:
     @pytest.mark.anyio
-    async def test_names_only_the_groups(self, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = {'subject': 'Resenha'}
+    async def test_names_the_groups_of_the_platform(self, mocker):
         names = GroupNames()
-        names.connect(mock_whatsapp)
+        lookup = mocker.AsyncMock(side_effect=['Resenha', None])
+        names.register(Platform.WHATSAPP, lookup)
 
-        assert await names.of({'g@g.us', '1@lid'}) == {'g@g.us': 'Resenha'}
-        mock_whatsapp.group_metadata.assert_awaited_once_with('g@g.us')
+        assert await names.of('whatsapp', ['g@g.us', '1@lid']) == {'g@g.us': 'Resenha'}
+        assert lookup.await_args_list == [mocker.call('g@g.us'), mocker.call('1@lid')]
 
     @pytest.mark.anyio
-    async def test_names_nobody_before_whatsapp_connects(self):
-        assert await GroupNames().of({'g@g.us'}) == {}
+    async def test_names_nobody_before_the_platform_connects(self):
+        assert await GroupNames().of('whatsapp', ['g@g.us']) == {}
 
     @pytest.mark.anyio
-    async def test_leaves_out_a_group_it_cannot_read(self, mock_whatsapp):
-        mock_whatsapp.group_metadata.side_effect = RuntimeError('not in 123@g.us')
+    async def test_leaves_out_only_the_group_it_cannot_read(self, mocker):
         names = GroupNames()
-        names.connect(mock_whatsapp)
+        lookup = mocker.AsyncMock(side_effect=[RuntimeError('not in 123@g.us'), 'Bola'])
+        names.register(Platform.WHATSAPP, lookup)
 
         with capture_logs() as logs:
-            named = await names.of({'g@g.us'})
+            named = await names.of('whatsapp', ['g@g.us', 'b@g.us'])
 
-        assert named == {}
+        assert named == {'b@g.us': 'Bola'}
         assert [(log['event'], log['error_type']) for log in logs] == [
             ('group_name_unavailable', 'RuntimeError')
         ]

@@ -77,7 +77,7 @@ describe('suggest', () => {
   });
 
   it.each([
-    [401, 'O painel do seu grupo'],
+    [401, 'O painel dos seus grupos'],
     [503, 'O painel não respondeu'],
   ])('answers %i with "%s"', async (status, words) => {
     server.use(http.get('*/v1/commands', () => new HttpResponse(null, { status })));

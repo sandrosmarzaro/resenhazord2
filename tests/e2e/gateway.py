@@ -17,6 +17,7 @@ import aio_pika
 from aio_pika.abc import AbstractIncomingMessage
 
 REPLY_TIMEOUT_SECONDS = 20
+GROUP_NAME = 'Resenha'
 
 
 class Gateway:
@@ -28,15 +29,15 @@ class Gateway:
         threading.Thread(target=self._loop.run_forever, daemon=True).start()
         self._run(self._connect(broker_url))
 
-    def send(self, jid: str, sender: str, text: str) -> dict[str, Any]:
+    def send(self, jid: str, sender: str, text: str, *, is_group: bool = True) -> dict[str, Any]:
         envelope_id = uuid.uuid4().hex
         reply = self._replies[envelope_id] = Future()
         data = {
             'text': text,
             'jid': jid,
             'sender_jid': sender,
-            'participant': sender,
-            'is_group': True,
+            'participant': sender if is_group else None,
+            'is_group': is_group,
             'message_id': uuid.uuid4().hex,
         }
         self._run(self._publish({'id': envelope_id, 'data': data}))
@@ -72,7 +73,7 @@ class Gateway:
             # An unknown group gets no answer, as when WhatsApp is down.
             if participants is None or message.reply_to is None:
                 return
-            body = json.dumps({'participants': participants}).encode()
+            body = json.dumps({'subject': GROUP_NAME, 'participants': participants}).encode()
             answer = aio_pika.Message(body, correlation_id=message.correlation_id)
             await self._channel.default_exchange.publish(answer, message.reply_to)
 
@@ -96,7 +97,13 @@ class Group:
         del self.gateway.groups[self.jid]
 
     def ask_for_link(self) -> str:
-        [message] = self.gateway.send(self.jid, self.person, ',login')['messages']
+        return self._link(self.gateway.send(self.jid, self.person, ',login'))
+
+    def ask_for_link_in_private(self) -> str:
+        return self._link(self.gateway.send(self.person, self.person, ',login', is_group=False))
+
+    def _link(self, reply: dict[str, Any]) -> str:
+        [message] = reply['messages']
         assert message['jid'] == self.person, 'the link has to go to the person, not the group'
         link = re.search(r'http\S+', message['content']['text'])
         assert link, message['content']['text']

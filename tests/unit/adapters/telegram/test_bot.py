@@ -376,3 +376,11 @@ class TestStanding:
         assert await bot.standing('-100', '42') is MemberRole.ADMIN
         adapter.assert_called_once_with(bot._app.bot)
         adapter.return_value.standing.assert_awaited_once_with('-100', '42')
+
+    @pytest.mark.anyio
+    async def test_names_a_group_by_its_title(self, mocker):
+        bot = _make_bot(mocker)
+        bot._app.bot.get_chat = mocker.AsyncMock(return_value=mocker.Mock(title='Resenha'))
+
+        assert await bot.group_name('-100') == 'Resenha'
+        bot._app.bot.get_chat.assert_awaited_once_with(-100)

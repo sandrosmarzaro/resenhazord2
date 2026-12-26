@@ -12,7 +12,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.dev_key import DevKey
 from bot.domain.models.command_data import CommandData
-from bot.domain.models.member_session import MemberSession
+from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.models.message import BotMessage, TextContent
 from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.login_links import LoginLinks
@@ -20,7 +20,7 @@ from bot.infrastructure.login_links import LoginLinks
 
 class LoginCommand(Command):
     _REPLY: ClassVar[str] = (
-        '🔑 *Painel do grupo*\n{link}\n\n'
+        '🔑 *Painel dos grupos*\n{link}\n\n'
         '> Vale por 5 minutos e só uma vez. Não encaminha: quem abrir entra como você.'
     )
 
@@ -44,7 +44,6 @@ class LoginCommand(Command):
             # Anyone may run it. The scope keeps ,config from turning it off, which would
             # lock the admins' own panel, and has Telegram look up who is an admin.
             scope=CommandScope.ADMIN,
-            group_only=True,
             private=True,
             category=Category.GROUP,
             platforms=[Platform.ALL],
@@ -52,13 +51,17 @@ class LoginCommand(Command):
 
     @property
     def menu_description(self) -> str:
-        return 'Receba no privado um link para abrir o painel deste grupo.'
+        return 'Receba no privado um link para o painel dos seus grupos com o bot.'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
+        # In private there is no group yet: the panel lists them, and checks the role in each.
+        role = MemberRole.MEMBER
+        if data.is_group:
+            role = await self._admin.role(data, self._whatsapp)
         session = MemberSession(
             sub=DevKey.of(data),
-            chat=f'{data.platform}:{data.jid}',
-            role=await self._admin.role(data, self._whatsapp),
+            chat=f'{data.platform}:{data.jid if data.is_group else ""}',
+            role=role,
             login_at=int(self._clock()),
         )
         token = await self._links.create(session)

@@ -12,6 +12,7 @@ from bot.adapters.http.member_auth import MemberAuth
 from bot.application.command_registry import CommandRegistry
 from bot.application.curation import Curation
 from bot.application.live_roles import LiveRoles
+from bot.application.member_groups import MemberGroups
 from bot.domain.commands.base import ArgType, Command, CommandConfig, CommandScope, Platform
 from bot.domain.models.curation_item import CurationItem, CurationSource
 from bot.domain.models.member_session import MemberRole, MemberSession
@@ -98,7 +99,12 @@ def panel(mocker, store, index):
         registry.register(_Stub(config))
     redis = FakeRedis()
     app.state.member_auth = MemberAuth(
-        SessionTokens(SECRET), LoginLinks(redis), WriteLimit(redis), mocker.Mock(LiveRoles), ORIGIN
+        SessionTokens(SECRET),
+        LoginLinks(redis),
+        WriteLimit(redis),
+        mocker.Mock(LiveRoles),
+        mocker.Mock(MemberGroups),
+        ORIGIN,
     )
     app.state.owner_auth = mocker.Mock(tokens=OwnerTokens(SECRET), origin=ORIGIN)
     app.state.curation = Curation(store, registry, index)

@@ -4,7 +4,7 @@ import { api } from '../api/client.js';
 const refusals = {
   expired: {
     title: 'Esse link já era',
-    advice: 'Cada link vale 5 minutos e só abre uma vez. Pede outro no grupo:',
+    advice: 'Cada link vale 5 minutos e só abre uma vez. Pede outro no privado do bot:',
   },
   tooMany: {
     title: 'Calma aí',
@@ -29,13 +29,13 @@ export default function Login() {
   const { refusal } = useLoaderData<typeof loginLoader>();
   return (
     <>
-      <h1>{refusal?.title ?? 'O painel do seu grupo'}</h1>
-      <p>{refusal?.advice ?? 'Para entrar, manda isto no grupo que você quer abrir:'}</p>
+      <h1>{refusal?.title ?? 'O painel dos seus grupos'}</h1>
+      <p>{refusal?.advice ?? 'Para entrar, manda isto no privado do bot e escolhe o grupo:'}</p>
       <p className="bubble">
         <span>,login</span>
         <small>No Discord e no Telegram, /login</small>
       </p>
-      <p>O bot te responde no privado com o link.</p>
+      <p>Se mandar num grupo, o link chega no privado e já abre nele.</p>
       <Link className="button" to="/">
         Voltar ao início
       </Link>

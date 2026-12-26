@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { redirect, useLoaderData } from 'react-router';
+import { useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
 import { commandName } from '../names.js';
 import Sections from '../Sections.js';
+import { wayIn } from '../session.js';
 import { useChange } from '../useChange.js';
 import { useRenewal } from '../useRenewal.js';
 
 export async function suggestLoader() {
   const { data, response } = await api.GET('/v1/commands');
   if (data) return data;
-  if (response.status === 401) return redirect('/login');
+  const way = wayIn(response);
+  if (way) return way;
   throw response;
 }
 

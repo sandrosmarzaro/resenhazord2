@@ -37,8 +37,16 @@ class LoginToken(BaseModel):
     token: str = Field(repr=False)
 
 
+class ChatChoice(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    # A choice, not an authority: the platform confirms the person is in the group.
+    chat: str = Field(max_length=100)
+
+
 class MeResponse(BaseModel):
     chat: str
+    name: str
     role: MemberRole
 
 

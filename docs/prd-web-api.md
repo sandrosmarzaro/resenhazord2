@@ -50,12 +50,12 @@ curation, usage stats, and watching who probes the site. Decisions of record: [A
 - **Password accounts and long-lived refresh tokens.**
 - **Attacking back.** Decoys only answer requests sent to our own hosts.
 
-Deferred, each with its own decision when it starts: a "my groups" listing and host
-configuration as code (Ansible).
+Deferred, with its own decision when it starts: host configuration as code (Ansible).
 
 ## 4. Domain language
 
-- **Member session** — a JWT cookie bound to one chat, carrying `role`
+- **Member session** — a JWT cookie bound to one chat, or to none until
+  the person chooses it, carrying `role`
   (`admin` | `dev` | `member`), obtained through `,login`.
 - **Owner session** — a JWT cookie with `ops` + `curation` scopes, obtained through
   Cloudflare Access.
@@ -98,7 +98,8 @@ the config route needs it.
 Full rationale in [ADR 0014](./adr/0014-web-api-identity-and-sessions.md).
 
 **Member flow**
-1. `,login` in a group → Redis `login:<token>` = `{sub, chat, role}`, 300 s TTL. The
+1. `,login` in a group or in private → Redis `login:<token>` = `{sub, chat, role}`, 300 s
+   TTL. Asked for in private, it has no group and the panel lists them to choose. The
    link goes private: WhatsApp DM, Discord ephemeral reply, or Telegram DM (with the
    `/start` fallback).
 2. The front reads `#t=`, calls `POST /v1/auth/exchange`, the token is consumed with
@@ -125,6 +126,7 @@ Each is added in the phase whose screen needs it.
 | Feature | Routes | Auth |
 |---|---|---|
 | Session | `POST /v1/auth/exchange`, `POST /v1/auth/renew`, `POST /v1/auth/logout`, `GET /v1/me` | none for exchange, else any session |
+| Groups | `GET /v1/groups`, `POST /v1/auth/group` | any member session |
 | Owner session | `GET /v1/owner/session` | Access |
 | Config | `GET /v1/config`, `PUT` + `DELETE /v1/config/overrides/{command}`, `PUT /v1/config/policy`, `POST /v1/config/unblock` | member, `admin` or `dev` for writes |
 | Dev access | `PUT /v1/config/dev-admin` | member, `admin`; a `dev` can only turn it off |
@@ -136,7 +138,8 @@ Each is added in the phase whose screen needs it.
 | Probes and visitors | `GET /v1/ops/traffic?days=` | owner `ops` |
 | Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/actions` | owner `ops` |
 
-The chat always comes from the token, never from the path.
+The chat always comes from the token, never from the path. `POST /v1/auth/group` changes the
+token's chat after the platform confirms the person is there.
 
 The config screen shows blocked members and can unblock them. Blocking stays in chat,
 because it needs a mention, and it works only in WhatsApp groups.
@@ -270,6 +273,7 @@ Every table also has the `created_at` and `updated_at` of the declarative `Base`
 | `POST /v1/auth/exchange` | 5 / min per IP |
 | `,login` | 3 links / 10 min per person |
 | Config writes | 30 / min per `sub` |
+| Listing and choosing groups | 30 / min per `sub` |
 | `POST /v1/suggestions` | 20 / day per `sub` |
 
 Limits are enforced in Redis. Over the limit → `429` + `Retry-After`.

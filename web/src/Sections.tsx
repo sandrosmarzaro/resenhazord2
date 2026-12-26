@@ -6,6 +6,7 @@ const sections = {
     ['/panel', 'Configurações'],
     ['/panel/stats', 'Mais usados'],
     ['/panel/suggest', 'Ensinar o bot'],
+    ['/panel/groups', 'Trocar de grupo'],
   ],
   owner: [
     ['/', 'Início'],
