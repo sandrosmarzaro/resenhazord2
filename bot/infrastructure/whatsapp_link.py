@@ -22,8 +22,7 @@ class WhatsAppLink:
 
     async def read(self) -> LinkState:
         # While it lasts, the pairing covers the lost state it came from.
-        stored = await self._redis.get(self._PAIRING_KEY) or await self._redis.get(self._STATE_KEY)
-        return LinkState.model_validate_json(stored) if stored else LinkState()
+        return await self._stored(self._PAIRING_KEY) or await self._told()
 
     async def record(self, state: LinkState) -> None:
         if state.status is LinkStatus.PAIRING:
@@ -36,7 +35,7 @@ class WhatsAppLink:
 
     async def repair(self) -> bool:
         """Ask for a new pairing, which erases the old one. False unless the session is lost."""
-        if (await self.read()).status is not LinkStatus.LOST:
+        if (await self._told()).status is not LinkStatus.LOST:
             return False
         asked = LinkState(status=LinkStatus.PAIRING, since=datetime.now(UTC))
         first = await self._redis.set(
@@ -50,6 +49,13 @@ class WhatsAppLink:
             await self._redis.delete(self._PAIRING_KEY)
             raise
         return True
+
+    async def _told(self) -> LinkState:
+        return await self._stored(self._STATE_KEY) or LinkState()
+
+    async def _stored(self, key: str) -> LinkState | None:
+        stored = await self._redis.get(key)
+        return LinkState.model_validate_json(stored) if stored else None
 
     async def _publish(self) -> None:
         async with (

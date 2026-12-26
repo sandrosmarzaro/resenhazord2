@@ -84,9 +84,20 @@ class TestRead:
 
 class TestRepair:
     @pytest.mark.anyio
-    @pytest.mark.parametrize('status', [LinkStatus.UNKNOWN, LinkStatus.OPEN, LinkStatus.PAIRING])
-    async def test_never_erases_a_session_that_is_not_lost(self, link, status):
-        await link.record(LinkState(status=status, since=AT))
+    async def test_asks_for_a_new_pairing(self, mocker):
+        app.state.whatsapp_link = mocker.create_autospec(WhatsAppLink, instance=True)
+        app.state.whatsapp_link.repair.return_value = True
+
+        response = await _call('POST', '/repair')
+
+        del app.state.whatsapp_link
+        assert response.status_code == HTTPStatus.ACCEPTED
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('told', [[], [LinkStatus.OPEN], [LinkStatus.LOST, LinkStatus.PAIRING]])
+    async def test_never_erases_a_session_that_is_not_lost(self, link, told):
+        for status in told:
+            await link.record(LinkState(status=status, since=AT))
 
         response = await _call('POST', '/repair')
 
