@@ -1,0 +1,112 @@
+import pytest
+from playwright.sync_api import Browser, BrowserContext, Page, expect
+
+from tests.e2e.gateway import Group
+
+pytestmark = pytest.mark.e2e
+
+# Longer than the 10 s the API gives WhatsApp to answer.
+SILENCE_MS = 15_000
+
+
+def expect_inside(page: Page, role: str = 'admin') -> None:
+    expect(page.get_by_role('heading', name='Você entrou')).to_be_visible()
+    expect(page.get_by_text(f'Grupo do WhatsApp, como {role}.')).to_be_visible()
+
+
+def expect_login(page: Page) -> None:
+    expect(page.get_by_role('heading', name='O painel do seu grupo')).to_be_visible()
+
+
+@pytest.fixture
+def panel(page: Page, group: Group) -> Page:
+    page.goto(group.ask_for_link())
+    expect_inside(page)
+    return page
+
+
+class TestLogin:
+    def test_the_link_opens_the_panel_and_a_reload_keeps_it_open(self, panel):
+        assert '#' not in panel.url
+
+        panel.reload()
+
+        expect_inside(panel)
+
+    def test_scripts_cannot_read_the_session(self, panel, context: BrowserContext):
+        assert panel.evaluate('document.cookie') == ''
+        [cookie] = context.cookies()
+        assert (cookie['name'], cookie['httpOnly'], cookie['secure'], cookie['sameSite']) == (
+            '__Host-member',
+            True,
+            True,
+            'Strict',
+        )
+
+    def test_a_link_opens_only_once(self, page: Page, browser: Browser, group: Group):
+        link = group.ask_for_link()
+        page.goto(link)
+        expect_inside(page)
+
+        with browser.new_context() as stranger:
+            other = stranger.new_page()
+            other.goto(link)
+
+            expect(other.get_by_role('heading', name='Esse link já era')).to_be_visible()
+
+    def test_a_second_link_pasted_in_the_same_tab_works(self, page: Page, group: Group):
+        page.goto('/login#t=wrong')
+        expect(page.get_by_role('heading', name='Esse link já era')).to_be_visible()
+
+        page.goto(group.ask_for_link())
+
+        expect_inside(page)
+
+
+class TestRenewal:
+    def test_someone_demoted_in_the_group_becomes_a_member(self, panel, group: Group):
+        group.demote()
+
+        panel.reload()
+
+        expect_inside(panel, 'membro')
+
+    def test_someone_removed_from_the_group_is_out(self, panel, group: Group):
+        group.remove()
+
+        panel.reload()
+
+        expect_login(panel)
+
+    def test_the_panel_stays_open_while_whatsapp_is_down(self, panel, group: Group):
+        group.go_silent()
+
+        with panel.expect_response('**/v1/auth/renew', timeout=SILENCE_MS) as renewal:
+            panel.reload()
+
+        assert renewal.value.status == 503
+        expect_inside(panel)
+
+
+class TestLogout:
+    def test_the_button_ends_the_session(self, panel):
+        panel.get_by_role('button', name='Sair').click()
+        expect_login(panel)
+
+        panel.goto('/')
+
+        expect_login(panel)
+
+
+class TestSmallScreen:
+    @pytest.fixture
+    def browser_context_args(self, browser_context_args):
+        return {**browser_context_args, 'viewport': {'width': 360, 'height': 480}}
+
+    def test_the_logout_is_within_reach_by_scrolling(self, panel):
+        button = panel.get_by_role('button', name='Sair')
+
+        panel.mouse.wheel(0, 2000)
+
+        expect(button).to_be_in_viewport()
+        assert panel.evaluate('document.documentElement.scrollWidth <= innerWidth')
