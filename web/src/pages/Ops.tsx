@@ -34,6 +34,9 @@ export default function Ops() {
         ))}
       </ul>
       <p>
+        <Link to="/ops/whatsapp">Ver a conexão do WhatsApp</Link>
+      </p>
+      <p>
         <Link to="/ops/access">Ver quem bateu na porta</Link>
       </p>
       <p>
