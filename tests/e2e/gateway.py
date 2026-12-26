@@ -1,8 +1,7 @@
-"""Plays the WhatsApp gateway over RabbitMQ, the only way a chat reaches the bot.
-
-Queue and exchange names are written out here on purpose: these tests see the system from
-outside, so a renamed queue has to break them as it would break the real gateway.
-"""
+# Plays the WhatsApp gateway over RabbitMQ, the only way a chat reaches the bot.
+#
+# Queue and exchange names are written out here on purpose: these tests see the system from
+# outside, so a renamed queue has to break them as it would break the real gateway.
 
 import asyncio
 import json
@@ -21,9 +20,8 @@ REPLY_TIMEOUT_SECONDS = 20
 
 
 class Gateway:
-    """Runs on its own event loop in a thread, since Playwright's sync API owns the main one."""
-
     def __init__(self, broker_url: str) -> None:
+        # Its own event loop in a thread, since Playwright's sync API owns the main one.
         self._loop = asyncio.new_event_loop()
         self._replies: dict[str, Future[dict[str, Any]]] = {}
         self.groups: dict[str, list[dict[str, Any]]] = {}
@@ -31,7 +29,6 @@ class Gateway:
         self._run(self._connect(broker_url))
 
     def send(self, jid: str, sender: str, text: str) -> dict[str, Any]:
-        """Sends a chat message and waits for the bot's reply to it."""
         envelope_id = uuid.uuid4().hex
         reply = self._replies[envelope_id] = Future()
         data = {
@@ -82,8 +79,6 @@ class Gateway:
 
 @dataclass
 class Group:
-    """A WhatsApp group with one person in it, who gets promoted, demoted or removed."""
-
     gateway: Gateway
     jid: str = field(default_factory=lambda: f'{uuid.uuid4().int}@g.us')
     person: str = field(default_factory=lambda: f'{uuid.uuid4().int}@s.whatsapp.net')

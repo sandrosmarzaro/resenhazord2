@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from urllib.parse import urlsplit
 
 import pytest
 from testcontainers.postgres import PostgresContainer
@@ -35,7 +36,7 @@ def gateway(base_url, tmp_path_factory) -> Iterator[Gateway]:
         broker_url = f'amqp://{rabbitmq.username}:{rabbitmq.password}@{broker.host}:{broker.port}/'
         settings = {
             'RABBITMQ_URL': broker_url,
-            'REDIS_URL': f'redis://{redis.get_container_host_ip()}:{redis.get_exposed_port(6379)}',
+            'REDIS_URL': f'redis://{redis.get_container_host_ip()}:{redis.get_exposed_port(redis.port)}',
             'DATABASE_URL': postgres.get_connection_url(),
             'WEB_ORIGIN': base_url,
             'JWT_SECRET': 'e2e-only-secret-of-at-least-32-bytes',
@@ -45,7 +46,7 @@ def gateway(base_url, tmp_path_factory) -> Iterator[Gateway]:
         }
         with (
             bot_process(workdir, api_port, settings),
-            pages_server(workdir / 'panel', int(base_url.rpartition(':')[2]), api_origin),
+            pages_server(workdir / 'panel', urlsplit(base_url).port, api_origin),
         ):
             gateway = Gateway(broker_url)
             yield gateway

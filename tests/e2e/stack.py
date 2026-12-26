@@ -1,5 +1,3 @@
-"""Starts the bot and the panel as production does: a process, and static files."""
-
 import http.server
 import os
 import socket
@@ -44,6 +42,7 @@ def bot_process(workdir: Path, port: int, settings: dict[str, str]) -> Iterator[
                 process.wait(STOP_TIMEOUT_SECONDS)
             except subprocess.TimeoutExpired:
                 process.kill()
+                process.wait()
 
 
 def _wait_until_connected(process: subprocess.Popen[bytes], log: Path) -> None:
@@ -63,8 +62,7 @@ def build_panel(outdir: Path, api_origin: str) -> None:
 
 
 class _Pages(http.server.SimpleHTTPRequestHandler):
-    """Cloudflare Pages: the files, index.html for any other path, and _headers on all."""
-
+    # As Cloudflare Pages: the files, index.html for any other path, and _headers on all.
     def __init__(self, *args, api_origin: str, **kwargs) -> None:
         self._api_origin = api_origin
         super().__init__(*args, **kwargs)
@@ -90,5 +88,7 @@ def pages_server(directory: Path, port: int, api_origin: str) -> Iterator[None]:
     handler = partial(_Pages, directory=str(directory), api_origin=api_origin)
     with http.server.ThreadingHTTPServer(('127.0.0.1', port), handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        yield
-        server.shutdown()
+        try:
+            yield
+        finally:
+            server.shutdown()
