@@ -21,6 +21,7 @@ from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.audit import router as audit_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.blocks import router as blocks_router
+from bot.adapters.http.endpoints.v1.command_health import router as command_health_router
 from bot.adapters.http.endpoints.v1.config import router as config_router
 from bot.adapters.http.endpoints.v1.curation import member_router as suggestions_router
 from bot.adapters.http.endpoints.v1.curation import router as curation_router
@@ -45,6 +46,7 @@ from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
 from bot.application.command_registry import CommandRegistry
 from bot.application.curation import Curation
+from bot.application.health_log import HealthLog
 from bot.application.member_groups import MemberGroups
 from bot.application.people import People
 from bot.application.register_commands import example_index, register_all_commands
@@ -195,6 +197,15 @@ def _usage_counter(registry: CommandRegistry) -> UsageCounter | None:
     return counter
 
 
+def _health_log(registry: CommandRegistry) -> HealthLog | None:
+    redis = _redis()
+    if redis is None:
+        return None
+    log = HealthLog(redis)
+    registry.on_end(log.record)
+    return log
+
+
 def _usage_report(registry: CommandRegistry) -> UsageReport | None:
     redis = _redis()
     return UsageReport(SqlUsageStore(), registry, redis) if redis else None
@@ -257,6 +268,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     # Loaded before the first command can arrive.
     await switches.reload()
     usage = _usage_counter(core.registry)
+    fastapi_app.state.health_log = _health_log(core.registry)
     fastapi_app.state.usage_report = _usage_report(core.registry)
     curation = Curation(SqlCurationStore(), core.registry, example_index(settings))
     fastapi_app.state.curation = curation
@@ -322,3 +334,4 @@ app.include_router(audit_router)
 app.include_router(flags_router)
 app.include_router(blocks_router)
 app.include_router(devs_router)
+app.include_router(command_health_router)

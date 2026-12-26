@@ -1750,6 +1750,57 @@
           }
         }
       }
+    },
+    "/v1/health/commands": {
+      "get": {
+        "summary": "Read Health",
+        "operationId": "read_health_v1_health_commands_get",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1,
+              "default": 1,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommandHealth"
+                  },
+                  "title": "Response Read Health V1 Health Commands Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1964,6 +2015,41 @@
           "curated"
         ],
         "title": "ChatPolicy"
+      },
+      "CommandHealth": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "failures": {
+            "type": "integer",
+            "title": "Failures"
+          },
+          "common_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Common Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "runs",
+          "failures",
+          "common_error"
+        ],
+        "title": "CommandHealth"
       },
       "CommandState": {
         "properties": {

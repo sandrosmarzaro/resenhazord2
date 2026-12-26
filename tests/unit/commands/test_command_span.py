@@ -15,6 +15,9 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
+UPSTREAM_DOWN = ExternalServiceError('fora do ar')
+BUG = RuntimeError()
+
 
 class _Echo(Command):
     def __init__(self, failure: BaseException | None = None) -> None:
@@ -185,3 +188,27 @@ class TestListener:
             await command.run(GroupCommandDataFactory(text=',eco'))
 
         assert heard == [(name, ',eco') for name in told]
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('failure', 'told'),
+        [
+            (None, [('eco', None)]),
+            (BotError('não'), [('eco', None)]),
+            (UPSTREAM_DOWN, [('eco', UPSTREAM_DOWN)]),
+            (BUG, [('eco', BUG)]),
+            (asyncio.CancelledError(), []),
+        ],
+        ids=['success', 'user mistake', 'upstream down', 'bug', 'cancelled'],
+    )
+    async def test_hears_what_broke_each_run_that_ended(self, failure, told):
+        heard: list[tuple[str, BaseException | None]] = []
+        registry = CommandRegistry()
+        command = _Echo(failure)
+        registry.register(command)
+        registry.on_end(lambda name, broken: heard.append((name, broken)))
+
+        with contextlib.suppress(BotError, RuntimeError, asyncio.CancelledError):
+            await command.run(GroupCommandDataFactory(text=',eco'))
+
+        assert heard == told

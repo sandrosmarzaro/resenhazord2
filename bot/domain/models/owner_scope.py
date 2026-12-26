@@ -8,3 +8,4 @@ class OwnerScope(StrEnum):
     AUDIT = 'audit'
     BLOCKS = 'blocks'
     DEVS = 'devs'
+    HEALTH = 'health'
