@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Traffic */
+        get: operations["read_traffic_v1_ops_traffic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/{media_id}": {
         parameters: {
             query?: never;
@@ -144,6 +161,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Blocked
+         * @description What the firewall stopped before it reached anything.
+         */
+        Blocked: {
+            /** Total */
+            total: number;
+            /** Paths */
+            paths: components["schemas"]["Tally"][];
+            /** Countries */
+            countries: components["schemas"]["Tally"][];
+            /** Networks */
+            networks: components["schemas"]["Tally"][];
+            /** Sources */
+            sources: components["schemas"]["Tally"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -180,6 +213,40 @@ export interface components {
          * @enum {string}
          */
         PlatformStatus: "starting" | "retrying" | "up" | "failed";
+        /**
+         * Probes
+         * @description Who asked for the paths only scanners want (ADR 0018).
+         */
+        Probes: {
+            /** Total */
+            total: number;
+            /** Paths */
+            paths: components["schemas"]["Tally"][];
+            /** Countries */
+            countries: components["schemas"]["Tally"][];
+            /** Regions */
+            regions: components["schemas"]["Tally"][];
+            /** Networks */
+            networks: components["schemas"]["Tally"][];
+            /** Addresses */
+            addresses: components["schemas"]["Tally"][];
+            /** User Agents */
+            user_agents: components["schemas"]["Tally"][];
+        };
+        /** Tally */
+        Tally: {
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+        };
+        /** Traffic */
+        Traffic: {
+            probes: components["schemas"]["Probes"];
+            blocked: components["schemas"]["Blocked"];
+            /** Visitors */
+            visitors: components["schemas"]["Tally"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -240,6 +307,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformResponse"][];
+                };
+            };
+        };
+    };
+    read_traffic_v1_ops_traffic_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Traffic"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

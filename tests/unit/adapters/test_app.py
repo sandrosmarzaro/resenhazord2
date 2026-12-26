@@ -519,3 +519,28 @@ class TestLifespan:
 
         app.MongoDBConnection.close.assert_awaited_once_with()
         app.Database.close.assert_awaited_once_with()
+
+
+class TestTrafficReport:
+    @pytest.mark.parametrize(
+        ('missing', 'exists'),
+        [
+            ({}, True),
+            ({'cloudflare_analytics_token': ''}, False),
+            ({'cloudflare_account_id': ''}, False),
+            ({'cloudflare_zone_id': ''}, False),
+            ({'redis_url': ''}, False),
+        ],
+    )
+    def test_needs_every_setting(self, mocker, missing, exists):
+        settings = {
+            'cloudflare_analytics_token': 'token',
+            'cloudflare_account_id': 'account',
+            'cloudflare_zone_id': 'zone',
+            'redis_url': 'redis://cache',
+            'web_origin': 'https://site.test',
+        }
+        for name, value in (settings | missing).items():
+            mocker.patch.object(app.settings, name, value)
+
+        assert (app._traffic_report() is not None) is exists

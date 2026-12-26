@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import structlog
 from fastapi import FastAPI
@@ -20,6 +21,7 @@ from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
 from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
+from bot.adapters.http.endpoints.v1.traffic import router as traffic_router
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.adapters.telegram.bot import TelegramBot
@@ -31,12 +33,14 @@ from bot.application.command_handler import CommandHandler
 from bot.application.live_roles import LiveRoles
 from bot.application.register_commands import register_all_commands
 from bot.application.throttled_agent import ThrottledAgent
+from bot.application.traffic_report import TrafficReport
 from bot.domain.commands.base import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
 from bot.infrastructure.access_identity import AccessIdentity
 from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.broker import RabbitBroker
+from bot.infrastructure.cloudflare_analytics import CloudflareAnalytics
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
 from bot.infrastructure.login_links import LoginLinks
@@ -125,6 +129,16 @@ def _owner_auth() -> OwnerAuth | None:
     )
 
 
+def _traffic_report() -> TrafficReport | None:
+    token = settings.cloudflare_analytics_token
+    ids = (settings.cloudflare_account_id, settings.cloudflare_zone_id)
+    redis = _redis()
+    if redis is None or not token or not all(ids):
+        return None
+    site = urlsplit(settings.web_origin).hostname or ''
+    return TrafficReport(CloudflareAnalytics(*ids, site, token), redis)
+
+
 async def _sweep_media(spool: MediaSpool) -> None:
     while True:
         await asyncio.to_thread(spool.sweep)
@@ -166,6 +180,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     media_links = _media_links(spool.path)
     fastapi_app.state.media_links = media_links
     fastapi_app.state.owner_auth = _owner_auth()
+    fastapi_app.state.traffic_report = _traffic_report()
     core = register_all_commands(media_spool=spool.path)
     fastapi_app.state.member_auth = _member_auth(core.roles)
     await SchemaMigrator.upgrade(Database.engine())
@@ -210,6 +225,7 @@ def allow_panel(fastapi_app: FastAPI, origin: str) -> None:
 app = FastAPI(title='Resenhazord2 Python Core', lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(platforms_router)
+app.include_router(traffic_router)
 app.include_router(media_router)
 allow_panel(app, settings.web_origin)
 app.include_router(auth_router)
