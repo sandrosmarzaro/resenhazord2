@@ -7,6 +7,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import StatusCode
 from structlog.testing import capture_logs
 
+from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import Command, CommandConfig, ParsedCommand, Platform
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
@@ -159,3 +160,21 @@ class TestCompletedEvent:
         assert event['outcome'] == 'external_error'
         assert event['error_type'] == 'ExternalServiceError'
         assert 'secret' not in str(event)
+
+
+class TestListener:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('failure', 'told'), [(None, ['eco']), (BotError('não'), []), (RuntimeError(), [])]
+    )
+    async def test_hears_only_of_the_runs_that_succeed(self, failure, told):
+        heard: list[tuple[str, str]] = []
+        registry = CommandRegistry()
+        command = _Echo(failure)
+        registry.register(command)
+        registry.on_success(lambda config, data: heard.append((config.name, data.text)))
+
+        with contextlib.suppress(BotError, RuntimeError):
+            await command.run(GroupCommandDataFactory(text=',eco'))
+
+        assert heard == [(name, ',eco') for name in told]

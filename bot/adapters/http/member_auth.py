@@ -8,6 +8,7 @@ from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import APIKeyCookie
 
 from bot.application.live_roles import LiveRoles, RoleUnavailableError
+from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import InvalidSessionError, SessionTokens
@@ -64,6 +65,12 @@ def member_session(
         return auth.tokens.read(cookie or '')
     except InvalidSessionError as error:
         raise HTTPException(HTTPStatus.UNAUTHORIZED) from error
+
+
+def chat_key(session: Annotated[MemberSession, Depends(member_session)]) -> ChatKey:
+    # The chat always comes from the session, never from the address. ,login only runs in groups.
+    platform, _, native_id = session.chat.partition(':')
+    return ChatKey(platform=platform, native_id=native_id, type=ChatType.GROUP)
 
 
 async def live_writer(

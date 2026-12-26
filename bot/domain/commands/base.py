@@ -1,5 +1,6 @@
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import ClassVar
@@ -123,6 +124,8 @@ class Command(ABC):
     def __init__(self, whatsapp: WhatsAppPort | None = None) -> None:
         self._whatsapp = whatsapp
         self._parser: CommandParser | None = None
+        # Told of every run that succeeds, on every platform.
+        self._on_success: Callable[[CommandConfig, CommandData], None] | None = None
 
     @property
     def parser(self) -> CommandParser:
@@ -193,6 +196,8 @@ class Command(ABC):
                     duration_ms=round((time.monotonic() - started) * self._MS_PER_SECOND),
                 )
                 run.end(span, outcome, failure, self.parser)
+                if outcome == 'success' and self._on_success:
+                    self._on_success(self.config, data)
 
     async def _run(self, data: CommandData) -> list[BotMessage]:
         if self.config.group_only and not data.is_group:

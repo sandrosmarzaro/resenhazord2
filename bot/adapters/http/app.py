@@ -23,6 +23,7 @@ from bot.adapters.http.endpoints.v1.dlq import router as dlq_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
 from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
+from bot.adapters.http.endpoints.v1.stats import router as stats_router
 from bot.adapters.http.endpoints.v1.traffic import router as traffic_router
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
@@ -32,10 +33,13 @@ from bot.adapters.whatsapp.member_standing import standing as whatsapp_standing
 from bot.application.birthday_scheduler import BirthdayScheduler
 from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
+from bot.application.command_registry import CommandRegistry
 from bot.application.live_roles import LiveRoles
 from bot.application.register_commands import register_all_commands
 from bot.application.throttled_agent import ThrottledAgent
 from bot.application.traffic_report import TrafficReport
+from bot.application.usage_counter import UsageCounter
+from bot.application.usage_report import UsageReport
 from bot.domain.commands.base import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
@@ -55,6 +59,7 @@ from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
 from bot.infrastructure.schema_migrator import SchemaMigrator
 from bot.infrastructure.session_tokens import SessionTokens
+from bot.infrastructure.usage_store import SqlUsageStore
 from bot.infrastructure.write_limit import WriteLimit
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
@@ -145,6 +150,20 @@ def _traffic_report() -> TrafficReport | None:
     return TrafficReport(CloudflareAnalytics(*ids, site, token), redis)
 
 
+def _usage_counter(registry: CommandRegistry) -> UsageCounter | None:
+    redis = _redis()
+    if redis is None:
+        return None
+    counter = UsageCounter(redis, SqlUsageStore())
+    registry.on_success(counter.record)
+    return counter
+
+
+def _usage_report(registry: CommandRegistry) -> UsageReport | None:
+    redis = _redis()
+    return UsageReport(SqlUsageStore(), registry, redis) if redis else None
+
+
 async def _sweep_media(spool: MediaSpool) -> None:
     while True:
         await asyncio.to_thread(spool.sweep)
@@ -191,6 +210,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.member_auth = _member_auth(core.roles)
     fastapi_app.state.chat_settings = core.chat_settings
     await SchemaMigrator.upgrade(Database.engine())
+    usage = _usage_counter(core.registry)
+    fastapi_app.state.usage_report = _usage_report(core.registry)
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
     if settings.rabbitmq_url:
@@ -205,6 +226,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run()),
         asyncio.create_task(_sweep_media(spool)),
     ]
+    if usage:
+        background.append(asyncio.create_task(usage.run()))
     logger.info('app_started')
     yield
     for task in background:
@@ -240,3 +263,4 @@ allow_panel(app, settings.web_origin)
 app.include_router(auth_router)
 app.include_router(config_router)
 app.include_router(owner_router)
+app.include_router(stats_router)

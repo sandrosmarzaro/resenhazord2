@@ -1,8 +1,10 @@
 import re
+from collections.abc import Callable
 from typing import ClassVar
 
 from bot.adapters.whatsapp.port import WhatsAppPort
-from bot.domain.commands.base import Command
+from bot.domain.commands.base import Command, CommandConfig
+from bot.domain.models.command_data import CommandData
 
 
 class CommandRegistry:
@@ -23,6 +25,10 @@ class CommandRegistry:
         """Inject the WhatsApp port into all commands after WebSocket connects."""
         for cmd in self._commands:
             cmd._whatsapp = whatsapp
+
+    def on_success(self, listener: Callable[[CommandConfig, CommandData], None]) -> None:
+        for command in self._commands:
+            command._on_success = listener
 
     def get_strategy(self, text: str) -> Command | None:
         candidate = self._lookup_by_leading_token(text)

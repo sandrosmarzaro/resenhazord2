@@ -734,6 +734,86 @@
           }
         }
       }
+    },
+    "/v1/stats": {
+      "get": {
+        "summary": "Read Stats",
+        "description": "Without days, since the bot started counting.",
+        "operationId": "read_stats_v1_stats_get",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 366,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Tally"
+                  },
+                  "title": "Response Read Stats V1 Stats Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/ranking": {
+      "get": {
+        "summary": "Read Public Ranking",
+        "operationId": "read_public_ranking_v1_public_ranking_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Tally"
+                  },
+                  "type": "array",
+                  "title": "Response Read Public Ranking V1 Public Ranking Get"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

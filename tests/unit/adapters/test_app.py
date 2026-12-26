@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from fakeredis.aioredis import FakeRedis
 from fastapi import FastAPI
 from structlog.testing import capture_logs
 
@@ -263,6 +264,8 @@ class TestLifespan:
         mocker.patch.object(app.settings, 'telegram_token', '')
         mocker.patch.object(app.settings, 'rabbitmq_url', '')
         mocker.patch.object(app.settings, 'media_base_url', '')
+        # Never the Redis in .env: the usage copy reads it at startup.
+        mocker.patch.object(app.settings, 'redis_url', '')
 
     @pytest.mark.anyio
     async def test_migrates_the_schema_before_any_platform_starts(self, mocker):
@@ -388,6 +391,31 @@ class TestLifespan:
                 assert fastapi_app.state.media_links is None
 
         assert 'media_links_disabled' in [log['event'] for log in logs]
+
+    @pytest.mark.anyio
+    async def test_counts_usage_once_redis_is_configured(self, mocker):
+        mocker.patch.object(app.Redis, 'from_url', return_value=FakeRedis())
+        mocker.patch.object(app.settings, 'redis_url', 'redis://redis:6379')
+        copied = asyncio.Event()
+        mocker.patch.object(app.UsageCounter, 'copy', side_effect=copied.set)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app), asyncio.timeout(5):
+            await copied.wait()
+
+            assert fastapi_app.state.usage_report is not None
+        listener = app.register_all_commands.return_value.registry.on_success
+        [call] = listener.call_args_list
+        assert call.args[0].__func__ is app.UsageCounter.record
+
+    @pytest.mark.anyio
+    async def test_counts_nothing_without_redis(self):
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            assert fastapi_app.state.usage_report is None
+
+        app.register_all_commands.return_value.registry.on_success.assert_not_called()
 
     @pytest.mark.anyio
     async def test_opens_the_panel_once_configured(self, mocker):

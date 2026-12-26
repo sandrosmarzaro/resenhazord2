@@ -14,6 +14,7 @@ ALEMBIC_INI = Path(__file__).resolve().parents[2] / 'alembic.ini'
 CHAT_TABLES = '21e07392eca2'
 DEV_ADMIN = '04501864102e'
 BLOCKED_USERS = 'f0bad2d6baa2'
+COMMAND_USAGE = 'c3a94e17b5d8'
 
 
 @pytest.fixture(scope='module')
@@ -131,3 +132,24 @@ class TestBlockedUserRevision:
 
         _, tables = await _schema(engine)
         assert 'chat_blocked_user' not in tables
+
+
+class TestCommandUsageRevision:
+    @pytest.mark.anyio
+    async def test_creates_the_table_unique_per_chat_command_and_day(self, engine):
+        await _migrate(engine, command.downgrade, 'base')
+
+        await _migrate(engine, command.upgrade, COMMAND_USAGE)
+
+        assert await _unique_keys(engine, 'command_usage_daily') == [
+            ['chat_id', 'command_name', 'day']
+        ]
+
+    @pytest.mark.anyio
+    async def test_downgrade_drops_the_table(self, engine):
+        await _migrate(engine, command.upgrade, COMMAND_USAGE)
+
+        await _migrate(engine, command.downgrade, BLOCKED_USERS)
+
+        _, tables = await _schema(engine)
+        assert 'command_usage_daily' not in tables
