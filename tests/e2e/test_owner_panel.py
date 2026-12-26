@@ -27,7 +27,7 @@ def owner(page: Page, context: BrowserContext, base_url: str) -> Page:
     # Cloudflare isn't here to say who the owner is, so the session is signed by hand.
     claims = {
         'sub': 'owner@panel.test',
-        'scope': 'ops curation flags audit',
+        'scope': 'ops curation flags audit blocks devs health',
         'aud': 'owner',
         'exp': int(time.time()) + 600,
     }
@@ -55,3 +55,21 @@ def test_a_command_turned_off_answers_the_reason_until_it_is_back(owner: Page, g
 
     owner.get_by_role('link', name='Histórico').click()
     expect(owner.get_by_role('listitem').filter(has_text=',d20')).to_have_count(2)
+
+
+def test_a_blocked_person_is_ignored_until_let_back(owner: Page, group: Group):
+    number = group.person.removesuffix('@s.whatsapp.net')
+    assert not group.is_ignored()
+
+    owner.goto('/ops/people')
+    person = owner.get_by_role('form', name='Pessoa a bloquear')
+    person.get_by_label('Número, com DDI e DDD').fill(f'+{number}')
+    person.get_by_role('button', name='Bloquear a pessoa').click()
+    let_back = owner.get_by_role('button', name=f'Desbloquear +{number}')
+    expect(let_back).to_be_visible()
+
+    assert group.is_ignored()
+
+    let_back.click()
+    expect(owner.get_by_text('Ninguém.')).to_be_visible()
+    assert not group.is_ignored()

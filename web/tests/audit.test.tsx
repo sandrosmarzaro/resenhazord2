@@ -41,7 +41,26 @@ describe('audit', () => {
     ],
     [change('maintenance.set', { after: { enabled: false } }), 'Você desligou a manutenção'],
     [change('flag.clear', { actor: 'Ana', target: 'x:mars' }), 'Ana ligou ,x (mars)'],
-    [change('block.add', { target: 'someone' }), 'Você block.add someone'],
+    [
+      change('block.add', {
+        target: 'whatsapp:person',
+        after: { native_id: '5511@s.whatsapp.net', alt_id: '77@lid' },
+      }),
+      'Você bloqueou uma pessoa no WhatsApp+5511',
+    ],
+    [
+      change('block.remove', { target: 'telegram:group', before: { native_id: '-3' } }),
+      'Você desbloqueou um grupo no Telegram-3',
+    ],
+    [
+      change('dev.add', { target: 'whatsapp', after: { ids: ['77@lid'] } }),
+      'Você adicionou um dev no WhatsAppLID 77',
+    ],
+    [
+      change('dev.remove', { target: 'discord', before: { ids: ['discord:42'] } }),
+      'Você tirou um dev no Discord42',
+    ],
+    [change('chat.leave', { target: 'someone' }), 'Você chat.leave someone'],
   ])('tells what happened: %#', async (one, words) => {
     history(one);
 

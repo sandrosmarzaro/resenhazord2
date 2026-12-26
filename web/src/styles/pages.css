@@ -135,6 +135,10 @@
   margin-top: 22px;
 }
 
+.rows + .fields {
+  margin-top: 14px;
+}
+
 .rows li {
   display: flex;
   flex-wrap: wrap;

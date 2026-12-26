@@ -17,6 +17,8 @@ const sections: Record<'member' | 'owner', Section[]> = {
   owner: [
     { to: '/ops', name: 'Plataformas', icon: 'globe' },
     { to: '/ops/flags', name: 'Ligar e desligar', icon: 'gear' },
+    { to: '/ops/people', name: 'Pessoas', icon: 'face' },
+    { to: '/ops/health', name: 'Saúde', icon: 'chart' },
     { to: '/ops/access', name: 'Acessos', icon: 'key' },
     { to: '/ops/dlq', name: 'Falhas', icon: 'terminal' },
     { to: '/ops/curation', name: 'Curadoria', icon: 'mail' },
