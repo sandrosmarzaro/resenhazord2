@@ -50,6 +50,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -61,6 +64,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -124,6 +130,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -135,6 +144,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -201,6 +213,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -212,6 +227,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -888,6 +906,104 @@
         }
       }
     },
+    "/v1/staff/me": {
+      "get": {
+        "summary": "Me",
+        "operationId": "me_v1_staff_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ]
+      }
+    },
+    "/v1/staff/session": {
+      "get": {
+        "summary": "May Enter",
+        "operationId": "may_enter_v1_staff_session_get",
+        "security": [
+          {
+            "Staff": []
+          },
+          {
+            "Member": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffEntry"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Enter",
+        "description": "Also renews it, up to the same limit after the login as a member's session.",
+        "operationId": "enter_v1_staff_session_post",
+        "security": [
+          {
+            "Staff": []
+          },
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/stats": {
       "get": {
         "summary": "Read Stats",
@@ -1072,6 +1188,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -1083,6 +1202,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1147,6 +1269,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1217,6 +1342,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -1240,6 +1368,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -1251,6 +1382,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1312,6 +1446,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1374,6 +1511,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "responses": {
@@ -1395,6 +1535,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1449,6 +1592,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "responses": {
@@ -1475,6 +1621,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1555,6 +1704,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ]
       }
@@ -1566,6 +1718,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1620,6 +1775,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "responses": {
@@ -1645,6 +1803,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1705,6 +1866,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -1758,6 +1922,9 @@
         "security": [
           {
             "Owner": []
+          },
+          {
+            "Staff": []
           }
         ],
         "parameters": [
@@ -2615,6 +2782,19 @@
         ],
         "title": "NamedGroup"
       },
+      "OwnerScope": {
+        "type": "string",
+        "enum": [
+          "ops",
+          "curation",
+          "flags",
+          "audit",
+          "blocks",
+          "devs",
+          "health"
+        ],
+        "title": "OwnerScope"
+      },
       "PersonBody": {
         "properties": {
           "platform": {
@@ -2751,6 +2931,40 @@
         ],
         "title": "Probes",
         "description": "Who asked for the paths only scanners want (ADR 0018)."
+      },
+      "StaffEntry": {
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "allowed"
+        ],
+        "title": "StaffEntry"
+      },
+      "StaffResponse": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerScope"
+            },
+            "type": "array",
+            "title": "Scopes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor",
+          "scopes"
+        ],
+        "title": "StaffResponse"
       },
       "SuggestionBody": {
         "properties": {
@@ -2895,6 +3109,11 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "__Host-owner"
+      },
+      "Staff": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-staff"
       },
       "Member": {
         "type": "apiKey",

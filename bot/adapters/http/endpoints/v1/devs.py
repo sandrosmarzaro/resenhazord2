@@ -5,8 +5,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from bot.adapters.http.owner_auth import ACTOR, owner_from_the_panel, owner_with
+from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.schemas import PersonBody
+from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.dev_roster import DevRoster
 from bot.application.people import People
 from bot.domain.commands.base import Platform
@@ -14,7 +15,9 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.dev import Dev
 from bot.domain.models.owner_scope import OwnerScope
 
-router = APIRouter(prefix='/v1/devs', dependencies=[Depends(owner_with(OwnerScope.DEVS))])
+Person = Annotated[Staff, Depends(staff)]
+
+router = APIRouter(prefix='/v1/devs', dependencies=[Depends(staff_with(OwnerScope.DEVS))])
 
 Roster = Annotated[DevRoster, Depends()]
 
@@ -43,9 +46,9 @@ async def list_devs(roster: Roster) -> list[Dev]:
         HTTPStatus.SERVICE_UNAVAILABLE: {'description': 'WhatsApp did not answer'},
     },
 )
-async def add_dev(body: PersonBody, request: Request, roster: Roster) -> None:
+async def add_dev(person: Person, body: PersonBody, request: Request, roster: Roster) -> None:
     ids = await person_ids(request.app.state.people, body.platform, body.id)
-    await roster.add(ACTOR, ids)
+    await roster.add(person.actor, ids)
 
 
 @router.delete(
@@ -53,8 +56,8 @@ async def add_dev(body: PersonBody, request: Request, roster: Roster) -> None:
     status_code=HTTPStatus.NO_CONTENT,
     dependencies=[Depends(owner_from_the_panel)],
 )
-async def remove_dev(dev_id: str, roster: Roster) -> None:
+async def remove_dev(person: Person, dev_id: str, roster: Roster) -> None:
     # Taken from the list, so the address can only name someone who is on it.
     dev = next((one for one in await roster.all() if one.id == dev_id), None)
-    if dev is None or not await roster.remove(ACTOR, dev):
+    if dev is None or not await roster.remove(person.actor, dev):
         raise HTTPException(HTTPStatus.NOT_FOUND)

@@ -7,14 +7,15 @@ from typing import Annotated
 from aio_pika.exceptions import AMQPError
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from bot.adapters.http.owner_auth import owner_from_the_panel, owner_with
+from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.schemas import DeadLetterActions
+from bot.adapters.http.staff_auth import staff_with
 from bot.application.group_names import GroupNames
 from bot.domain.commands.base import Platform
 from bot.domain.models.owner_scope import OwnerScope
 from bot.infrastructure.dead_letters import DeadLetter, DeadLetters
 
-router = APIRouter(prefix='/v1/ops/dlq', dependencies=[Depends(owner_with(OwnerScope.OPS))])
+router = APIRouter(prefix='/v1/ops/dlq', dependencies=[Depends(staff_with(OwnerScope.OPS))])
 
 # aio_pika raises the socket's own error when the broker is unreachable.
 _BROKER_ERRORS = (AMQPError, OSError)

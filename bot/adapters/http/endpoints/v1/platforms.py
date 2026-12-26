@@ -4,12 +4,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from bot.adapters.http.owner_auth import owner_with
 from bot.adapters.http.schemas import PlatformResponse
+from bot.adapters.http.staff_auth import staff_with
 from bot.domain.models.owner_scope import OwnerScope
 from bot.infrastructure.platform_supervisor import PlatformSupervisor
 
-router = APIRouter(prefix='/v1/ops/platforms', dependencies=[Depends(owner_with(OwnerScope.OPS))])
+router = APIRouter(prefix='/v1/ops/platforms', dependencies=[Depends(staff_with(OwnerScope.OPS))])
 
 
 def platform_supervisor(request: Request) -> PlatformSupervisor:

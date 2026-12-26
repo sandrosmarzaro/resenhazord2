@@ -6,12 +6,13 @@ from typing import Annotated
 from aio_pika.exceptions import AMQPError
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from bot.adapters.http.owner_auth import owner_from_the_panel, owner_with
+from bot.adapters.http.owner_auth import owner_from_the_panel
+from bot.adapters.http.staff_auth import staff_with
 from bot.domain.models.link_state import LinkState
 from bot.domain.models.owner_scope import OwnerScope
 from bot.infrastructure.whatsapp_link import WhatsAppLink
 
-router = APIRouter(prefix='/v1/ops/whatsapp', dependencies=[Depends(owner_with(OwnerScope.OPS))])
+router = APIRouter(prefix='/v1/ops/whatsapp', dependencies=[Depends(staff_with(OwnerScope.OPS))])
 
 
 def whatsapp_link(request: Request) -> WhatsAppLink:

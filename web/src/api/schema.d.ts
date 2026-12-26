@@ -345,6 +345,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/staff/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_v1_staff_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** May Enter */
+        get: operations["may_enter_v1_staff_session_get"];
+        put?: never;
+        /**
+         * Enter
+         * @description Also renews it, up to the same limit after the login as a member's session.
+         */
+        post: operations["enter_v1_staff_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stats": {
         parameters: {
             query?: never;
@@ -976,6 +1014,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * OwnerScope
+         * @enum {string}
+         */
+        OwnerScope: "ops" | "curation" | "flags" | "audit" | "blocks" | "devs" | "health";
         /** PersonBody */
         PersonBody: {
             /**
@@ -1024,6 +1067,18 @@ export interface components {
             addresses: components["schemas"]["Tally"][];
             /** User Agents */
             user_agents: components["schemas"]["Tally"][];
+        };
+        /** StaffEntry */
+        StaffEntry: {
+            /** Allowed */
+            allowed: boolean;
+        };
+        /** StaffResponse */
+        StaffResponse: {
+            /** Actor */
+            actor: string;
+            /** Scopes */
+            scopes: components["schemas"]["OwnerScope"][];
         };
         /** SuggestionBody */
         SuggestionBody: {
@@ -1659,6 +1714,75 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_v1_staff_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffResponse"];
+                };
+            };
+        };
+    };
+    may_enter_v1_staff_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffEntry"];
+                };
+            };
+        };
+    };
+    enter_v1_staff_session_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

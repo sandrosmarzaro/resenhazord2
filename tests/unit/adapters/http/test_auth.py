@@ -366,12 +366,13 @@ class TestChooseGroup:
 
 class TestLogout:
     @pytest.mark.anyio
-    async def test_clears_the_cookie(self, auth):
+    async def test_clears_the_cookies_that_came_from_the_login(self, auth):
         response = await _request('POST', '/v1/auth/logout', headers={'Origin': ORIGIN})
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        assert f'{COOKIE}=""' in response.headers['set-cookie']
-        assert 'Max-Age=0' in response.headers['set-cookie']
+        cleared = response.headers.get_list('set-cookie')
+        assert [cookie.split('=')[0] for cookie in cleared] == [COOKIE, '__Host-staff']
+        assert all('Max-Age=0' in cookie for cookie in cleared)
 
     @pytest.mark.anyio
     async def test_another_origin_is_refused(self, auth):

@@ -31,6 +31,7 @@ from bot.adapters.http.endpoints.v1.flags import router as flags_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
 from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
+from bot.adapters.http.endpoints.v1.staff import router as staff_router
 from bot.adapters.http.endpoints.v1.stats import router as stats_router
 from bot.adapters.http.endpoints.v1.traffic import router as traffic_router
 from bot.adapters.http.endpoints.v1.whatsapp import router as whatsapp_router
@@ -327,6 +328,7 @@ allow_panel(app, settings.web_origin)
 app.include_router(auth_router)
 app.include_router(config_router)
 app.include_router(owner_router)
+app.include_router(staff_router)
 app.include_router(stats_router)
 app.include_router(suggestions_router)
 app.include_router(curation_router)

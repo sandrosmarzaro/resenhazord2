@@ -31,6 +31,8 @@ owner. Devs aren't needed for a re-pair, and the platform already vouches for wh
 
 - The dev's cookie is `__Host-staff`, with its own audience, so it can't pass as the
   owner's or a member's. It lasts as long as a member's, with the same one-hour limit.
+- `POST /v1/staff/session` trades the member's session for it when the person is on the dev
+  list, and renews it. The groups page offers the way in only to them.
 - Its scopes are `flags`, `chats`, `announcements`, `health` and `audit`. The owner has these
   plus `blocks`, `devs`, `ops` and `curation`.
 - Every request checks the dev list again, so removing a dev takes effect at once.
