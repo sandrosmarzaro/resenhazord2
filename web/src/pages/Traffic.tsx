@@ -60,7 +60,7 @@ export default function Traffic() {
   }
   const { probes, blocked, visitors } = traffic;
   return (
-    <div className="traffic">
+    <div className="wide">
       <h1>Quem bateu na porta</h1>
       <nav aria-label="Período">
         <Link to="?days=1" aria-current={days === 1 ? 'page' : undefined}>

@@ -311,6 +311,305 @@
         ]
       }
     },
+    "/v1/config": {
+      "get": {
+        "summary": "Read Config",
+        "operationId": "read_config_v1_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Member": []
+          }
+        ]
+      }
+    },
+    "/v1/config/overrides/{command}": {
+      "put": {
+        "summary": "Set Override",
+        "operationId": "set_override_v1_config_overrides__command__put",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "command",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Command"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Clear Override",
+        "operationId": "clear_override_v1_config_overrides__command__delete",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "command",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Command"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config/policy": {
+      "put": {
+        "summary": "Set Policy",
+        "operationId": "set_policy_v1_config_policy_put",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config/dev-admin": {
+      "put": {
+        "summary": "Set Dev Admin",
+        "operationId": "set_dev_admin_v1_config_dev_admin_put",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config/unblock": {
+      "post": {
+        "summary": "Unblock",
+        "operationId": "unblock_v1_config_unblock_post",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/owner/session": {
       "get": {
         "summary": "Open Session",
@@ -409,6 +708,95 @@
         "title": "Blocked",
         "description": "What the firewall stopped before it reached anything."
       },
+      "Category": {
+        "type": "string",
+        "enum": [
+          "random",
+          "download",
+          "group",
+          "info",
+          "other"
+        ],
+        "title": "Category"
+      },
+      "ChatPolicy": {
+        "type": "string",
+        "enum": [
+          "open",
+          "curated"
+        ],
+        "title": "ChatPolicy"
+      },
+      "CommandState": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "nsfw": {
+            "type": "boolean",
+            "title": "Nsfw"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "overridden": {
+            "type": "boolean",
+            "title": "Overridden"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "category",
+          "nsfw",
+          "enabled",
+          "overridden"
+        ],
+        "title": "CommandState"
+      },
+      "ConfigResponse": {
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/ChatPolicy"
+          },
+          "dev_admin": {
+            "type": "boolean",
+            "title": "Dev Admin"
+          },
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/CommandState"
+            },
+            "type": "array",
+            "title": "Commands"
+          },
+          "blocked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "policy",
+          "dev_admin",
+          "commands",
+          "blocked"
+        ],
+        "title": "ConfigResponse"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -452,6 +840,20 @@
           "role"
         ],
         "title": "MeResponse"
+      },
+      "MemberBody": {
+        "properties": {
+          "member": {
+            "type": "string",
+            "title": "Member"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "member"
+        ],
+        "title": "MemberBody"
       },
       "MemberRole": {
         "type": "string",
@@ -497,6 +899,19 @@
           "failed"
         ],
         "title": "PlatformStatus"
+      },
+      "PolicyBody": {
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/ChatPolicy"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "policy"
+        ],
+        "title": "PolicyBody"
       },
       "Probes": {
         "properties": {
@@ -559,6 +974,20 @@
         ],
         "title": "Probes",
         "description": "Who asked for the paths only scanners want (ADR 0018)."
+      },
+      "SwitchBody": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "SwitchBody"
       },
       "Tally": {
         "properties": {

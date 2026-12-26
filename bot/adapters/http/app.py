@@ -18,6 +18,7 @@ from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
+from bot.adapters.http.endpoints.v1.config import router as config_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
 from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
@@ -52,6 +53,7 @@ from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
 from bot.infrastructure.schema_migrator import SchemaMigrator
 from bot.infrastructure.session_tokens import SessionTokens
+from bot.infrastructure.write_limit import WriteLimit
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 
@@ -114,7 +116,9 @@ def _member_auth(roles: LiveRoles) -> MemberAuth | None:
     if len(secret) < settings.MIN_JWT_SECRET_BYTES:
         logger.error('member_auth_disabled', reason='JWT_SECRET is too short')
         return None
-    return MemberAuth(SessionTokens(secret), LoginLinks(redis), roles, settings.web_origin)
+    return MemberAuth(
+        SessionTokens(secret), LoginLinks(redis), WriteLimit(redis), roles, settings.web_origin
+    )
 
 
 def _owner_auth() -> OwnerAuth | None:
@@ -183,6 +187,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.traffic_report = _traffic_report()
     core = register_all_commands(media_spool=spool.path)
     fastapi_app.state.member_auth = _member_auth(core.roles)
+    fastapi_app.state.chat_settings = core.chat_settings
     await SchemaMigrator.upgrade(Database.engine())
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
@@ -229,4 +234,5 @@ app.include_router(traffic_router)
 app.include_router(media_router)
 allow_panel(app, settings.web_origin)
 app.include_router(auth_router)
+app.include_router(config_router)
 app.include_router(owner_router)
