@@ -38,7 +38,7 @@ describe('traffic', () => {
   it('ranks who asked for the decoys and who visited', async () => {
     trafficAnswers(traffic);
 
-    open('/ops/acessos');
+    open('/ops/access');
 
     expect(await ranking('Arquivos procurados')).toBe('/.env 1.200');
     expect(await ranking('Países das iscas')).toBe('Brasil 30T1 4');
@@ -50,14 +50,14 @@ describe('traffic', () => {
   it("shows a scanner's own text as plain text", async () => {
     trafficAnswers(traffic);
 
-    open('/ops/acessos');
+    open('/ops/access');
 
     expect(await ranking('Programas')).toBe('<b>scanner</b> 1');
   });
 
   it('changes the period', async () => {
     const asked = trafficAnswers(traffic);
-    open('/ops/acessos');
+    open('/ops/access');
 
     await userEvent.click(await screen.findByRole('link', { name: 'Último dia' }));
 
@@ -70,7 +70,7 @@ describe('traffic', () => {
     trafficAnswers({}, 401);
     server.use(http.get('*/v1/ops/platforms', () => HttpResponse.json({}, { status: 401 })));
 
-    open('/ops/acessos');
+    open('/ops/access');
 
     expect(await screen.findByRole('link', { name: 'Entrar pela Cloudflare' })).toBeTruthy();
   });
@@ -78,7 +78,7 @@ describe('traffic', () => {
   it('says when the bot has no token to read the numbers', async () => {
     trafficAnswers({}, 404);
 
-    open('/ops/acessos');
+    open('/ops/access');
 
     expect(await screen.findByRole('heading', { name: 'Falta ligar os acessos' })).toBeTruthy();
   });
@@ -86,7 +86,7 @@ describe('traffic', () => {
   it('says so when Cloudflare does not answer', async () => {
     trafficAnswers({}, 503);
 
-    open('/ops/acessos');
+    open('/ops/access');
 
     expect(await screen.findByText('O painel não respondeu')).toBeTruthy();
   });

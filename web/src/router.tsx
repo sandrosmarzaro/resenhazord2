@@ -20,7 +20,7 @@ export function createPanelRouter() {
             { path: '/panel', Component: Group, loader: groupLoader, action: logout },
             { path: '/login', Component: Login, loader: loginLoader },
             { path: '/ops', Component: Ops, loader: opsLoader },
-            { path: '/ops/acessos', Component: Traffic, loader: trafficLoader },
+            { path: '/ops/access', Component: Traffic, loader: trafficLoader },
             { path: '*', Component: Unavailable },
           ],
         },

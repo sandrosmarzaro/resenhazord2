@@ -34,7 +34,7 @@ export default function Ops() {
         ))}
       </ul>
       <p>
-        <Link to="/ops/acessos">Ver quem bateu na porta</Link>
+        <Link to="/ops/access">Ver quem bateu na porta</Link>
       </p>
     </>
   );

@@ -59,7 +59,7 @@ the jobs on:
 
 ## Left to turn on the traffic screen
 
-The owner's `/ops/acessos` page needs a token of its own, which only reads. Until the core
+The owner's `/ops/access` page needs a token of its own, which only reads. Until the core
 has it, the page says so.
 
 1. In **My Profile > API Tokens**, create a custom token with **Account > Account Analytics >
