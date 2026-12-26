@@ -3,8 +3,10 @@ from collections.abc import Iterable
 import structlog
 
 from bot.application.command_registry import CommandRegistry
+from bot.application.curation_capture import CurationCapture
 from bot.domain.commands.base import Command
-from bot.domain.models.agent_decision import AgentOutcome
+from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
+from bot.domain.models.command_data import CommandData
 from bot.domain.models.conversation import Conversation
 from bot.infrastructure.metrics import record_agent_retrieval
 
@@ -15,11 +17,14 @@ class AgentFeedback:
     """What users' answers say about the agent: the denials to learn from, and the
     retrieval recall@k over the commands they actually ran."""
 
-    def __init__(self, registry: CommandRegistry) -> None:
+    def __init__(self, registry: CommandRegistry, capture: CurationCapture | None = None) -> None:
         self._registry = registry
+        self._capture = capture
 
-    @staticmethod
-    def denied(conversation: Conversation, reply: str) -> None:
+    def proposed(self, data: CommandData, decision: AgentDecision) -> str:
+        return self._capture.proposed(data, decision) if self._capture else ''
+
+    def denied(self, conversation: Conversation, reply: str) -> None:
         # One event holding the wrong mapping and its context: the raw material for
         # new retrieval examples and eval cases.
         logger.info(
@@ -28,6 +33,8 @@ class AgentFeedback:
             proposed=conversation.proposed_command,
             reply=reply,
         )
+        if self._capture:
+            self._capture.denied(conversation)
 
     def executed(
         self, examples: list[tuple[str, str, float]], outcome: AgentOutcome, command: str

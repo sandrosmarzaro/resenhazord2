@@ -6,6 +6,7 @@ from structlog.testing import capture_logs
 
 from bot.domain.models.retrieved_example import RetrievedExample
 from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
+from bot.ports.example_index_port import ExampleIndexError
 
 _INDEX_URL = 'https://index.upstash.io'
 
@@ -127,3 +128,38 @@ class TestIndexExamples:
             for log in logs
             if log['event'] == 'example_bank_indexed'
         ] == [(1, 1)]
+
+
+class TestAdd:
+    EXAMPLE = RetrievedExample('toca rock', ',música rock')
+
+    @pytest.fixture
+    def retriever(self, mocker) -> UpstashExampleRetriever:
+        # The client waits a second between tries.
+        mocker.patch('upstash_vector.http.asyncio.sleep')
+        return UpstashExampleRetriever.from_credentials(_INDEX_URL, 'token')
+
+    @pytest.mark.anyio
+    async def test_replaces_whatever_had_the_same_text(self, retriever, respx_mock):
+        route = respx_mock.post(f'{_INDEX_URL}/upsert-data').respond(json={'result': 'Success'})
+
+        await retriever.add(self.EXAMPLE)
+
+        assert json.loads(route.calls.last.request.content) == [
+            {'id': 'toca rock', 'data': 'toca rock', 'metadata': {'command': ',música rock'}}
+        ]
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        'answer',
+        [
+            {'side_effect': httpx.ConnectError('down')},
+            {'return_value': httpx.Response(200, json={'error': 'quota'})},
+            {'return_value': httpx.Response(502, text='<html>')},
+        ],
+    )
+    async def test_says_when_the_example_did_not_get_there(self, retriever, respx_mock, answer):
+        respx_mock.post(f'{_INDEX_URL}/upsert-data').mock(**answer)
+
+        with pytest.raises(ExampleIndexError):
+            await retriever.add(self.EXAMPLE)

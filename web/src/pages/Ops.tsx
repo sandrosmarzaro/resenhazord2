@@ -42,6 +42,9 @@ export default function Ops() {
       <p>
         <Link to="/ops/dlq">Ver comandos que falharam</Link>
       </p>
+      <p>
+        <Link to="/ops/curation">Ver o que ensinar pro bot</Link>
+      </p>
     </>
   );
 }

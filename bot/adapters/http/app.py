@@ -20,6 +20,8 @@ from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.config import router as config_router
+from bot.adapters.http.endpoints.v1.curation import member_router as suggestions_router
+from bot.adapters.http.endpoints.v1.curation import router as curation_router
 from bot.adapters.http.endpoints.v1.dlq import router as dlq_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
 from bot.adapters.http.endpoints.v1.owner import router as owner_router
@@ -36,8 +38,9 @@ from bot.application.birthday_scheduler import BirthdayScheduler
 from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
 from bot.application.command_registry import CommandRegistry
+from bot.application.curation import Curation
 from bot.application.live_roles import LiveRoles
-from bot.application.register_commands import register_all_commands
+from bot.application.register_commands import example_index, register_all_commands
 from bot.application.throttled_agent import ThrottledAgent
 from bot.application.traffic_report import TrafficReport
 from bot.application.usage_counter import UsageCounter
@@ -50,6 +53,7 @@ from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.cloudflare_analytics import CloudflareAnalytics
 from bot.infrastructure.command_inbox import RedisCommandInbox
+from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.dead_letters import DeadLetters
 from bot.infrastructure.login_links import LoginLinks
@@ -222,6 +226,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     await SchemaMigrator.upgrade(Database.engine())
     usage = _usage_counter(core.registry)
     fastapi_app.state.usage_report = _usage_report(core.registry)
+    curation = Curation(SqlCurationStore(), core.registry, example_index(settings))
+    fastapi_app.state.curation = curation
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
     if settings.rabbitmq_url:
@@ -236,6 +242,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     background = [
         asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run()),
         asyncio.create_task(_sweep_media(spool)),
+        asyncio.create_task(curation.run()),
     ]
     if usage:
         background.append(asyncio.create_task(usage.run()))
@@ -276,3 +283,5 @@ app.include_router(auth_router)
 app.include_router(config_router)
 app.include_router(owner_router)
 app.include_router(stats_router)
+app.include_router(suggestions_router)
+app.include_router(curation_router)

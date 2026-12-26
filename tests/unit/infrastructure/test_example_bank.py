@@ -77,3 +77,14 @@ class TestHandAugmentation:
 
         matching = [example for example in bank if example.text == 'carro']
         assert len(matching) == 1
+
+
+class TestApproved:
+    def test_wins_over_a_seed_with_the_same_text(self, registry):
+        approved = RetrievedExample('Rock Pauleira', ',música metal')
+
+        bank = build_example_bank(
+            registry, hand_examples=[('rock pauleira', ',música rock')], approved=[approved]
+        )
+
+        assert [example for example in bank if 'música' in example.command] == [approved]

@@ -12,7 +12,7 @@ from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import InvalidSessionError, SessionTokens
-from bot.infrastructure.write_limit import WriteLimit
+from bot.infrastructure.write_limit import Quota, WriteLimit
 
 member_cookie = APIKeyCookie(name='__Host-member', scheme_name='Member', auto_error=False)
 
@@ -73,16 +73,29 @@ def chat_key(session: Annotated[MemberSession, Depends(member_session)]) -> Chat
     return ChatKey(platform=platform, native_id=native_id, type=ChatType.GROUP)
 
 
+async def _spend(auth: MemberAuth, session: MemberSession, quota: Quota) -> None:
+    if not await auth.writes.admits(session.sub, quota):
+        raise HTTPException(
+            HTTPStatus.TOO_MANY_REQUESTS, headers={'Retry-After': str(quota.seconds)}
+        )
+
+
+async def suggester(
+    auth: Annotated[MemberAuth, Depends(member_auth)],
+    session: Annotated[MemberSession, Depends(member_session)],
+    _origin: Annotated[None, Depends(from_the_panel)],
+) -> None:
+    # Any member: a suggestion changes nothing in the chat, so the live role isn't asked.
+    await _spend(auth, session, WriteLimit.SUGGESTIONS)
+
+
 async def live_writer(
     auth: Annotated[MemberAuth, Depends(member_auth)],
     session: Annotated[MemberSession, Depends(member_session)],
     _origin: Annotated[None, Depends(from_the_panel)],
 ) -> MemberRole:
     """The role the person has now, so one lost in the chat stops working here at once."""
-    if not await auth.writes.admits(session.sub):
-        raise HTTPException(
-            HTTPStatus.TOO_MANY_REQUESTS, headers={'Retry-After': str(auth.writes.SECONDS)}
-        )
+    await _spend(auth, session, WriteLimit.CHANGES)
     try:
         role = await auth.roles.of(session)
     except RoleUnavailableError as error:

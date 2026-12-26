@@ -27,16 +27,21 @@ class AgentTurnState(TypedDict, total=False, closed=True):
     conversation: dict[str, Any]
     intent: str
     examples: list[tuple[str, str, float]]
-    decision: dict[str, str]
+    decision: dict[str, Any]
     result_text: str
     result_jid: str
 
 
 class Node(Protocol):
-    # Nodes that only read state are sync; LangGraph runs both kinds.
+    # Nodes that only read state are sync, and LangGraph runs those in a thread. One that
+    # starts a task is async, to run in the loop.
     def __call__(
         self, state: AgentTurnState, config: RunnableConfig
     ) -> dict[str, Any] | Awaitable[dict[str, Any]]: ...
+
+
+class ReplyNode(Protocol):
+    def __call__(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True)
@@ -54,7 +59,6 @@ class AgentGraphNodes:
     # decision's command when there is one (that makes it a yes/no confirmation).
     _REPLIES: ClassVar[frozendict[str, _ReplySpec]] = frozendict(
         {
-            'confirm': _ReplySpec(CLARIFY_PREFIX, keeps_waiting=True),
             'ask': _ReplySpec(CLARIFY_PREFIX, keeps_waiting=True),
             'menu_hint': _ReplySpec(
                 CLARIFY_PREFIX,
@@ -65,6 +69,7 @@ class AgentGraphNodes:
             'fallback': _ReplySpec(CLARIFY_PREFIX, keeps_waiting=False),
         }
     )
+    _PROPOSAL: ClassVar[_ReplySpec] = _ReplySpec(CLARIFY_PREFIX, keeps_waiting=True)
     _DENIAL: ClassVar[_ReplySpec] = _ReplySpec(
         CLARIFY_PREFIX,
         keeps_waiting=True,
@@ -82,16 +87,20 @@ class AgentGraphNodes:
         self._mapper = mapper
         self._translator = translator
         self._feedback = feedback
+        self._propose = self._reply_node(self._PROPOSAL)
         self._ask_again = self._reply_node(self._DENIAL)
 
     def nodes(self) -> dict[str, Node]:
-        replies = {name: self._reply_node(spec) for name, spec in self._REPLIES.items()}
+        replies: dict[str, Node] = {
+            name: self._reply_node(spec) for name, spec in self._REPLIES.items()
+        }
         return {
             'route_input': self._route_input,
             'retrieve_examples': self._retrieve_examples,
             'call_llm': self._call_llm,
             'execute': self._execute,
             'execute_proposed': self._execute_proposed,
+            'confirm': self._confirm,
             'ask_again': self._deny,
             **replies,
         }
@@ -138,11 +147,17 @@ class AgentGraphNodes:
         result = self._run(config, command)
         return self._finish(AgentDecision(AgentOutcome.CONFIRMED), result, Conversation())
 
-    def _deny(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
-        self._feedback.denied(self.conversation_of(state), self._data(config).text)
-        return cast('dict[str, Any]', self._ask_again(state, config))
+    async def _confirm(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
+        curation_id = self._feedback.proposed(self._data(config), self._decision(state))
+        turn = self._propose(state, config)
+        turn['conversation']['curation_id'] = curation_id
+        return turn
 
-    def _reply_node(self, spec: _ReplySpec) -> Node:
+    async def _deny(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
+        self._feedback.denied(self.conversation_of(state), self._data(config).text)
+        return self._ask_again(state, config)
+
+    def _reply_node(self, spec: _ReplySpec) -> ReplyNode:
         def reply(state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
             decision = spec.fixed or self._decision(state)
             conversation = Conversation()
@@ -188,6 +203,7 @@ class AgentGraphNodes:
             text=fields.get('text', ''),
             provider=fields.get('provider', ''),
             prompt_version=fields.get('prompt_version', ''),
+            confidence=fields.get('confidence'),
         )
 
     @staticmethod

@@ -24,3 +24,5 @@ class AgentDecision:
     text: str = ''
     provider: str = ''
     prompt_version: str = ''
+    # How sure the LLM was, when it said so.
+    confidence: float | None = None

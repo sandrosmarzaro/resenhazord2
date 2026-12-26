@@ -5,6 +5,7 @@ import httpx
 import structlog
 
 from bot.data.agent_examples import AGENT_EXAMPLES
+from bot.data.anonymization import PLACEHOLDERS
 from bot.domain.constants import BOT_MENTION_TAG, MAX_USER_INPUT_LENGTH
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.retrieved_example import RetrievedExample
@@ -43,6 +44,9 @@ class ExampleSelector:
             return None
         best = max(examples, key=attrgetter('score'), default=None)
         if best is None or best.score < self.DIRECT_MATCH_SIMILARITY:
+            return None
+        # Only the LLM can swap a placeholder for what the user wrote.
+        if any(placeholder in best.command for placeholder in PLACEHOLDERS):
             return None
         return best
 
