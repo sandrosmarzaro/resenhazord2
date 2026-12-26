@@ -27,9 +27,9 @@ class CommandGate:
     )
     _OFF_HERE: ClassVar[Rejection] = Rejection('off_here', COMMAND_OFF_IN_CHAT)
 
-    _FLAG_OFF: ClassVar[str] = 'Esse comando está desligado por enquanto. 🚧'
-    _AGENT_OFF: ClassVar[str] = 'A IA está desligada por enquanto. Os comandos funcionam. 🚧'
-    _MAINTENANCE: ClassVar[str] = 'Estou em manutenção e já volto. 🛠️'
+    _COMMAND_OFF_TEXT: ClassVar[str] = 'Esse comando está desligado por enquanto. 🚧'
+    _AGENT_OFF_TEXT: ClassVar[str] = 'A IA está desligada por enquanto. Os comandos funcionam. 🚧'
+    _MAINTENANCE_TEXT: ClassVar[str] = 'Estou em manutenção e já volto. 🛠️'
 
     def __init__(self, dev_list: DevListService, config: ConfigService) -> None:
         self._dev_list = dev_list
@@ -75,19 +75,21 @@ class CommandGate:
         maintenance = self._switches.current.maintenance
         if not maintenance.enabled or await self._dev_list.is_dev(DevKey.of(data)):
             return None
-        return await self._told_once('maintenance', maintenance.message or self._MAINTENANCE, data)
+        return await self._told_once(
+            'maintenance', maintenance.message or self._MAINTENANCE_TEXT, data
+        )
 
     async def _agent_off(self, data: CommandData) -> Rejection | None:
         flag = self._flag_off(AGENT_FLAG, data)
         if flag is None:
             return None
-        return await self._told_once('flag_off', flag.reason or self._AGENT_OFF, data)
+        return await self._told_once('flag_off', flag.reason or self._AGENT_OFF_TEXT, data)
 
     async def _refused(
         self, command: Command, data: CommandData, *, is_dev: bool
     ) -> Rejection | None:
         if flag := self._flag_off(command.config.name, data):
-            return Rejection('flag_off', flag.reason or self._FLAG_OFF)
+            return Rejection('flag_off', flag.reason or self._COMMAND_OFF_TEXT)
         scope = command.config.scope
         if scope == CommandScope.DISABLED:
             return self._DISABLED
