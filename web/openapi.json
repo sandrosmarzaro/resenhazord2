@@ -886,10 +886,256 @@
           }
         }
       }
+    },
+    "/v1/commands": {
+      "get": {
+        "summary": "List Commands",
+        "operationId": "list_commands_v1_commands_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response List Commands V1 Commands Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Member": []
+          }
+        ]
+      }
+    },
+    "/v1/suggestions": {
+      "post": {
+        "summary": "Suggest",
+        "operationId": "suggest_v1_suggestions_post",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/curation/items": {
+      "get": {
+        "summary": "List Items",
+        "operationId": "list_items_v1_curation_items_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CurationItem"
+                  },
+                  "type": "array",
+                  "title": "Response List Items V1 Curation Items Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          }
+        ]
+      }
+    },
+    "/v1/curation/items/{item_id}/approve": {
+      "post": {
+        "summary": "Approve",
+        "operationId": "approve_v1_curation_items__item_id__approve_post",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/curation/items/{item_id}": {
+      "delete": {
+        "summary": "Reject",
+        "operationId": "reject_v1_curation_items__item_id__delete",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ApprovalBody": {
+        "properties": {
+          "command": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ApprovalBody"
+      },
       "Blocked": {
         "properties": {
           "total": {
@@ -1029,6 +1275,62 @@
           "blocked"
         ],
         "title": "ConfigResponse"
+      },
+      "CurationItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CurationSource"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "command": {
+            "type": "string",
+            "title": "Command"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "text",
+          "command",
+          "confidence",
+          "day"
+        ],
+        "title": "CurationItem",
+        "description": "A request and the command it may mean, waiting for the owner."
+      },
+      "CurationSource": {
+        "type": "string",
+        "enum": [
+          "suggestion",
+          "denied",
+          "low_confidence"
+        ],
+        "title": "CurationSource"
       },
       "DeadLetter": {
         "properties": {
@@ -1303,6 +1605,29 @@
           "id"
         ],
         "title": "ReplayBody"
+      },
+      "SuggestionBody": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Text"
+          },
+          "command": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Command"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "command"
+        ],
+        "title": "SuggestionBody"
       },
       "SwitchBody": {
         "properties": {

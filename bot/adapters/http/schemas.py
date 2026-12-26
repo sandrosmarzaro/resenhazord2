@@ -66,6 +66,20 @@ class MemberBody(BaseModel):
     member: str = Field(repr=False)
 
 
+class SuggestionBody(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+
+    text: str = Field(min_length=3, max_length=200, repr=False)
+    command: str = Field(min_length=1, max_length=100, repr=False)
+
+
+class ApprovalBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    # Instead of the item's own. A denied item needs it.
+    command: str | None = Field(default=None, min_length=1, max_length=200)
+
+
 class ReplayBody(BaseModel):
     model_config = ConfigDict(extra='forbid')
 

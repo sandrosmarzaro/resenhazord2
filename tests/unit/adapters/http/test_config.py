@@ -220,7 +220,7 @@ class TestAuthority:
 
     @pytest.mark.anyio
     async def test_slows_down_who_writes_too_much(self):
-        for _ in range(WriteLimit.MAX_WRITES):
+        for _ in range(WriteLimit.CHANGES.writes):
             await _call(*WRITES[0])
 
         response = await _call(*WRITES[0])
