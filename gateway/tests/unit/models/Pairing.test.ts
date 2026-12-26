@@ -117,11 +117,8 @@ describe('Pairing', () => {
 
     expect(CreateAuthState.clear).toHaveBeenCalledOnce();
     expect(requestPairingCode).toHaveBeenCalledExactlyOnceWith('5500000000000');
-    expect(published().at(-1)).toEqual([
-      'resenhazord.events',
-      'whatsapp.pairing_code',
-      'pairing_code',
-      'ABCD1234',
+    expect(published().filter(([, key]) => key === 'whatsapp.pairing_code')).toEqual([
+      ['resenhazord.events', 'whatsapp.pairing_code', 'pairing_code', 'ABCD1234'],
     ]);
   });
 
@@ -154,6 +151,17 @@ describe('Pairing', () => {
 
     expect(Sentry.captureException).toHaveBeenCalledWith(refusal);
     expect(published().at(-1)![2]).toBe('pairing_code');
+  });
+
+  it('drops a reconnect that would replace the socket of the new pairing', async () => {
+    await lose();
+    await ConnectionUpdateEvent.scheduleReconnect(session);
+
+    await repairHandlers()[0](Buffer.from('{}'));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    // The first connection and the repair.
+    expect(CreateSocket.getSocket).toHaveBeenCalledTimes(2);
   });
 
   it('keeps trying to connect when the old session cannot be erased', async () => {

@@ -30,8 +30,11 @@ class WhatsAppLink:
                 self._PAIRING_KEY, state.model_dump_json(), ex=self.PAIRING_SECONDS
             )
             return
-        await self._redis.set(self._STATE_KEY, state.model_dump_json())
-        await self._redis.delete(self._PAIRING_KEY)
+        # At once, or a repair asked in between would lose its reservation.
+        async with self._redis.pipeline(transaction=True) as pipe:
+            pipe.set(self._STATE_KEY, state.model_dump_json())
+            pipe.delete(self._PAIRING_KEY)
+            await pipe.execute()
 
     async def repair(self) -> bool:
         """Ask for a new pairing, which erases the old one. False unless the session is lost."""

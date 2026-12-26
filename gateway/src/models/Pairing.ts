@@ -17,6 +17,8 @@ export default class Pairing {
 
   async restart(): Promise<void> {
     this.pending = true;
+    // A reconnect still waiting would close the socket this pairing is about to open.
+    ConnectionUpdateEvent.reset();
     try {
       await this.session.cleanup();
       await CreateAuthState.clear();
