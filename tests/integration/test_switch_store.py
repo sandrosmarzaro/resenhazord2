@@ -1,10 +1,12 @@
-from dataclasses import asdict
+from dataclasses import asdict, astuple
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import text
 
 from bot.domain.commands.base import Platform
 from bot.domain.models.switches import Flag, Maintenance, Switches
+from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.models import Base
 from bot.infrastructure.switch_store import SqlSwitchStore
@@ -27,9 +29,7 @@ async def store(postgres_url):
 
 
 async def audit() -> list[tuple]:
-    async with Database.session() as session:
-        rows = await session.scalars(select(AuditEntryRow).order_by(AuditEntryRow.id))
-        return [(row.actor, row.action, row.target, row.before, row.after) for row in rows]
+    return [astuple(entry.change) for entry in reversed(await SqlAuditStore().latest())]
 
 
 class TestFlags:
@@ -77,3 +77,24 @@ class TestMaintenance:
             ('owner', 'maintenance.set', 'maintenance', asdict(Maintenance()), asdict(on)),
             ('owner', 'maintenance.set', 'maintenance', asdict(on), asdict(off)),
         ]
+
+
+class TestAudit:
+    @pytest.mark.anyio
+    async def test_an_entry_lasts_a_year(self, store):
+        now = datetime.now(UTC)
+        async with Database.session() as session:
+            session.add_all(
+                AuditEntryRow(
+                    actor='owner', action=age, target='', before=None, after=None, created_at=at
+                )
+                for age, at in (
+                    ('past', now - SqlAuditStore.RETENTION - timedelta(days=1)),
+                    ('kept', now - SqlAuditStore.RETENTION + timedelta(days=1)),
+                )
+            )
+            await session.commit()
+
+        await store.set_flag('owner', OFF)
+
+        assert {action for _, action, *_ in await audit()} == {'kept', 'flag.set'}

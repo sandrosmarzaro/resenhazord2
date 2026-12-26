@@ -7,9 +7,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.domain.commands.base import Platform
+from bot.domain.models.audit_entry import Change
 from bot.domain.models.switches import Flag, Maintenance, Switches
+from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.database import Database
-from bot.infrastructure.switch_tables import AuditEntryRow, FlagRow, MaintenanceRow
+from bot.infrastructure.switch_tables import FlagRow, MaintenanceRow
 
 
 class SqlSwitchStore:
@@ -39,7 +41,7 @@ class SqlSwitchStore:
                     },
                 )
             )
-            session.add(self._entry(actor, 'flag.set', flag, before, flag))
+            await SqlAuditStore.record(session, self._change(actor, 'flag.set', flag, before, flag))
             await session.commit()
 
     async def clear_flag(self, actor: str, name: str, platform: Platform) -> bool:
@@ -51,7 +53,9 @@ class SqlSwitchStore:
             await session.execute(
                 delete(FlagRow).where(FlagRow.name == name, FlagRow.platform == platform)
             )
-            session.add(self._entry(actor, 'flag.clear', before, before, None))
+            await SqlAuditStore.record(
+                session, self._change(actor, 'flag.clear', before, before, None)
+            )
             await session.commit()
             return True
 
@@ -60,14 +64,15 @@ class SqlSwitchStore:
             row = await session.get(MaintenanceRow, self._MAINTENANCE_ID, with_for_update=True)
             before = self._maintenance(row)
             await session.merge(MaintenanceRow(id=self._MAINTENANCE_ID, **asdict(maintenance)))
-            session.add(
-                AuditEntryRow(
+            await SqlAuditStore.record(
+                session,
+                Change(
                     actor=actor,
                     action='maintenance.set',
                     target='maintenance',
                     before=asdict(before),
                     after=asdict(maintenance),
-                )
+                ),
             )
             await session.commit()
 
@@ -83,10 +88,10 @@ class SqlSwitchStore:
         return cls._flag(row) if row else None
 
     @staticmethod
-    def _entry(
+    def _change(
         actor: str, action: str, flag: Flag, before: Flag | None, after: Flag | None
-    ) -> AuditEntryRow:
-        return AuditEntryRow(
+    ) -> Change:
+        return Change(
             actor=actor,
             action=action,
             target=f'{flag.name}:{flag.platform}',
