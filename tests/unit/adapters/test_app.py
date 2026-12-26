@@ -373,12 +373,13 @@ class TestLifespan:
             seen.append(switches.reload.await_count)
 
         mocker.patch.object(app.PlatformSupervisor, 'start', side_effect=start)
+        running = asyncio.Event()
+        switches.run.side_effect = running.set
 
         async with app.lifespan(FastAPI()):
-            await asyncio.sleep(0)
+            await asyncio.wait_for(running.wait(), timeout=1)
 
         assert seen == [1]
-        switches.run.assert_awaited_once_with()
 
     @pytest.mark.anyio
     async def test_drops_old_curation_items_from_the_start(self, mocker):

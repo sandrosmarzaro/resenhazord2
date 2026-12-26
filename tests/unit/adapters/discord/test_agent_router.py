@@ -197,7 +197,7 @@ class TestAgentOff:
         await DiscordAgentRouter(core).handle_dm(msg)
 
         msg.reply.assert_awaited_once_with('Sem IA.')
-        agent.run.assert_not_awaited()
+        agent.run.assert_not_called()
 
 
 class TestPrivateCommand:

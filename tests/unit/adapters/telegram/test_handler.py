@@ -236,7 +236,7 @@ class TestAgentOff:
         await handler.handle(port, make_mention_update(f'{mention} oi', len(mention)))
 
         assert port.send.await_args.args[0].text == 'Sem IA.'
-        agent.run.assert_not_awaited()
+        agent.run.assert_not_called()
 
 
 class TestPerGroupConfig:
