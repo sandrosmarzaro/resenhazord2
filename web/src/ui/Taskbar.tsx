@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { NavLink, useLocation, useNavigation } from 'react-router';
 import { REPOSITORY } from '../invites.js';
 import Clock from './Clock.js';
@@ -16,19 +16,26 @@ export default function Taskbar() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const { state } = useNavigation();
+  const button = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
+  const escape = ({ key }: KeyboardEvent) => {
+    if (key !== 'Escape') return;
+    close();
+    // The menu takes the focused link away with it.
+    button.current?.focus();
+  };
   // The administration shows only to who is already in it.
   const shown = programs.filter(({ to }) => to !== '/ops' || pathname.startsWith(to));
   return (
     <nav className="taskbar" aria-label="Barra de tarefas">
       <div
         className="start"
-        onKeyDown={({ key }) => key === 'Escape' && close()}
+        onKeyDown={escape}
         onBlur={({ currentTarget, relatedTarget }) =>
           !currentTarget.contains(relatedTarget) && close()
         }
       >
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button ref={button} type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name="face" />
           Iniciar
         </button>

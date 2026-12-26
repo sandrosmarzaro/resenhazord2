@@ -17,9 +17,12 @@ export default function Tabs<Key extends string>({
   const keys = Object.keys(tabs) as Key[];
 
   const walk = (event: KeyboardEvent<HTMLElement>) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (!step) return;
-    const next = keys.at((keys.indexOf(current) + step) % keys.length);
+    const at = keys.indexOf(current);
+    const around: Record<string, Key | undefined> = {
+      ArrowLeft: keys.at(at - 1),
+      ArrowRight: keys[at + 1] ?? keys[0],
+    };
+    const next = around[event.key];
     if (!next) return;
     onChange(next);
     document.getElementById(`${id}${next}`)?.focus();

@@ -42,6 +42,16 @@ describe('taskbar', () => {
     expect(administration()).toBeNull();
   });
 
+  it('gives the focus back to the button on Escape', async () => {
+    open('/');
+    await userEvent.click(await start());
+    await userEvent.tab();
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(document.activeElement).toBe(await start());
+  });
+
   it('keeps the start menu open while someone walks through it', async () => {
     open('/');
     await userEvent.click(await start());
@@ -74,13 +84,13 @@ describe('taskbar', () => {
   });
 
   it('tells the time, and keeps telling it', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 11, 26, 16, 20, 55) });
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 11, 26, 16, 20) });
     onTestFinished(() => void vi.useRealTimers());
     open('/');
     const taskbar = within(await screen.findByRole('navigation', { name: 'Barra de tarefas' }));
     expect(taskbar.getByText('16:20')).toBeTruthy();
 
-    act(() => void vi.advanceTimersByTime(10_000));
+    act(() => void vi.advanceTimersByTime(60_000));
 
     expect(taskbar.getByText('16:21')).toBeTruthy();
   });

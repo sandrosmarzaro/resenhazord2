@@ -176,6 +176,7 @@ describe('group config', () => {
   it.each([
     ['{ArrowRight}', 'Downloads'],
     ['{ArrowLeft}', 'Outros'],
+    ['{ArrowLeft}{ArrowRight}', 'Todos'],
     ['{Home}', 'Todos'],
   ])('walks the tabs with %s', async (key, name) => {
     group('admin');
