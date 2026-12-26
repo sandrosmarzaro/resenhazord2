@@ -15,7 +15,9 @@ how to message many chats from one WhatsApp number.
 
 `CommandGate` checks a bot-wide flag before the chat's config, and off wins. The core
 is one process, so a write updates the copy in memory and takes effect on the next message. The
-copy is reloaded every minute, in case someone edits the table. If Postgres can't answer, the
+copy is reloaded every hour, in case someone edits the table, and every minute after a failed
+load. A shorter interval would keep Neon awake all month, about 720 hours, and its free plan has
+400. If Postgres can't answer, the
 last copy stays, and at startup with no copy every command is on: a database outage must not
 silence the bot.
 

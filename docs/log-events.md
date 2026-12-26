@@ -66,6 +66,7 @@ count, group or alert on. The other events explain one.
 | `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |
 | `rpc_cleanup_timeout` | warning | `queue` | a WhatsApp RPC (`group_metadata` and others) couldn't cancel its reply consumer within 5 s, a sign of a wedged broker. The caller still got its own reply or timeout. The cancel keeps going in the background, and the reply queue goes away once it lands or the connection closes |
 | `curation_not_captured` | warning | `source`, `error` | the core couldn't store an uncertain (`low_confidence`) or denied (`denied`) agent mapping for the owner to curate. The reply went out. `error` is the exception class, since its message holds the request |
+| `switches_reload_failed` | warning | `error` | the bot-wide flags couldn't be read from Postgres. The last copy stays, or every command is on if there was none. It tries again in a minute |
 | `curation_sweep_failed` | warning | `error` | the daily delete of curation items older than 30 days failed. It runs again the next day and on every start |
 | `execution_record_failed` | warning | `error` | the core couldn't store a command's execution record in Redis. The reply went out, but a `,bug` quoting it will find no record ([bug-reports.md](bug-reports.md)) |
 

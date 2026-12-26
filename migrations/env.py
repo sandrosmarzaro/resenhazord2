@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 
-from bot.infrastructure import config_tables, curation_tables, usage_tables  # noqa: F401  (register tables on Base.metadata)
+from bot.infrastructure import config_tables, curation_tables, switch_tables, usage_tables  # noqa: F401  (register tables on Base.metadata)
 from bot.infrastructure.models import Base
 from bot.settings import Settings
 
