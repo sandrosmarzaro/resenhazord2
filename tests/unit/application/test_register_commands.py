@@ -185,3 +185,21 @@ class TestLoginWiring:
     )
     def test_there_is_no_login_without_a_panel_to_open(self, login, missing):
         assert login(**missing) is None
+
+
+class TestCurationWiring:
+    @pytest.mark.parametrize(('emails', 'captures'), [('owner@panel.test', True), ('', False)])
+    def test_captures_only_when_an_owner_can_read_it(self, factories, mocker, emails, captures):
+        build = mocker.patch.object(register_commands, 'build_agent_graph')
+        settings = Settings(
+            redis_url='',
+            jwt_secret='s' * 32,
+            web_origin='https://panel.test',
+            owner_emails=emails,
+            cf_access_team_domain='access.test',
+            cf_access_aud='aud',
+        )
+
+        register_all_commands(settings)
+
+        assert (build.call_args.kwargs['capture'] is not None) is captures

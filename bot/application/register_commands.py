@@ -10,6 +10,7 @@ from bot.application.chat_settings import ChatSettings
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_editor import ConfigEditor
 from bot.application.config_service import ConfigService
+from bot.application.curation_capture import CurationCapture
 from bot.application.example_selector import ExampleSelector
 from bot.application.live_roles import LiveRoles
 from bot.application.llm_command_mapper import LLMCommandMapper
@@ -80,6 +81,7 @@ from bot.domain.services.discord import DiscordService
 from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.config_store import SqlConfigStore
+from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.github_issues import GitHubIssues
@@ -118,7 +120,9 @@ def register_all_commands(
         registry.register(LoginCommand(admin, LoginLinks(redis), settings.web_origin))
 
     # After commands are registered, so the mapper sees the full tool set.
-    agent = build_agent_graph(registry, settings, settings.redis_url)
+    agent = build_agent_graph(
+        registry, settings, settings.redis_url, capture=_curation_capture(settings)
+    )
     return BotCore(
         agent,
         executions,
@@ -130,7 +134,10 @@ def register_all_commands(
 
 
 def build_agent_graph(
-    registry: CommandRegistry, settings: Settings, redis_url: str | None
+    registry: CommandRegistry,
+    settings: Settings,
+    redis_url: str | None,
+    capture: CurationCapture | None = None,
 ) -> GraphAgentOrchestrator:
     # redis_url present -> durable Redis checkpointer; absent -> in-memory MemorySaver.
     provider = LangChainProvider.from_credentials(
@@ -153,9 +160,16 @@ def build_agent_graph(
         ExampleSelector(retriever),
         LLMCommandMapper(registry, provider, prompt_registry, budget),
         AgentResponseTranslator(registry),
-        AgentFeedback(registry),
+        AgentFeedback(registry, capture),
     )
     return GraphAgentOrchestrator(nodes, redis_url)
+
+
+def _curation_capture(settings: Settings) -> CurationCapture | None:
+    # Only the owner's screen reads what it keeps.
+    if not settings.owner_ready:
+        return None
+    return CurationCapture(SqlCurationStore(), settings.jwt_secret.encode())
 
 
 def _budget_policy(settings: Settings) -> TokenBudgetPolicy:
