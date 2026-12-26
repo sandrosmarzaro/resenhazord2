@@ -51,6 +51,7 @@ curation, usage stats, and watching who probes the site. Decisions of record: [A
 - **Attacking back.** Decoys only answer requests sent to our own hosts.
 
 Deferred, with its own decision when it starts: host configuration as code (Ansible).
+Running the whole bot from the panel has its own [PRD](./prd-bot-admin.md).
 
 ## 4. Domain language
 

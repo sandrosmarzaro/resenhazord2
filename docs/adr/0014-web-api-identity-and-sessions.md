@@ -123,6 +123,7 @@ nothing.
   enumerates WhatsApp groups. The `chat` table, which came later, gives the candidates.
 - **Owner `,login` via Telegram/Discord DM.** Rejected: it couples platforms that
   should not know about each other, and it still depends on the bot being healthy.
+  Devs do get in this way, with fewer scopes ([ADR 0019](./0019-bot-wide-administration.md)).
 - **`sessionStorage` + Bearer header.** Rejected: CSP mitigates XSS token theft but
   doesn't prevent it.
 - **Refresh tokens.** Rejected: they need server-side state to revoke. Renewing the
