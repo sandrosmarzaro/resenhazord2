@@ -8,6 +8,7 @@ from pathlib import Path
 
 import structlog
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from opentelemetry import metrics
 from redis.asyncio import Redis
 
@@ -15,28 +16,38 @@ from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
+from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
+from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
+from bot.adapters.http.member_auth import MemberAuth
+from bot.adapters.http.owner_auth import OwnerAuth
 from bot.adapters.telegram.bot import TelegramBot
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
+from bot.adapters.whatsapp.member_standing import standing as whatsapp_standing
 from bot.application.birthday_scheduler import BirthdayScheduler
 from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
+from bot.application.live_roles import LiveRoles
 from bot.application.register_commands import register_all_commands
 from bot.application.throttled_agent import ThrottledAgent
 from bot.domain.commands.base import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
+from bot.infrastructure.access_identity import AccessIdentity
 from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
+from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
 from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
 from bot.infrastructure.schema_migrator import SchemaMigrator
+from bot.infrastructure.session_tokens import SessionTokens
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 
@@ -50,6 +61,7 @@ async def _connect_whatsapp(core: BotCore, media_links: MediaLinks | None = None
         await broker.connect(settings.rabbitmq_url)
         whatsapp = BrokerWhatsAppClient(broker)
         core.registry.set_whatsapp(whatsapp)
+        core.roles.register(Platform.WHATSAPP, partial(whatsapp_standing, whatsapp))
         handler = CommandHandler(core.registry, _throttled(core.agent), core.config)
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(), media_links=media_links
@@ -90,6 +102,29 @@ def _media_links(spool: Path) -> MediaLinks | None:
     )
 
 
+def _member_auth(roles: LiveRoles) -> MemberAuth | None:
+    redis = _redis()
+    if redis is None or not settings.jwt_secret or not settings.web_origin:
+        return None
+    secret = settings.jwt_secret.encode()
+    if len(secret) < settings.MIN_JWT_SECRET_BYTES:
+        logger.error('member_auth_disabled', reason='JWT_SECRET is too short')
+        return None
+    return MemberAuth(SessionTokens(secret), LoginLinks(redis), roles, settings.web_origin)
+
+
+def _owner_auth() -> OwnerAuth | None:
+    if not settings.owner_ready:
+        return None
+    emails = (email.strip().casefold() for email in settings.owner_emails.split(','))
+    return OwnerAuth(
+        AccessIdentity.of_team(settings.cf_access_team_domain, settings.cf_access_aud),
+        OwnerTokens(settings.jwt_secret.encode()),
+        frozenset(filter(None, emails)),
+        settings.web_origin,
+    )
+
+
 async def _sweep_media(spool: MediaSpool) -> None:
     while True:
         await asyncio.to_thread(spool.sweep)
@@ -113,6 +148,7 @@ async def _connect_telegram(core: BotCore) -> Shutdown:
     # A fresh bot per attempt: a half-initialized one would re-register its handlers.
     telegram_bot = TelegramBot(settings.telegram_token, settings.telegram_bot_username, core)
     await telegram_bot.start()
+    core.roles.register(Platform.TELEGRAM, telegram_bot.standing)
     return telegram_bot.stop
 
 
@@ -120,6 +156,7 @@ async def _connect_discord(core: BotCore) -> Shutdown:
     discord_bot = DiscordBot(settings.discord_server_guild_id, core)
     discord_bot.register_commands()
     await discord_bot.start(settings.discord_token)
+    core.roles.register(Platform.DISCORD, discord_bot.standing)
     return discord_bot.stop
 
 
@@ -128,7 +165,9 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     spool = _media_spool()
     media_links = _media_links(spool.path)
     fastapi_app.state.media_links = media_links
+    fastapi_app.state.owner_auth = _owner_auth()
     core = register_all_commands(media_spool=spool.path)
+    fastapi_app.state.member_auth = _member_auth(core.roles)
     await SchemaMigrator.upgrade(Database.engine())
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
@@ -156,7 +195,22 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     logger.info('app_stopped')
 
 
+def allow_panel(fastapi_app: FastAPI, origin: str) -> None:
+    # The panel lives on another host and sends its cookie, so the browser asks first.
+    if origin:
+        fastapi_app.add_middleware(
+            CORSMiddleware,
+            allow_origins=[origin],
+            allow_credentials=True,
+            allow_methods=['GET', 'POST', 'PUT', 'DELETE'],
+            allow_headers=['Content-Type'],
+        )
+
+
 app = FastAPI(title='Resenhazord2 Python Core', lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(platforms_router)
 app.include_router(media_router)
+allow_panel(app, settings.web_origin)
+app.include_router(auth_router)
+app.include_router(owner_router)

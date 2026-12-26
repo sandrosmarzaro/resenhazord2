@@ -2,6 +2,28 @@
 
 <!-- version list -->
 
+## v2.27.0 (2026-12-26)
+
+### Feat
+
+- **ci**: prepare the panel's deploy and tunnel (#632)
+- **api**: limit how often a visitor can try login links (#631)
+- **api**: renew the panel session with the current role (#628)
+- **web**: add the panel with member and owner login (#625)
+- **api**: open the owner session through cloudflare access (#624)
+- **commands**: send the panel link in private with ,login
+- **api**: trade a login link for a member session
+
+### Fix
+
+- **deps**: upgrade packages with published advisories (#627)
+- **telegram**: explain an undelivered private reply in the group
+- **api**: keep the session secret and login token out of reprs
+
+### Refactor
+
+- **api**: build a member session from its claims in one place
+
 ## v2.26.1 (2026-12-25)
 
 ### Fix

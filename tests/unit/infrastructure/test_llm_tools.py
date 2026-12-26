@@ -150,3 +150,15 @@ class TestScopeFilter:
 
         assert 'internal_one' not in names
         assert 'nsfw_one' in names
+
+
+class TestPrivateCommand:
+    def test_the_agent_never_hears_of_it(self, mocker):
+        registry = CommandRegistry()
+        command = _ScopedCommand('segredo', CommandScope.ADMIN)
+        config = CommandConfig(name='segredo', scope=CommandScope.ADMIN, private=True)
+        mocker.patch.object(_ScopedCommand, 'config', config)
+        registry.register(command)
+
+        assert build_tools_for_prompt(registry) == []
+        assert get_command_list(registry) == ''

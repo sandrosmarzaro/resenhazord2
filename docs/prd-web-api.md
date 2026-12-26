@@ -108,8 +108,8 @@ Full rationale in [ADR 0014](./adr/0014-web-api-identity-and-sessions.md).
    `,login`.
 
 **Owner flow**
-1. The panel navigates to `GET /v1/owner/session`. Access gates it with GitHub or
-   email OTP.
+1. The panel navigates to `GET /v1/owner/session`. Access gates it with a Cloudflare
+   account or email OTP.
 2. The API verifies `Cf-Access-Jwt-Assertion` (JWKS + `aud`) and checks
    `OWNER_EMAILS`, then sets `__Host-owner` and redirects to
    `/ops` on the front's origin (`WEB_ORIGIN`), since the API host serves no pages.

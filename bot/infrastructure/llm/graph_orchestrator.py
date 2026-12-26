@@ -7,6 +7,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.redis.aio import AsyncRedisSaver
 from langgraph.graph import END, START, StateGraph
 from redis.exceptions import RedisError
+from redisvl.exceptions import RedisVLError
 
 from bot.domain.models.agent_decision import AgentOutcome
 from bot.domain.models.conversation import TurnIntent
@@ -63,7 +64,7 @@ class GraphAgentOrchestrator:
         try:
             await self._ensure_setup()
             return await self._invoke(self._graph, data)
-        except RedisError as error:
+        except (RedisError, RedisVLError) as error:
             # Lost conversation memory beats a silent bot: answer this turn statelessly.
             logger.warning('agent_checkpointer_unavailable', error=str(error))
             return await self._invoke(self._build_graph(MemorySaver()), data)

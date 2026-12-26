@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "resenhazord2-core"
-version = "2.26.1"
+version = "2.27.0"
 description = "Python core for Resenhazord2 WhatsApp bot"
 requires-python = ">=3.15"
 dependencies = [
@@ -42,6 +42,7 @@ dependencies = [
     "opentelemetry-instrumentation-httpx>=0.51b0",
     "opentelemetry-instrumentation-aio-pika>=0.51b0",
     "meteorjson[orjson]>=3.13.0",
+    "pyjwt[crypto]>=2.15.0",
 ]
 
 [dependency-groups]
@@ -68,6 +69,7 @@ dev = [
     "mutmut>=3.5.0",
     "testcontainers[rabbitmq]>=4.14.2",
     "diff-cover>=10.6.0",
+    "pytest-playwright>=0.10.0",
 ]
 
 [tool.uv]
@@ -87,6 +89,7 @@ linkify-it-py = "2026-12-18T00:00:00Z"
 [tool.taskipy.tasks]
 test = "pytest"
 "test:py" = "pytest -v"
+"test:web" = "cd web && bun run test:run"
 "test:ts" = "cd gateway && bun run test:run"
 lint = "ruff check ."
 "lint:fix" = "ruff check . --fix"
@@ -96,14 +99,19 @@ typecheck = "zuban check"
 complexity = "xenon --max-absolute B --max-modules B --max-average B bot/ scripts/"
 "check:py" = "task lint && task format:check && task typecheck && task complexity"
 "check:ts" = "cd gateway && bun lint && bun typecheck && bun format:check"
+"check:web" = "cd web && bun lint && bun typecheck && bun format:check && bun types:check"
+"web:types" = "python -m scripts.export_openapi > web/openapi.json && cd web && bun run types"
+"cov:web" = "cd web && bun run test:coverage && cd .. && diff-cover web/coverage/cobertura-coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
 "cov:py" = "pytest && diff-cover coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
 "cov:ts" = "cd gateway && bun run test:coverage && cd .. && diff-cover gateway/coverage/cobertura-coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
 release = "bash scripts/release.sh"
+review = "bash scripts/review_batch.sh"
 log = "docker compose up --build -d && docker compose logs -f --no-color --tail=0 2>&1 | tee -a docker.log"
 logrotate = "docker compose logs --no-color --tail=0 > /dev/null && truncate -s 0 docker.log 2>/dev/null; echo 'docker.log truncated'"
 mutate = "mutmut run"
 "mutate:results" = "mutmut results"
 "test:external" = "pytest -m external --maxfail=1000 --no-cov -n8"
+"test:e2e" = "pytest -m e2e --no-cov -n0 --tracing=retain-on-failure tests/e2e"
 "test:container" = "pytest -m container --no-cov -n0 tests/container"
 "index:examples" = "python scripts/index_examples.py"
 "prompt:push" = "python scripts/push_prompt.py"
@@ -128,7 +136,7 @@ exclude = ["tests/"]
 
 [tool.commitizen]
 name = "cz_customize"
-version = "2.26.1"
+version = "2.27.0"
 tag_format = "v$version"
 version_files = ["pyproject.toml:version"]
 changelog_file = "CHANGELOG.md"

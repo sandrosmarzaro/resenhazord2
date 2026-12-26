@@ -10,10 +10,12 @@ from discord import app_commands
 from bot.adapters.discord.agent_router import DiscordAgentRouter
 from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
 from bot.adapters.discord.handler import DiscordInteractionHandler
+from bot.adapters.discord.member_standing import standing
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
 from bot.application.bot_core import BotCore
 from bot.domain.commands.base import Platform
+from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 
 logger = structlog.get_logger()
@@ -57,6 +59,9 @@ class DiscordBot:
         await self._client.close()
         if self._connection is not None:
             self._connection.cancel()
+
+    async def standing(self, chat: str, person: str) -> MemberRole | None:
+        return await standing(self._client, chat, person)
 
     async def _stay_connected(self) -> None:
         # connect() reconnects on its own once a session exists, but dies when the

@@ -3,15 +3,19 @@ from contextlib import contextmanager
 from io import BytesIO
 from typing import Any, ClassVar
 
-from telegram import Bot, InputFile, ReactionTypeEmoji
+from telegram import Bot, ChatMemberRestricted, InputFile, ReactionTypeEmoji
 from telegram.constants import ChatAction, ChatMemberStatus, ParseMode
 
+from bot.domain.models.member_session import MemberRole
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 
 
 class TelegramBotAdapter:
     _ADMIN_STATUSES: ClassVar[frozenset[str]] = frozenset(
         {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER}
+    )
+    _GONE_STATUSES: ClassVar[frozenset[str]] = frozenset(
+        {ChatMemberStatus.LEFT, ChatMemberStatus.BANNED}
     )
     _MEDIA_KWARG: ClassVar[frozendict[TelegramKind, str]] = frozendict(
         {
@@ -50,6 +54,16 @@ class TelegramBotAdapter:
     async def is_chat_admin(self, chat_id: int, user_id: int) -> bool:
         member = await self._bot.get_chat_member(chat_id, user_id)
         return member.status in self._ADMIN_STATUSES
+
+    async def standing(self, chat: str, person: str) -> MemberRole | None:
+        member = await self._bot.get_chat_member(int(chat), int(person))
+        if member.status in self._ADMIN_STATUSES:
+            return MemberRole.ADMIN
+        # Someone restricted may still be in the group, or may have left it that way.
+        outside = isinstance(member, ChatMemberRestricted) and not member.is_member
+        if outside or member.status in self._GONE_STATUSES:
+            return None
+        return MemberRole.MEMBER
 
     async def _send_media(self, outbound: TelegramOutbound) -> str:
         method = getattr(self._bot, f'send_{outbound.kind.value}')

@@ -3,20 +3,36 @@ from pathlib import Path
 
 import httpx
 import pytest
-from telegram import Bot, InputFile
+from telegram import (
+    Bot,
+    ChatMemberBanned,
+    ChatMemberLeft,
+    ChatMemberMember,
+    ChatMemberOwner,
+    ChatMemberRestricted,
+    ChatPermissions,
+    InputFile,
+    User,
+)
 from telegram.constants import ChatAction, ParseMode
 from telegram.error import BadRequest
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
+from bot.domain.models.member_session import MemberRole
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 
 TOKEN = '123:abc'
 SEND_VIDEO_URL = f'https://api.telegram.org/bot{TOKEN}/sendVideo'
 SENT = {'ok': True, 'result': {'message_id': 7, 'date': 0, 'chat': {'id': 1, 'type': 'private'}}}
 TOO_LARGE = {'ok': False, 'error_code': 400, 'description': 'Bad Request: file is too big'}
-
+PERSON = User(id=42, first_name='Ana', is_bot=False)
 
 WHOLE_FILE = -1
+
+
+def _restricted(*, is_member: bool) -> ChatMemberRestricted:
+    permissions = dict.fromkeys(ChatPermissions.no_permissions().to_dict(), False)
+    return ChatMemberRestricted(PERSON, is_member=is_member, until_date=0, **permissions)
 
 
 class _ReadLog(io.FileIO):
@@ -220,3 +236,24 @@ class TestIsChatAdmin:
         bot.get_chat_member.return_value = mocker.MagicMock(status=ChatMemberStatus.MEMBER)
 
         assert await adapter.is_chat_admin(10, 20) is False
+
+
+class TestStanding:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('member', 'standing'),
+        [
+            (ChatMemberMember(PERSON), MemberRole.MEMBER),
+            (ChatMemberLeft(PERSON), None),
+            (ChatMemberBanned(PERSON, 0), None),
+            (_restricted(is_member=True), MemberRole.MEMBER),
+            (_restricted(is_member=False), None),
+            (ChatMemberOwner(PERSON, is_anonymous=False), MemberRole.ADMIN),
+        ],
+        ids=['member', 'left', 'banned', 'restricted', 'restricted and gone', 'owner'],
+    )
+    async def test_tells_who_the_person_is_in_the_chat(self, adapter, bot, member, standing):
+        bot.get_chat_member.return_value = member
+
+        assert await adapter.standing('-100', '42') is standing
+        bot.get_chat_member.assert_awaited_once_with(-100, 42)

@@ -1,0 +1,45 @@
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import ClassVar
+
+import jwt
+
+from bot.domain.models.owner_scope import OwnerScope
+from bot.infrastructure.session_tokens import InvalidSessionError
+
+
+@dataclass(frozen=True)
+class OwnerTokens:
+    """The owner's session as a signed JWT, renewed by going through Access again."""
+
+    TTL_SECONDS: ClassVar[int] = 900
+    # Member sessions share the secret, so the audience keeps one from passing as the other.
+    _AUDIENCE: ClassVar[str] = 'owner'
+    _ALGORITHM: ClassVar[str] = 'HS256'
+
+    # Sentry records local variables by their repr.
+    secret: bytes = field(repr=False)
+    clock: Callable[[], float] = field(default=time.time)
+
+    def issue(self, email: str) -> str:
+        claims = {
+            'sub': email,
+            'scope': ' '.join(OwnerScope),
+            'aud': self._AUDIENCE,
+            'exp': int(self.clock()) + self.TTL_SECONDS,
+        }
+        return jwt.encode(claims, self.secret, algorithm=self._ALGORITHM)
+
+    def read(self, token: str) -> frozenset[OwnerScope]:
+        try:
+            claims = jwt.decode(
+                token,
+                self.secret,
+                algorithms=[self._ALGORITHM],
+                audience=self._AUDIENCE,
+                options={'require': ['exp', 'sub', 'scope']},
+            )
+            return frozenset(map(OwnerScope, claims['scope'].split()))
+        except (jwt.InvalidTokenError, ValueError) as error:
+            raise InvalidSessionError from error

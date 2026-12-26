@@ -48,6 +48,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
+      # The bot takes about 30 s to start on the core, and the deploy waits for healthy.
+      start_period: 90s
 
   # Core-node OTel collector (hybrid egress): receives OTLP from the bot, derives
   # RED from the command.handle spans (spanmetrics), scrapes host RAM/CPU/swap, and
@@ -75,6 +77,27 @@ services:
       - resenha-network
     restart: unless-stopped
     mem_limit: 150m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # The panel's way in (ADR 0015): it dials out to Cloudflare, so no port opens here. The
+  # hostname and the /v1/ path it forwards are set in the dashboard (docs/cloudflare.md).
+  # Off until COMPOSE_PROFILES=panel is in .env, so a deploy never exposes the API alone.
+  cloudflared:
+    container_name: cloudflared
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    command: tunnel --no-autoupdate run
+    profiles: [panel]
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks:
+      - resenha-network
+    restart: unless-stopped
+    # Provisional: the node has little to spare, so measure it under load and adjust.
+    mem_limit: 64m
     logging:
       driver: json-file
       options:

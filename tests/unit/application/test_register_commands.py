@@ -161,3 +161,27 @@ class TestMediaSpoolWiring:
 
         target = DownloadTarget(WHATSAPP_VIDEO_MAX_BYTES, tmp_path)
         download.assert_called_once_with(media.url, target)
+
+
+class TestLoginWiring:
+    @pytest.fixture
+    def login(self, factories):
+        def _login(**overrides):
+            panel = {
+                'redis_url': 'redis://127.0.0.1:1',
+                'jwt_secret': 's' * 32,
+                'web_origin': 'https://panel.test',
+            }
+            settings = Settings(**{**panel, **overrides})
+            return register_all_commands(settings).registry.get_by_name('login')
+
+        return _login
+
+    def test_login_exists_once_the_panel_is_configured(self, login):
+        assert login() is not None
+
+    @pytest.mark.parametrize(
+        'missing', [{'redis_url': None}, {'web_origin': ''}, {'jwt_secret': 'short'}]
+    )
+    def test_there_is_no_login_without_a_panel_to_open(self, login, missing):
+        assert login(**missing) is None

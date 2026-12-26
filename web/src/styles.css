@@ -1,0 +1,148 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#ff0080, #0a0a0a);
+  --ground: light-dark(#0a0a0a, #ff0080);
+  --ink: light-dark(#0a0a0a, #fff);
+  --card: light-dark(#fff, #1c1c1c);
+  --action: light-dark(#0a0a0a, #ff0080);
+  --on-action: light-dark(#fff, #0a0a0a);
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--back);
+  color: var(--ink);
+  font:
+    1.0625rem/1.5 system-ui,
+    sans-serif;
+}
+
+.scene {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  min-height: 100%;
+  overflow: clip;
+  background: linear-gradient(var(--ground), var(--ground)) bottom / 100% 14% no-repeat;
+}
+
+main {
+  padding: 32px 24px 20vh max(6vw, 24px);
+}
+
+.mascot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: min(100%, 90vw);
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+p {
+  max-width: 34ch;
+  margin: 0 0 16px;
+}
+
+.bubble {
+  display: inline-block;
+  padding: 14px 20px;
+  border-radius: 20px 20px 4px;
+  background: var(--card);
+}
+
+.bubble span {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.bubble small {
+  font-size: 0.875rem;
+}
+
+button,
+.button {
+  display: inline-block;
+  min-height: 48px;
+  padding: 11px 24px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--action);
+  color: var(--on-action);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.platforms {
+  max-width: 340px;
+  margin: 0;
+  padding: 4px 20px;
+  border-radius: 20px;
+  background: var(--card);
+  list-style: none;
+}
+
+.platforms li {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+
+.platforms li + li {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.platforms .up {
+  color: light-dark(#0b6e69, #5cb8d3);
+}
+
+.platforms .failed {
+  color: light-dark(#b3261e, #ff8a8a);
+}
+
+@media (max-width: 640px) {
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  main {
+    padding: 48px 24px 24px;
+  }
+
+  .mascot {
+    height: min(62vh, 100vh - 340px);
+  }
+}

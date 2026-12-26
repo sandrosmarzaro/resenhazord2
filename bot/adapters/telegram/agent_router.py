@@ -3,6 +3,7 @@ from typing import ClassVar
 
 import structlog
 from telegram import Chat, Message
+from telegram.error import Forbidden
 
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.adapters.telegram.typing_loop import TypingLoop
@@ -24,6 +25,9 @@ class TelegramAgentRouter:
     UNKNOWN_COMMAND_MESSAGE: ClassVar[str] = 'Comando nao reconhecido.'
     GENERIC_ERROR_MESSAGE: ClassVar[str] = 'Ocorreu um erro ao executar o comando.'
     EMPTY_REPLY_MESSAGE: ClassVar[str] = 'Sem resposta do bot.'
+    START_FIRST_MESSAGE: ClassVar[str] = (
+        'Não consigo te chamar no privado. Me manda um /start lá e tenta de novo. 📬'
+    )
     ACK_REACTION: ClassVar[str] = '\U0001f44d'
     _CLARIFY_PREFIX: ClassVar[str] = CLARIFY_PREFIX
     _SUGGEST_PREFIX: ClassVar[str] = SUGGEST_PREFIX
@@ -97,6 +101,9 @@ class TelegramAgentRouter:
                 await self._reply_text(port, chat_id, self.EMPTY_REPLY_MESSAGE)
                 return
 
+            if strategy.config.private:
+                await self._send_in_private(port, messages, data, command_name)
+                return
             await self._send_messages(port, messages, chat_id, command_name)
 
     @classmethod
@@ -115,6 +122,23 @@ class TelegramAgentRouter:
             logger.exception('telegram_agent_error')
             await self._reply_text(port, chat_id, self.GENERIC_ERROR_MESSAGE)
             return None
+
+    async def _send_in_private(
+        self, port: TelegramPort, messages: list, data: CommandData, command_name: str
+    ) -> None:
+        person, chat_id = int(data.sender_jid), int(data.jid)
+        prepared = await preprocess_for_telegram(messages)
+        for outbound in self._renderer.render_many(prepared, person):
+            try:
+                await port.send(outbound)
+            except Forbidden:
+                # Telegram only lets a bot write to someone who has started it.
+                await self._reply_text(port, chat_id, self.START_FIRST_MESSAGE)
+                return
+            except Exception:
+                logger.exception('telegram_send_failed', command=command_name)
+                await self._reply_text(port, chat_id, self.GENERIC_ERROR_MESSAGE)
+                return
 
     async def _send_messages(
         self,

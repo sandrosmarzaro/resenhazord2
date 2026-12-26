@@ -1,0 +1,63 @@
+import asyncio
+from collections.abc import Awaitable, Callable
+from typing import ClassVar
+
+import structlog
+
+from bot.domain.commands.base import Platform
+from bot.domain.models.command_data import CommandData
+from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.services.group_admin import GroupAdminService
+
+logger = structlog.get_logger()
+
+# (chat, person) -> admin or member, or None for someone who is not in the chat.
+type Standing = Callable[[str, str], Awaitable[MemberRole | None]]
+
+
+class RoleUnavailableError(Exception):
+    """Raised when the platform can't say who the person is in the chat now."""
+
+
+class LiveRoles:
+    """The role a panel session has now, asked to its platform (ADR 0014)."""
+
+    # A person waits on it, so it gives up before the 30 s of a WhatsApp RPC.
+    TIMEOUT_SECONDS: ClassVar[float] = 10.0
+
+    def __init__(self, admin: GroupAdminService) -> None:
+        self._admin = admin
+        self._standings: dict[str, Standing] = {}
+
+    def register(self, platform: Platform, standing: Standing) -> None:
+        self._standings[platform] = standing
+
+    async def of(self, session: MemberSession) -> MemberRole | None:
+        platform, _, chat = session.chat.partition(':')
+        person = session.sub.removeprefix(f'{platform}:')
+        standing = await self._ask(platform, chat, person)
+        if standing is None:
+            return None
+        data = CommandData(
+            text='',
+            jid=chat,
+            sender_jid=person,
+            is_group=True,
+            platform=platform,
+            is_admin=standing is MemberRole.ADMIN,
+        )
+        return await self._admin.role(data, None)
+
+    async def _ask(self, platform: str, chat: str, person: str) -> MemberRole | None:
+        ask = self._standings.get(platform)
+        if ask is None:
+            raise RoleUnavailableError(platform)
+        try:
+            async with asyncio.timeout(self.TIMEOUT_SECONDS):
+                return await ask(chat, person)
+        except Exception as error:
+            # Whatever broke, nobody confirmed the role, so nobody gets one.
+            logger.warning(
+                'live_role_unavailable', platform=platform, error_type=type(error).__name__
+            )
+            raise RoleUnavailableError(platform) from error

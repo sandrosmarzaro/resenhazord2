@@ -1,0 +1,7 @@
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
+// The home page renews the session on opening, whatever the test is about.
+export const server = setupServer(
+  http.post('*/v1/auth/renew', () => new HttpResponse(null, { status: 204 })),
+);

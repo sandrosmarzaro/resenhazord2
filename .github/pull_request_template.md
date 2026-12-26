@@ -21,6 +21,7 @@
 <!-- How was this tested? Include commands, scenarios, edge cases -->
 
 - [ ]
+- [ ] Local CodeRabbit review (maintainers): <!-- branches in the batch, findings fixed or why not -->
 
 ## Target branch
 

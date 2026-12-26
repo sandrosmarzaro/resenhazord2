@@ -70,11 +70,14 @@ open pull request, branch from that branch and open yours with it as the base. G
 
 Outside services add their own checks. Codecov reports patch coverage, Aikido scans for
 vulnerabilities and leaked secrets, and SonarQube Cloud analyses release and hotfix pull requests
-into `main`. CodeRabbit reviews every pull request into `develop` or into another feature branch,
-following [.coderabbit.yaml](.coderabbit.yaml) and the rules in CLAUDE.md, `.claude/rules/` and
-[docs/response-conventions.md](docs/response-conventions.md). Its comments are advisory and never
-block a merge. Pull requests into `main` get no automatic review, since a release only carries work
-already reviewed, so a hotfix asks for one with a `@coderabbitai review` comment.
+into `main`.
+
+CodeRabbit doesn't review pull requests on its own here while the repository has fewer than 10
+stars. Maintainers run its CLI before they push, as described under
+[Local review](docs/git-flow.md#local-review-before-the-push) in the git flow document. It is
+optional for everyone else, and a maintainer runs it on your branch if you didn't. It follows
+[.coderabbit.yaml](.coderabbit.yaml) and the rules in CLAUDE.md, `.claude/rules/` and
+[docs/response-conventions.md](docs/response-conventions.md).
 
 A maintainer reviews the pull request and merges it once CI is green.
 

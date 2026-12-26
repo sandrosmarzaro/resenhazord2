@@ -6,6 +6,7 @@ from structlog.testing import capture_logs
 
 from bot.adapters.http import app
 from bot.domain.commands.base import Platform
+from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.broker import BrokerConnectionError
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError, PlatformStatus
 
@@ -68,6 +69,19 @@ class TestConnectWhatsapp:
         core.registry.set_whatsapp.assert_called_once_with(whatsapp.return_value)
         command_consumer.return_value.start.assert_awaited_once_with()
         group_consumer.return_value.start.assert_awaited_once_with()
+
+    @pytest.mark.anyio
+    async def test_answers_who_is_admin_through_the_gateway(self, mocker, broker, consumers):
+        whatsapp = mocker.patch.object(app, 'BrokerWhatsAppClient').return_value
+        admin = {'id': '5511@s.whatsapp.net', 'admin': 'admin'}
+        whatsapp.group_metadata = mocker.AsyncMock(return_value={'participants': [admin]})
+        core = mocker.Mock()
+
+        await app._connect_whatsapp(core)
+
+        platform, standing = core.roles.register.call_args.args
+        assert platform is Platform.WHATSAPP
+        assert await standing('120363@g.us', '5511@s.whatsapp.net') is MemberRole.ADMIN
 
     @pytest.mark.anyio
     async def test_handler_runs_the_agent_throttled_by_redis(self, mocker, broker, consumers):
@@ -210,6 +224,9 @@ class TestConnectTelegram:
         telegram_bot.assert_called_once_with('token', 'resenhazord_bot', core)
         telegram_bot.return_value.start.assert_awaited_once_with()
         assert shutdown == telegram_bot.return_value.stop
+        core.roles.register.assert_called_once_with(
+            Platform.TELEGRAM, telegram_bot.return_value.standing
+        )
 
 
 class TestConnectDiscord:
@@ -228,6 +245,9 @@ class TestConnectDiscord:
         discord_bot.return_value.register_commands.assert_called_once_with()
         discord_bot.return_value.start.assert_awaited_once_with('token')
         assert shutdown == discord_bot.return_value.stop
+        core.roles.register.assert_called_once_with(
+            Platform.DISCORD, discord_bot.return_value.standing
+        )
 
 
 class TestLifespan:
@@ -368,6 +388,76 @@ class TestLifespan:
                 assert fastapi_app.state.media_links is None
 
         assert 'media_links_disabled' in [log['event'] for log in logs]
+
+    @pytest.mark.anyio
+    async def test_opens_the_panel_once_configured(self, mocker):
+        mocker.patch.object(app.settings, 'redis_url', 'redis://localhost:6379')
+        mocker.patch.object(app.settings, 'jwt_secret', 's' * 32)
+        mocker.patch.object(app.settings, 'web_origin', 'https://panel.test')
+
+        fastapi_app = FastAPI()
+        async with app.lifespan(fastapi_app):
+            assert fastapi_app.state.member_auth.origin == 'https://panel.test'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('missing', ['redis_url', 'jwt_secret', 'web_origin'])
+    async def test_keeps_the_panel_closed_while_unconfigured(self, mocker, missing):
+        configured = {
+            'redis_url': 'redis://localhost:6379',
+            'jwt_secret': 's' * 32,
+            'web_origin': 'https://panel.test',
+        }
+        for name, value in {**configured, missing: ''}.items():
+            mocker.patch.object(app.settings, name, value)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            assert fastapi_app.state.member_auth is None
+
+    @pytest.mark.anyio
+    async def test_keeps_the_panel_closed_when_the_secret_is_too_short(self, mocker):
+        mocker.patch.object(app.settings, 'redis_url', 'redis://localhost:6379')
+        mocker.patch.object(app.settings, 'jwt_secret', 'short')
+        mocker.patch.object(app.settings, 'web_origin', 'https://panel.test')
+        fastapi_app = FastAPI()
+
+        with capture_logs() as logs:
+            async with app.lifespan(fastapi_app):
+                assert fastapi_app.state.member_auth is None
+
+        assert 'member_auth_disabled' in [log['event'] for log in logs]
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('missing', 'is_open'),
+        [
+            ({}, True),
+            ({'redis_url': None}, True),
+            ({'web_origin': ''}, False),
+            ({'jwt_secret': 'short'}, False),
+            ({'owner_emails': ''}, False),
+            ({'cf_access_team_domain': ''}, False),
+            ({'cf_access_aud': ''}, False),
+        ],
+    )
+    async def test_opens_the_owner_side_once_access_is_configured(self, mocker, missing, is_open):
+        configured = {
+            'jwt_secret': 's' * 32,
+            'web_origin': 'https://panel.test',
+            'owner_emails': 'Owner@panel.test, second@panel.test,',
+            'cf_access_team_domain': 'team.cloudflareaccess.com',
+            'cf_access_aud': 'aud',
+        }
+        for name, value in {**configured, **missing}.items():
+            mocker.patch.object(app.settings, name, value)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            auth = fastapi_app.state.owner_auth
+
+        assert (auth is not None) is is_open
+        if auth:
+            assert auth.emails == {'owner@panel.test', 'second@panel.test'}
 
     @pytest.mark.anyio
     async def test_watches_the_event_loop_lag_until_shutdown(self, mocker):

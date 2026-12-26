@@ -15,6 +15,9 @@ proving the code works. Frameworks in use: pytest + anyio (Python), Vitest (Gate
   `uv run pre-commit run --hook-stage pre-push --from-ref origin/develop --to-ref HEAD`.
   They mirror CI, including 100% patch coverage via diff-cover (what Codecov
   comments on). Every changed line needs a test.
+- **Then the local CodeRabbit review**, once the hooks pass on every branch of the batch:
+  `uv run task review <branches>`. A fix that comes out of it gets its test and the hooks
+  again. See [docs/git-flow.md](../../docs/git-flow.md#local-review-before-the-push).
 
 ## What to test
 
@@ -78,3 +81,10 @@ proving the code works. Frameworks in use: pytest + anyio (Python), Vitest (Gate
   `tests/container/` too. It runs inside the built core image, because the unit suite
   fakes the binary and an image bump can drop an option it uses (#528). Run it with
   `uv run task test:container`.
+- `tests/e2e/` drives the panel with Playwright in a real Chrome. It starts the bot as a
+  process, with its queue, Redis and Postgres in containers, and serves the built front
+  with its `_headers`. Run it with `uv run task test:e2e`; add `--headed --slowmo 500` to
+  the pytest command to watch.
+  - **It sees the system from outside.** Nothing in it imports `bot`. A chat message goes in
+    through RabbitMQ (`gateway.py`), and everything else is a click, a scroll or an address.
+  - **Keep it small.** One test per path a person takes. Variations belong in the unit tests.

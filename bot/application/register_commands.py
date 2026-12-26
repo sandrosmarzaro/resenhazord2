@@ -10,6 +10,7 @@ from bot.application.command_registry import CommandRegistry
 from bot.application.config_editor import ConfigEditor
 from bot.application.config_service import ConfigService
 from bot.application.example_selector import ExampleSelector
+from bot.application.live_roles import LiveRoles
 from bot.application.llm_command_mapper import LLMCommandMapper
 from bot.application.member_blocks import MemberBlocks
 from bot.domain.commands.add import AddCommand
@@ -47,6 +48,7 @@ from bot.domain.commands.horoscope import HoroscopeCommand
 from bot.domain.commands.jackpot import JackpotCommand
 from bot.domain.commands.league_of_legends import LeagueOfLegendsCommand
 from bot.domain.commands.links import LinksCommand
+from bot.domain.commands.login import LoginCommand
 from bot.domain.commands.lottery import LotteryCommand
 from bot.domain.commands.magic_the_gathering import MagicTheGatheringCommand
 from bot.domain.commands.mateus import MateusCommand
@@ -86,6 +88,7 @@ from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.infrastructure.llm.langchain_provider import LangChainProvider
 from bot.infrastructure.llm.langsmith_prompt_registry import LangSmithPromptRegistry
 from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
+from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.mongodb import MongoDBConnection
 from bot.infrastructure.opgg_client import OpggClient
 from bot.infrastructure.token_budget import TokenBudget, TokenBudgetPolicy
@@ -107,10 +110,13 @@ def register_all_commands(
     _register_configured_commands(registry, settings, media_spool)
     registry.register(_config_command(config_store, registry))
     registry.register(_bug_report_command(settings, executions))
+    admin = GroupAdminService(config_store)
+    if (redis := _redis(settings)) and settings.panel_ready:
+        registry.register(LoginCommand(admin, LoginLinks(redis), settings.web_origin))
 
     # After commands are registered, so the mapper sees the full tool set.
     agent = build_agent_graph(registry, settings, settings.redis_url)
-    return BotCore(agent, executions, ConfigService(config_store), registry)
+    return BotCore(agent, executions, ConfigService(config_store), registry, LiveRoles(admin))
 
 
 def build_agent_graph(

@@ -3,6 +3,7 @@ import re
 import discord
 import structlog
 
+from bot.adapters.discord.member_standing import is_admin
 from bot.adapters.discord.nsfw_channel import nsfw_channel_rejection
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
 from bot.application.bot_core import BotCore
@@ -54,7 +55,7 @@ class DiscordInteractionHandler:
             await port.send_message('Esse comando so funciona em servidores.')
             return
 
-        await port.defer()
+        await port.defer(ephemeral=strategy.config.private)
 
         if wrong_channel := nsfw_channel_rejection(strategy, interaction.channel):
             await port.send_followup(wrong_channel)
@@ -161,5 +162,4 @@ class DiscordInteractionHandler:
         member = interaction.user
         if interaction.guild_id is None or not isinstance(member, discord.Member):
             return None
-        permissions = member.guild_permissions
-        return permissions.administrator or permissions.manage_guild
+        return is_admin(member)

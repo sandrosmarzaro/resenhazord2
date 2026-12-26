@@ -19,7 +19,7 @@ resenhazord2/
     data/                        Lookup tables, emoji maps, static datasets, broker topology
     domain/
       builders/reply.py          Fluent Reply.to(data).text(...) API
-      commands/                  56 command implementations (base.py + subclasses)
+      commands/                  57 command implementations (base.py + subclasses)
       models/                    CommandData, BotMessage, content types
       parsers/command_parser.py  Regex + tokenizer generated from CommandConfig
       services/                  Shared business logic used by commands
@@ -38,6 +38,10 @@ resenhazord2/
       infra/Sentry.ts            @sentry/bun initialization
       bridge/                    Broker forwarder, publisher, consumers, RPC server
       ports/WhatsAppPort.ts      TS interface the gateway serves over wa_actions/wa_rpc
+  web/                           React + Vite panel, built for Cloudflare Pages
+    openapi.json                 The API's contract; `uv run task web:types` refreshes it
+    src/router.tsx               /, /login and /ops, each with its loader
+    public/_headers              CSP and the other response headers Pages sends
   docs/
   tests/                         pytest + anyio
 ```
@@ -62,7 +66,7 @@ each one's connect to `PlatformSupervisor`, which runs it in its own task.
   aio_pika `connect_robust`, discord.py `connect(reconnect=True)`).
 
 `GET /v1/ops/platforms` lists each configured platform with its status
-(`starting`, `retrying`, `up`, `failed`). `GET /health` stays a pure liveness
+(`starting`, `retrying`, `up`, `failed`), for the owner's session only. `GET /health` stays a pure liveness
 probe, so Docker never restart-loops the whole bot over one platform.
 Supporting services (Postgres, Mongo, Redis, LLM providers) are outside this
 model: they are configured lazily and fail per command. The one startup
