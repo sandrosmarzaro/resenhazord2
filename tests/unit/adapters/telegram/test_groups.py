@@ -9,7 +9,8 @@ BOT = User(id=42, first_name='Resenhazord', is_bot=True)
 
 @pytest.fixture
 def bot(mocker):
-    async def get_chat_member(chat, _person):
+    async def get_chat_member(chat, person):
+        assert person == BOT.id
         answers = {
             -1: ChatMemberMember(user=BOT),
             -2: ChatMemberLeft(user=BOT),

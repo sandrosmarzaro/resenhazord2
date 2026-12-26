@@ -57,6 +57,19 @@ class TestRefresh:
         store.replace.assert_not_awaited()
 
     @pytest.mark.anyio
+    async def test_a_group_joined_during_an_outage_is_asked_about_until_it_ends(
+        self, directory, lister
+    ):
+        lister.side_effect = [OSError, {'-1': 'Bola', '-2': 'Resenha'}, {}]
+        await directory.refresh(Platform.TELEGRAM, '-2')
+
+        await directory.refresh(Platform.TELEGRAM)
+        await directory.refresh(Platform.TELEGRAM)
+
+        asked = [call.args[0] for call in lister.await_args_list]
+        assert asked == [['-1', '-2'], ['-1', '-2'], ['-1']]
+
+    @pytest.mark.anyio
     async def test_tells_which_platforms_did_not_answer(self, directory, mocker):
         directory.register(Platform.WHATSAPP, mocker.AsyncMock(side_effect=OSError), mocker.Mock())
 

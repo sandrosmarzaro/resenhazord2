@@ -34,6 +34,8 @@ class ChatDirectory:
         self._store = store
         self._platforms: dict[Platform, tuple[ChatLister, ChatLeaver]] = {}
         self._due_at: dict[Platform, float] = {}
+        # Kept until a list is saved: Telegram never tells again which groups the bot is in.
+        self._joined: defaultdict[Platform, set[str]] = defaultdict(set)
         # Without it, an older list could be saved over a newer one.
         self._changing: defaultdict[Platform, asyncio.Lock] = defaultdict(asyncio.Lock)
 
@@ -44,8 +46,9 @@ class ChatDirectory:
     async def refresh(self, platform: Platform, *joined: str) -> bool:
         """Read the platform's groups again. False when it didn't answer, and nothing changes."""
         lister, _ = self._platforms[platform]
+        self._joined[platform].update(joined)
         async with self._changing[platform]:
-            refreshed = await self._refresh(platform, lister, joined)
+            refreshed = await self._refresh(platform, lister)
         wait = self.REFRESH_SECONDS if refreshed else self.RETRY_SECONDS
         self._due_at[platform] = monotonic() + wait
         return refreshed
@@ -76,14 +79,14 @@ class ChatDirectory:
                     await self.refresh(platform)
             await asyncio.sleep(self.CHECK_SECONDS)
 
-    async def _refresh(
-        self, platform: Platform, lister: ChatLister, joined: tuple[str, ...]
-    ) -> bool:
+    async def _refresh(self, platform: Platform, lister: ChatLister) -> bool:
+        joined = frozenset(self._joined[platform])
         try:
             async with asyncio.timeout(self.TIMEOUT_SECONDS):
                 known = await self._store.names(platform)
-                found = await lister(list(dict.fromkeys([*known, *joined])))
+                found = await lister(list(dict.fromkeys([*known, *sorted(joined)])))
             await self._store.replace(platform, found)
+            self._joined[platform] -= joined
         except Exception:
             # Whatever broke, the last list is better than none.
             logger.warning('chats_not_refreshed', platform=platform, exc_info=True)

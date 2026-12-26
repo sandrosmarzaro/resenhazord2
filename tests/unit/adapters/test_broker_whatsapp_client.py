@@ -105,6 +105,16 @@ class TestOnWhatsApp:
         assert json.loads(body) == {'method': 'group_metadata', 'jid': 'g@g.us'}
 
     @pytest.mark.anyio
+    async def test_group_leave_is_an_action(self):
+        broker = MockBrokerPort()
+
+        await BrokerWhatsAppClient(broker).group_leave('g@g.us')
+
+        [(_, key, body)] = broker.published
+        assert key == 'wa.action.group_leave'
+        assert json.loads(body) == {'method': 'group_leave', 'jid': 'g@g.us'}
+
+    @pytest.mark.anyio
     async def test_group_list_resolves_via_rpc(self):
         broker = MockBrokerPort()
         groups = [{'id': 'g@g.us', 'subject': 'Resenha'}]

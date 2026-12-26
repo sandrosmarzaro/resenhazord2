@@ -70,7 +70,11 @@ describe('GroupParticipantsUpdateEvent', () => {
       session,
     );
 
-    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledExactlyOnceWith({
+      id: 'group@g.us',
+      action,
+      participants: [participant],
+    });
   });
 
   it('refreshes the cached metadata of the group', async () => {
