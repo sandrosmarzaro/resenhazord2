@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import ClassVar
 
 from bot.application.command_registry import CommandRegistry
@@ -29,16 +30,20 @@ class _BankBuilder:
 def build_example_bank(
     registry: CommandRegistry,
     hand_examples: list[tuple[str, str]] | None = None,
+    approved: Sequence[RetrievedExample] = (),
 ) -> list[RetrievedExample]:
-    """Merge hand-authored slang examples with a generated per-command baseline.
+    """Merge the approved and hand-authored examples with a generated per-command baseline.
 
-    Hand examples come first so a curated phrasing wins over the generated
-    baseline when both share the same text.
+    The first of two with the same text wins: what the owner approved, then a curated
+    phrasing, then the baseline.
     """
     examples = AGENT_EXAMPLES if hand_examples is None else hand_examples
 
     bank: list[RetrievedExample] = []
     seen: set[str] = set()
+
+    for example in approved:
+        _dedup_add(bank, seen, example)
 
     for text, target in examples:
         _dedup_add(bank, seen, RetrievedExample(text=text, command=target))

@@ -94,3 +94,8 @@ class TestDirectMatch:
 
     def test_no_examples_is_no_match(self):
         assert ExampleSelector(None).direct_match(_data('oi'), []) is None
+
+    def test_a_placeholder_never_runs_as_it_is(self):
+        example = RetrievedExample('baixa [link]', ',dl [link]', 0.999)
+
+        assert ExampleSelector(None).direct_match(_data('baixa [link]'), [example]) is None

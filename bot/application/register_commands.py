@@ -143,11 +143,6 @@ def build_agent_graph(
     provider = LangChainProvider.from_credentials(
         settings.groq_api_key, settings.google_ai_studio_token
     )
-    retriever = None
-    if settings.upstash_vector_rest_url:
-        retriever = UpstashExampleRetriever.from_credentials(
-            settings.upstash_vector_rest_url, settings.upstash_vector_rest_token
-        )
     prompt_registry = None
     if settings.langsmith_api_key:
         prompt_registry = LangSmithPromptRegistry.from_credentials(
@@ -157,12 +152,20 @@ def build_agent_graph(
         )
     budget = TokenBudget.from_url(redis_url, _budget_policy(settings)) if redis_url else None
     nodes = AgentGraphNodes(
-        ExampleSelector(retriever),
+        ExampleSelector(example_index(settings)),
         LLMCommandMapper(registry, provider, prompt_registry, budget),
         AgentResponseTranslator(registry),
         AgentFeedback(registry, capture),
     )
     return GraphAgentOrchestrator(nodes, redis_url)
+
+
+def example_index(settings: Settings) -> UpstashExampleRetriever | None:
+    if not settings.upstash_vector_rest_url:
+        return None
+    return UpstashExampleRetriever.from_credentials(
+        settings.upstash_vector_rest_url, settings.upstash_vector_rest_token
+    )
 
 
 def _curation_capture(settings: Settings) -> CurationCapture | None:
