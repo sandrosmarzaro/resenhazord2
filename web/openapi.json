@@ -402,6 +402,87 @@
         }
       }
     },
+    "/v1/groups": {
+      "get": {
+        "summary": "Groups",
+        "operationId": "groups_v1_groups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MemberGroup"
+                  },
+                  "type": "array",
+                  "title": "Response Groups V1 Groups Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Member": []
+          }
+        ]
+      }
+    },
+    "/v1/auth/group": {
+      "post": {
+        "summary": "Choose Group",
+        "operationId": "choose_group_v1_auth_group_post",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/logout": {
       "post": {
         "summary": "Logout",
@@ -1198,6 +1279,21 @@
         ],
         "title": "Category"
       },
+      "ChatChoice": {
+        "properties": {
+          "chat": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Chat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chat"
+        ],
+        "title": "ChatChoice"
+      },
       "ChatPolicy": {
         "type": "string",
         "enum": [
@@ -1495,6 +1591,10 @@
             "type": "string",
             "title": "Chat"
           },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
           "role": {
             "$ref": "#/components/schemas/MemberRole"
           }
@@ -1502,6 +1602,7 @@
         "type": "object",
         "required": [
           "chat",
+          "name",
           "role"
         ],
         "title": "MeResponse"
@@ -1519,6 +1620,28 @@
           "member"
         ],
         "title": "MemberBody"
+      },
+      "MemberGroup": {
+        "properties": {
+          "chat": {
+            "type": "string",
+            "title": "Chat"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MemberRole"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chat",
+          "name",
+          "role"
+        ],
+        "title": "MemberGroup"
       },
       "MemberRole": {
         "type": "string",

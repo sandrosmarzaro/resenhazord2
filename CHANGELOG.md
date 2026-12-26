@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v2.31.0 (2026-12-26)
+
+### Feat
+
+- **panel**: use the dark palette on every screen (#659)
+- **panel**: log in from a private chat and choose the group (#658)
+- **panel**: move between pages with buttons and filter +18 commands (#657)
+- **decoy**: bait scanners with canary keys, slow answers and a maze (#656)
+
 ## v2.30.0 (2026-12-26)
 
 ### Feat

@@ -30,7 +30,10 @@ export default function Home() {
         ))}
       </ul>
       <p>
-        Já tem o bot no grupo? <Link to="/panel">Entra no painel</Link>
+        Já tem o bot no grupo?{' '}
+        <Link className="button" to="/panel">
+          Entra no painel
+        </Link>
       </p>
       <Suspense>
         <Await resolve={ranking}>

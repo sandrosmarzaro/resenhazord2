@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link, redirect, useLoaderData } from 'react-router';
+import { redirect, useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
 import type { components } from '../api/schema.js';
+import Sections from '../Sections.js';
 import { useChange } from '../useChange.js';
 
 type Schemas = components['schemas'];
@@ -56,10 +57,8 @@ export default function DeadLetters() {
 
   return (
     <div className="wide">
+      <Sections of="owner" />
       <h1>Comandos que falharam</h1>
-      <nav aria-label="Dono">
-        <Link to="/ops">Plataformas</Link>
-      </nav>
       <p>
         O bot tentou até desistir. Se reenviar, a resposta chega na conversa agora, mesmo que o
         pedido seja antigo.

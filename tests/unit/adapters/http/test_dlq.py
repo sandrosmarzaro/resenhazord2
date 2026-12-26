@@ -61,6 +61,7 @@ class TestList:
 
         response = await _call('GET')
 
+        app.state.group_names.of.assert_awaited_once_with('whatsapp', {'g@g.us', '1@lid'})
         assert response.json() == [
             {
                 'id': 'one',

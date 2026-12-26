@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from bot.adapters.http.owner_auth import owner_from_the_panel, owner_with
 from bot.adapters.http.schemas import DeadLetterActions
 from bot.application.group_names import GroupNames
+from bot.domain.commands.base import Platform
 from bot.domain.models.owner_scope import OwnerScope
 from bot.infrastructure.dead_letters import DeadLetter, DeadLetters
 
@@ -42,7 +43,7 @@ async def list_dead_letters(
         listed = await letters.preview()
     except _BROKER_ERRORS as error:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE) from error
-    named = await names.of({letter.chat for letter in listed})
+    named = await names.of(Platform.WHATSAPP, {letter.chat for letter in listed})
     return [replace(letter, chat_name=named.get(letter.chat)) for letter in listed]
 
 

@@ -94,6 +94,9 @@ class TelegramBot:
     async def standing(self, chat: str, person: str) -> MemberRole | None:
         return await TelegramBotAdapter(self._app.bot).standing(chat, person)
 
+    async def group_name(self, chat: str) -> str | None:
+        return (await self._app.bot.get_chat(int(chat))).title
+
     def _register_handlers(self) -> None:
         callback = self._make_callback(self._handler.handle)
         for command in self._registry.get_all():

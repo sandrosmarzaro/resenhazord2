@@ -337,3 +337,13 @@ class TestStanding:
 
         assert await bot.standing('10', '42') is MemberRole.ADMIN
         lookup.assert_awaited_once_with(bot._client, '10', '42')
+
+
+class TestGroupName:
+    @pytest.mark.anyio
+    async def test_asks_with_its_own_client(self, bot, mocker):
+        lookup = mocker.patch('bot.adapters.discord.bot.group_name', mocker.AsyncMock())
+        lookup.return_value = 'Resenha #geral'
+
+        assert await bot.group_name('10') == 'Resenha #geral'
+        lookup.assert_awaited_once_with(bot._client, '10')

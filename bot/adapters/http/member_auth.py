@@ -8,6 +8,7 @@ from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import APIKeyCookie
 
 from bot.application.live_roles import LiveRoles, RoleUnavailableError
+from bot.application.member_groups import MemberGroups
 from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.infrastructure.login_links import LoginLinks
@@ -23,6 +24,7 @@ class MemberAuth:
     links: LoginLinks
     writes: WriteLimit
     roles: LiveRoles
+    groups: MemberGroups
     origin: str
 
 
@@ -57,7 +59,7 @@ async def within_the_limit(
         )
 
 
-def member_session(
+def signed_in(
     auth: Annotated[MemberAuth, Depends(member_auth)],
     cookie: Annotated[str | None, Depends(member_cookie)],
 ) -> MemberSession:
@@ -67,10 +69,16 @@ def member_session(
         raise HTTPException(HTTPStatus.UNAUTHORIZED) from error
 
 
+def member_session(person: Annotated[MemberSession, Depends(signed_in)]) -> MemberSession:
+    # Someone who logged in from a private chat still has to choose the group.
+    if not person.native_id:
+        raise HTTPException(HTTPStatus.CONFLICT)
+    return person
+
+
 def chat_key(session: Annotated[MemberSession, Depends(member_session)]) -> ChatKey:
-    # The chat always comes from the session, never from the address. ,login only runs in groups.
-    platform, _, native_id = session.chat.partition(':')
-    return ChatKey(platform=platform, native_id=native_id, type=ChatType.GROUP)
+    # The chat always comes from the session, never from the address.
+    return ChatKey(platform=session.platform, native_id=session.native_id, type=ChatType.GROUP)
 
 
 async def _spend(auth: MemberAuth, session: MemberSession, quota: Quota) -> None:
@@ -87,6 +95,15 @@ async def suggester(
 ) -> None:
     # Any member: a suggestion changes nothing in the chat, so the live role isn't asked.
     await _spend(auth, session, WriteLimit.SUGGESTIONS)
+
+
+async def group_seeker(
+    auth: Annotated[MemberAuth, Depends(member_auth)],
+    session: Annotated[MemberSession, Depends(signed_in)],
+) -> MemberSession:
+    # Each look at the groups asks the platform about every one of them.
+    await _spend(auth, session, WriteLimit.GROUPS)
+    return session
 
 
 async def live_writer(

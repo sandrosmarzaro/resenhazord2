@@ -55,8 +55,14 @@ count, group or alert on. The other events explain one.
 | `agent_over_budget`, `agent_rate_limited` | info | none | the agent refused a call to protect the token budget or the rate limit |
 | `platform_up`, `platform_failed`, `platform_retrying` | info, error, warning | `platform` | a platform adapter connected, crashed, or is backing off |
 | `dev_admin_bypass` | info | `chat`, `dev` | a dev who isn't an admin passed a `,config` check because the chat turned on `,config dev on`. The reply doesn't say so |
-| `live_role_unavailable` | warning | `platform`, `error_type` | a panel session asked for its role again and the platform failed or took over 10 s. The renewal got a 503 and the session kept its current cookie |
+| `live_role_unavailable` | warning | `platform`, `error_type` | the panel asked who a person is in the chat now, and the platform failed or took over 10 s. A renewal, a config write or opening a group got a 503, and the current cookie stays |
+| `member_group_skipped` | warning | `error_type` | a group was left out of the panel's group list, because the platform failed or took over 5 s to say who the person is there |
+| `group_name_unavailable` | warning | `error_type` | the panel couldn't learn a group's name, so the screen shows it without one |
+| `member_auth_disabled` | error | `reason` | `JWT_SECRET` is too short, so nobody can log in to the panel with `,login` |
+| `usage_not_counted` | warning | `error` | Redis failed, so one command is missing from the usage stats. The reply isn't affected |
+| `usage_copy_failed` | warning | `error` | the hourly copy of the usage counts to Postgres failed. The counts stay in Redis and the next run copies them |
 | `whatsapp_session_lost` | warning | none | the gateway told the core that WhatsApp dropped the pairing. The WhatsApp session lost alert looks for it |
+| `session_event_error` | error | traceback | the core couldn't handle a session event from the gateway, so `/ops/whatsapp` may show an old state |
 | `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |
 | `rpc_cleanup_timeout` | warning | `queue` | a WhatsApp RPC (`group_metadata` and others) couldn't cancel its reply consumer within 5 s, a sign of a wedged broker. The caller still got its own reply or timeout. The cancel keeps going in the background, and the reply queue goes away once it lands or the connection closes |
 | `curation_not_captured` | warning | `source`, `error` | the core couldn't store an uncertain (`low_confidence`) or denied (`denied`) agent mapping for the owner to curate. The reply went out. `error` is the exception class, since its message holds the request |
@@ -75,6 +81,11 @@ Their fields are camelCase.
 | `status_reaction_failed` | warning | `error` | a group status went up but the ✅ reaction on the request failed. The reply still counts as sent, so the failed reaction alone doesn't post the status again |
 | `consume_deferred` | warning | `queue`, `correlationId`, `error` | the WhatsApp socket closed under a send. The reply waits unsettled and goes back to the queue on the reconnect |
 | `consume_handler_error` | error | `queue`, `correlationId`, `error` | a message failed and went to its queue's dead-letter route (`replies.dlq` for replies). `correlationId` is the core's envelope id, unset for an older core and for `wa_actions`. A reply's `queue` is `replies.quorum` |
+| `session_unpaired` | warning | `statusCode` | WhatsApp dropped the pairing. The core logs `whatsapp_session_lost` for the same loss |
+| `repair_requested` | warning | none | the owner asked for a new pairing at `/ops/whatsapp`. The gateway wipes the session and connects again |
+| `pairing_code_requested` | info | none | WhatsApp gave the pairing code and it went to the core. The code itself is never logged |
+| `pairing_code_failed` | error | `error` | WhatsApp refused the code, or it couldn't reach the core. The session counts as lost again, so the owner can retry |
+| `repair_failed` | error | `error` | the session couldn't be wiped or reconnected for the new pairing. The gateway schedules a reconnect |
 
 ## Queries
 

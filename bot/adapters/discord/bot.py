@@ -10,7 +10,7 @@ from discord import app_commands
 from bot.adapters.discord.agent_router import DiscordAgentRouter
 from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
 from bot.adapters.discord.handler import DiscordInteractionHandler
-from bot.adapters.discord.member_standing import standing
+from bot.adapters.discord.member_standing import group_name, standing
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
 from bot.application.bot_core import BotCore
@@ -62,6 +62,9 @@ class DiscordBot:
 
     async def standing(self, chat: str, person: str) -> MemberRole | None:
         return await standing(self._client, chat, person)
+
+    async def group_name(self, chat: str) -> str | None:
+        return await group_name(self._client, chat)
 
     async def _stay_connected(self) -> None:
         # connect() reconnects on its own once a session exists, but dies when the

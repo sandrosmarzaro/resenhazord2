@@ -8,6 +8,13 @@ def is_admin(member: discord.Member) -> bool:
     return permissions.administrator or permissions.manage_guild
 
 
+async def group_name(client: discord.Client, chat: str) -> str | None:
+    found = await client.fetch_channel(int(chat))
+    if isinstance(found, discord.abc.PrivateChannel):
+        return None
+    return f'{found.guild.name} #{found.name}'
+
+
 async def standing(client: discord.Client, chat: str, person: str) -> MemberRole | None:
     # Fetched, not read from the cache: the cached roles go stale while the gateway is
     # disconnected, and would keep an admin who is no longer one.

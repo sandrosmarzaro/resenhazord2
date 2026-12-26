@@ -8,21 +8,22 @@ in this repository.
 Resenhazord2 is a **platform-agnostic chatbot**. Python owns the business logic;
 platform adapters translate native messages into a unified command surface.
 
-- **Python core** (FastAPI + uvicorn) — all 57 commands, services, business logic,
-  Discord adapter. Located at repo root under `bot/`.
+- **Python core** (FastAPI + uvicorn) — all commands, services, business logic,
+  Discord and Telegram adapters. Located at repo root under `bot/`.
 - **`gateway/`** (Bun + Baileys, TypeScript) — WhatsApp adapter. Receives messages,
-  proactively downloads media, forwards command data + binary frames to Python
-  over WebSocket.
+  proactively downloads media, and exchanges commands and replies with Python over
+  RabbitMQ.
 - **`bot/adapters/discord/`** (discord.py) — Discord adapter. Slash commands route
   through the same `CommandRegistry` as WhatsApp.
+- **`bot/adapters/telegram/`** (python-telegram-bot) — Telegram adapter. Polls the Bot API
+  and routes `/name` commands through the same `CommandRegistry`.
 - **`web/`** (React + Vite) — the web panel. Its API types come from `web/openapi.json`:
   after changing a route or schema, run `uv run task web:types`.
 - **`workers/decoy/`** (Cloudflare Worker) — answers the paths only scanners ask for and
   records them ([ADR 0018](docs/adr/0018-scanner-decoys-at-the-edge.md)).
-- **Telegram** — planned adapter; not yet implemented.
 
-WhatsApp (and Telegram when it arrives) use a comma-prefix (e.g., `,menu`). Discord
-uses native slash commands. Both map to the same command handlers through
+WhatsApp uses a comma-prefix (e.g., `,menu`). Discord and Telegram use native slash
+commands (`/menu`). All map to the same command handlers through
 `CommandRegistry`. See [docs/architecture.md](docs/architecture.md) for the full
 flow, project tree, and adapter structure.
 
@@ -165,5 +166,5 @@ projects.
 ## Environment
 
 `.env` at the repo root (see `.env.example`) holds WhatsApp JIDs, Gemini API
-keys, MongoDB URI, TMDB tokens, Sentry DSNs, and Discord bot token. Symlinked
+keys, MongoDB URI, TMDB tokens, Sentry DSNs, and the Discord and Telegram bot tokens. Symlinked
 into `gateway/.env` for local development.

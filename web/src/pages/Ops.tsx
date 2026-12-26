@@ -1,6 +1,7 @@
-import { Link, useLoaderData } from 'react-router';
+import { useLoaderData } from 'react-router';
 import { api, apiOrigin } from '../api/client.js';
 import { platformName, statusName } from '../names.js';
+import Sections from '../Sections.js';
 
 export async function opsLoader() {
   const { data, response } = await api.GET('/v1/ops/platforms');
@@ -24,6 +25,7 @@ export default function Ops() {
   }
   return (
     <>
+      <Sections of="owner" />
       <h1>Plataformas</h1>
       {platforms.length === 0 && <p>Nenhuma plataforma configurada.</p>}
       <ul className="platforms">
@@ -33,18 +35,6 @@ export default function Ops() {
           </li>
         ))}
       </ul>
-      <p>
-        <Link to="/ops/whatsapp">Ver a conexão do WhatsApp</Link>
-      </p>
-      <p>
-        <Link to="/ops/access">Ver quem bateu na porta</Link>
-      </p>
-      <p>
-        <Link to="/ops/dlq">Ver comandos que falharam</Link>
-      </p>
-      <p>
-        <Link to="/ops/curation">Ver o que ensinar pro bot</Link>
-      </p>
     </>
   );
 }

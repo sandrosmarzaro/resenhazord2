@@ -17,4 +17,4 @@ class TestPhone:
 
         page.get_by_role('link', name='Entra no painel').click()
 
-        expect(page.get_by_role('heading', name='O painel do seu grupo')).to_be_visible()
+        expect(page.get_by_role('heading', name='O painel dos seus grupos')).to_be_visible()
