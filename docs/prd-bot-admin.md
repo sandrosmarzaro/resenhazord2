@@ -153,7 +153,7 @@ Plural resources, HTTP verbs, errors declared in `responses=`, and dependencies 
 ## 8. Data model
 
 ```
-flag               name, platform null, enabled, reason           unique (name, platform)
+flag               name, platform or all, enabled, reason           unique (name, platform)
 maintenance        enabled, message                               one row
 global_block       platform, native_id, kind (person | group)     unique (platform, native_id)
 chat               + name, announcements, last_seen_on, left_at
