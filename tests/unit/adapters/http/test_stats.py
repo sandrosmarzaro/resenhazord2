@@ -113,12 +113,15 @@ class TestPublic:
         assert response.headers['Cache-Control'] == 'public, max-age=3600'
 
     @pytest.mark.anyio
-    async def test_reads_the_database_once_an_hour(self, store):
+    async def test_reads_the_database_once_an_hour(self, store, mocker):
+        clock = mocker.patch('bot.application.usage_report.datetime')
+        clock.now.side_effect = datetime(2026, 12, 30, 12, tzinfo=UTC).astimezone
+
         first = await _get('/v1/public/ranking')
         second = await _get('/v1/public/ranking')
 
         assert first.json() == second.json()
-        store.ranking.assert_awaited_once()
+        store.ranking.assert_awaited_once_with(date(2026, 12, 1))
 
     @pytest.mark.anyio
     async def test_does_not_exist_without_redis(self):

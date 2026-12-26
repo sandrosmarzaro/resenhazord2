@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 
 import pytest
@@ -16,7 +17,7 @@ from tests.factories.command_data import GroupCommandDataFactory, PrivateCommand
 
 
 class _Echo(Command):
-    def __init__(self, failure: Exception | None = None) -> None:
+    def __init__(self, failure: BaseException | None = None) -> None:
         super().__init__()
         self._failure = failure
 
@@ -165,7 +166,13 @@ class TestCompletedEvent:
 class TestListener:
     @pytest.mark.anyio
     @pytest.mark.parametrize(
-        ('failure', 'told'), [(None, ['eco']), (BotError('não'), []), (RuntimeError(), [])]
+        ('failure', 'told'),
+        [
+            (None, ['eco']),
+            (BotError('não'), []),
+            (RuntimeError(), []),
+            (asyncio.CancelledError(), []),
+        ],
     )
     async def test_hears_only_of_the_runs_that_succeed(self, failure, told):
         heard: list[tuple[str, str]] = []
@@ -174,7 +181,7 @@ class TestListener:
         registry.register(command)
         registry.on_success(lambda config, data: heard.append((config.name, data.text)))
 
-        with contextlib.suppress(BotError, RuntimeError):
+        with contextlib.suppress(BotError, RuntimeError, asyncio.CancelledError):
             await command.run(GroupCommandDataFactory(text=',eco'))
 
         assert heard == [(name, ',eco') for name in told]

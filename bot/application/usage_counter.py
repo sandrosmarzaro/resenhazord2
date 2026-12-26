@@ -1,11 +1,12 @@
 import asyncio
+import contextlib
 from datetime import date, datetime
 from typing import ClassVar
 from zoneinfo import ZoneInfo
 
 import structlog
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
+from redis.exceptions import RedisError, WatchError
 from sqlalchemy.exc import SQLAlchemyError
 
 from bot.data.config_defaults import TOGGLABLE_SCOPES
@@ -59,19 +60,17 @@ class UsageCounter:
     async def copy(self) -> None:
         for raw_day in [day async for day in self._redis.sscan_iter(self._PENDING_DAYS)]:
             day = raw_day.decode()
+            key = self._day_key(day)
             async with self._redis.pipeline() as pipeline:
-                # A command counted after this marks the day again, for the next copy.
-                pipeline.srem(self._PENDING_DAYS, day)
-                pipeline.hgetall(self._day_key(day))
-                _, totals = await pipeline.execute()
-            try:
-                usages = [self._usage(field, count) for field, count in totals.items()]
+                await pipeline.watch(key)
+                totals = self._redis.hscan_iter(key)
+                usages = [self._usage(field, count) async for field, count in totals]
                 await self._store.save(date.fromisoformat(day), usages)
-            except BaseException:
-                async with self._redis.pipeline() as pipeline:
-                    pipeline.sadd(self._PENDING_DAYS, day)
+                pipeline.multi()
+                pipeline.srem(self._PENDING_DAYS, day)
+                # A command counted since the read leaves the day pending for the next copy.
+                with contextlib.suppress(WatchError):
                     await pipeline.execute()
-                raise
 
     async def _count(self, command: str, data: CommandData) -> None:
         chat = self._SEPARATOR.join((data.platform or Platform.WHATSAPP, data.jid))

@@ -1,3 +1,4 @@
+import asyncio
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -175,6 +176,9 @@ class Command(ABC):
                 raise
             except BotError as error:
                 outcome, failure = 'bot_error', error
+                raise
+            except asyncio.CancelledError:
+                outcome = 'cancelled'
                 raise
             except Exception as error:
                 outcome, error_type, failure = 'unexpected_error', type(error).__name__, error

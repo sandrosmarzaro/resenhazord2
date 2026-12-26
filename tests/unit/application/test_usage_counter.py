@@ -151,6 +151,21 @@ class TestCopy:
         assert await saved(counter, store) == [Usage(CHAT, 'd20', 2)]
 
     @pytest.mark.anyio
+    async def test_a_command_counted_during_the_copy_waits_for_the_next(self, counter, store):
+        async def count_another(*_: object) -> None:
+            store.save.side_effect = None
+            counter.record(D20, message('two'))
+            await settle(counter)
+
+        counter.record(D20, message('one'))
+        await settle(counter)
+        store.save.side_effect = count_another
+
+        await counter.copy()
+
+        assert await saved(counter, store) == [Usage(CHAT, 'd20', 1), Usage(CHAT, 'd20', 2)]
+
+    @pytest.mark.anyio
     async def test_tries_again_after_postgres_was_down(self, counter, store, mocker):
         second_try = asyncio.Event()
         store.save.side_effect = [OSError('down'), None]
