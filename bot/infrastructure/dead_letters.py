@@ -1,14 +1,20 @@
 import asyncio
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any, ClassVar, Self
 
 import aio_pika
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
 
 from bot.data.broker_topology import COMMANDS_QUEUE, DEAD_LETTER_QUEUE
+
+
+class LetterAction(StrEnum):
+    REPLAY = 'replay'
+    DELETE = 'delete'
 
 
 @dataclass(frozen=True)
@@ -19,12 +25,25 @@ class DeadLetter:
     chat: str
     text: str
     failed_at: datetime | None
+    # The name the person had on WhatsApp when they sent it.
+    sender: str | None = None
+    chat_name: str | None = None
 
     @classmethod
     def of(cls, message: AbstractIncomingMessage) -> Self:
         envelope = json.loads(message.body)
         data = envelope['data']
-        return cls(envelope['id'], data['jid'], data.get('text') or '', cls._failed_at(message))
+        failed_at = cls._failed_at(message)
+        # Before v2.29.0 nothing dated a parked command, but the exclusive lane's kept this.
+        if failed_at is None and (handed_off_at := envelope.get('handed_off_at')):
+            failed_at = datetime.fromtimestamp(handed_off_at, UTC)
+        return cls(
+            envelope['id'],
+            data['jid'],
+            data.get('text') or '',
+            failed_at,
+            data.get('push_name') or None,
+        )
 
     @staticmethod
     def _failed_at(message: AbstractIncomingMessage) -> datetime | None:
@@ -56,27 +75,30 @@ class DeadLetters:
 
         return await self._with_channel(read)
 
-    async def replay(self, letter_id: str | None = None) -> int:
-        """Send one command back to its queue, or all of them."""
+    async def settle(self, actions: Mapping[str, LetterAction]) -> int:
+        """Replay or delete each command by its id. Returns how many were still there."""
 
-        async def move(channel: AbstractChannel) -> int:
+        async def act(channel: AbstractChannel) -> int:
             queue = await channel.get_queue(DEAD_LETTER_QUEUE)
-            replayed = 0
-            while message := await queue.get(fail=False):
+            left = dict(actions)
+            while left and (message := await queue.get(fail=False)):
                 envelope = json.loads(message.body)
-                if letter_id not in {None, envelope['id']}:
+                action = left.pop(envelope['id'], None)
+                if action is None:
                     continue
-                # Back to attempt 1: the ladder starts over.
-                body = json.dumps({**envelope, 'replayed': True, 'attempt': 1}).encode()
-                again = aio_pika.Message(body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT)
-                await channel.default_exchange.publish(again, routing_key=COMMANDS_QUEUE)
+                if action is LetterAction.REPLAY:
+                    await self._replay(channel, envelope)
                 await message.ack()
-                replayed += 1
-                if letter_id:
-                    break
-            return replayed
+            return len(actions) - len(left)
 
-        return await self._with_channel(move)
+        return await self._with_channel(act)
+
+    @staticmethod
+    async def _replay(channel: AbstractChannel, envelope: dict[str, Any]) -> None:
+        # Back to attempt 1: the ladder starts over.
+        body = json.dumps({**envelope, 'replayed': True, 'attempt': 1}).encode()
+        again = aio_pika.Message(body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT)
+        await channel.default_exchange.publish(again, routing_key=COMMANDS_QUEUE)
 
     async def _with_channel[T](self, action: Callable[[AbstractChannel], Awaitable[T]]) -> T:
         # Unacked gets go back to the queue, in order, when the channel closes.

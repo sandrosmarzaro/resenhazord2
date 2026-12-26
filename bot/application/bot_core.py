@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from bot.application.chat_settings import ChatSettings
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_service import ConfigService
+from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
@@ -18,3 +19,4 @@ class BotCore:
     registry: CommandRegistry
     roles: LiveRoles
     chat_settings: ChatSettings
+    group_names: GroupNames

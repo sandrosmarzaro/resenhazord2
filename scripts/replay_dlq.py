@@ -7,7 +7,7 @@ Runs inside the core bot container, which reaches the edge broker:
 
 import asyncio
 
-from bot.infrastructure.dead_letters import DeadLetters
+from bot.infrastructure.dead_letters import DeadLetters, LetterAction
 from bot.settings import Settings
 
 
@@ -19,9 +19,10 @@ def main(rabbitmq_url: str) -> None:
     if not listed:
         print('The DLQ is empty.')
         return
-    if input('Replay every command in the DLQ? [y/N] ').strip().lower() != 'y':
+    if input(f'Replay these {len(listed)} commands? [y/N] ').strip().lower() != 'y':
         return
-    replayed = asyncio.run(dead_letters.replay())
+    actions = {letter.id: LetterAction.REPLAY for letter in listed}
+    replayed = asyncio.run(dead_letters.settle(actions))
     print(f'Replayed {replayed} commands.')
 
 

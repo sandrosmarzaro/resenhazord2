@@ -8,9 +8,10 @@ import pytest
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
-from bot.infrastructure.dead_letters import DeadLetters
+from bot.infrastructure.dead_letters import DeadLetters, LetterAction
 from bot.ports.broker_port import Delivery
 
+REPLAY, DELETE = LetterAction
 DIED_AT = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
 
 
@@ -100,32 +101,55 @@ class TestPreview:
         assert one == other
         assert len(one) == 2
 
-
-class TestReplay:
     @pytest.mark.anyio
-    async def test_moves_dead_letters_back_to_the_commands_queue(self, connection, rabbitmq_url):
-        replayed = await DeadLetters(rabbitmq_url).replay()
+    async def test_says_who_sent_it(self, connection, rabbitmq_url):
+        channel = await connection.channel()
+        await (await channel.get_queue(CommandConsumer.DLQ_QUEUE)).purge()
+        envelope = {'id': 'one', 'data': {'text': 'ping', 'jid': '1@lid', 'push_name': 'Ana'}}
+        await channel.default_exchange.publish(
+            aio_pika.Message(json.dumps(envelope).encode()), routing_key=CommandConsumer.DLQ_QUEUE
+        )
 
-        commands = await _drain(connection, CommandConsumer.COMMANDS_QUEUE)
-        assert replayed == 2
-        assert [envelope['data']['text'] for envelope in commands] == ['ping', 'pong']
+        [letter] = await DeadLetters(rabbitmq_url).preview()
+
+        assert (letter.sender, letter.failed_at) == ('Ana', None)
+
+    @pytest.mark.anyio
+    async def test_dates_an_undated_one_by_its_hand_off(self, connection, rabbitmq_url):
+        channel = await connection.channel()
+        await (await channel.get_queue(CommandConsumer.DLQ_QUEUE)).purge()
+        envelope = {
+            'id': 'one',
+            'handed_off_at': DIED_AT.timestamp(),
+            'data': {'text': 'ping', 'jid': 'g@g.us'},
+        }
+        await channel.default_exchange.publish(
+            aio_pika.Message(json.dumps(envelope).encode()), routing_key=CommandConsumer.DLQ_QUEUE
+        )
+
+        [letter] = await DeadLetters(rabbitmq_url).preview()
+
+        assert letter.failed_at == DIED_AT
+
+
+class TestSettle:
+    @pytest.mark.anyio
+    async def test_replays_one_and_deletes_the_other(self, connection, rabbitmq_url):
+        settled = await DeadLetters(rabbitmq_url).settle({'corr-ping': DELETE, 'corr-pong': REPLAY})
+
+        [command] = await _drain(connection, CommandConsumer.COMMANDS_QUEUE)
+        assert settled == 2
+        assert command['id'] == 'corr-pong'
         assert await _drain(connection, CommandConsumer.DLQ_QUEUE) == []
 
     @pytest.mark.anyio
-    async def test_moves_only_the_one_asked_for(self, connection, rabbitmq_url):
-        replayed = await DeadLetters(rabbitmq_url).replay('corr-pong')
+    @pytest.mark.parametrize('action', LetterAction)
+    async def test_leaves_what_nobody_chose(self, connection, rabbitmq_url, action):
+        settled = await DeadLetters(rabbitmq_url).settle({'corr-pong': action, 'corr-gone': action})
 
-        [command] = await _drain(connection, CommandConsumer.COMMANDS_QUEUE)
         [left] = await _drain(connection, CommandConsumer.DLQ_QUEUE)
-        assert replayed == 1
-        assert (command['id'], left['id']) == ('corr-pong', 'corr-ping')
-
-    @pytest.mark.anyio
-    async def test_an_unknown_id_moves_nothing(self, connection, rabbitmq_url):
-        replayed = await DeadLetters(rabbitmq_url).replay('corr-gone')
-
-        assert replayed == 0
-        assert len(await _drain(connection, CommandConsumer.DLQ_QUEUE)) == 2
+        assert settled == 1
+        assert left['id'] == 'corr-ping'
 
     @pytest.mark.anyio
     async def test_replayed_commands_restart_the_retry_ladder(self, connection, rabbitmq_url):
@@ -140,7 +164,7 @@ class TestReplay:
 
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
-        await DeadLetters(rabbitmq_url).replay()
+        await DeadLetters(rabbitmq_url).settle({'corr-ping': REPLAY, 'corr-pong': REPLAY})
 
         await broker.consume(CommandConsumer.COMMANDS_QUEUE, record)
         async with asyncio.timeout(10):
