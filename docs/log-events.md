@@ -55,6 +55,7 @@ count, group or alert on. The other events explain one.
 | `agent_over_budget`, `agent_rate_limited` | info | none | the agent refused a call to protect the token budget or the rate limit |
 | `platform_up`, `platform_failed`, `platform_retrying` | info, error, warning | `platform` | a platform adapter connected, crashed, or is backing off |
 | `dev_admin_bypass` | info | `chat`, `dev` | a dev who isn't an admin passed a `,config` check because the chat turned on `,config dev on`. The reply doesn't say so |
+| `live_role_unavailable` | warning | `platform`, `error_type` | a panel session asked for its role again and the platform failed or took over 10 s. The renewal got a 503 and the session kept its current cookie |
 | `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |
 | `rpc_cleanup_timeout` | warning | `queue` | a WhatsApp RPC (`group_metadata` and others) couldn't cancel its reply consumer within 5 s, a sign of a wedged broker. The caller still got its own reply or timeout. The cancel keeps going in the background, and the reply queue goes away once it lands or the connection closes |
 | `execution_record_failed` | warning | `error` | the core couldn't store a command's execution record in Redis. The reply went out, but a `,bug` quoting it will find no record ([bug-reports.md](bug-reports.md)) |

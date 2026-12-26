@@ -57,7 +57,8 @@ identity provider (OIDC-style). The app never stores a credential.
 - 15-minute `exp` with no refresh token. `POST /v1/auth/renew` swaps a valid member
   cookie for a new one, with the role computed again, until one hour after the login,
   which a `login_at` claim records. A renewed cookie expires at that limit or after 15 minutes,
-  whichever comes first. Revocation of a whole session means waiting for expiry or
+  whichever comes first. Someone who left the chat loses the cookie. If the platform can't
+  answer, renewal returns 503 and the current cookie stays until it expires. Revocation of a whole session means waiting for expiry or
   rotating the secret.
 - **A lost role stops working at once.** The `role` claim only tells the front what to
   show. Every config write asks the platform for the person's current role through

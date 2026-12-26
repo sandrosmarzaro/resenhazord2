@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import APIKeyCookie
 
+from bot.application.live_roles import LiveRoles
 from bot.domain.models.member_session import MemberSession
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import InvalidSessionError, SessionTokens
@@ -18,6 +19,7 @@ member_cookie = APIKeyCookie(name='__Host-member', auto_error=False)
 class MemberAuth:
     tokens: SessionTokens
     links: LoginLinks
+    roles: LiveRoles
     origin: str
 
 

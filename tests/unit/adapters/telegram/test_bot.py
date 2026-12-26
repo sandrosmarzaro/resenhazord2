@@ -3,12 +3,14 @@ from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
+from telegram.constants import ChatMemberStatus
 from telegram.error import InvalidToken, NetworkError, RetryAfter, TelegramError
 from telegram.ext import ChatMemberHandler
 
 from bot.adapters.telegram.bot import TelegramBot
 from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import CommandScope, Platform
+from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 from tests.unit.adapters.telegram.conftest import FakeCommand
 
@@ -363,3 +365,14 @@ class TestErrorHandler:
         mock_logger.warning.assert_called_once_with('telegram_error_missing')
         mock_logger.exception.assert_not_called()
         capture.assert_not_called()
+
+
+class TestStanding:
+    @pytest.mark.anyio
+    async def test_asks_telegram_about_the_person(self, mocker):
+        bot = _make_bot(mocker)
+        owner = mocker.Mock(status=ChatMemberStatus.OWNER)
+        bot._app.bot.get_chat_member.return_value = owner
+
+        assert await bot.standing('-100', '42') is MemberRole.ADMIN
+        bot._app.bot.get_chat_member.assert_awaited_once_with(-100, 42)
