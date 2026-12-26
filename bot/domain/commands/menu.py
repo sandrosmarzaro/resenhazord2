@@ -22,6 +22,7 @@ from bot.domain.commands.base import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.text import strip_accents
 
 
 class MenuCommand(Command):
@@ -32,6 +33,9 @@ class MenuCommand(Command):
         }
     )
 
+    # Every media command takes them, so the whole menu explains them once, at the top.
+    COMMON_FLAGS: ClassVar[frozenset[str]] = frozenset({Flag.DM, Flag.SHOW, Flag.STATUS})
+
     def __init__(self, registry: CommandRegistry) -> None:
         super().__init__()
         self._registry = registry
@@ -41,6 +45,8 @@ class MenuCommand(Command):
         return CommandConfig(
             name='menu',
             options=[OptionDef(name='section', values=['grupo', 'bíblia'])],
+            args=ArgType.OPTIONAL,
+            args_label='comando',
             flags=[Flag.DM],
             category=Category.OTHER,
             platforms=[Platform.ALL],
@@ -48,25 +54,42 @@ class MenuCommand(Command):
 
     @property
     def menu_description(self) -> str:
-        return 'Exibe o menu de comandos.'
+        return 'Exibe o menu de comandos, ou só o comando que você pedir.'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         section = parsed.options.get('section')
         if section and section in self.SECTION_MENUS:
             return [Reply.to(data).text(self.SECTION_MENUS[section])]
+        if name := parsed.rest.lstrip(', '):
+            return [Reply.to(data).text(self._describe(name, data.platform))]
         return [Reply.to(data).text(self._build_menu(data.platform))]
 
-    def _build_menu(self, platform: str | None = None) -> str:
-        commands = self._registry.get_all()
-        grouped: dict[str, list[Command]] = {}
+    def _describe(self, name: str, platform: str | None) -> str:
+        command = next((one for one in self._listed(platform) if self._answers_to(one, name)), None)
+        if command is None:
+            return f'Não conheço o comando *,{name}* 🤔\nManda *,menu* pra ver todos.'
+        # Discord and Telegram have none of these flags.
+        only_whatsapp = platform in {None, Platform.WHATSAPP}
+        return self._format_entry(command, frozenset() if only_whatsapp else self.COMMON_FLAGS)
 
-        for cmd in commands:
-            category = cmd.config.category
-            if not category:
-                continue
-            if platform and not Platform.supports(cmd.config.platforms, platform):
-                continue
-            grouped.setdefault(category, []).append(cmd)
+    @staticmethod
+    def _answers_to(command: Command, name: str) -> bool:
+        names = (command.config.name, *command.config.aliases)
+        return strip_accents(name.casefold()) in {strip_accents(one.casefold()) for one in names}
+
+    def _listed(self, platform: str | None) -> list[Command]:
+        return [
+            command
+            for command in self._registry.get_all()
+            if command.config.category
+            and (not platform or Platform.supports(command.config.platforms, platform))
+        ]
+
+    def _build_menu(self, platform: str | None = None) -> str:
+        grouped: dict[str | None, list[Command]] = {}
+
+        for cmd in self._listed(platform):
+            grouped.setdefault(cmd.config.category, []).append(cmd)
 
         # At the top, because Discord cuts a long menu at the end.
         sections: list[str] = [f'\t\t\t📝 *MENU DE COMANDOS* 📝\n🔗 {SITE_URL}']
@@ -80,22 +103,22 @@ class MenuCommand(Command):
             if category == Category.RANDOM:
                 header += ALEATORIA_SUBHEADER
 
-            entries = [self._format_entry(cmd) for cmd in cmds]
+            entries = [self._format_entry(cmd, self.COMMON_FLAGS) for cmd in cmds]
             sections.append(f'{header}\n\n{"\n\n".join(entries)}')
 
         return '\n\n'.join(sections)
 
     @staticmethod
-    def _format_entry(cmd: Command) -> str:
+    def _format_entry(cmd: Command, hidden_flags: frozenset[str]) -> str:
         names = [cmd.config.name, *cmd.config.aliases]
         names_formatted = ' ou '.join(f'*,{n}*' for n in names)
-        options = MenuCommand._format_options(cmd.config)
+        options = MenuCommand._format_options(cmd.config, hidden_flags)
         return f'- {names_formatted}{options}\n> {cmd.menu_description}'
 
     @staticmethod
-    def _format_options(config: CommandConfig) -> str:
+    def _format_options(config: CommandConfig, hidden_flags: frozenset[str]) -> str:
         parts: list[str] = [f'[{" | ".join(opt.values)}]' for opt in config.options if opt.values]
-        parts.extend(f'+{f}' for f in config.flags if f not in {Flag.DM, Flag.SHOW, Flag.STATUS})
+        parts.extend(f'+{f}' for f in config.flags if f not in hidden_flags)
 
         label = config.args_label or 'texto'
         if config.args == ArgType.REQUIRED:
