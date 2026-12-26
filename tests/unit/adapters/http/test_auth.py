@@ -10,6 +10,7 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.schemas import LoginToken
+from bot.application.bot_switches import BotSwitches
 from bot.application.config_service import ConfigService
 from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
@@ -20,6 +21,7 @@ from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import SessionTokens
+from bot.infrastructure.switch_store import SqlSwitchStore
 from bot.infrastructure.write_limit import WriteLimit
 
 ORIGIN = 'https://panel.test'
@@ -52,7 +54,9 @@ def auth(mocker, standing, names):
         links=LoginLinks(fakeredis.FakeAsyncRedis()),
         writes=WriteLimit(fakeredis.FakeAsyncRedis()),
         roles=roles,
-        groups=MemberGroups(known, roles, names, ConfigService(store)),
+        groups=MemberGroups(
+            known, roles, names, ConfigService(store, BotSwitches(SqlSwitchStore()))
+        ),
         origin=ORIGIN,
     )
     yield app.state.member_auth

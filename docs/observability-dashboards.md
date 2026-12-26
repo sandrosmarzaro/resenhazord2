@@ -32,7 +32,7 @@ names captured from Alloy (see the table below). The alerts are versioned too (b
 | Event loop lag | `event_loop_lag_milliseconds_bucket` | none; one sample a second |
 | Bot process | `process_memory_rss_bytes`, `process_cpu_time_seconds_total` | `service_name` |
 | Gateway memory | `process_memory_rss_bytes`, `process_memory_heap_{used,total}_bytes`, `process_memory_external_bytes`, `process_memory_array_buffers_bytes` | `service_name="whatsapp"`; exported OTLP-direct from the edge every 60s, see [Gateway memory](#gateway-memory) |
-| Gate refusals | `command_rejections_total` | `reason` (disabled/dev_only/off_here/nsfw_channel/blocked), `command_name`, `command_scope` (`agent` for agent text from a blocked member) |
+| Gate refusals | `command_rejections_total` | `reason` (disabled/dev_only/off_here/nsfw_channel/blocked/flag_off/maintenance), `command_name`, `command_scope` (`agent` for a text the agent was not allowed to map) |
 | Minors filter drops | `compliance_minors_dropped_total` | `source` (redgifs/rule34/hentai) |
 | Retries scheduled | `command_retries_total` | `service_name` |
 | Dead-lettered | `command_dlq_total` | `service_name` |

@@ -45,10 +45,17 @@ class DiscordAgentRouter:
 
     async def _dispatch(self, message: discord.Message, data: CommandData) -> None:
         try:
-            await self._run_pipeline(message, data)
+            if await self._admit(message, data):
+                await self._run_pipeline(message, data)
         except Exception:
             logger.exception('discord_agent_error', dm=not data.is_group)
             await message.reply(self.GENERIC_ERROR)
+
+    async def _admit(self, message: discord.Message, data: CommandData) -> bool:
+        refusal = await self._gate.agent_rejection(data)
+        if refusal:
+            await message.reply(refusal)
+        return refusal is None
 
     async def _run_pipeline(self, message: discord.Message, data: CommandData) -> None:
         result = await self._agent.run(data)

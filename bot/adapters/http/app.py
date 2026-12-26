@@ -240,6 +240,9 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.chat_settings = core.chat_settings
     fastapi_app.state.group_names = core.group_names
     await SchemaMigrator.upgrade(Database.engine())
+    switches = core.config.switches
+    # Loaded before the first command can arrive.
+    await switches.reload()
     usage = _usage_counter(core.registry)
     fastapi_app.state.usage_report = _usage_report(core.registry)
     curation = Curation(SqlCurationStore(), core.registry, example_index(settings))
@@ -259,6 +262,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run()),
         asyncio.create_task(_sweep_media(spool)),
         asyncio.create_task(curation.run()),
+        asyncio.create_task(switches.run()),
     ]
     if usage:
         background.append(asyncio.create_task(usage.run()))

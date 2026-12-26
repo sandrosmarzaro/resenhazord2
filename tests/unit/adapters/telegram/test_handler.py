@@ -10,6 +10,7 @@ from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
+from bot.domain.models.switches import Flag, Switches
 from bot.domain.services.dev_list import DevListService
 from bot.ports.telegram_port import TelegramKind
 from tests.unit.adapters.telegram.conftest import (
@@ -220,6 +221,22 @@ class TestBlockedMember:
 
         agent.run.assert_not_awaited()
         port.send.assert_not_called()
+
+
+class TestAgentOff:
+    @pytest.mark.anyio
+    async def test_answers_the_reason_without_the_agent(
+        self, handler, port, agent, registry, mock_config_service
+    ):
+        stub_registry(registry, strategy=None)
+        off = Flag('agent', enabled=False, reason='Sem IA.')
+        mock_config_service.switches.current = Switches((off,))
+        mention = f'@{DEFAULT_BOT_USERNAME}'
+
+        await handler.handle(port, make_mention_update(f'{mention} oi', len(mention)))
+
+        assert port.send.await_args.args[0].text == 'Sem IA.'
+        agent.run.assert_not_called()
 
 
 class TestPerGroupConfig:

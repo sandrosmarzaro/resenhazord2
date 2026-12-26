@@ -6,6 +6,7 @@ from redis.asyncio import Redis
 
 from bot.application.agent_response import AgentResponseTranslator
 from bot.application.bot_core import BotCore
+from bot.application.bot_switches import BotSwitches
 from bot.application.chat_settings import ChatSettings
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_editor import ConfigEditor
@@ -96,6 +97,7 @@ from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.mongodb import MongoDBConnection
 from bot.infrastructure.opgg_client import OpggClient
+from bot.infrastructure.switch_store import SqlSwitchStore
 from bot.infrastructure.token_budget import TokenBudget, TokenBudgetPolicy
 from bot.settings import Settings
 
@@ -127,7 +129,7 @@ def register_all_commands(
     return BotCore(
         agent,
         executions,
-        ConfigService(config_store),
+        ConfigService(config_store, BotSwitches(SqlSwitchStore(), _redis(settings))),
         registry,
         LiveRoles(admin),
         ChatSettings(config_store, commands),

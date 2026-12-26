@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+from bot.application.bot_switches import BotSwitches
 from bot.application.config_service import ConfigService
 from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
@@ -11,6 +12,7 @@ from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.services.group_admin import GroupAdminService
+from bot.infrastructure.switch_store import SqlSwitchStore
 
 PERSON = MemberSession(sub='telegram:42', chat='telegram:', role=MemberRole.MEMBER, login_at=0)
 
@@ -55,7 +57,7 @@ def groups(mocker, standings, store, roles):
     names = GroupNames()
     names.register(Platform.TELEGRAM, name)
     known = mocker.AsyncMock(return_value=list(standings))
-    return MemberGroups(known, roles, names, ConfigService(store))
+    return MemberGroups(known, roles, names, ConfigService(store, BotSwitches(SqlSwitchStore())))
 
 
 class TestOf:

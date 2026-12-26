@@ -1,3 +1,4 @@
+from bot.application.bot_switches import BotSwitches
 from bot.data.config_defaults import SCOPE_DEFAULT_ENABLED, TOGGLABLE_SCOPES
 from bot.domain.commands.base import CommandConfig
 from bot.domain.models.blocked_member import BlockedMember
@@ -16,7 +17,8 @@ def is_on(chat_config: ChatConfig, config: CommandConfig) -> bool:
 
 
 class ConfigService:
-    def __init__(self, store: ConfigStorePort) -> None:
+    def __init__(self, store: ConfigStorePort, switches: BotSwitches) -> None:
+        self.switches = switches
         self._store = store
 
     async def is_enabled(self, data: CommandData, config: CommandConfig) -> bool:
