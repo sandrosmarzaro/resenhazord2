@@ -71,8 +71,7 @@ describe('traffic', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Último dia' }));
 
     await vi.waitFor(() => expect(asked).toEqual(['7', '1']));
-    const current = await screen.findByRole('link', { current: 'page' });
-    expect(current.textContent).toBe('Último dia');
+    expect(await screen.findByRole('link', { name: 'Último dia', current: 'page' })).toBeTruthy();
   });
 
   it('sends anyone without an owner session to the owner login', async () => {
