@@ -32,6 +32,9 @@ export default class WaRpcConsumer {
     if (request.method === 'group_metadata') {
       return this.whatsapp.groupMetadata(request.jid ?? '');
     }
+    if (request.method === 'group_list') {
+      return { groups: await this.whatsapp.groupList() };
+    }
     throw new Error(`Unknown wa_rpc method: ${request.method}`);
   }
 }

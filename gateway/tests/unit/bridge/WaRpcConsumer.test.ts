@@ -59,6 +59,15 @@ describe('WaRpcConsumer', () => {
     expect(reply).toEqual({ id: 'g@g.us', subject: 'Resenha' });
   });
 
+  it('lists the groups through the WhatsApp port', async () => {
+    const { broker, call } = rpcCapturingBroker();
+    const groups = [{ id: 'g@g.us', subject: 'Resenha' }];
+    const whatsapp = createMockWhatsAppPort({ groupList: vi.fn().mockResolvedValue(groups) });
+    await new WaRpcConsumer(broker, whatsapp).start();
+
+    expect(await call({ method: 'group_list' })).toEqual({ groups });
+  });
+
   it('rejects an unknown method', async () => {
     const { broker, call } = rpcCapturingBroker();
     await new WaRpcConsumer(broker, createMockWhatsAppPort()).start();

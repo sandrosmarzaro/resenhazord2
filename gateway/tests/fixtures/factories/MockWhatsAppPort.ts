@@ -7,6 +7,8 @@ export function createMockWhatsAppPort(overrides: Partial<WhatsAppPort> = {}): W
     sendGroupStatus: vi.fn(),
     sendAudioSticker: vi.fn(),
     groupMetadata: vi.fn(),
+    groupList: vi.fn(),
+    groupLeave: vi.fn(),
     groupParticipantsUpdate: vi.fn(),
     groupUpdateSubject: vi.fn(),
     groupUpdateDescription: vi.fn(),

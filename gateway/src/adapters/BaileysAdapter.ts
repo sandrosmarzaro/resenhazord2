@@ -78,6 +78,16 @@ export default class BaileysAdapter implements WhatsAppPort {
     return this.socket.groupMetadata(jid);
   }
 
+  async groupList(): Promise<{ id: string; subject: string }[]> {
+    const groups = Object.values(await this.socket.groupFetchAllParticipating());
+    // The rest is every participant of every group, too much for one reply.
+    return groups.map(({ id, subject }) => ({ id, subject }));
+  }
+
+  async groupLeave(jid: string): Promise<void> {
+    await this.socket.groupLeave(jid);
+  }
+
   async groupParticipantsUpdate(
     jid: string,
     participants: string[],
