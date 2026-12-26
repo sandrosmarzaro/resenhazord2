@@ -1,0 +1,18 @@
+{
+  "name": "resenhazord2-decoy",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:run": "bun test --coverage --coverage-reporter=lcov --coverage-reporter=text"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/bun": "^1.5.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}

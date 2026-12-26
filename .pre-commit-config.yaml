@@ -91,3 +91,9 @@ repos:
         language: system
         files: ^web/
         pass_filenames: false
+      - id: decoy-check
+        name: decoy worker types, format and tests
+        entry: bash -c 'uv run task check:decoy && uv run task test:decoy'
+        language: system
+        files: ^workers/decoy/
+        pass_filenames: false

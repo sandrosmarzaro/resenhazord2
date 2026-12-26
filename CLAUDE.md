@@ -17,6 +17,8 @@ platform adapters translate native messages into a unified command surface.
   through the same `CommandRegistry` as WhatsApp.
 - **`web/`** (React + Vite) — the web panel. Its API types come from `web/openapi.json`:
   after changing a route or schema, run `uv run task web:types`.
+- **`workers/decoy/`** (Cloudflare Worker) — answers the paths only scanners ask for and
+  records them ([ADR 0018](docs/adr/0018-scanner-decoys-at-the-edge.md)).
 - **Telegram** — planned adapter; not yet implemented.
 
 WhatsApp (and Telegram when it arrives) use a comma-prefix (e.g., `,menu`). Discord
@@ -86,6 +88,7 @@ Prefer Claude slash commands and task runners over memorizing script names.
 | Complexity gate | `uv run task complexity` |
 | Web quality gate | `uv run task check:web` |
 | Web tests | `uv run task test:web` |
+| Decoy Worker gate and tests | `uv run task check:decoy`, `uv run task test:decoy` |
 | Python tests | `uv run task test:py` |
 | Gateway tests | `uv run task test:ts` |
 | Core image tests | `uv run task test:container` |
