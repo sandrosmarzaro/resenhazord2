@@ -8,12 +8,14 @@ import structlog
 from discord import app_commands
 
 from bot.adapters.discord.agent_router import DiscordAgentRouter
+from bot.adapters.discord.channels import channels, leave_guild
 from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
 from bot.adapters.discord.handler import DiscordInteractionHandler
 from bot.adapters.discord.member_standing import group_name, standing
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
 from bot.application.bot_core import BotCore
+from bot.application.chat_directory import ChatDirectory
 from bot.domain.commands.base import Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
@@ -29,7 +31,7 @@ class DiscordBot:
     RECONNECT_INITIAL_DELAY_SECS: ClassVar[float] = 5.0
     RECONNECT_MAX_DELAY_SECS: ClassVar[float] = 300.0
 
-    def __init__(self, guild_id: str, core: BotCore) -> None:
+    def __init__(self, guild_id: str, core: BotCore, chats: ChatDirectory) -> None:
         self._guild = discord.Object(id=int(guild_id))
         intents = discord.Intents(guilds=True, messages=True, message_content=True)
         self._client = discord.Client(intents=intents)
@@ -38,7 +40,7 @@ class DiscordBot:
         self._renderer = DiscordResponseRenderer()
         self._router = DiscordAgentRouter(core, self._renderer)
         self._registrar = DiscordSlashRegistrar(self._tree, self._handler, core.registry)
-        self._welcome = DiscordGuildWelcome()
+        self._welcome = DiscordGuildWelcome(chats)
         self._connection: asyncio.Task[None] | None = None
         self._setup_events()
 
@@ -66,6 +68,12 @@ class DiscordBot:
     async def group_name(self, chat: str) -> str | None:
         return await group_name(self._client, chat)
 
+    async def channels(self, known: list[str]) -> dict[str, str]:
+        return await channels(self._client, known)
+
+    async def leave(self, chat: str) -> None:
+        await leave_guild(self._client, chat)
+
     async def _stay_connected(self) -> None:
         # connect() reconnects on its own once a session exists, but dies when the
         # first handshake fails: discord.py then reads ws.sequence while ws is None.
@@ -87,6 +95,7 @@ class DiscordBot:
         client.event(self._make_on_ready())
         client.event(self._make_on_message(client, guild))
         client.event(self._welcome.on_guild_join)
+        client.event(self._welcome.on_guild_remove)
 
     def _make_on_ready(self) -> Callable[[], Coroutine[Any, Any, None]]:
         client = self._client

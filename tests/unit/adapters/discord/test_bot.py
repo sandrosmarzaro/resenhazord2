@@ -15,7 +15,7 @@ from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 def bot(mocker):
     mocker.patch('bot.adapters.discord.bot.discord.Client')
     mocker.patch('bot.adapters.discord.bot.app_commands.CommandTree')
-    return DiscordBot('123456789', mocker.Mock())
+    return DiscordBot('123456789', mocker.Mock(), mocker.Mock())
 
 
 def _make_message(mocker, *, content: str, author=None, guild_id: int | None = None):
@@ -347,3 +347,17 @@ class TestGroupName:
 
         assert await bot.group_name('10') == 'Resenha #geral'
         lookup.assert_awaited_once_with(bot._client, '10')
+
+
+class TestChannels:
+    @pytest.mark.anyio
+    async def test_lists_and_leaves_with_its_own_client(self, bot, mocker):
+        lister = mocker.patch('bot.adapters.discord.bot.channels', mocker.AsyncMock())
+        lister.return_value = {'10': 'Resenha #geral'}
+        leaver = mocker.patch('bot.adapters.discord.bot.leave_guild', mocker.AsyncMock())
+
+        assert await bot.channels(['10']) == {'10': 'Resenha #geral'}
+        await bot.leave('10')
+
+        lister.assert_awaited_once_with(bot._client, ['10'])
+        leaver.assert_awaited_once_with(bot._client, '10')

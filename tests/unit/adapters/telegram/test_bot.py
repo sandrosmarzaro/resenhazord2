@@ -25,6 +25,7 @@ def _make_bot(mocker, commands=()):
         token=FAKE_TOKEN,
         bot_username='resenhazord_bot',
         core=mocker.Mock(registry=registry),
+        chats=mocker.Mock(),
     )
     bot._app = mocker.MagicMock()
     bot._app.bot = mocker.AsyncMock()
@@ -384,3 +385,15 @@ class TestStanding:
 
         assert await bot.group_name('-100') == 'Resenha'
         bot._app.bot.get_chat.assert_awaited_once_with(-100)
+
+    @pytest.mark.anyio
+    async def test_lists_and_leaves_groups_with_its_own_bot(self, mocker):
+        lister = mocker.patch('bot.adapters.telegram.bot.groups', mocker.AsyncMock())
+        lister.return_value = {'-100': 'Resenha'}
+        bot = _make_bot(mocker)
+
+        assert await bot.groups(['-100']) == {'-100': 'Resenha'}
+        await bot.leave('-100')
+
+        lister.assert_awaited_once_with(bot._app.bot, ['-100'])
+        bot._app.bot.leave_chat.assert_awaited_once_with(-100)

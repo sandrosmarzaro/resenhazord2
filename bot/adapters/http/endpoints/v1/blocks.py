@@ -1,6 +1,5 @@
 """The people and groups the bot ignores everywhere."""
 
-import asyncio
 from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID, uuid7
@@ -17,13 +16,14 @@ from bot.domain.commands.base import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.owner_scope import OwnerScope
 from bot.infrastructure.block_store import SqlBlockStore
-from bot.infrastructure.known_groups import known_groups
+from bot.infrastructure.chat_store import SqlChatStore
 
 Person = Annotated[Staff, Depends(staff)]
 
 router = APIRouter(prefix='/v1/blocks', dependencies=[Depends(staff_with(OwnerScope.BLOCKS))])
 
 Store = Annotated[SqlBlockStore, Depends()]
+Chats = Annotated[SqlChatStore, Depends()]
 
 
 @router.get('')
@@ -40,33 +40,31 @@ async def list_blocks(request: Request, switches: Switches) -> list[ListedBlock]
     return [ListedBlock(block=block, name=names.get(block.native_id)) for block in blocks]
 
 
-# Apart from the blocks because naming every group takes the platforms a few seconds.
 @router.get('/groups')
-async def list_groups(request: Request) -> list[NamedGroup]:
-    """The groups that may be blocked: where the bot was used or configured."""
-    platforms = [platform for platform in Platform if platform is not Platform.ALL]
-    found = await asyncio.gather(*(_groups_of(platform, request) for platform in platforms))
-    groups = [group for listed in found for group in listed]
+async def list_groups(chats: Chats) -> list[NamedGroup]:
+    """The groups that may be blocked: every one the bot is in."""
+    groups = [
+        NamedGroup(platform=platform, id=native_id, name=name)
+        for platform in Platform
+        if platform is not Platform.ALL
+        for native_id, name in (await chats.names(platform)).items()
+    ]
     return sorted(groups, key=lambda group: (not group.name, group.name.casefold()))
 
 
-async def _groups_of(platform: Platform, request: Request) -> list[NamedGroup]:
-    ids = await known_groups(platform)
-    names = await request.app.state.group_names.of(platform, ids)
-    return [NamedGroup(platform=platform, id=one, name=names.get(one, '')) for one in ids]
-
-
-async def requested_block(body: BlockBody, request: Request, roster: Roster) -> GlobalBlock:
-    ids = await _ids_to_block(body, request.app.state.people)
+async def requested_block(
+    body: BlockBody, request: Request, roster: Roster, chats: Chats
+) -> GlobalBlock:
+    ids = await _ids_to_block(body, request.app.state.people, chats)
     if await roster.has_any(ids):
         raise HTTPException(HTTPStatus.CONFLICT)
     return GlobalBlock(uuid7(), body.platform, body.kind, *ids)
 
 
-async def _ids_to_block(body: BlockBody, people: People) -> list[str]:
+async def _ids_to_block(body: BlockBody, people: People, chats: SqlChatStore) -> list[str]:
     if body.kind is BlockKind.PERSON:
         return await person_ids(people, body.platform, body.id)
-    if body.id not in await known_groups(body.platform):
+    if body.id not in await chats.names(body.platform):
         raise HTTPException(HTTPStatus.NOT_FOUND)
     return [body.id]
 

@@ -17,7 +17,7 @@ class TestRegisterAll:
             fake_command(CommandConfig(name='sticker', platforms=[Platform.WHATSAPP])),
             fake_command(CommandConfig(name='jackpot', platforms=[Platform.DISCORD])),
         ]
-        bot = DiscordBot('123456789', core_with(mocker, commands))
+        bot = DiscordBot('123456789', core_with(mocker, commands), mocker.Mock())
 
         bot.register_commands()
 
@@ -28,7 +28,7 @@ class TestRegisterAll:
         cmd = fake_command(
             CommandConfig(name='anime', aliases=['manga'], platforms=[Platform.DISCORD])
         )
-        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
         bot.register_commands()
 
@@ -43,7 +43,7 @@ class TestRegisterAll:
                 platforms=[Platform.DISCORD],
             )
         )
-        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
         bot.register_commands()
 
@@ -56,7 +56,7 @@ class TestRegisterAll:
 
     def test_commands_registered_globally(self, mocker, fake_command):
         cmd = fake_command(CommandConfig(name='d20', platforms=[Platform.DISCORD]))
-        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
         bot.register_commands()
 
@@ -69,7 +69,7 @@ class TestMakeCallback:
     @pytest.mark.anyio
     async def test_callback_invokes_handler(self, mocker, fake_command):
         cmd = fake_command(CommandConfig(name='d20', platforms=[Platform.DISCORD]))
-        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
         bot.register_commands()
 
         callback = bot._registrar._make_callback()
@@ -87,7 +87,7 @@ class TestDuplicateCommand:
             fake_command(CommandConfig(name='d20', platforms=[Platform.DISCORD])),
             fake_command(CommandConfig(name='D20', platforms=[Platform.DISCORD])),
         ]
-        bot = DiscordBot('123456789', core_with(mocker, commands))
+        bot = DiscordBot('123456789', core_with(mocker, commands), mocker.Mock())
 
         bot.register_commands()
 
@@ -104,7 +104,7 @@ class TestConfigureOptions:
                 platforms=[Platform.DISCORD],
             )
         )
-        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
         bot.register_commands()
 
@@ -121,7 +121,7 @@ class TestConfigureOptions:
                 platforms=[Platform.DISCORD],
             )
         )
-        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
         bot.register_commands()
 
@@ -140,7 +140,7 @@ class TestConfigureOptions:
                 platforms=[Platform.DISCORD],
             )
         )
-        bot = DiscordBot('123456789', core_with(mocker, [cmd]))
+        bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
         bot.register_commands()
 

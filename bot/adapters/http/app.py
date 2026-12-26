@@ -39,11 +39,13 @@ from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.adapters.telegram.bot import TelegramBot
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
+from bot.adapters.whatsapp.groups import groups as whatsapp_groups
 from bot.adapters.whatsapp.member_standing import group_name as whatsapp_group_name
 from bot.adapters.whatsapp.member_standing import other_id as whatsapp_other_id
 from bot.adapters.whatsapp.member_standing import standing as whatsapp_standing
 from bot.application.birthday_scheduler import BirthdayScheduler
 from bot.application.bot_core import BotCore
+from bot.application.chat_directory import ChatDirectory
 from bot.application.command_handler import CommandHandler
 from bot.application.command_registry import CommandRegistry
 from bot.application.curation import Curation
@@ -62,12 +64,12 @@ from bot.domain.services.steal_group import StealGroupService
 from bot.infrastructure.access_identity import AccessIdentity
 from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.broker import RabbitBroker
+from bot.infrastructure.chat_store import SqlChatStore
 from bot.infrastructure.cloudflare_analytics import CloudflareAnalytics
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.dead_letters import DeadLetters
-from bot.infrastructure.known_groups import known_groups
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
@@ -88,7 +90,7 @@ settings = Settings()
 
 
 async def _connect_whatsapp(
-    core: BotCore, people: People, media_links: MediaLinks | None = None
+    core: BotCore, people: People, chats: ChatDirectory, media_links: MediaLinks | None = None
 ) -> Shutdown:
     broker = RabbitBroker()
     try:
@@ -102,12 +104,13 @@ async def _connect_whatsapp(
             partial(whatsapp_other_id, whatsapp),
         )
         core.group_names.register(Platform.WHATSAPP, partial(whatsapp_group_name, whatsapp))
+        chats.register(Platform.WHATSAPP, partial(whatsapp_groups, whatsapp), whatsapp.group_leave)
         handler = CommandHandler(core.registry, _throttled(core.agent), core.config)
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(), media_links=media_links
         ).start()
         steal_group = StealGroupService(whatsapp, settings.resenhazord2_jid, settings.resenha_jid)
-        await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp)).start()
+        await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp), chats).start()
         if link := _whatsapp_link():
             await SessionEventConsumer(broker, link).start()
     except BaseException:
@@ -157,7 +160,7 @@ def _member_auth(core: BotCore) -> MemberAuth | None:
         LoginLinks(redis),
         WriteLimit(redis),
         core.roles,
-        MemberGroups(known_groups, core.roles, core.group_names, core.config),
+        MemberGroups(SqlChatStore().names, core.roles, core.group_names, core.config),
         settings.web_origin,
     )
 
@@ -231,21 +234,23 @@ def _redis() -> Redis | None:
     return Redis.from_url(settings.redis_url) if settings.redis_url else None
 
 
-async def _connect_telegram(core: BotCore) -> Shutdown:
+async def _connect_telegram(core: BotCore, chats: ChatDirectory) -> Shutdown:
     # A fresh bot per attempt: a half-initialized one would re-register its handlers.
-    telegram_bot = TelegramBot(settings.telegram_token, settings.telegram_bot_username, core)
+    telegram_bot = TelegramBot(settings.telegram_token, settings.telegram_bot_username, core, chats)
     await telegram_bot.start()
     core.roles.register(Platform.TELEGRAM, telegram_bot.standing)
     core.group_names.register(Platform.TELEGRAM, telegram_bot.group_name)
+    chats.register(Platform.TELEGRAM, telegram_bot.groups, telegram_bot.leave)
     return telegram_bot.stop
 
 
-async def _connect_discord(core: BotCore) -> Shutdown:
-    discord_bot = DiscordBot(settings.discord_server_guild_id, core)
+async def _connect_discord(core: BotCore, chats: ChatDirectory) -> Shutdown:
+    discord_bot = DiscordBot(settings.discord_server_guild_id, core, chats)
     discord_bot.register_commands()
     await discord_bot.start(settings.discord_token)
     core.roles.register(Platform.DISCORD, discord_bot.standing)
     core.group_names.register(Platform.DISCORD, discord_bot.group_name)
+    chats.register(Platform.DISCORD, discord_bot.channels, discord_bot.leave)
     return discord_bot.stop
 
 
@@ -260,6 +265,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.member_auth = _member_auth(core)
     fastapi_app.state.chat_settings = core.chat_settings
     fastapi_app.state.group_names = core.group_names
+    chats = ChatDirectory(SqlChatStore())
+    fastapi_app.state.chats = chats
     people = People()
     fastapi_app.state.people = people
     await SchemaMigrator.upgrade(Database.engine())
@@ -279,16 +286,19 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         fastapi_app.state.dead_letters = DeadLetters(settings.rabbitmq_url)
         fastapi_app.state.whatsapp_link = _whatsapp_link()
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
-        platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, core, people, media_links))
+        platforms.start(
+            Platform.WHATSAPP, partial(_connect_whatsapp, core, people, chats, media_links)
+        )
     if settings.discord_token and settings.discord_server_guild_id:
-        platforms.start(Platform.DISCORD, partial(_connect_discord, core))
+        platforms.start(Platform.DISCORD, partial(_connect_discord, core, chats))
     if settings.telegram_token:
-        platforms.start(Platform.TELEGRAM, partial(_connect_telegram, core))
+        platforms.start(Platform.TELEGRAM, partial(_connect_telegram, core, chats))
     background = [
         asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run()),
         asyncio.create_task(_sweep_media(spool)),
         asyncio.create_task(curation.run()),
         asyncio.create_task(switches.run()),
+        asyncio.create_task(chats.run()),
     ]
     if usage:
         background.append(asyncio.create_task(usage.run()))

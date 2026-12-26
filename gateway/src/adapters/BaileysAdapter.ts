@@ -15,6 +15,7 @@ import {
 import type WhatsAppPort from '../ports/WhatsAppPort.js';
 import GroupStatus from '../builders/GroupStatus.js';
 import logger from '../infra/Logger.js';
+import isChat from '../utils/IsChat.js';
 
 export default class BaileysAdapter implements WhatsAppPort {
   // What WhatsApp itself sends for a chat muted 'Always'.
@@ -81,7 +82,7 @@ export default class BaileysAdapter implements WhatsAppPort {
   async groupList(): Promise<{ id: string; subject: string }[]> {
     const groups = Object.values(await this.socket.groupFetchAllParticipating());
     // The rest is every participant of every group, too much for one reply.
-    return groups.map(({ id, subject }) => ({ id, subject }));
+    return groups.filter(isChat).map(({ id, subject }) => ({ id, subject }));
   }
 
   async groupLeave(jid: string): Promise<void> {

@@ -144,7 +144,7 @@ class ListedBlock(BaseModel):
 class NamedGroup(BaseModel):
     platform: Platform
     id: str
-    # Empty when the bot has left it or the platform is down.
+    # Empty until the platform says it.
     name: str
 
 

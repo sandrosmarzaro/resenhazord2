@@ -1692,7 +1692,7 @@
     "/v1/blocks/groups": {
       "get": {
         "summary": "List Groups",
-        "description": "The groups that may be blocked: where the bot was used or configured.",
+        "description": "The groups that may be blocked: every one the bot is in.",
         "operationId": "list_groups_v1_blocks_groups_get",
         "responses": {
           "200": {

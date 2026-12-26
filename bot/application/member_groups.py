@@ -13,8 +13,8 @@ from bot.domain.models.member_session import MemberRole, MemberSession
 
 logger = structlog.get_logger()
 
-# platform -> the ids of the groups where the bot was used or configured.
-type KnownGroups = Callable[[str], Awaitable[list[str]]]
+# platform -> the names of the groups the bot is in, by their ids.
+type KnownGroups = Callable[[str], Awaitable[dict[str, str]]]
 
 
 @dataclass(frozen=True)
@@ -41,12 +41,15 @@ class MemberGroups:
         self._config = config
 
     async def of(self, session: MemberSession) -> list[MemberGroup]:
-        known = [session.at(native_id) for native_id in await self._known(session.platform)]
+        names = await self._known(session.platform)
+        known = [session.at(native_id) for native_id in names]
         slots = asyncio.Semaphore(self.AT_ONCE)
         found = await asyncio.gather(*(self._listed(candidate, slots) for candidate in known))
         shared = [entered for entered in found if entered]
-        names = await self._names.of(session.platform, [one.native_id for one in shared])
-        groups = [MemberGroup(one.chat, names.get(one.native_id, ''), one.role) for one in shared]
+        # One the import hasn't named yet.
+        unnamed = [one.native_id for one in shared if not names[one.native_id]]
+        names |= await self._names.of(session.platform, unnamed)
+        groups = [MemberGroup(one.chat, names[one.native_id], one.role) for one in shared]
         return sorted(groups, key=lambda group: (not group.name, group.name.casefold()))
 
     async def enter(self, session: MemberSession, chat: str) -> MemberSession | None:
