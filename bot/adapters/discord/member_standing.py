@@ -9,12 +9,16 @@ def is_admin(member: discord.Member) -> bool:
 
 
 async def standing(client: discord.Client, chat: str, person: str) -> MemberRole | None:
-    # A thread nobody used since the bot started is not in the cache.
-    channel = client.get_channel(int(chat)) or await client.fetch_channel(int(chat))
+    # Fetched, not read from the cache: the cached roles go stale while the gateway is
+    # disconnected, and would keep an admin who is no longer one.
+    channel = await client.fetch_channel(int(chat))
     if isinstance(channel, discord.abc.PrivateChannel):
         return None
+    guild = await client.fetch_guild(channel.guild.id)
     try:
-        member = await channel.guild.fetch_member(int(person))
+        member = await guild.fetch_member(int(person))
     except discord.NotFound:
+        return None
+    if not channel.permissions_for(member).view_channel:
         return None
     return MemberRole.ADMIN if is_admin(member) else MemberRole.MEMBER

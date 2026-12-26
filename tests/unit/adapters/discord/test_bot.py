@@ -331,10 +331,9 @@ class TestStop:
 
 class TestStanding:
     @pytest.mark.anyio
-    async def test_asks_the_server_of_the_channel(self, bot, mocker):
-        member = mocker.Mock(guild_permissions=discord.Permissions(administrator=True))
-        guild = mocker.Mock(fetch_member=mocker.AsyncMock(return_value=member))
-        bot._client.get_channel.return_value = mocker.Mock(guild=guild)
+    async def test_looks_the_person_up_with_its_own_client(self, bot, mocker):
+        lookup = mocker.patch('bot.adapters.discord.bot.standing', mocker.AsyncMock())
+        lookup.return_value = MemberRole.ADMIN
 
         assert await bot.standing('10', '42') is MemberRole.ADMIN
-        bot._client.get_channel.assert_called_once_with(10)
+        lookup.assert_awaited_once_with(bot._client, '10', '42')

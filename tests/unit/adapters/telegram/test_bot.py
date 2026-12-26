@@ -3,7 +3,6 @@ from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
-from telegram.constants import ChatMemberStatus
 from telegram.error import InvalidToken, NetworkError, RetryAfter, TelegramError
 from telegram.ext import ChatMemberHandler
 
@@ -369,10 +368,11 @@ class TestErrorHandler:
 
 class TestStanding:
     @pytest.mark.anyio
-    async def test_asks_telegram_about_the_person(self, mocker):
+    async def test_looks_the_person_up_through_its_adapter(self, mocker):
+        adapter = mocker.patch('bot.adapters.telegram.bot.TelegramBotAdapter')
+        adapter.return_value.standing = mocker.AsyncMock(return_value=MemberRole.ADMIN)
         bot = _make_bot(mocker)
-        owner = mocker.Mock(status=ChatMemberStatus.OWNER)
-        bot._app.bot.get_chat_member.return_value = owner
 
         assert await bot.standing('-100', '42') is MemberRole.ADMIN
-        bot._app.bot.get_chat_member.assert_awaited_once_with(-100, 42)
+        adapter.assert_called_once_with(bot._app.bot)
+        adapter.return_value.standing.assert_awaited_once_with('-100', '42')
