@@ -83,6 +83,7 @@ class TestConnectWhatsapp:
         platform, standing = core.roles.register.call_args.args
         assert platform is Platform.WHATSAPP
         assert await standing('120363@g.us', '5511@s.whatsapp.net') is MemberRole.ADMIN
+        core.group_names.connect.assert_called_once_with(whatsapp)
 
     @pytest.mark.anyio
     async def test_handler_runs_the_agent_throttled_by_redis(self, mocker, broker, consumers):
@@ -258,6 +259,9 @@ class TestLifespan:
         mocker.patch.object(app.settings, 'media_spool_dir', str(tmp_path))
         mocker.patch.object(app.SchemaMigrator, 'upgrade')
         mocker.patch.object(app.Database, 'engine')
+        # Never the database in .env: the sweep deletes from it at startup.
+        store = mocker.patch.object(app, 'SqlCurationStore')
+        store.return_value.expire = mocker.AsyncMock()
         mocker.patch.object(app.MongoDBConnection, 'close')
         mocker.patch.object(app.Database, 'close')
         mocker.patch.object(app.settings, 'discord_token', '')
@@ -337,6 +341,18 @@ class TestLifespan:
 
         async with app.lifespan(fastapi_app):
             assert fastapi_app.state.media_links.base_url == 'http://10.0.0.2:8000'
+
+    @pytest.mark.anyio
+    async def test_drops_old_curation_items_from_the_start(self, mocker):
+        swept = asyncio.Event()
+
+        async def expire(_before) -> None:
+            swept.set()
+
+        mocker.patch.object(app.SqlCurationStore.return_value, 'expire', expire)
+
+        async with app.lifespan(FastAPI()), asyncio.timeout(5):
+            await swept.wait()
 
     @pytest.mark.anyio
     async def test_sweeps_the_spool_without_media_links(self, mocker):

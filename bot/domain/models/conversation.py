@@ -24,6 +24,8 @@ class Conversation:
     proposed_command: str = ''
     # The text that led to the proposal, so a denial can be logged next to it.
     request: str = ''
+    # What the owner may curate about the proposal.
+    curation_id: str = ''
     attempts: int = 0
     asked_at: float = 0.0
 

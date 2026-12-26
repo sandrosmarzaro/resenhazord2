@@ -34,6 +34,9 @@ export default function Group() {
       <p>
         <Link to="/panel/stats">Ver os comandos mais usados</Link>
       </p>
+      <p>
+        <Link to="/panel/suggest">Ensinar um pedido pro bot</Link>
+      </p>
       <GroupConfig config={config} role={role} />
     </div>
   );

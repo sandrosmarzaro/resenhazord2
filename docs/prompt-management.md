@@ -85,6 +85,10 @@ original `request`, the `proposed` command and the `reply`. List them from Loki 
 uv run task agent:denials             # last 14 days
 ```
 
+The panel's `/ops/curation` lists the same denials, anonymized, next to the mappings the
+bot was unsure of. Approving one there with the right command teaches retrieval at once.
+The steps below are for the prompt eval.
+
 Each printed line is a `DENIED_CASES` entry for `tests/eval/dataset.py`, and the eval
 fails when the prompt keeps mapping those requests to the denied command. Once you know
 what the user wanted, add the pair to `PROMPT_REGRESSION_CASES` as well, and to

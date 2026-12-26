@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from typing import ClassVar
 
 import sentry_sdk
@@ -85,13 +86,7 @@ class LLMCommandMapper:
         if self._budget:
             await self._budget.spend(data, response.tokens)
         decision = self._interpret(data, response)
-        return AgentDecision(
-            decision.outcome,
-            command=decision.command,
-            text=decision.text,
-            provider=response.provider,
-            prompt_version=version,
-        )
+        return replace(decision, provider=response.provider, prompt_version=version)
 
     def _system_prompt(self) -> SystemPrompt:
         if self._prompt_registry:
@@ -120,16 +115,20 @@ class LLMCommandMapper:
         if name in META_TOOL_TEXT:
             return self._meta(name, arguments)
         command = self._translator.compose(name, arguments)
-        if self._confidence(arguments) >= self.CONFIDENCE_THRESHOLD:
+        confidence = self._confidence(arguments)
+        if confidence >= self.CONFIDENCE_THRESHOLD:
             return AgentDecision(AgentOutcome.COMMAND, command=command)
-        return self._confirm(data, command)
+        return self._confirm(data, command, confidence)
 
     @staticmethod
-    def _confirm(data: CommandData, command: str) -> AgentDecision:
+    def _confirm(data: CommandData, command: str, confidence: float | None = None) -> AgentDecision:
         proposed = AgentResponseTranslator.normalize_flags(command)
         logger.info('agent_confirming', proposed=proposed, original=data.text)
         return AgentDecision(
-            AgentOutcome.CONFIRM, command=proposed, text=f'Você quis dizer `{proposed}`?'
+            AgentOutcome.CONFIRM,
+            command=proposed,
+            text=f'Você quis dizer `{proposed}`?',
+            confidence=confidence,
         )
 
     def _meta(self, name: str, arguments: str) -> AgentDecision:

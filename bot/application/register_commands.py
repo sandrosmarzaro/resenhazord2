@@ -10,7 +10,9 @@ from bot.application.chat_settings import ChatSettings
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_editor import ConfigEditor
 from bot.application.config_service import ConfigService
+from bot.application.curation_capture import CurationCapture
 from bot.application.example_selector import ExampleSelector
+from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
 from bot.application.llm_command_mapper import LLMCommandMapper
 from bot.application.member_blocks import MemberBlocks
@@ -80,6 +82,7 @@ from bot.domain.services.discord import DiscordService
 from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.config_store import SqlConfigStore
+from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.github_issues import GitHubIssues
@@ -118,7 +121,9 @@ def register_all_commands(
         registry.register(LoginCommand(admin, LoginLinks(redis), settings.web_origin))
 
     # After commands are registered, so the mapper sees the full tool set.
-    agent = build_agent_graph(registry, settings, settings.redis_url)
+    agent = build_agent_graph(
+        registry, settings, settings.redis_url, capture=_curation_capture(settings)
+    )
     return BotCore(
         agent,
         executions,
@@ -126,21 +131,20 @@ def register_all_commands(
         registry,
         LiveRoles(admin),
         ChatSettings(config_store, commands),
+        GroupNames(),
     )
 
 
 def build_agent_graph(
-    registry: CommandRegistry, settings: Settings, redis_url: str | None
+    registry: CommandRegistry,
+    settings: Settings,
+    redis_url: str | None,
+    capture: CurationCapture | None = None,
 ) -> GraphAgentOrchestrator:
     # redis_url present -> durable Redis checkpointer; absent -> in-memory MemorySaver.
     provider = LangChainProvider.from_credentials(
         settings.groq_api_key, settings.google_ai_studio_token
     )
-    retriever = None
-    if settings.upstash_vector_rest_url:
-        retriever = UpstashExampleRetriever.from_credentials(
-            settings.upstash_vector_rest_url, settings.upstash_vector_rest_token
-        )
     prompt_registry = None
     if settings.langsmith_api_key:
         prompt_registry = LangSmithPromptRegistry.from_credentials(
@@ -150,12 +154,27 @@ def build_agent_graph(
         )
     budget = TokenBudget.from_url(redis_url, _budget_policy(settings)) if redis_url else None
     nodes = AgentGraphNodes(
-        ExampleSelector(retriever),
+        ExampleSelector(example_index(settings)),
         LLMCommandMapper(registry, provider, prompt_registry, budget),
         AgentResponseTranslator(registry),
-        AgentFeedback(registry),
+        AgentFeedback(registry, capture),
     )
     return GraphAgentOrchestrator(nodes, redis_url)
+
+
+def example_index(settings: Settings) -> UpstashExampleRetriever | None:
+    if not settings.upstash_vector_rest_url:
+        return None
+    return UpstashExampleRetriever.from_credentials(
+        settings.upstash_vector_rest_url, settings.upstash_vector_rest_token
+    )
+
+
+def _curation_capture(settings: Settings) -> CurationCapture | None:
+    # Only the owner's screen reads what it keeps.
+    if not settings.owner_ready:
+        return None
+    return CurationCapture(SqlCurationStore(), settings.jwt_secret.encode())
 
 
 def _budget_policy(settings: Settings) -> TokenBudgetPolicy:

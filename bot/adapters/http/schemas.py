@@ -4,6 +4,7 @@ from bot.application.chat_settings import CommandState
 from bot.domain.commands.base import Platform
 from bot.domain.models.chat_config import ChatPolicy
 from bot.domain.models.member_session import MemberRole
+from bot.infrastructure.dead_letters import DeadLetters, LetterAction
 from bot.infrastructure.platform_supervisor import PlatformStatus
 
 
@@ -66,8 +67,22 @@ class MemberBody(BaseModel):
     member: str = Field(repr=False)
 
 
-class ReplayBody(BaseModel):
+class SuggestionBody(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+
+    text: str = Field(min_length=3, max_length=200, repr=False)
+    command: str = Field(min_length=1, max_length=100, repr=False)
+
+
+class ApprovalBody(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    # One at a time: an old command's reply may surprise its chat, so the owner picks.
-    id: str = Field(min_length=1)
+    # Instead of the item's own. A denied item needs it.
+    command: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class DeadLetterActions(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    # By id, so a command the owner never saw is never touched.
+    actions: dict[str, LetterAction] = Field(min_length=1, max_length=DeadLetters.MAX_LISTED)

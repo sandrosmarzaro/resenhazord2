@@ -1,5 +1,6 @@
 import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { api } from '../api/client.js';
+import { countryName, withFlag } from '../countries.js';
 import Ranking from '../Ranking.js';
 
 const DEFAULT_DAYS = 7;
@@ -12,11 +13,6 @@ export async function trafficLoader({ request }: LoaderFunctionArgs) {
   if (response.status === 404) return { days, traffic: null };
   throw response;
 }
-
-const countries = new Intl.DisplayNames('pt-BR', { type: 'region', fallback: 'code' });
-
-// Cloudflare also answers codes that aren't regions, such as T1 for Tor.
-const countryName = (code: string) => (/^[A-Z]{2}$/.test(code) ? countries.of(code)! : code);
 
 export default function Traffic() {
   const { days, traffic } = useLoaderData<typeof trafficLoader>();
@@ -49,9 +45,9 @@ export default function Traffic() {
       <div className="rankings">
         <Ranking title="Arquivos procurados" tallies={probes.paths} />
         <Ranking title="Países das iscas" tallies={probes.countries} label={countryName} />
-        <Ranking title="Regiões" tallies={probes.regions} />
+        <Ranking title="Regiões" tallies={probes.regions} label={withFlag} />
         <Ranking title="Redes das iscas" tallies={probes.networks} />
-        <Ranking title="IPs" tallies={probes.addresses} />
+        <Ranking title="IPs" tallies={probes.addresses} label={withFlag} />
         <Ranking title="Programas" tallies={probes.user_agents} />
       </div>
 

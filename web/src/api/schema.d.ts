@@ -72,7 +72,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ops/dlq/replay": {
+    "/v1/ops/dlq/actions": {
         parameters: {
             query?: never;
             header?: never;
@@ -81,8 +81,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Replay */
-        post: operations["replay_v1_ops_dlq_replay_post"];
+        /** Settle */
+        post: operations["settle_v1_ops_dlq_actions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -348,10 +348,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Commands */
+        get: operations["list_commands_v1_commands_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest */
+        post: operations["suggest_v1_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/curation/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Items */
+        get: operations["list_items_v1_curation_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/curation/items/{item_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve */
+        post: operations["approve_v1_curation_items__item_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/curation/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Reject */
+        delete: operations["reject_v1_curation_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ApprovalBody */
+        ApprovalBody: {
+            /** Command */
+            command?: string | null;
+        };
         /**
          * Blocked
          * @description What the firewall stopped before it reached anything.
@@ -405,6 +495,34 @@ export interface components {
             blocked: string[];
         };
         /**
+         * CurationItem
+         * @description A request and the command it may mean, waiting for the owner.
+         */
+        CurationItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            source: components["schemas"]["CurationSource"];
+            /** Text */
+            text: string;
+            /** Command */
+            command: string;
+            /** Confidence */
+            confidence: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
+        /**
+         * CurationSource
+         * @enum {string}
+         */
+        CurationSource: "suggestion" | "denied" | "low_confidence";
+        /**
          * DeadLetter
          * @description A command that failed every attempt. Its media stays in the queue.
          */
@@ -417,12 +535,28 @@ export interface components {
             text: string;
             /** Failed At */
             failed_at: string | null;
+            /** Sender */
+            sender?: string | null;
+            /** Chat Name */
+            chat_name?: string | null;
+        };
+        /** DeadLetterActions */
+        DeadLetterActions: {
+            /** Actions */
+            actions: {
+                [key: string]: components["schemas"]["LetterAction"];
+            };
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * LetterAction
+         * @enum {string}
+         */
+        LetterAction: "replay" | "delete";
         /**
          * LinkState
          * @description Whether WhatsApp is paired, as the gateway last told.
@@ -500,10 +634,12 @@ export interface components {
             /** User Agents */
             user_agents: components["schemas"]["Tally"][];
         };
-        /** ReplayBody */
-        ReplayBody: {
-            /** Id */
-            id: string;
+        /** SuggestionBody */
+        SuggestionBody: {
+            /** Text */
+            text: string;
+            /** Command */
+            command: string;
         };
         /** SwitchBody */
         SwitchBody: {
@@ -639,7 +775,7 @@ export interface operations {
             };
         };
     };
-    replay_v1_ops_dlq_replay_post: {
+    settle_v1_ops_dlq_actions_post: {
         parameters: {
             query?: never;
             header?: {
@@ -650,7 +786,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReplayBody"];
+                "application/json": components["schemas"]["DeadLetterActions"];
             };
         };
         responses: {
@@ -1131,6 +1267,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Tally"][];
+                };
+            };
+        };
+    };
+    list_commands_v1_commands_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    suggest_v1_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_items_v1_curation_items_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurationItem"][];
+                };
+            };
+        };
+    };
+    approve_v1_curation_items__item_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_v1_curation_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

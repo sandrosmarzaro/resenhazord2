@@ -64,7 +64,7 @@ configuration as code (Ansible).
   _Avoid_: QR.
 - **Curation item** — a pending `(text, command)` pair, from a **suggestion** (a
   member's proposal), a **denied mapping** (the user answered "não") or a
-  **low-confidence mapping** (the agent's uncertain choice). Agent items are anonymized.
+  **low-confidence mapping** (the agent's uncertain choice). All of them are anonymized.
 - **Agent example** — an approved `(text, command)` pair, indexed in Upstash.
 - **Usage row** — a daily aggregate `(chat, command, day, count)`.
 - **Decoy** — a path that exists only to be probed, such as `/.env`.
@@ -134,7 +134,7 @@ Each is added in the phase whose screen needs it.
 | Stats | `GET /v1/stats?days=` (all time without it) | member |
 | Public ranking | `GET /v1/public/ranking` | none |
 | Probes and visitors | `GET /v1/ops/traffic?days=` | owner `ops` |
-| Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/replay` | owner `ops` |
+| Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/actions` | owner `ops` |
 
 The chat always comes from the token, never from the path.
 
@@ -165,20 +165,32 @@ keys, which is an additive queue-contract change. Consumers ship before producer
 
 - **Denied mappings** are the strongest signal: the user said the proposal was wrong.
   The proposed command is kept for context, and approving one requires the corrected
-  command.
+  command. The bot only asks about mappings it was unsure of, so the denial marks the
+  low-confidence item it answers and adds no second one.
 - **Low-confidence mappings** are the ones below the execute threshold
   ([ADR 0009](./adr/0009-confidence-gated-execution.md)), which the bot asks the user to
   confirm.
-- **Anonymization** covers both before insert. No `sender`, no `chat`. Mentions, phone numbers, JIDs, emails and URLs
-  become placeholders. The date is kept at day precision.
+- **Suggestions** come from any member, so they skip the live role check that config
+  writes make. They need the session and the `Origin`.
+- **Anonymization** covers the text and the command of all three before insert. No `sender`,
+  no `chat`. Mentions, phone numbers, JIDs, emails and URLs become placeholders. The date is
+  kept at day precision, `created_at` and `updated_at` included.
+- **Redelivery.** The id of an agent item is an HMAC of the platform, chat and message id
+  keyed with `JWT_SECRET`, so the same message gives the same row, and nobody can test an id
+  against a chat. The insert runs in the background: the reply never waits for it, and a
+  failure only logs `curation_not_captured`. Nothing is captured until the owner login is
+  configured.
 - **Retention is 30 days.** A daily background task in the app's lifespan, next to the
   media sweep, deletes older rows (indexed on `day`), so cleanup doesn't wait for a new
   insert.
 - **Actions:** approve, correct-and-approve, reject. Approving writes `agent_example`
-  and upserts that one example to Upstash. The upsert goes first, keyed by the item id,
-  and the database commit after it. If either fails the item stays pending, and approving
-  it again is safe. `agent_examples.py` stays as the seed, and
-  `index_examples.py` unions both.
+  and upserts that one example to Upstash. The upsert goes first, keyed by the text so it
+  replaces an example that says otherwise, and the database commit after it. If either fails the item stays pending, and approving
+  it again is safe. The command must be one the bot would run and the agent may pick.
+  `agent_examples.py` stays as the seed, and `index_examples.py` unions both. An approved
+  example wins over a seed with the same text.
+- **Placeholders** in an approved example teach the LLM the shape (`baixa [link]` →
+  `,dl [link]`). Such an example never runs as a direct match, which skips the LLM.
 
 ### 7.3 Stats
 
@@ -217,9 +229,11 @@ each host's own log.
 
 ### 7.5 Dead letters
 
-`DeadLetters` serves the route and the `dlq:replay` task. It replays by envelope id,
-since the owner picks what to run again. The screen shows when each command failed,
-because a reply to an old command may surprise the chat.
+`DeadLetters` serves the route and the `dlq:replay` task. It replays or deletes by envelope
+id, one or many at once, so a command the owner never saw is never touched.
+The screen shows when each command failed, who sent it and the group's name, because a
+reply to an old command may surprise the chat. The names of the groups are asked to
+WhatsApp on each listing.
 
 ## 8. Data model (Alembic)
 
@@ -233,7 +247,7 @@ command_usage_daily
   unique (chat_id, command_name, day)
 
 curation_item
-  id          uuid pk
+  id          uuid pk  -- agent items: HMAC of the message
   source      text   -- suggestion | denied | low_confidence
   text        text   -- anonymized
   command     text
@@ -241,7 +255,7 @@ curation_item
   day         date   -- indexed, drives retention
 
 agent_example
-  id          uuid pk
+  id          uuid pk  -- the curation item's, and the id in Upstash
   text        text
   command     text
 ```

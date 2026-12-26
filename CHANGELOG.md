@@ -2,6 +2,18 @@
 
 <!-- version list -->
 
+## v2.30.0 (2026-12-26)
+
+### Feat
+
+- **panel**: act on many dead letters at once and show who sent them (#652)
+- **curation**: teach the agent from suggestions and its own mistakes (#650)
+
+### Fix
+
+- **counter**: count every message when the counter is new (#653)
+- **observability**: alert on a lost session from the core's log (#651)
+
 ## v2.29.0 (2026-12-26)
 
 ### Feat

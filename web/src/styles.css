@@ -278,7 +278,91 @@ main a:not(.button) {
   background: var(--card);
 }
 
-input[type='search'] {
+.fields,
+.options form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+.fields {
+  justify-items: start;
+  max-width: 360px;
+  margin-bottom: 16px;
+}
+
+.fields label {
+  width: 100%;
+  font-weight: 700;
+}
+
+.options form {
+  align-self: start;
+}
+
+.options form div {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.options input {
+  border: 2px solid var(--ink);
+}
+
+input[type='checkbox'] {
+  flex: none;
+  width: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--action);
+}
+
+select {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+
+.bulk label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.options li:has(> select) {
+  flex-wrap: wrap;
+  align-content: space-between;
+}
+
+.options li:has(> select) > div {
+  flex: 1 0 calc(100% - 40px);
+}
+
+.options li > select {
+  flex: 1;
+}
+
+.options li:has(> select) span {
+  display: block;
+}
+
+input {
   width: min(100%, 360px);
   min-height: 48px;
   padding: 10px 20px;
@@ -287,6 +371,11 @@ input[type='search'] {
   background: var(--card);
   color: var(--ink);
   font: inherit;
+  font-weight: 400;
+}
+
+::placeholder {
+  color: color-mix(in srgb, var(--ink) 65%, transparent);
 }
 
 @media (max-width: 640px) {
