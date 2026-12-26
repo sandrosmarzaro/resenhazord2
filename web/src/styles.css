@@ -105,6 +105,21 @@ button:disabled {
   outline-offset: 3px;
 }
 
+.invites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+main a:not(.button) {
+  color: inherit;
+  font-weight: 700;
+}
+
 .platforms {
   max-width: 340px;
   margin: 0;
@@ -144,5 +159,10 @@ button:disabled {
 
   .mascot {
     height: min(62vh, 100vh - 340px);
+  }
+
+  /* The home has more text above it. */
+  .scene:has(.invites) .mascot {
+    height: min(62vh, 100vh - 470px);
   }
 }

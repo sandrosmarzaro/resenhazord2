@@ -95,7 +95,7 @@ class TestLogout:
         panel.get_by_role('button', name='Sair').click()
         expect_login(panel)
 
-        panel.goto('/')
+        panel.goto('/painel')
 
         expect_login(panel)
 
