@@ -36,7 +36,7 @@ export default function Taskbar() {
         }
       >
         <button ref={button} type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon name="face" />
+          <Icon name="start" />
           Iniciar
         </button>
         {open && (
