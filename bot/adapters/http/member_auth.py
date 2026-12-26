@@ -40,6 +40,20 @@ def from_the_panel(
         raise HTTPException(HTTPStatus.FORBIDDEN)
 
 
+async def within_the_limit(
+    request: Request,
+    auth: Annotated[MemberAuth, Depends(member_auth)],
+    cf_connecting_ip: Annotated[str | None, Header(include_in_schema=False)] = None,
+) -> None:
+    # Behind the tunnel every connection comes from cloudflared, and Cloudflare names the
+    # visitor. It overwrites the header, so a visitor can't pick another address.
+    connection = request.client.host if request.client else ''
+    if not await auth.links.admits(cf_connecting_ip or connection):
+        raise HTTPException(
+            HTTPStatus.TOO_MANY_REQUESTS, headers={'Retry-After': str(auth.links.TRY_SECONDS)}
+        )
+
+
 def member_session(
     auth: Annotated[MemberAuth, Depends(member_auth)],
     cookie: Annotated[str | None, Depends(member_cookie)],

@@ -67,6 +67,11 @@ async def _exchange(body: dict, origin: str | None = ORIGIN) -> httpx.Response:
     return await _request('POST', '/v1/auth/exchange', json=body, headers=headers)
 
 
+async def _exchange_from(address: str, token: str) -> httpx.Response:
+    headers = {'Origin': ORIGIN, 'Cf-Connecting-Ip': address}
+    return await _request('POST', '/v1/auth/exchange', json={'token': token}, headers=headers)
+
+
 class TestExchange:
     @pytest.mark.anyio
     async def test_a_login_token_becomes_a_session_cookie(self, auth, session):
@@ -105,6 +110,29 @@ class TestExchange:
 
         assert response.status_code == HTTPStatus.FORBIDDEN
         assert await auth.links.redeem(token) == session
+
+    @pytest.mark.anyio
+    async def test_a_visitor_trying_too_often_waits_a_minute(self, auth, session):
+        token = await auth.links.create(session)
+        guesses = [await _exchange_from('203.0.113.7', 'wrong') for _ in range(5)]
+
+        blocked = await _exchange_from('203.0.113.7', token)
+        neighbor = await _exchange_from('203.0.113.8', token)
+
+        assert {guess.status_code for guess in guesses} == {HTTPStatus.UNAUTHORIZED}
+        assert blocked.status_code == HTTPStatus.TOO_MANY_REQUESTS
+        assert blocked.headers['retry-after'] == '60'
+        assert neighbor.status_code == HTTPStatus.NO_CONTENT
+
+    @pytest.mark.anyio
+    async def test_another_origin_never_uses_up_the_tries_of_a_visitor(self, auth, session):
+        token = await auth.links.create(session)
+        for _ in range(6):
+            await _exchange({'token': token}, 'https://evil.test')
+
+        response = await _exchange({'token': token})
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
 
     @pytest.mark.anyio
     async def test_a_body_carrying_authority_is_refused(self, auth, session):
