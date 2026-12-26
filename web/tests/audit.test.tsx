@@ -40,7 +40,7 @@ describe('audit', () => {
       'Você ligou a manutençãoJá.',
     ],
     [change('maintenance.set', { after: { enabled: false } }), 'Você desligou a manutenção'],
-    [change('flag.clear', { actor: 'Ana', target: 'x:mars' }), 'Ana ligou ,x (mars)'],
+    [change('flag.clear', { actor: 'telegram:42', target: 'x:mars' }), '42 ligou ,x (mars)'],
     [
       change('block.add', {
         target: 'whatsapp:person',
@@ -67,6 +67,20 @@ describe('audit', () => {
     const item = await screen.findByRole('listitem');
     expect(item.textContent).toContain(words);
     expect(item.textContent).toMatch(/26\/12\/2026/);
+  });
+
+  it('tells a dev what they and the owner did', async () => {
+    server.use(
+      http.get('*/v1/staff/me', () =>
+        HttpResponse.json({ actor: 'telegram:42', scopes: ['audit'] }),
+      ),
+      http.post('*/v1/staff/session', () => new HttpResponse(null, { status: 204 })),
+    );
+    history(change('flag.clear'), change('flag.clear', { actor: 'telegram:42' }));
+
+    const items = await screen.findAllByRole('listitem');
+    expect(items[0]?.textContent).toContain('O dono ligou ,short');
+    expect(items[1]?.textContent).toContain('Você ligou ,short');
   });
 
   it('says when nothing changed yet', async () => {

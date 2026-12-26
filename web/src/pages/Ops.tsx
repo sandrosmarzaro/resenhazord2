@@ -1,4 +1,4 @@
-import { useLoaderData } from 'react-router';
+import { redirect, useLoaderData } from 'react-router';
 import { api, apiOrigin } from '../api/client.js';
 import { platformName, statusName } from '../names.js';
 import Page from '../Page.js';
@@ -11,6 +11,8 @@ export async function opsLoader() {
     api.GET('/v1/ops/whatsapp'),
   ]);
   if (platforms.response.status === 401) return null;
+  // A dev has no part in the platforms.
+  if (platforms.response.status === 403) return redirect('/ops/flags');
   if (!platforms.data) throw platforms.response;
   // A bot without WhatsApp answers 404.
   if (!link.data && link.response.status !== 404) throw link.response;
@@ -26,6 +28,7 @@ export default function Ops() {
         <a className="button" href={`${apiOrigin}/v1/owner/session`}>
           Entrar pela Cloudflare
         </a>
+        <p>É dev do bot? Manda ,login no privado dele e abre o Painel do bot.</p>
       </Message>
     );
   }

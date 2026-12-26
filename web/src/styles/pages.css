@@ -135,6 +135,7 @@
   margin-top: 22px;
 }
 
+.rows + .rows,
 .rows + .fields {
   margin-top: 14px;
 }

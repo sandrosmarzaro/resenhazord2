@@ -1,4 +1,5 @@
 import { createBrowserRouter, redirect } from 'react-router';
+import Administration, { ADMINISTRATION, administrationLoader } from './Administration.js';
 import Layout from './Layout.js';
 import Audit, { auditLoader } from './pages/Audit.js';
 import Curation, { curationLoader } from './pages/Curation.js';
@@ -36,16 +37,23 @@ export function createPanelRouter() {
             { path: '/panel/stats', Component: Stats, loader: statsLoader },
             { path: '/panel/suggest', Component: Suggest, loader: suggestLoader },
             { path: '/login', Component: Login, loader: loginLoader },
-            { path: '/ops', Component: Ops, loader: opsLoader },
-            { path: '/ops/access', Component: Traffic, loader: trafficLoader },
-            // Where the pairing was before, and saved links still point.
-            { path: '/ops/whatsapp', loader: () => redirect('/ops') },
-            { path: '/ops/dlq', Component: DeadLetters, loader: deadLettersLoader },
-            { path: '/ops/flags', Component: Flags, loader: flagsLoader },
-            { path: '/ops/people', Component: People, loader: peopleLoader },
-            { path: '/ops/health', Component: Health, loader: healthLoader },
-            { path: '/ops/audit', Component: Audit, loader: auditLoader },
-            { path: '/ops/curation', Component: Curation, loader: curationLoader },
+            {
+              id: ADMINISTRATION,
+              Component: Administration,
+              loader: administrationLoader,
+              children: [
+                { path: '/ops', Component: Ops, loader: opsLoader },
+                { path: '/ops/access', Component: Traffic, loader: trafficLoader },
+                // Where the pairing was before, and saved links still point.
+                { path: '/ops/whatsapp', loader: () => redirect('/ops') },
+                { path: '/ops/dlq', Component: DeadLetters, loader: deadLettersLoader },
+                { path: '/ops/flags', Component: Flags, loader: flagsLoader },
+                { path: '/ops/people', Component: People, loader: peopleLoader },
+                { path: '/ops/health', Component: Health, loader: healthLoader },
+                { path: '/ops/audit', Component: Audit, loader: auditLoader },
+                { path: '/ops/curation', Component: Curation, loader: curationLoader },
+              ],
+            },
             { path: '*', Component: Unavailable },
           ],
         },
