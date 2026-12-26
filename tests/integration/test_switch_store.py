@@ -97,6 +97,16 @@ class TestBlocks:
         ]
 
     @pytest.mark.anyio
+    async def test_blocking_again_adds_the_id_missing_at_first(self, store):
+        partial = replace(SPAMMER, alt_id=None)
+        await SqlBlockStore().add('owner', partial)
+
+        assert await SqlBlockStore().add('owner', partial) is False
+        assert await SqlBlockStore().add('owner', replace(SPAMMER, id=UUID(int=2))) is True
+
+        assert (await store.load()).blocks == (SPAMMER,)
+
+    @pytest.mark.anyio
     async def test_a_block_is_lifted_and_recorded(self, store):
         await SqlBlockStore().add('owner', SPAMMER)
 

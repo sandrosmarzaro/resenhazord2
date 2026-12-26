@@ -14,19 +14,21 @@ from bot.infrastructure.switch_tables import GlobalBlockRow
 
 class SqlBlockStore:
     async def add(self, actor: str, block: GlobalBlock) -> bool:
-        """False if it was already blocked."""
+        """False if it was already blocked. Blocking again adds a LID missing at first."""
+        new = insert(GlobalBlockRow).values(
+            id=block.id,
+            platform=block.platform,
+            kind=block.kind,
+            native_id=block.native_id,
+            alt_id=block.alt_id,
+        )
         async with Database.session() as session:
             added = await session.scalar(
-                insert(GlobalBlockRow)
-                .values(
-                    id=block.id,
-                    platform=block.platform,
-                    kind=block.kind,
-                    native_id=block.native_id,
-                    alt_id=block.alt_id,
-                )
-                .on_conflict_do_nothing(constraint='uq_global_block_platform_native')
-                .returning(GlobalBlockRow.id)
+                new.on_conflict_do_update(
+                    constraint='uq_global_block_platform_native',
+                    set_={'alt_id': new.excluded.alt_id},
+                    where=GlobalBlockRow.alt_id.is_(None) & new.excluded.alt_id.is_not(None),
+                ).returning(GlobalBlockRow.id)
             )
             if added is None:
                 return False
