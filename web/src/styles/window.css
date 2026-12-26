@@ -131,7 +131,7 @@
 }
 
 /* Wide and short, as an error box was. */
-.dialog {
+.dialog[open] {
   display: flex;
   width: min(460px, 100vw - 24px);
   max-width: none;
