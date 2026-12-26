@@ -17,3 +17,4 @@ class TestGroupWelcome:
 
     def test_welcome_points_to_the_menu(self):
         assert ',menu' in WHATSAPP_WELCOME
+        assert WHATSAPP_WELCOME.endswith('https://resenhazord.smarzaro.dev')

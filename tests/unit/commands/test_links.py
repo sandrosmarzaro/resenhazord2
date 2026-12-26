@@ -6,6 +6,7 @@ from tests.factories.command_data import GroupCommandDataFactory
 WHATSAPP_JID = '5527999990000@s.whatsapp.net'
 DISCORD_APP_ID = '1226632697363959951'
 TELEGRAM_USERNAME = 'resenhazord_bot'
+SITE_LINK = '🔗 Site: https://resenhazord.smarzaro.dev'
 WHATSAPP_LINK = '💬 WhatsApp: https://wa.me/5527999990000'
 DISCORD_LINK = (
     '🎮 Discord: https://discord.com/oauth2/authorize?client_id=1226632697363959951'
@@ -46,7 +47,8 @@ class TestRun:
         text = await run_links(WHATSAPP_JID, DISCORD_APP_ID, TELEGRAM_USERNAME)
 
         assert text == (
-            f'*Resenhazord em todo lugar* 🤖\n\n{WHATSAPP_LINK}\n{DISCORD_LINK}\n{TELEGRAM_LINK}'
+            f'*Resenhazord em todo lugar* 🤖\n\n{SITE_LINK}\n'
+            f'{WHATSAPP_LINK}\n{DISCORD_LINK}\n{TELEGRAM_LINK}'
         )
 
     @pytest.mark.anyio
@@ -62,4 +64,4 @@ class TestRun:
         text = await run_links(*settings)
 
         assert missing_link not in text
-        assert text.count('https://') == 2
+        assert text.count('https://') == 3

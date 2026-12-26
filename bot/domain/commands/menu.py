@@ -8,6 +8,7 @@ from bot.data.menu_messages import (
     MENU_BIBLIA,
     MENU_GRUPO,
 )
+from bot.data.site import SITE_URL
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import (
     ArgType,
@@ -67,7 +68,8 @@ class MenuCommand(Command):
                 continue
             grouped.setdefault(category, []).append(cmd)
 
-        sections: list[str] = ['\t\t\t📝 *MENU DE COMANDOS* 📝']
+        # At the top, because Discord cuts a long menu at the end.
+        sections: list[str] = [f'\t\t\t📝 *MENU DE COMANDOS* 📝\n🔗 {SITE_URL}']
 
         for category in CATEGORY_ORDER:
             cmds = grouped.get(category)

@@ -1,6 +1,7 @@
 from typing import ClassVar
 
 from bot.data.discord import INVITE_PERMISSIONS
+from bot.data.site import SITE_URL
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Category, Command, CommandConfig, ParsedCommand, Platform
 from bot.domain.jid import strip_jid
@@ -10,6 +11,7 @@ from bot.domain.models.message import BotMessage
 
 class LinksCommand(Command):
     TITLE: ClassVar[str] = '*Resenhazord em todo lugar* 🤖'
+    SITE_LINK: ClassVar[str] = f'🔗 Site: {SITE_URL}'
     WHATSAPP_LINK: ClassVar[str] = '💬 WhatsApp: https://wa.me/{}'
     DISCORD_LINK: ClassVar[str] = (
         '🎮 Discord: https://discord.com/oauth2/authorize?client_id={}'
@@ -39,7 +41,7 @@ class LinksCommand(Command):
 
     @property
     def menu_description(self) -> str:
-        return 'Mostra os links pra me chamar no WhatsApp, Discord e Telegram.'
+        return 'Mostra meu site e os links pra me chamar no WhatsApp, Discord e Telegram.'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        return [Reply.to(data).text('\n'.join([self.TITLE, '', *self._links]))]
+        return [Reply.to(data).text('\n'.join([self.TITLE, '', self.SITE_LINK, *self._links]))]
