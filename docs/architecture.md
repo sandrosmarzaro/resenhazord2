@@ -38,6 +38,10 @@ resenhazord2/
       infra/Sentry.ts            @sentry/bun initialization
       bridge/                    Broker forwarder, publisher, consumers, RPC server
       ports/WhatsAppPort.ts      TS interface the gateway serves over wa_actions/wa_rpc
+  web/                           React + Vite panel, built for Cloudflare Pages
+    openapi.json                 The API's contract; `uv run task web:types` refreshes it
+    src/router.tsx               /, /login and /ops, each with its loader
+    public/_headers              CSP and the other response headers Pages sends
   docs/
   tests/                         pytest + anyio
 ```

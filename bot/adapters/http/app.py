@@ -8,6 +8,7 @@ from pathlib import Path
 
 import structlog
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from opentelemetry import metrics
 from redis.asyncio import Redis
 
@@ -189,9 +190,22 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     logger.info('app_stopped')
 
 
+def allow_panel(fastapi_app: FastAPI, origin: str) -> None:
+    # The panel lives on another host and sends its cookie, so the browser asks first.
+    if origin:
+        fastapi_app.add_middleware(
+            CORSMiddleware,
+            allow_origins=[origin],
+            allow_credentials=True,
+            allow_methods=['GET', 'POST', 'PUT', 'DELETE'],
+            allow_headers=['Content-Type'],
+        )
+
+
 app = FastAPI(title='Resenhazord2 Python Core', lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(platforms_router)
 app.include_router(media_router)
+allow_panel(app, settings.web_origin)
 app.include_router(auth_router)
 app.include_router(owner_router)

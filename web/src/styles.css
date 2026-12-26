@@ -1,0 +1,158 @@
+:root {
+  color-scheme: light dark;
+  --sky: light-dark(#ff8a73, #2a1236);
+  --sun: light-dark(#ffd23f, #ffb35c);
+  --sea: light-dark(#1f9e97, #0e4a56);
+  --ink: light-dark(#2b1230, #ffeee6);
+  --bubble: light-dark(#fff, #46245a);
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--sky);
+  color: var(--ink);
+  font:
+    1.0625rem/1.5 system-ui,
+    sans-serif;
+}
+
+/* The sun sits behind the moai and the sea runs along the bottom of the screen. */
+.scene {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  min-height: 100%;
+  overflow: clip;
+  background:
+    linear-gradient(var(--sea), var(--sea)) bottom / 100% 14% no-repeat,
+    radial-gradient(
+      circle at 75% 48%,
+      var(--sun) min(30vh, 24vw),
+      transparent calc(min(30vh, 24vw) + 1px)
+    );
+}
+
+main {
+  padding: 32px 24px 20vh max(6vw, 24px);
+}
+
+.moai {
+  align-self: end;
+  justify-self: center;
+  width: min(90%, 62vh);
+  max-height: 84vh;
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+p {
+  max-width: 34ch;
+  margin: 0 0 16px;
+}
+
+.bubble {
+  display: inline-block;
+  padding: 14px 20px;
+  border-radius: 20px 20px 4px;
+  background: var(--bubble);
+}
+
+.bubble span {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.bubble small {
+  font-size: 0.875rem;
+}
+
+button,
+.button {
+  display: inline-block;
+  min-height: 48px;
+  padding: 11px 24px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--sky);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.platforms {
+  max-width: 340px;
+  margin: 0;
+  padding: 4px 20px;
+  border-radius: 20px;
+  background: var(--bubble);
+  list-style: none;
+}
+
+.platforms li {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+
+.platforms li + li {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.platforms .up {
+  color: light-dark(#0b6e69, #6fe0d6);
+}
+
+.platforms .failed {
+  color: light-dark(#b3261e, #ffb4a8);
+}
+
+@media (max-width: 640px) {
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    background-position:
+      bottom,
+      0 26vh;
+  }
+
+  main {
+    padding: 48px 24px 24px;
+  }
+
+  .moai {
+    width: auto;
+    height: 38vh;
+  }
+}
