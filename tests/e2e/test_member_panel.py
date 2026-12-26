@@ -117,10 +117,10 @@ class TestSmallScreen:
     def browser_context_args(self, browser_context_args):
         return {**browser_context_args, 'viewport': {'width': 360, 'height': 480}}
 
-    def test_the_logout_is_within_reach_by_scrolling(self, panel):
-        button = panel.get_by_role('button', name='Sair')
+    def test_everything_is_within_reach_by_scrolling(self, panel):
+        expect(panel.get_by_role('button', name='Sair')).to_be_in_viewport()
 
-        panel.mouse.wheel(0, 2000)
+        panel.mouse.wheel(0, 100_000)
 
-        expect(button).to_be_in_viewport()
+        expect(panel.get_by_role('switch').last).to_be_in_viewport()
         assert panel.evaluate('document.documentElement.scrollWidth <= innerWidth')

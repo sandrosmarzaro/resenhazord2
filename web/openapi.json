@@ -556,25 +556,16 @@
         }
       }
     },
-    "/v1/config/blocks/{member}": {
-      "delete": {
+    "/v1/config/unblock": {
+      "post": {
         "summary": "Unblock",
-        "operationId": "unblock_v1_config_blocks__member__delete",
+        "operationId": "unblock_v1_config_unblock_post",
         "security": [
           {
             "Member": []
           }
         ],
         "parameters": [
-          {
-            "name": "member",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Member"
-            }
-          },
           {
             "name": "origin",
             "in": "header",
@@ -592,6 +583,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberBody"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -839,6 +840,20 @@
           "role"
         ],
         "title": "MeResponse"
+      },
+      "MemberBody": {
+        "properties": {
+          "member": {
+            "type": "string",
+            "title": "Member"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "member"
+        ],
+        "title": "MemberBody"
       },
       "MemberRole": {
         "type": "string",

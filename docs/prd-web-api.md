@@ -126,7 +126,7 @@ Each is added in the phase whose screen needs it.
 |---|---|---|
 | Session | `POST /v1/auth/exchange`, `POST /v1/auth/renew`, `POST /v1/auth/logout`, `GET /v1/me` | none for exchange, else any session |
 | Owner session | `GET /v1/owner/session` | Access |
-| Config | `GET /v1/config`, `PUT` + `DELETE /v1/config/overrides/{command}`, `PUT /v1/config/policy`, `DELETE /v1/config/blocks/{member}` | member, `admin` or `dev` for writes |
+| Config | `GET /v1/config`, `PUT` + `DELETE /v1/config/overrides/{command}`, `PUT /v1/config/policy`, `POST /v1/config/unblock` | member, `admin` or `dev` for writes |
 | Dev access | `PUT /v1/config/dev-admin` | member, `admin`; a `dev` can only turn it off |
 | Re-pair | `GET /v1/ops/whatsapp`, `POST /v1/ops/whatsapp/repair` | owner `ops` |
 | Suggestions | `GET /v1/commands` (autocomplete), `POST /v1/suggestions` | member |

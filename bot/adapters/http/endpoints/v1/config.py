@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from bot.adapters.http.member_auth import live_writer, member_session
-from bot.adapters.http.schemas import ConfigResponse, PolicyBody, SwitchBody
+from bot.adapters.http.schemas import ConfigResponse, MemberBody, PolicyBody, SwitchBody
 from bot.application.chat_settings import ChatSettings, UnknownCommandError
 from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.member_session import MemberRole, MemberSession
@@ -69,9 +69,10 @@ async def set_dev_admin(body: SwitchBody, settings: Settings, key: Key, role: Wr
     await settings.store.set_dev_admin(key, enabled=body.enabled)
 
 
-@router.delete('/blocks/{member}', status_code=HTTPStatus.NO_CONTENT)
-async def unblock(member: str, settings: Settings, key: Key, _role: Writer) -> None:
-    await settings.unblock(key, member)
+# In the body, since access logs and traces keep the address and this is a phone number.
+@router.post('/unblock', status_code=HTTPStatus.NO_CONTENT)
+async def unblock(body: MemberBody, settings: Settings, key: Key, _role: Writer) -> None:
+    await settings.unblock(key, body.member)
 
 
 async def _toggle(

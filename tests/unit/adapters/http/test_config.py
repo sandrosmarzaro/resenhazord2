@@ -31,7 +31,7 @@ WRITES = [
     ('DELETE', '/v1/config/overrides/d20', None),
     ('PUT', '/v1/config/policy', {'policy': 'curated'}),
     ('PUT', '/v1/config/dev-admin', {'enabled': False}),
-    ('DELETE', f'/v1/config/blocks/{BLOCKED}', None),
+    ('POST', '/v1/config/unblock', {'member': BLOCKED}),
 ]
 
 
@@ -152,7 +152,7 @@ class TestWrite:
 
     @pytest.mark.anyio
     async def test_unblocks_a_member(self, store):
-        await _call('DELETE', f'/v1/config/blocks/{BLOCKED}')
+        await _call('POST', '/v1/config/unblock', {'member': BLOCKED})
 
         store.unblock_members.assert_awaited_once_with(KEY, [BlockedMember(key=BLOCKED)])
 

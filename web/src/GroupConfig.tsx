@@ -91,9 +91,7 @@ export default function GroupConfig({
                   aria-label={`Desbloquear ${person(member)}`}
                   disabled={busy}
                   onClick={() =>
-                    void change(() =>
-                      api.DELETE('/v1/config/blocks/{member}', { params: { path: { member } } }),
-                    )
+                    void change(() => api.POST('/v1/config/unblock', { body: { member } }))
                   }
                 >
                   Desbloquear

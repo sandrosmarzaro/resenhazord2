@@ -209,7 +209,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/config/blocks/{member}": {
+    "/v1/config/unblock": {
         parameters: {
             query?: never;
             header?: never;
@@ -218,9 +218,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
         /** Unblock */
-        delete: operations["unblock_v1_config_blocks__member__delete"];
+        post: operations["unblock_v1_config_unblock_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -314,6 +314,11 @@ export interface components {
             /** Chat */
             chat: string;
             role: components["schemas"]["MemberRole"];
+        };
+        /** MemberBody */
+        MemberBody: {
+            /** Member */
+            member: string;
         };
         /**
          * MemberRole
@@ -770,18 +775,20 @@ export interface operations {
             };
         };
     };
-    unblock_v1_config_blocks__member__delete: {
+    unblock_v1_config_unblock_post: {
         parameters: {
             query?: never;
             header?: {
                 origin?: string | null;
             };
-            path: {
-                member: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberBody"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

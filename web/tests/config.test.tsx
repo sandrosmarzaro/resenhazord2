@@ -39,6 +39,7 @@ function group(role: Schemas['MemberRole'], status = 204) {
     http.get('*/v1/config', () => HttpResponse.json(config)),
     http.put('*/v1/config/*', write),
     http.delete('*/v1/config/*', write),
+    http.post('*/v1/config/unblock', write),
   );
   open('/panel');
   return { config, writes };
@@ -72,7 +73,7 @@ describe('group config', () => {
     [
       'button',
       'Desbloquear +5511888880000',
-      'DELETE /v1/config/blocks/5511888880000@s.whatsapp.net',
+      'POST /v1/config/unblock {"member":"5511888880000@s.whatsapp.net"}',
     ],
   ])('sends the change of the %s "%s"', async (role, name, write) => {
     const { writes } = group('admin');

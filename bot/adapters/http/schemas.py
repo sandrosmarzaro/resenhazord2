@@ -58,3 +58,9 @@ class PolicyBody(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     policy: ChatPolicy
+
+
+class MemberBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    member: str = Field(repr=False)
