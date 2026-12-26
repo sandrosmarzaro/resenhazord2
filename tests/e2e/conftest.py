@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from urllib.parse import urlsplit
 
 import pytest
+from testcontainers.mongodb import MongoDbContainer
 from testcontainers.postgres import PostgresContainer
 from testcontainers.rabbitmq import RabbitMqContainer
 from testcontainers.redis import RedisContainer
@@ -38,14 +39,14 @@ def gateway(base_url, redis, tmp_path_factory) -> Iterator[Gateway]:
     with (
         RabbitMqContainer('rabbitmq:3.13') as rabbitmq,
         PostgresContainer('postgres:17-alpine', driver='asyncpg') as postgres,
+        MongoDbContainer('mongo:7') as mongo,
     ):
         broker = rabbitmq.get_connection_params()
         broker_url = f'amqp://{rabbitmq.username}:{rabbitmq.password}@{broker.host}:{broker.port}/'
         settings = {
             'RABBITMQ_URL': broker_url,
             'REDIS_URL': f'redis://{redis.get_container_host_ip()}:{redis.get_exposed_port(redis.port)}',
-            # A closed port. The default is this machine's own Mongo, which isn't the test's.
-            'MONGODB_URI': 'mongodb://127.0.0.1:1/e2e?serverSelectionTimeoutMS=100',
+            'MONGODB_URI': mongo.get_connection_url(),
             'DATABASE_URL': postgres.get_connection_url(),
             'WEB_ORIGIN': base_url,
             'JWT_SECRET': JWT_SECRET,

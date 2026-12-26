@@ -82,7 +82,7 @@ proving the code works. Frameworks in use: pytest + anyio (Python), Vitest (Gate
   fakes the binary and an image bump can drop an option it uses (#528). Run it with
   `uv run task test:container`.
 - `tests/e2e/` drives the panel with Playwright in a real Chrome. It starts the bot as a
-  process, with its queue, Redis and Postgres in containers, and serves the built front
+  process, with its queue, Redis, Postgres and Mongo in containers, and serves the built front
   with its `_headers`. Run it with `uv run task test:e2e`; add `--headed --slowmo 500` to
   the pytest command to watch.
   - **It sees the system from outside.** Nothing in it imports `bot`. A chat message goes in
