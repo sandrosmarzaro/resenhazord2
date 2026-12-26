@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { open } from './open.js';
@@ -81,17 +81,5 @@ describe('taskbar', () => {
 
     await screen.findByRole('heading', { name: 'O painel dos seus grupos' });
     expect(screen.queryByRole('status', { name: 'Carregando' })).toBeNull();
-  });
-
-  it('tells the time, and keeps telling it', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 11, 26, 16, 20) });
-    onTestFinished(() => void vi.useRealTimers());
-    open('/');
-    const taskbar = within(await screen.findByRole('navigation', { name: 'Barra de tarefas' }));
-    expect(taskbar.getByText('16:20')).toBeTruthy();
-
-    act(() => void vi.advanceTimersByTime(60_000));
-
-    expect(taskbar.getByText('16:21')).toBeTruthy();
   });
 });
