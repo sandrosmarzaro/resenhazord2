@@ -38,7 +38,7 @@ export default class Pairing {
     if (!this.pending) return;
     this.pending = false;
     try {
-      const number = (process.env.RESENHAZORD2_JID ?? '').split('@')[0];
+      const number = process.env.RESENHAZORD2_JID!.split('@')[0];
       const code = await this.session.socket!.requestPairingCode(number);
       // The QR can come before the broker that takes the code to the core.
       await this.connected;

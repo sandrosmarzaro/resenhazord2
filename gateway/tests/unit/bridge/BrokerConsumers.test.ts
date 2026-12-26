@@ -47,4 +47,28 @@ describe('BrokerConsumers', () => {
     );
     expect(oldLease.whatsapp.sendMessage).not.toHaveBeenCalled();
   });
+
+  it('tells the core once that the session opened when the broker comes back', async () => {
+    const lastRegistered = Promise.withResolvers<void>();
+    const broker = createMockBrokerPort();
+    vi.mocked(broker.respondRpc).mockReturnValueOnce(lastRegistered.promise);
+    const consumers = new BrokerConsumers(
+      broker,
+      new InFlightCommands(),
+      new SessionLink(broker, vi.fn()),
+    );
+    await consumers.start();
+    const oldRun = consumers.attach(lease());
+    await vi.waitFor(() => expect(broker.respondRpc).toHaveBeenCalledOnce());
+    await consumers.attach(lease());
+
+    lastRegistered.resolve();
+    await oldRun;
+
+    expect(broker.publish).toHaveBeenCalledExactlyOnceWith(
+      'resenhazord.events',
+      'whatsapp.session_open',
+      expect.any(Buffer),
+    );
+  });
 });
