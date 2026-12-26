@@ -32,7 +32,7 @@ describe('renewal', () => {
 
   it('renews on opening and then once per interval', async () => {
     const { renewals, reads } = panel(renewed);
-    open('/');
+    open('/panel');
     await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
     expect(renewals).toHaveBeenCalledTimes(1);
 
@@ -44,7 +44,7 @@ describe('renewal', () => {
 
   it('shows the role the person has now', async () => {
     const { session, reads } = panel(renewed);
-    open('/');
+    open('/panel');
     await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
     session.role = 'member';
 
@@ -59,7 +59,7 @@ describe('renewal', () => {
       return new HttpResponse(null, { status: 401 });
     });
 
-    open('/');
+    open('/panel');
 
     expect(await screen.findByText(',login')).toBeTruthy();
   });
@@ -69,7 +69,7 @@ describe('renewal', () => {
     ['is out of reach', () => HttpResponse.error()],
   ])('keeps the page and tries again when the API %s', async (_, failure) => {
     const { renewals, reads } = panel(failure);
-    open('/');
+    open('/panel');
     await vi.waitFor(() => expect(renewals).toHaveBeenCalledTimes(1));
 
     await later();
@@ -91,7 +91,7 @@ describe('renewal', () => {
     let answerLogout: (answer: Response) => void = () => {};
     const loggedOut = new Promise<Response>((resolve) => (answerLogout = resolve));
     server.use(http.post('*/v1/auth/logout', () => loggedOut));
-    open('/');
+    open('/panel');
     await vi.waitFor(() => expect(inFlight).toHaveLength(1));
     await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
     // Before the logout is even answered, or a late cookie could outlive it.

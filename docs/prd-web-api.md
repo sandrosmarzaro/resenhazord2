@@ -257,6 +257,10 @@ called through `openapi-fetch`, so a contract change breaks `tsc`. Data through
 TanStack Query, routes through React Router. Strict CSP via Pages `_headers`.
 Deployed with `wrangler pages deploy` on releases, no previews.
 
+`/` is the public home, with the invite to each platform. The member's screens start at
+`/panel` and the owner's at `/ops`. Search engines may index only the home.
+Addresses are in English, and the text on the page in Portuguese.
+
 ## 11. Phased plan (PRs ≤ 5 production files)
 
 1. **Domain (done 2026-12-25).** `smarzaro.dev` is on Cloudflare Registrar, with the

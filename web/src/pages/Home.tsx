@@ -1,35 +1,23 @@
-import { Form, redirect, useLoaderData, useNavigation } from 'react-router';
-import { api } from '../api/client.js';
-import { platformName, roleName } from '../names.js';
-import { useRenewal } from '../useRenewal.js';
-
-export async function homeLoader() {
-  const { data, response } = await api.GET('/v1/me');
-  if (data) return data;
-  if (response.status === 401) return redirect('/login');
-  throw response;
-}
-
-export async function logout() {
-  const { response } = await api.POST('/v1/auth/logout');
-  if (!response.ok) throw response;
-  return redirect('/login');
-}
+import { Link } from 'react-router';
+import { invites } from '../invites.js';
 
 export default function Home() {
-  const { chat, role } = useLoaderData<typeof homeLoader>();
-  const { state } = useNavigation();
-  useRenewal();
   return (
     <>
-      <h1>Você entrou</h1>
+      <h1>Bota o Resenhazord na resenha</h1>
+      <p>Memes, downloads, figurinhas, jogos e mais uns cinquenta comandos no seu grupo.</p>
+      <ul className="invites">
+        {invites.map(({ label, href }) => (
+          <li key={href}>
+            <a className="button" href={href}>
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
       <p>
-        Grupo do {platformName(chat.split(':')[0])}, como {roleName[role]}.
+        Já tem o bot no grupo? <Link to="/panel">Entra no painel</Link>
       </p>
-      <p>As telas do grupo ainda estão em construção.</p>
-      <Form method="post">
-        <button disabled={state !== 'idle'}>Sair</button>
-      </Form>
     </>
   );
 }
