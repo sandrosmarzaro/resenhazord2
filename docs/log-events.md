@@ -58,6 +58,8 @@ count, group or alert on. The other events explain one.
 | `live_role_unavailable` | warning | `platform`, `error_type` | a panel session asked for its role again and the platform failed or took over 10 s. The renewal got a 503 and the session kept its current cookie |
 | `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |
 | `rpc_cleanup_timeout` | warning | `queue` | a WhatsApp RPC (`group_metadata` and others) couldn't cancel its reply consumer within 5 s, a sign of a wedged broker. The caller still got its own reply or timeout. The cancel keeps going in the background, and the reply queue goes away once it lands or the connection closes |
+| `curation_not_captured` | warning | `source`, `error` | the core couldn't store an uncertain (`low_confidence`) or denied (`denied`) agent mapping for the owner to curate. The reply went out. `error` is the exception class, since its message holds the request |
+| `curation_sweep_failed` | warning | `error` | the daily delete of curation items older than 30 days failed. It runs again the next day and on every start |
 | `execution_record_failed` | warning | `error` | the core couldn't store a command's execution record in Redis. The reply went out, but a `,bug` quoting it will find no record ([bug-reports.md](bug-reports.md)) |
 
 ## Gateway events
