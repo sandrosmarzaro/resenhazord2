@@ -1,0 +1,72 @@
+import { screen } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import type { components } from '../src/api/schema.js';
+import { open } from './open.js';
+import { server } from './server.js';
+
+type Change = components['schemas']['Change'];
+
+const change = (action: string, fields: Partial<Change> = {}): Change => ({
+  actor: 'owner',
+  action,
+  target: 'short:all',
+  before: null,
+  after: null,
+  ...fields,
+});
+
+function history(...changes: Change[]) {
+  const entries = changes.map((one, minute) => ({
+    change: one,
+    at: `2026-12-26T12:0${minute}:00Z`,
+  }));
+  server.use(http.get('*/v1/audit', () => HttpResponse.json(entries)));
+  open('/ops/audit');
+}
+
+describe('audit', () => {
+  it.each([
+    [
+      change('flag.set', { after: { enabled: false, reason: 'YouTube fora do ar.' } }),
+      'Você desligou ,short (em todo lugar)YouTube fora do ar.',
+    ],
+    [change('flag.set', { after: { enabled: true } }), 'Você ligou ,short (em todo lugar)'],
+    [change('flag.clear', { target: 'agent:discord' }), 'Você ligou a IA (só no Discord)'],
+    [
+      change('maintenance.set', {
+        target: 'maintenance',
+        after: { enabled: true, message: 'Já.' },
+      }),
+      'Você ligou a manutençãoJá.',
+    ],
+    [change('maintenance.set', { after: { enabled: false } }), 'Você desligou a manutenção'],
+    [change('flag.clear', { actor: 'Ana', target: 'x:mars' }), 'Ana ligou ,x (mars)'],
+    [change('block.add', { target: 'someone' }), 'Você block.add someone'],
+  ])('tells what happened: %#', async (one, words) => {
+    history(one);
+
+    const item = await screen.findByRole('listitem');
+    expect(item.textContent).toContain(words);
+    expect(item.textContent).toMatch(/26\/12\/2026/);
+  });
+
+  it('says when nothing changed yet', async () => {
+    history();
+
+    expect(await screen.findByText('Nenhuma mudança ainda.')).toBeTruthy();
+  });
+
+  it.each([
+    [401, 'Só para o dono'],
+    [503, 'O painel não respondeu'],
+  ])('answers %i with "%s"', async (status, heading) => {
+    server.use(
+      http.get('*/v1/ops/platforms', () => new HttpResponse(null, { status: 401 })),
+      http.get('*/v1/audit', () => new HttpResponse(null, { status })),
+    );
+
+    open('/ops/audit');
+
+    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
+  });
+});

@@ -1,7 +1,9 @@
 import { createBrowserRouter, redirect } from 'react-router';
 import Layout from './Layout.js';
+import Audit, { auditLoader } from './pages/Audit.js';
 import Curation, { curationLoader } from './pages/Curation.js';
 import DeadLetters, { deadLettersLoader } from './pages/DeadLetters.js';
+import Flags, { flagsLoader } from './pages/Flags.js';
 import Group, { groupLoader, logout } from './pages/Group.js';
 import Groups, { chooseGroup, groupsLoader } from './pages/Groups.js';
 import Home, { homeLoader } from './pages/Home.js';
@@ -37,6 +39,8 @@ export function createPanelRouter() {
             // Where the pairing was before, and saved links still point.
             { path: '/ops/whatsapp', loader: () => redirect('/ops') },
             { path: '/ops/dlq', Component: DeadLetters, loader: deadLettersLoader },
+            { path: '/ops/flags', Component: Flags, loader: flagsLoader },
+            { path: '/ops/audit', Component: Audit, loader: auditLoader },
             { path: '/ops/curation', Component: Curation, loader: curationLoader },
             { path: '*', Component: Unavailable },
           ],

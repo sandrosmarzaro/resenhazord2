@@ -1,0 +1,62 @@
+import { redirect, useLoaderData } from 'react-router';
+import type { components } from '../api/schema.js';
+import { api } from '../api/client.js';
+import { flagName, flagPlatformName } from '../names.js';
+import Page from '../Page.js';
+
+type Change = components['schemas']['Change'];
+
+const when = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+const actorName: Record<string, string> = { owner: 'Você' };
+
+export async function auditLoader() {
+  const { data, response } = await api.GET('/v1/audit');
+  if (data) return data;
+  if (response.status === 401) return redirect('/ops');
+  throw response;
+}
+
+const inside = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+
+const flagTarget = (target: string) => {
+  const [name = '', platform = ''] = target.split(':');
+  const places: Record<string, string> = flagPlatformName;
+  return `${inside(flagName(name))} (${inside(places[platform] ?? platform)})`;
+};
+
+const sentences: Record<string, (change: Change) => string> = {
+  'flag.set': ({ target, after }) =>
+    `${after?.enabled ? 'ligou' : 'desligou'} ${flagTarget(target)}`,
+  'flag.clear': ({ target }) => `ligou ${flagTarget(target)}`,
+  'maintenance.set': ({ after }) => `${after?.enabled ? 'ligou' : 'desligou'} a manutenção`,
+};
+
+// An action this version doesn't know yet still shows up, by its own name.
+const sentence = (change: Change) =>
+  sentences[change.action]?.(change) ?? `${change.action} ${change.target}`;
+
+const words = ({ after }: Change) => String(after?.reason ?? after?.message ?? '');
+
+export default function Audit() {
+  const entries = useLoaderData<typeof auditLoader>();
+  return (
+    <Page of="owner" title="Quem mudou o quê">
+      <p>As últimas 100 mudanças. Cada uma fica guardada por um ano.</p>
+      {entries.length === 0 && <p>Nenhuma mudança ainda.</p>}
+      <ul className="rows" aria-label="Mudanças">
+        {entries.map(({ change, at }) => (
+          <li key={`${at} ${change.target}`}>
+            <div>
+              <strong>
+                {actorName[change.actor] ?? change.actor} {sentence(change)}
+              </strong>
+              {words(change) && <small>{words(change)}</small>}
+            </div>
+            <time dateTime={at}>{when.format(new Date(at))}</time>
+          </li>
+        ))}
+      </ul>
+    </Page>
+  );
+}
