@@ -2,6 +2,33 @@
 
 <!-- version list -->
 
+## v2.33.0 (2026-12-26)
+
+### Feat
+
+- **gateway**: list the groups and leave one (#681)
+- **web**: open the administration to devs from their groups (#680)
+- **admin**: let devs into the administration through ,login
+- **web**: block people, manage devs and see which commands break (#677)
+- **admin**: count which commands break and with what
+- **admin**: block people and manage devs from the API
+- **gateway**: answer a phone lookup with the LID
+- **admin**: ignore a person or a group in the whole bot
+- **web**: turn commands off and see who changed what (#673)
+- **api**: turn commands off and open maintenance from the panel
+- **api**: show who changed what in the administration
+- **admin**: obey the bot-wide flags and maintenance
+- **admin**: keep bot-wide switches in postgres with an audit trail
+- **web**: warn who has no group yet and gather the owner's screens (#668)
+
+### Fix
+
+- **admin**: let go of a failed command's media while counting it
+- **admin**: record what a completed block was before
+- **admin**: complete a block saved without the LID
+- **web**: end the panel session of someone who gets blocked
+- **admin**: read a change back soon when the first reading fails
+
 ## v2.32.0 (2026-12-26)
 
 ### Feat
