@@ -484,6 +484,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Flags */
+        get: operations["list_flags_v1_flags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/flags/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Flag */
+        put: operations["set_flag_v1_flags__name__put"];
+        post?: never;
+        /** Clear Flag */
+        delete: operations["clear_flag_v1_flags__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Maintenance */
+        get: operations["read_maintenance_v1_maintenance_get"];
+        /** Set Maintenance */
+        put: operations["set_maintenance_v1_maintenance_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -632,6 +685,42 @@ export interface components {
                 [key: string]: components["schemas"]["LetterAction"];
             };
         };
+        /**
+         * Flag
+         * @description The bot-wide state of a command or of the agent, on one platform or on all.
+         */
+        Flag: {
+            /** Name */
+            name: string;
+            /** Enabled */
+            enabled: boolean;
+            /** @default all */
+            platform: components["schemas"]["Platform"];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** FlagBody */
+        FlagBody: {
+            /** Enabled */
+            enabled: boolean;
+            /** @default all */
+            platform: components["schemas"]["Platform"];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** FlagsResponse */
+        FlagsResponse: {
+            /** Commands */
+            commands: components["schemas"]["Switchable"][];
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -663,6 +752,29 @@ export interface components {
         LoginToken: {
             /** Token */
             token: string;
+        };
+        /** Maintenance */
+        Maintenance: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** MaintenanceBody */
+        MaintenanceBody: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
         };
         /** MeResponse */
         MeResponse: {
@@ -740,6 +852,13 @@ export interface components {
         SwitchBody: {
             /** Enabled */
             enabled: boolean;
+        };
+        /** Switchable */
+        Switchable: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
         };
         /** Tally */
         Tally: {
@@ -1574,6 +1693,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+        };
+    };
+    list_flags_v1_flags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagsResponse"];
+                };
+            };
+        };
+    };
+    set_flag_v1_flags__name__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlagBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_flag_v1_flags__name__delete: {
+        parameters: {
+            query?: {
+                platform?: components["schemas"]["Platform"];
+            };
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_maintenance_v1_maintenance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maintenance"];
+                };
+            };
+        };
+    };
+    set_maintenance_v1_maintenance_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

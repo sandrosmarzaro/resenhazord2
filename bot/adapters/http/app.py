@@ -24,6 +24,7 @@ from bot.adapters.http.endpoints.v1.config import router as config_router
 from bot.adapters.http.endpoints.v1.curation import member_router as suggestions_router
 from bot.adapters.http.endpoints.v1.curation import router as curation_router
 from bot.adapters.http.endpoints.v1.dlq import router as dlq_router
+from bot.adapters.http.endpoints.v1.flags import router as flags_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
 from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
@@ -44,6 +45,7 @@ from bot.application.command_registry import CommandRegistry
 from bot.application.curation import Curation
 from bot.application.member_groups import MemberGroups
 from bot.application.register_commands import example_index, register_all_commands
+from bot.application.switchable_commands import SwitchableCommands
 from bot.application.throttled_agent import ThrottledAgent
 from bot.application.traffic_report import TrafficReport
 from bot.application.usage_counter import UsageCounter
@@ -242,6 +244,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.group_names = core.group_names
     await SchemaMigrator.upgrade(Database.engine())
     switches = core.config.switches
+    fastapi_app.state.switches = switches
+    fastapi_app.state.switchable_commands = SwitchableCommands(core.registry)
     # Loaded before the first command can arrive.
     await switches.reload()
     usage = _usage_counter(core.registry)
@@ -307,3 +311,4 @@ app.include_router(stats_router)
 app.include_router(suggestions_router)
 app.include_router(curation_router)
 app.include_router(audit_router)
+app.include_router(flags_router)
