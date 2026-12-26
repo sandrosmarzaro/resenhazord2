@@ -1,3 +1,5 @@
+from http import HTTPStatus
+
 import pytest
 from playwright.sync_api import Browser, BrowserContext, Page, expect
 
@@ -84,7 +86,7 @@ class TestRenewal:
         with panel.expect_response('**/v1/auth/renew', timeout=SILENCE_MS) as renewal:
             panel.reload()
 
-        assert renewal.value.status == 503
+        assert renewal.value.status == HTTPStatus.SERVICE_UNAVAILABLE
         expect_inside(panel)
 
 
