@@ -408,6 +408,38 @@ class TestLifespan:
         assert 'member_auth_disabled' in [log['event'] for log in logs]
 
     @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('missing', 'is_open'),
+        [
+            ({}, True),
+            ({'redis_url': None}, True),
+            ({'web_origin': ''}, False),
+            ({'jwt_secret': 'short'}, False),
+            ({'owner_emails': ''}, False),
+            ({'cf_access_team_domain': ''}, False),
+            ({'cf_access_aud': ''}, False),
+        ],
+    )
+    async def test_opens_the_owner_side_once_access_is_configured(self, mocker, missing, is_open):
+        configured = {
+            'jwt_secret': 's' * 32,
+            'web_origin': 'https://panel.test',
+            'owner_emails': 'Owner@panel.test, second@panel.test,',
+            'cf_access_team_domain': 'team.cloudflareaccess.com',
+            'cf_access_aud': 'aud',
+        }
+        for name, value in {**configured, **missing}.items():
+            mocker.patch.object(app.settings, name, value)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            auth = fastapi_app.state.owner_auth
+
+        assert (auth is not None) is is_open
+        if auth:
+            assert auth.emails == {'owner@panel.test', 'second@panel.test'}
+
+    @pytest.mark.anyio
     async def test_watches_the_event_loop_lag_until_shutdown(self, mocker):
         started = asyncio.Event()
         stopped = asyncio.Event()

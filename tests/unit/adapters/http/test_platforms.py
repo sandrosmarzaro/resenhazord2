@@ -5,7 +5,10 @@ import pytest
 
 from bot.adapters.http.app import app
 from bot.domain.commands.base import Platform
+from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.platform_supervisor import PlatformStatus, PlatformSupervisor
+
+SECRET = b's' * 32
 
 
 @pytest.fixture
@@ -17,14 +20,16 @@ def anyio_backend():
 def supervisor(mocker):
     supervisor = mocker.Mock(spec=PlatformSupervisor)
     app.state.platforms = supervisor
+    app.state.owner_auth = mocker.Mock(tokens=OwnerTokens(SECRET))
     yield supervisor
-    del app.state.platforms
+    del app.state.platforms, app.state.owner_auth
 
 
 async def _get_platforms() -> httpx.Response:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url='http://core') as client:
-        return await client.get('/v1/ops/platforms')
+        cookie = f'__Host-owner={OwnerTokens(SECRET).issue("owner@panel.test")}'
+        return await client.get('/v1/ops/platforms', headers={'Cookie': cookie})
 
 
 class TestListPlatforms:

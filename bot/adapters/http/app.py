@@ -17,8 +17,10 @@ from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
+from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
 from bot.adapters.http.member_auth import MemberAuth
+from bot.adapters.http.owner_auth import OwnerAuth
 from bot.adapters.telegram.bot import TelegramBot
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
 from bot.application.birthday_scheduler import BirthdayScheduler
@@ -29,6 +31,7 @@ from bot.application.throttled_agent import ThrottledAgent
 from bot.domain.commands.base import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
+from bot.infrastructure.access_identity import AccessIdentity
 from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.command_inbox import RedisCommandInbox
@@ -37,6 +40,7 @@ from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
 from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
 from bot.infrastructure.schema_migrator import SchemaMigrator
@@ -105,6 +109,18 @@ def _member_auth() -> MemberAuth | None:
     return MemberAuth(SessionTokens(secret), LoginLinks(redis), settings.web_origin)
 
 
+def _owner_auth() -> OwnerAuth | None:
+    if not settings.owner_ready:
+        return None
+    emails = (email.strip().casefold() for email in settings.owner_emails.split(','))
+    return OwnerAuth(
+        AccessIdentity.of_team(settings.cf_access_team_domain, settings.cf_access_aud),
+        OwnerTokens(settings.jwt_secret.encode()),
+        frozenset(filter(None, emails)),
+        settings.web_origin,
+    )
+
+
 async def _sweep_media(spool: MediaSpool) -> None:
     while True:
         await asyncio.to_thread(spool.sweep)
@@ -144,6 +160,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     media_links = _media_links(spool.path)
     fastapi_app.state.media_links = media_links
     fastapi_app.state.member_auth = _member_auth()
+    fastapi_app.state.owner_auth = _owner_auth()
     core = register_all_commands(media_spool=spool.path)
     await SchemaMigrator.upgrade(Database.engine())
     platforms = PlatformSupervisor()
@@ -177,3 +194,4 @@ app.include_router(health_router)
 app.include_router(platforms_router)
 app.include_router(media_router)
 app.include_router(auth_router)
+app.include_router(owner_router)
