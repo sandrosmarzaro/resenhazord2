@@ -109,7 +109,7 @@ jobs:
         run: |
           ssh -o ServerAliveInterval=60 -o ServerAliveCountMax=5 \
             "$VPS_USER@$VPS_HOST" \
-            "cd $VPS_APP_DIR && git pull && docker compose -f compose.core.yml pull && docker compose -f compose.core.yml up -d --no-build && docker compose -f compose.core.yml up -d --no-build --no-deps --force-recreate alloy && docker image prune -af"
+            "cd $VPS_APP_DIR && git pull && docker compose -f compose.core.yml pull && docker compose -f compose.core.yml up -d --no-build --wait --wait-timeout 180 && docker compose -f compose.core.yml up -d --no-build --no-deps --force-recreate alloy && docker image prune -af"
 
   # After the core, so the front never calls a route the API doesn't have yet. Off until the
   # PAGES_PROJECT repository variable names the Cloudflare Pages project.

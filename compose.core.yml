@@ -48,6 +48,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
+      # The bot takes about 30 s to start on the core, and the deploy waits for healthy.
+      start_period: 90s
 
   # Core-node OTel collector (hybrid egress): receives OTLP from the bot, derives
   # RED from the command.handle spans (spanmetrics), scrapes host RAM/CPU/swap, and
