@@ -349,7 +349,7 @@ class TestLifespan:
         async def expire(_before) -> None:
             swept.set()
 
-        app.SqlCurationStore.return_value.expire = expire
+        mocker.patch.object(app.SqlCurationStore.return_value, 'expire', expire)
 
         async with app.lifespan(FastAPI()), asyncio.timeout(5):
             await swept.wait()
