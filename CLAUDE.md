@@ -90,6 +90,7 @@ Prefer Claude slash commands and task runners over memorizing script names.
 | Gateway tests | `uv run task test:ts` |
 | Core image tests | `uv run task test:container` |
 | End-to-end tests | `uv run task test:e2e` |
+| Local review, up to 3 PRs, before the push | `uv run task review <branches>` |
 | All tasks | `uv run task --list` |
 | Gateway scripts | `cd gateway && bun run` |
 | Docker | `docker compose build && docker compose up -d` |

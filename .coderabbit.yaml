@@ -9,8 +9,10 @@ reviews:
   profile: assertive
   poem: false
   auto_review:
+    # Only applies once the repository has 10 stars. Until then the CLI reviews every PR
+    # before the push (docs/git-flow.md, "Local review before the push").
     # develop is the default branch and always reviewed. main is left out: its PRs are
-    # releases of already reviewed work, and a hotfix gets a manual `@coderabbitai review`.
+    # releases of already reviewed work.
     base_branches:
       - ^(feat|fix|refactor|docs|chore|ci|test|perf|style|build|revert)/
   # Lockfiles and generated files are skipped by CodeRabbit's default filters.
