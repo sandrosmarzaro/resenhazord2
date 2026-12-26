@@ -1,7 +1,7 @@
 import random
 from http import HTTPStatus
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -26,6 +26,8 @@ class RedGifs:
     # Deeper trending pages drift away from the tag.
     MAX_PAGE = 10
     VIDEO_TYPE = 1
+    # Tags people also put on videos that aren't it. RedGifs files each item under its own.
+    SEXUALITIES: ClassVar[frozenset[str]] = frozenset({'gay', 'lesbian', 'trans'})
     VIDEOS_ONLY = 'g'
     DOWNLOAD_SUFFIX = '.download'
     VIDEO_SUFFIX = '.mp4'
@@ -73,13 +75,32 @@ class RedGifs:
         # A page past the tag's last one is a 500, so the first page says how many there are.
         first = await self._search({**params, 'page': 1})
         pages = min(first['pages'], self.MAX_PAGE)
+        tag = params['tags']
+        not_found = MediaNotFoundError(f'Não achei nada pra *{tag}* 🫣')
         if not pages:
-            msg = f'Não achei nada pra *{params["tags"]}* 🫣'
-            raise MediaNotFoundError(msg)
+            raise not_found
         page = random.randint(1, pages)
-        if page == 1:
-            return first['gifs']
-        return (await self._search({**params, 'page': page}))['gifs']
+        drawn = first if page == 1 else await self._search({**params, 'page': page})
+        # A tag RedGifs doesn't know comes back with hundreds of unrelated items.
+        relevant = self._relevant(drawn, tag) or self._relevant(first, tag)
+        if not relevant:
+            raise not_found
+        return relevant
+
+    @classmethod
+    def _relevant(cls, page: dict[str, Any], tag: str) -> list[dict[str, Any]]:
+        # RedGifs reads "redhead amateur" as two tags, so the words may be in different ones.
+        words = set(tag.casefold().split())
+        return [item for item in page['gifs'] if cls._is_about(item, words)]
+
+    @classmethod
+    def _is_about(cls, item: dict[str, Any], words: set[str]) -> bool:
+        niches = [niche.replace('-', ' ') for niche in item.get('niches') or []]
+        labels = ' '.join([*item.get('tags', []), *niches]).casefold()
+        if not words <= set(labels.split()):
+            return False
+        sexuality = item.get('sexuality')
+        return not sexuality or words & cls.SEXUALITIES <= set(sexuality)
 
     async def _search(self, params: dict[str, Any]) -> dict[str, Any]:
         response = await self._get_search(params)
