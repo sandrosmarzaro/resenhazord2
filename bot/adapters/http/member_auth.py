@@ -12,7 +12,7 @@ from bot.domain.models.member_session import MemberSession
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import InvalidSessionError, SessionTokens
 
-member_cookie = APIKeyCookie(name='__Host-member', auto_error=False)
+member_cookie = APIKeyCookie(name='__Host-member', scheme_name='Member', auto_error=False)
 
 
 @dataclass(frozen=True)

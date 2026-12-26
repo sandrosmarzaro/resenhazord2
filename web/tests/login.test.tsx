@@ -70,4 +70,16 @@ describe('login', () => {
 
     expect(await screen.findByText('O painel não respondeu')).toBeTruthy();
   });
+
+  it('takes a new link pasted after the API was down', async () => {
+    exchangeAnswers(503);
+    open('/login#t=abc');
+    await screen.findByText('O painel não respondeu');
+    const tokens = exchangeAnswers(401);
+
+    window.location.hash = '#t=second';
+
+    expect(await screen.findByText('Esse link já era')).toBeTruthy();
+    expect(tokens).toEqual([{ token: 'second' }]);
+  });
 });

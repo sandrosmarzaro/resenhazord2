@@ -42,5 +42,7 @@ describe('ops', () => {
     open('/ops');
 
     expect(await screen.findByText('O painel não respondeu')).toBeTruthy();
+    const retry = screen.getByRole('link', { name: 'Tentar de novo' });
+    expect(retry.getAttribute('href')).toBe('/ops');
   });
 });

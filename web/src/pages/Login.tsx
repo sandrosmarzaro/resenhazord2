@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { redirect, useLoaderData, useRevalidator } from 'react-router';
+import { redirect, useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
 
 const refusals = {
@@ -28,15 +27,6 @@ export async function loginLoader() {
 
 export default function Login() {
   const { refusal } = useLoaderData<typeof loginLoader>();
-  const { revalidate } = useRevalidator();
-
-  // A second link pasted in the same tab only changes the hash, which runs no loader.
-  useEffect(() => {
-    const takeLink = () => void revalidate();
-    window.addEventListener('hashchange', takeLink);
-    return () => window.removeEventListener('hashchange', takeLink);
-  }, [revalidate]);
-
   return (
     <>
       <h1>{refusal?.title ?? 'O painel do seu grupo'}</h1>

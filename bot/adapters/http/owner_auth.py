@@ -13,7 +13,7 @@ from bot.infrastructure.access_identity import AccessIdentity
 from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.session_tokens import InvalidSessionError
 
-owner_cookie = APIKeyCookie(name='__Host-owner', auto_error=False)
+owner_cookie = APIKeyCookie(name='__Host-owner', scheme_name='Owner', auto_error=False)
 
 
 @dataclass(frozen=True)
