@@ -33,3 +33,13 @@ export const categoryName: Record<Schemas['Category'], string> = {
 };
 
 export const commandName = (name: string) => `,${name}`;
+
+export const flagPlatformName: Record<Schemas['Platform'], string> = {
+  all: 'Em todo lugar',
+  whatsapp: 'Só no WhatsApp',
+  discord: 'Só no Discord',
+  telegram: 'Só no Telegram',
+};
+
+// The agent is the one flag that isn't a command.
+export const flagName = (name: string) => (name === 'agent' ? 'A IA' : commandName(name));
