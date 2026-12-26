@@ -134,7 +134,7 @@ Each is added in the phase whose screen needs it.
 | Stats | `GET /v1/stats?days=` (all time without it) | member |
 | Public ranking | `GET /v1/public/ranking` | none |
 | Probes and visitors | `GET /v1/ops/traffic?days=` | owner `ops` |
-| Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/replay` | owner `ops` |
+| Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/actions` | owner `ops` |
 
 The chat always comes from the token, never from the path.
 
@@ -229,9 +229,11 @@ each host's own log.
 
 ### 7.5 Dead letters
 
-`DeadLetters` serves the route and the `dlq:replay` task. It replays by envelope id,
-since the owner picks what to run again. The screen shows when each command failed,
-because a reply to an old command may surprise the chat.
+`DeadLetters` serves the route and the `dlq:replay` task. It replays or deletes by envelope
+id, one or many at once, so a command the owner never saw is never touched.
+The screen shows when each command failed, who sent it and the group's name, because a
+reply to an old command may surprise the chat. The names of the groups are asked to
+WhatsApp on each listing.
 
 ## 8. Data model (Alembic)
 

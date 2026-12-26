@@ -12,6 +12,7 @@ from bot.application.config_editor import ConfigEditor
 from bot.application.config_service import ConfigService
 from bot.application.curation_capture import CurationCapture
 from bot.application.example_selector import ExampleSelector
+from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
 from bot.application.llm_command_mapper import LLMCommandMapper
 from bot.application.member_blocks import MemberBlocks
@@ -130,6 +131,7 @@ def register_all_commands(
         registry,
         LiveRoles(admin),
         ChatSettings(config_store, commands),
+        GroupNames(),
     )
 
 

@@ -128,10 +128,10 @@
         ]
       }
     },
-    "/v1/ops/dlq/replay": {
+    "/v1/ops/dlq/actions": {
       "post": {
-        "summary": "Replay",
-        "operationId": "replay_v1_ops_dlq_replay_post",
+        "summary": "Settle",
+        "operationId": "settle_v1_ops_dlq_actions_post",
         "security": [
           {
             "Owner": []
@@ -160,7 +160,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReplayBody"
+                "$ref": "#/components/schemas/DeadLetterActions"
               }
             }
           }
@@ -1357,6 +1357,28 @@
               }
             ],
             "title": "Failed At"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender"
+          },
+          "chat_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Name"
           }
         },
         "type": "object",
@@ -1368,6 +1390,25 @@
         ],
         "title": "DeadLetter",
         "description": "A command that failed every attempt. Its media stays in the queue."
+      },
+      "DeadLetterActions": {
+        "properties": {
+          "actions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LetterAction"
+            },
+            "type": "object",
+            "maxProperties": 100,
+            "minProperties": 1,
+            "title": "Actions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actions"
+        ],
+        "title": "DeadLetterActions"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1381,6 +1422,14 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "LetterAction": {
+        "type": "string",
+        "enum": [
+          "replay",
+          "delete"
+        ],
+        "title": "LetterAction"
       },
       "LinkState": {
         "properties": {
@@ -1590,21 +1639,6 @@
         ],
         "title": "Probes",
         "description": "Who asked for the paths only scanners want (ADR 0018)."
-      },
-      "ReplayBody": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Id"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "title": "ReplayBody"
       },
       "SuggestionBody": {
         "properties": {

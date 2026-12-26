@@ -4,6 +4,7 @@ from bot.application.chat_settings import CommandState
 from bot.domain.commands.base import Platform
 from bot.domain.models.chat_config import ChatPolicy
 from bot.domain.models.member_session import MemberRole
+from bot.infrastructure.dead_letters import DeadLetters, LetterAction
 from bot.infrastructure.platform_supervisor import PlatformStatus
 
 
@@ -80,8 +81,8 @@ class ApprovalBody(BaseModel):
     command: str | None = Field(default=None, min_length=1, max_length=200)
 
 
-class ReplayBody(BaseModel):
+class DeadLetterActions(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    # One at a time: an old command's reply may surprise its chat, so the owner picks.
-    id: str = Field(min_length=1)
+    # By id, so a command the owner never saw is never touched.
+    actions: dict[str, LetterAction] = Field(min_length=1, max_length=DeadLetters.MAX_LISTED)

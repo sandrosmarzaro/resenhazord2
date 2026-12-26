@@ -6,11 +6,13 @@ import pytest
 from aio_pika.exceptions import AMQPConnectionError
 
 from bot.adapters.http.app import app
-from bot.infrastructure.dead_letters import DeadLetter, DeadLetters
+from bot.application.group_names import GroupNames
+from bot.infrastructure.dead_letters import DeadLetter, DeadLetters, LetterAction
 from bot.infrastructure.owner_tokens import OwnerTokens
 
 SECRET = b's' * 32
 ORIGIN = 'https://panel.test'
+BOTH = {'actions': {'one': 'replay', 'two': 'delete'}}
 
 
 @pytest.fixture
@@ -28,10 +30,14 @@ def owner(mocker):
 @pytest.fixture
 def letters(mocker, owner):
     letters = mocker.create_autospec(DeadLetters, instance=True)
-    letters.replay.return_value = 1
+    letters.settle.return_value = 1
+    names = mocker.create_autospec(GroupNames, instance=True)
+    names.of.return_value = {'g@g.us': 'Resenha'}
     app.state.dead_letters = letters
+    app.state.group_names = names
     yield letters
     del app.state.dead_letters
+    del app.state.group_names
 
 
 async def _call(
@@ -46,18 +52,32 @@ async def _call(
 
 class TestList:
     @pytest.mark.anyio
-    async def test_lists_what_failed_and_when(self, letters):
+    async def test_lists_what_failed_where_and_when(self, letters):
         failed_at = datetime(2026, 12, 26, 12, tzinfo=UTC)
         letters.preview.return_value = [
-            DeadLetter('one', 'g@g.us', ',dl', failed_at),
-            DeadLetter('two', 'g@g.us', '', None),
+            DeadLetter('one', 'g@g.us', ',dl', failed_at, 'Ana'),
+            DeadLetter('two', '1@lid', '', None),
         ]
 
         response = await _call('GET')
 
         assert response.json() == [
-            {'id': 'one', 'chat': 'g@g.us', 'text': ',dl', 'failed_at': '2026-12-26T12:00:00Z'},
-            {'id': 'two', 'chat': 'g@g.us', 'text': '', 'failed_at': None},
+            {
+                'id': 'one',
+                'chat': 'g@g.us',
+                'text': ',dl',
+                'failed_at': '2026-12-26T12:00:00Z',
+                'sender': 'Ana',
+                'chat_name': 'Resenha',
+            },
+            {
+                'id': 'two',
+                'chat': '1@lid',
+                'text': '',
+                'failed_at': None,
+                'sender': None,
+                'chat_name': None,
+            },
         ]
 
     @pytest.mark.anyio
@@ -67,26 +87,36 @@ class TestList:
         assert response.status_code == HTTPStatus.NOT_FOUND
 
 
-class TestReplay:
+class TestSettle:
     @pytest.mark.anyio
     @pytest.mark.parametrize(
-        ('replayed', 'status'), [(1, HTTPStatus.NO_CONTENT), (0, HTTPStatus.NOT_FOUND)]
+        ('settled', 'status'), [(2, HTTPStatus.NO_CONTENT), (0, HTTPStatus.NOT_FOUND)]
     )
-    async def test_runs_one_again(self, letters, replayed, status):
-        letters.replay.return_value = replayed
+    async def test_replays_and_deletes_the_chosen_ones(self, letters, settled, status):
+        letters.settle.return_value = settled
 
-        response = await _call('POST', '/replay', json={'id': 'one'})
+        response = await _call('POST', '/actions', json=BOTH)
 
         assert response.status_code == status
-        letters.replay.assert_awaited_once_with('one')
+        letters.settle.assert_awaited_once_with(
+            {'one': LetterAction.REPLAY, 'two': LetterAction.DELETE}
+        )
 
     @pytest.mark.anyio
-    @pytest.mark.parametrize('body', [{}, {'id': ''}, {'id': None}])
-    async def test_never_runs_all_of_them(self, letters, body):
-        response = await _call('POST', '/replay', json=body)
+    @pytest.mark.parametrize(
+        'body',
+        [
+            {},
+            {'actions': {}},
+            {'actions': {'one': 'purge'}},
+            {'actions': dict.fromkeys(map(str, range(101)), 'delete')},
+        ],
+    )
+    async def test_refuses_a_choice_it_does_not_know(self, letters, body):
+        response = await _call('POST', '/actions', json=body)
 
         assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-        letters.replay.assert_not_awaited()
+        letters.settle.assert_not_awaited()
 
 
 class TestUnavailable:
@@ -94,26 +124,26 @@ class TestUnavailable:
     @pytest.mark.parametrize('error', [AMQPConnectionError('down'), ConnectionRefusedError()])
     async def test_says_so_while_the_broker_is_down(self, letters, error):
         letters.preview.side_effect = error
-        letters.replay.side_effect = error
+        letters.settle.side_effect = error
 
         listed = await _call('GET')
-        replayed = await _call('POST', '/replay', json={'id': 'one'})
+        settled = await _call('POST', '/actions', json=BOTH)
 
-        assert listed.status_code == replayed.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+        assert listed.status_code == settled.status_code == HTTPStatus.SERVICE_UNAVAILABLE
 
 
 class TestAccess:
     @pytest.mark.anyio
     async def test_only_the_owner_gets_in(self, letters):
         listed = await _call('GET', cookie='forged')
-        replayed = await _call('POST', '/replay', cookie='forged', json={'id': 'one'})
+        settled = await _call('POST', '/actions', cookie='forged', json=BOTH)
 
-        assert listed.status_code == replayed.status_code == HTTPStatus.UNAUTHORIZED
-        letters.replay.assert_not_awaited()
+        assert listed.status_code == settled.status_code == HTTPStatus.UNAUTHORIZED
+        letters.settle.assert_not_awaited()
 
     @pytest.mark.anyio
-    async def test_refuses_a_replay_from_another_origin(self, letters):
-        response = await _call('POST', '/replay', origin='https://evil.test', json={'id': 'one'})
+    async def test_refuses_a_choice_from_another_origin(self, letters):
+        response = await _call('POST', '/actions', origin='https://evil.test', json=BOTH)
 
         assert response.status_code == HTTPStatus.FORBIDDEN
-        letters.replay.assert_not_awaited()
+        letters.settle.assert_not_awaited()

@@ -12,7 +12,10 @@ const traffic = {
       { name: 'BR', count: 30 },
       { name: 'T1', count: 4 },
     ],
-    regions: [],
+    regions: [
+      { name: 'São Paulo, BR', count: 5 },
+      { name: 'Tor', count: 1 },
+    ],
     networks: [{ name: '', count: 3 }],
     addresses: [{ name: '203.0.113.7, BR', count: 2 }],
     user_agents: [{ name: '<b>scanner</b>', count: 1 }],
@@ -41,9 +44,11 @@ describe('traffic', () => {
     open('/ops/access');
 
     expect(await ranking('Arquivos procurados')).toBe('/.env 1.200');
-    expect(await ranking('Países das iscas')).toBe('Brasil 30T1 4');
+    expect(await ranking('Países das iscas')).toBe('🇧🇷 Brasil 30T1 4');
+    expect(await ranking('Regiões')).toBe('🇧🇷 São Paulo, BR 5Tor 1');
+    expect(await ranking('IPs')).toBe('🇧🇷 203.0.113.7, BR 2');
     expect(await ranking('Redes das iscas')).toBe('Não informado 3');
-    expect(await ranking('Países das visitas')).toBe('Portugal 9');
+    expect(await ranking('Países das visitas')).toBe('🇵🇹 Portugal 9');
     expect(screen.getByRole('heading', { name: 'Iscas: 1.234 tentativas' })).toBeTruthy();
   });
 

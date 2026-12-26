@@ -82,6 +82,7 @@ async def _connect_whatsapp(core: BotCore, media_links: MediaLinks | None = None
         whatsapp = BrokerWhatsAppClient(broker)
         core.registry.set_whatsapp(whatsapp)
         core.roles.register(Platform.WHATSAPP, partial(whatsapp_standing, whatsapp))
+        core.group_names.connect(whatsapp)
         handler = CommandHandler(core.registry, _throttled(core.agent), core.config)
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(), media_links=media_links
@@ -223,6 +224,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     core = register_all_commands(media_spool=spool.path)
     fastapi_app.state.member_auth = _member_auth(core.roles)
     fastapi_app.state.chat_settings = core.chat_settings
+    fastapi_app.state.group_names = core.group_names
     await SchemaMigrator.upgrade(Database.engine())
     usage = _usage_counter(core.registry)
     fastapi_app.state.usage_report = _usage_report(core.registry)

@@ -83,6 +83,7 @@ class TestConnectWhatsapp:
         platform, standing = core.roles.register.call_args.args
         assert platform is Platform.WHATSAPP
         assert await standing('120363@g.us', '5511@s.whatsapp.net') is MemberRole.ADMIN
+        core.group_names.connect.assert_called_once_with(whatsapp)
 
     @pytest.mark.anyio
     async def test_handler_runs_the_agent_throttled_by_redis(self, mocker, broker, consumers):

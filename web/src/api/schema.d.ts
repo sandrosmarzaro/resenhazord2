@@ -72,7 +72,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ops/dlq/replay": {
+    "/v1/ops/dlq/actions": {
         parameters: {
             query?: never;
             header?: never;
@@ -81,8 +81,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Replay */
-        post: operations["replay_v1_ops_dlq_replay_post"];
+        /** Settle */
+        post: operations["settle_v1_ops_dlq_actions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -535,12 +535,28 @@ export interface components {
             text: string;
             /** Failed At */
             failed_at: string | null;
+            /** Sender */
+            sender?: string | null;
+            /** Chat Name */
+            chat_name?: string | null;
+        };
+        /** DeadLetterActions */
+        DeadLetterActions: {
+            /** Actions */
+            actions: {
+                [key: string]: components["schemas"]["LetterAction"];
+            };
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * LetterAction
+         * @enum {string}
+         */
+        LetterAction: "replay" | "delete";
         /**
          * LinkState
          * @description Whether WhatsApp is paired, as the gateway last told.
@@ -617,11 +633,6 @@ export interface components {
             addresses: components["schemas"]["Tally"][];
             /** User Agents */
             user_agents: components["schemas"]["Tally"][];
-        };
-        /** ReplayBody */
-        ReplayBody: {
-            /** Id */
-            id: string;
         };
         /** SuggestionBody */
         SuggestionBody: {
@@ -764,7 +775,7 @@ export interface operations {
             };
         };
     };
-    replay_v1_ops_dlq_replay_post: {
+    settle_v1_ops_dlq_actions_post: {
         parameters: {
             query?: never;
             header?: {
@@ -775,7 +786,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReplayBody"];
+                "application/json": components["schemas"]["DeadLetterActions"];
             };
         };
         responses: {
