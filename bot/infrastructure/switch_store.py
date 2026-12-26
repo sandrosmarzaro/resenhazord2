@@ -10,6 +10,7 @@ from bot.domain.commands.base import Platform
 from bot.domain.models.audit_entry import Change
 from bot.domain.models.switches import Flag, Maintenance, Switches
 from bot.infrastructure.audit_store import SqlAuditStore
+from bot.infrastructure.block_store import SqlBlockStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.switch_tables import FlagRow, MaintenanceRow
 
@@ -24,7 +25,8 @@ class SqlSwitchStore:
         async with Database.session() as session:
             flags = await session.scalars(select(FlagRow).order_by(FlagRow.name, FlagRow.platform))
             row = await session.get(MaintenanceRow, self._MAINTENANCE_ID)
-            return Switches(tuple(map(self._flag, flags)), self._maintenance(row))
+            blocks = await SqlBlockStore.load(session)
+            return Switches(tuple(map(self._flag, flags)), self._maintenance(row), blocks)
 
     async def set_flag(self, actor: str, flag: Flag) -> None:
         async with Database.session() as session:

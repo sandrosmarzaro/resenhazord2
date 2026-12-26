@@ -21,6 +21,7 @@ BLOCKED_USERS = 'f0bad2d6baa2'
 COMMAND_USAGE = 'c3a94e17b5d8'
 CURATION = '8d2f6b1c40e7'
 SWITCHES = 'a71c05e9d3f4'
+GLOBAL_BLOCKS = 'c40f8a6e2b17'
 
 
 @pytest.fixture(scope='module')
@@ -186,10 +187,21 @@ class TestCurationRevision:
 
 class TestSwitchesRevision:
     @pytest.mark.anyio
+    async def test_downgrade_drops_the_tables(self, engine):
+        await _migrate(engine, command.upgrade, SWITCHES)
+
+        await _migrate(engine, command.downgrade, CURATION)
+
+        _, tables = await _schema(engine)
+        assert not {'flag', 'maintenance', 'audit_entry'} & tables
+
+
+class TestGlobalBlocksRevision:
+    @pytest.mark.anyio
     async def test_creates_what_the_models_declare(self, engine):
         await _migrate(engine, command.downgrade, 'base')
 
-        await _migrate(engine, command.upgrade, SWITCHES)
+        await _migrate(engine, command.upgrade, GLOBAL_BLOCKS)
 
         async with engine.connect() as connection:
             differences = await connection.run_sync(
@@ -199,9 +211,9 @@ class TestSwitchesRevision:
 
     @pytest.mark.anyio
     async def test_downgrade_drops_the_tables(self, engine):
-        await _migrate(engine, command.upgrade, SWITCHES)
+        await _migrate(engine, command.upgrade, GLOBAL_BLOCKS)
 
-        await _migrate(engine, command.downgrade, CURATION)
+        await _migrate(engine, command.downgrade, SWITCHES)
 
         _, tables = await _schema(engine)
-        assert not {'flag', 'maintenance', 'audit_entry'} & tables
+        assert 'global_block' not in tables

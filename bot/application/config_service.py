@@ -28,6 +28,8 @@ class ConfigService:
         return is_on(chat_config, config)
 
     async def is_blocked(self, data: CommandData) -> bool:
+        if self.switches.current.ignores(data):
+            return True
         if not data.is_group:
             return False
         chat_config = await self._store.load(data.platform or '', data.jid)

@@ -11,6 +11,7 @@ from bot.application.switchable_commands import SwitchableCommands
 from bot.domain.commands.base import Command, CommandConfig, CommandScope, Platform
 from bot.domain.models.switches import Flag, Maintenance, Switches
 from bot.infrastructure.owner_tokens import OwnerTokens
+from bot.infrastructure.switch_store import SqlSwitchStore
 
 ORIGIN = 'https://panel.test'
 OFF = Flag('short', enabled=False, platform=Platform.DISCORD, reason='YouTube fora do ar.')
@@ -41,7 +42,10 @@ class _Stub(Command):
 
 @pytest.fixture
 def switches(mocker):
-    switches = mocker.create_autospec(BotSwitches, instance=True)
+    store = mocker.create_autospec(SqlSwitchStore, instance=True)
+    switches = BotSwitches(store)
+    # What the routes save is not read back.
+    mocker.patch.object(switches, 'reload')
     switches.current = Switches((OFF,), Maintenance(enabled=True, message='Já volto.'))
     return switches
 
@@ -118,7 +122,7 @@ class TestFlags:
         response = await owner.put('/v1/flags/short', json=body)
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        switches.set_flag.assert_awaited_once_with('owner', OFF)
+        switches.store.set_flag.assert_awaited_once_with('owner', OFF)
 
     @pytest.mark.anyio
     @pytest.mark.parametrize('name', ['menu', 'login', 'bug', 'velho', 'nada'])
@@ -126,19 +130,19 @@ class TestFlags:
         response = await owner.put(f'/v1/flags/{name}', json={'enabled': False})
 
         assert response.status_code == HTTPStatus.NOT_FOUND
-        switches.set_flag.assert_not_awaited()
+        switches.store.set_flag.assert_not_awaited()
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
         ('existed', 'status'), [(True, HTTPStatus.NO_CONTENT), (False, HTTPStatus.NOT_FOUND)]
     )
     async def test_clears_one(self, owner, switches, existed, status):
-        switches.clear_flag.return_value = existed
+        switches.store.clear_flag.return_value = existed
 
         response = await owner.delete('/v1/flags/short', params={'platform': 'discord'})
 
         assert response.status_code == status
-        switches.clear_flag.assert_awaited_once_with('owner', 'short', Platform.DISCORD)
+        switches.store.clear_flag.assert_awaited_once_with('owner', 'short', Platform.DISCORD)
 
 
 class TestMaintenance:
@@ -153,4 +157,4 @@ class TestMaintenance:
         response = await owner.put('/v1/maintenance', json={'enabled': False})
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        switches.set_maintenance.assert_awaited_once_with('owner', Maintenance())
+        switches.store.set_maintenance.assert_awaited_once_with('owner', Maintenance())
