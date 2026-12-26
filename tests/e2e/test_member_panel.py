@@ -22,7 +22,9 @@ def expect_login(page: Page) -> None:
 
 @pytest.fixture
 def panel(page: Page, group: Group) -> Page:
-    page.goto(group.ask_for_link())
+    # The page renews on opening. Left in flight, that answer would pass for a later one.
+    with page.expect_response('**/v1/auth/renew'):
+        page.goto(group.ask_for_link())
     expect_inside(page)
     return page
 

@@ -7,7 +7,7 @@ from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.traffic import Tally
 from bot.domain.models.usage import Usage
 from bot.infrastructure.database import Database
-from bot.infrastructure.schema_migrator import SchemaMigrator
+from bot.infrastructure.models import Base
 from bot.infrastructure.usage_store import SqlUsageStore
 
 ONE = ChatKey('whatsapp', '1@g.us', ChatType.GROUP)
@@ -20,8 +20,8 @@ TUESDAY = date(2026, 12, 22)
 async def store(postgres_url):
     Database.reset()
     Database.configure(postgres_url)
-    await SchemaMigrator.upgrade(Database.engine())
     async with Database.engine().begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
         await connection.execute(text('TRUNCATE chat CASCADE'))
     yield SqlUsageStore()
     await Database.close()
