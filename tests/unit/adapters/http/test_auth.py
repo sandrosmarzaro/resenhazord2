@@ -384,3 +384,15 @@ class TestLogout:
 
 def test_the_login_token_stays_out_of_the_repr():
     assert 'abc123' not in repr(LoginToken(token='abc123'))
+
+
+class TestBlockedAfterTheLogin:
+    @pytest.mark.anyio
+    async def test_the_session_ends(self, auth, session, mocker):
+        cookie = f'{COOKIE}={auth.tokens.issue(session)}'
+        ignores = mocker.patch.object(MemberGroups, 'ignores', return_value=True)
+
+        response = await _request('GET', '/v1/me', headers={'Cookie': cookie})
+
+        assert response.status_code == HTTPStatus.UNAUTHORIZED
+        ignores.assert_called_once_with(session)
