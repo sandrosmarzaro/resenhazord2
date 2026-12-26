@@ -38,6 +38,9 @@ class SessionEventConsumer:
             # An event from a newer gateway.
             if status is None:
                 return
+            if status is LinkStatus.LOST:
+                # The Grafana alert looks for it, since the gateway's own logs don't reach Loki.
+                logger.warning('whatsapp_session_lost')
             state = LinkState(status=status, since=event['at'], pairing_code=event.get('code'))
             await self._link.record(state)
         except Exception:
