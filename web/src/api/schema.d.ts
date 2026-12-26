@@ -467,6 +467,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Entries */
+        get: operations["list_entries_v1_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -475,6 +492,15 @@ export interface components {
         ApprovalBody: {
             /** Command */
             command?: string | null;
+        };
+        /** AuditEntry */
+        AuditEntry: {
+            change: components["schemas"]["Change"];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /**
          * Blocked
@@ -499,6 +525,26 @@ export interface components {
          * @enum {string}
          */
         Category: "random" | "download" | "group" | "info" | "other";
+        /**
+         * Change
+         * @description What someone did in the bot's administration.
+         */
+        Change: {
+            /** Actor */
+            actor: string;
+            /** Action */
+            action: string;
+            /** Target */
+            target: string;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** ChatChoice */
         ChatChoice: {
             /** Chat */
@@ -1508,6 +1554,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_entries_v1_audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
                 };
             };
         };

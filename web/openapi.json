@@ -1193,6 +1193,33 @@
           }
         }
       }
+    },
+    "/v1/audit": {
+      "get": {
+        "summary": "List Entries",
+        "operationId": "list_entries_v1_audit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  },
+                  "type": "array",
+                  "title": "Response List Entries V1 Audit Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1216,6 +1243,24 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ApprovalBody"
+      },
+      "AuditEntry": {
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/Change"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "change",
+          "at"
+        ],
+        "title": "AuditEntry"
       },
       "Blocked": {
         "properties": {
@@ -1278,6 +1323,56 @@
           "other"
         ],
         "title": "Category"
+      },
+      "Change": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor",
+          "action",
+          "target",
+          "before",
+          "after"
+        ],
+        "title": "Change",
+        "description": "What someone did in the bot's administration."
       },
       "ChatChoice": {
         "properties": {

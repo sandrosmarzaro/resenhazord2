@@ -18,6 +18,7 @@ from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.adapters.broker.session_event_consumer import SessionEventConsumer
 from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
+from bot.adapters.http.endpoints.v1.audit import router as audit_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.config import router as config_router
 from bot.adapters.http.endpoints.v1.curation import member_router as suggestions_router
@@ -305,3 +306,4 @@ app.include_router(owner_router)
 app.include_router(stats_router)
 app.include_router(suggestions_router)
 app.include_router(curation_router)
+app.include_router(audit_router)
