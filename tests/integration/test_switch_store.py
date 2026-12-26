@@ -1,12 +1,15 @@
-from dataclasses import asdict, astuple
+from dataclasses import asdict, astuple, replace
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import pytest
 from sqlalchemy import text
 
 from bot.domain.commands.base import Platform
+from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.switches import Flag, Maintenance, Switches
 from bot.infrastructure.audit_store import SqlAuditStore
+from bot.infrastructure.block_store import SqlBlockStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.models import Base
 from bot.infrastructure.switch_store import SqlSwitchStore
@@ -15,6 +18,7 @@ from bot.infrastructure.switch_tables import AuditEntryRow
 OFF = Flag('short', enabled=False, reason='YouTube fora do ar.')
 ON = Flag('short', enabled=True, reason='YouTube fora do ar.')
 ON_DISCORD = Flag('short', enabled=False, platform=Platform.DISCORD)
+SPAMMER = GlobalBlock(UUID(int=1), Platform.WHATSAPP, BlockKind.PERSON, 'a', 'b')
 
 
 @pytest.fixture
@@ -23,7 +27,7 @@ async def store(postgres_url):
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
-        await connection.execute(text('TRUNCATE flag, maintenance, audit_entry'))
+        await connection.execute(text('TRUNCATE flag, maintenance, global_block, audit_entry'))
     yield SqlSwitchStore()
     await Database.close()
 
@@ -77,6 +81,30 @@ class TestMaintenance:
             ('owner', 'maintenance.set', 'maintenance', asdict(Maintenance()), asdict(on)),
             ('owner', 'maintenance.set', 'maintenance', asdict(on), asdict(off)),
         ]
+
+
+class TestBlocks:
+    @pytest.mark.anyio
+    async def test_a_person_is_blocked_once_and_recorded(self, store):
+        again = replace(SPAMMER, id=UUID(int=2))
+
+        assert await SqlBlockStore().add('owner', SPAMMER) is True
+        assert await SqlBlockStore().add('owner', again) is False
+
+        assert (await store.load()).blocks == (SPAMMER,)
+        assert await audit() == [
+            ('owner', 'block.add', 'whatsapp:person', None, {'native_id': 'a', 'alt_id': 'b'})
+        ]
+
+    @pytest.mark.anyio
+    async def test_a_block_is_lifted_and_recorded(self, store):
+        await SqlBlockStore().add('owner', SPAMMER)
+
+        assert await SqlBlockStore().remove('owner', SPAMMER.id) is True
+        assert await SqlBlockStore().remove('owner', SPAMMER.id) is False
+
+        assert await store.load() == Switches()
+        assert [action for _, action, *_ in await audit()] == ['block.add', 'block.remove']
 
 
 class TestAudit:

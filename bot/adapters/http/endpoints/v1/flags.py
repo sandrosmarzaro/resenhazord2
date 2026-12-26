@@ -44,7 +44,8 @@ async def list_flags(switches: Switches, commands: Commands) -> FlagsResponse:
 async def set_flag(name: str, body: FlagBody, switches: Switches, commands: Commands) -> None:
     if not commands.has(name):
         raise HTTPException(HTTPStatus.NOT_FOUND)
-    await switches.set_flag(ACTOR, Flag(name, body.enabled, body.platform, body.reason))
+    flag = Flag(name, body.enabled, body.platform, body.reason)
+    await switches.apply(switches.store.set_flag(ACTOR, flag))
 
 
 # Any name: a flag may outlive the command it was for.
@@ -54,7 +55,7 @@ async def set_flag(name: str, body: FlagBody, switches: Switches, commands: Comm
     dependencies=[Depends(owner_from_the_panel)],
 )
 async def clear_flag(name: str, switches: Switches, platform: Platform = Platform.ALL) -> None:
-    if not await switches.clear_flag(ACTOR, name, platform):
+    if not await switches.apply(switches.store.clear_flag(ACTOR, name, platform)):
         raise HTTPException(HTTPStatus.NOT_FOUND)
 
 
@@ -69,4 +70,5 @@ async def read_maintenance(switches: Switches) -> Maintenance:
     dependencies=[Depends(owner_from_the_panel)],
 )
 async def set_maintenance(body: MaintenanceBody, switches: Switches) -> None:
-    await switches.set_maintenance(ACTOR, Maintenance(body.enabled, body.message))
+    maintenance = Maintenance(body.enabled, body.message)
+    await switches.apply(switches.store.set_maintenance(ACTOR, maintenance))

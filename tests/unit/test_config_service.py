@@ -1,10 +1,14 @@
+from uuid import UUID
+
 import pytest
 
 from bot.application.bot_switches import BotSwitches
 from bot.application.config_service import ConfigService
-from bot.domain.commands.base import CommandConfig, CommandScope
+from bot.domain.commands.base import CommandConfig, CommandScope, Platform
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig, ChatPolicy
+from bot.domain.models.global_block import BlockKind, GlobalBlock
+from bot.domain.models.switches import Switches
 from bot.infrastructure.switch_store import SqlSwitchStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
@@ -133,3 +137,12 @@ class TestIsBlocked:
 
         assert blocked is False
         store.load.assert_not_called()
+
+    @pytest.mark.anyio
+    async def test_a_global_block_counts_in_private_too(self, mocker):
+        person = '5511999990000@s.whatsapp.net'
+        service = ConfigService(mocker.AsyncMock(), BotSwitches(SqlSwitchStore()))
+        blocked = GlobalBlock(UUID(int=1), Platform.WHATSAPP, BlockKind.PERSON, person)
+        service.switches.current = Switches(blocks=(blocked,))
+
+        assert await service.is_blocked(PrivateCommandDataFactory(sender_jid=person)) is True

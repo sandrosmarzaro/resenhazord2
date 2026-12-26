@@ -8,7 +8,7 @@ from structlog.testing import capture_logs
 
 from bot.application.bot_switches import BotSwitches
 from bot.domain.commands.base import Platform
-from bot.domain.models.switches import Flag, Maintenance, Switches
+from bot.domain.models.switches import Flag, Switches
 from bot.infrastructure.switch_store import SqlSwitchStore
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -33,30 +33,15 @@ def switches(store):
     return BotSwitches(store)
 
 
-class TestChanges:
-    @pytest.mark.anyio
-    async def test_a_flag_is_saved_and_takes_effect(self, switches, store):
-        await switches.set_flag('owner', OFF)
-
-        store.set_flag.assert_awaited_once_with('owner', OFF)
-        assert switches.current == LOADED
-
+class TestApply:
     @pytest.mark.anyio
     @pytest.mark.parametrize('existed', [True, False])
-    async def test_a_cleared_flag_says_if_it_existed(self, switches, store, existed):
+    async def test_a_change_takes_effect_and_gives_its_answer(self, switches, store, existed):
         store.clear_flag.return_value = existed
 
-        assert await switches.clear_flag('owner', 'short', Platform.ALL) is existed
-        store.clear_flag.assert_awaited_once_with('owner', 'short', Platform.ALL)
-        assert switches.current == LOADED
+        answer = await switches.apply(store.clear_flag('owner', 'short', Platform.ALL))
 
-    @pytest.mark.anyio
-    async def test_maintenance_is_saved_and_takes_effect(self, switches, store):
-        maintenance = Maintenance(enabled=True, message='Já volto.')
-
-        await switches.set_maintenance('owner', maintenance)
-
-        store.set_maintenance.assert_awaited_once_with('owner', maintenance)
+        assert answer is existed
         assert switches.current == LOADED
 
     @pytest.mark.anyio
@@ -73,7 +58,7 @@ class TestChanges:
         store.load.side_effect = load
         old = asyncio.create_task(switches.reload())
         await reading.wait()
-        change = asyncio.create_task(switches.set_flag('owner', OFF))
+        change = asyncio.create_task(switches.apply(store.set_flag('owner', OFF)))
         release.set()
         await asyncio.gather(old, change)
 
@@ -134,7 +119,7 @@ class TestRun:
     ):
         await switches.reload()
         store.load.side_effect = [OSError(), Switches()]
-        await switches.clear_flag('owner', 'short', Platform.ALL)
+        await switches.apply(store.clear_flag('owner', 'short', Platform.ALL))
 
         await run_for(BotSwitches.RETRY_SECONDS)
 

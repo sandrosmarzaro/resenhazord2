@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable
 from time import monotonic
 from typing import ClassVar
 
@@ -9,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from bot.domain.commands.base import Platform
 from bot.domain.models.command_data import CommandData
-from bot.domain.models.switches import Flag, Maintenance, Switches
+from bot.domain.models.switches import Switches
 from bot.infrastructure.switch_store import SqlSwitchStore
 
 logger = structlog.get_logger()
@@ -30,29 +31,22 @@ class BotSwitches:
 
     def __init__(self, store: SqlSwitchStore, redis: Redis | None = None) -> None:
         self.current = Switches()
-        self._store = store
+        self.store = store
         self._reload_at = 0.0
         self._redis = redis
         # Without it, a reload that read before a change could land after it.
         self._loading = asyncio.Lock()
 
-    async def set_flag(self, actor: str, flag: Flag) -> None:
-        await self._store.set_flag(actor, flag)
+    async def apply[T](self, change: Awaitable[T]) -> T:
+        """Wait for a change to be saved, and make it count from the next message on."""
+        result = await change
         await self.reload()
-
-    async def clear_flag(self, actor: str, name: str, platform: Platform) -> bool:
-        cleared = await self._store.clear_flag(actor, name, platform)
-        await self.reload()
-        return cleared
-
-    async def set_maintenance(self, actor: str, maintenance: Maintenance) -> None:
-        await self._store.set_maintenance(actor, maintenance)
-        await self.reload()
+        return result
 
     async def reload(self) -> None:
         async with self._loading:
             try:
-                self.current = await self._store.load()
+                self.current = await self.store.load()
             except (SQLAlchemyError, OSError) as error:
                 logger.warning('switches_reload_failed', error=type(error).__name__)
                 # Due at once: this may be the reading after a change.
