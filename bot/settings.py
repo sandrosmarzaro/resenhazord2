@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     # REDIS_URL, the panel's routes answer 404.
     jwt_secret: str = ''
     web_origin: str = ''
+    # The owner's side of the panel, behind Cloudflare Access. It works without Redis.
+    # OWNER_EMAILS is comma-separated; CF_ACCESS_TEAM_DOMAIN is team.cloudflareaccess.com.
+    owner_emails: str = ''
+    cf_access_team_domain: str = ''
+    cf_access_aud: str = ''
 
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
     # Empty = no auth; path is in-container, mounted as a secret on the core node.
@@ -125,9 +130,16 @@ class Settings(BaseSettings):
 
     @property
     def panel_ready(self) -> bool:
-        secret = self.jwt_secret.encode()
-        configured = bool(self.redis_url and self.web_origin)
-        return configured and len(secret) >= self.MIN_JWT_SECRET_BYTES
+        return bool(self.redis_url and self.web_origin) and self._signs_sessions
+
+    @property
+    def owner_ready(self) -> bool:
+        access = self.owner_emails and self.cf_access_team_domain and self.cf_access_aud
+        return bool(access and self.web_origin) and self._signs_sessions
+
+    @property
+    def _signs_sessions(self) -> bool:
+        return len(self.jwt_secret.encode()) >= self.MIN_JWT_SECRET_BYTES
 
     @property
     def media_by_reference(self) -> bool:
