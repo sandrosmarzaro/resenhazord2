@@ -19,6 +19,7 @@ logger = structlog.get_logger()
 class DiscordAgentRouter:
     UNKNOWN_COMMAND: ClassVar[str] = 'Comando não reconhecido.'
     EMPTY_REPLY: ClassVar[str] = 'Sem resposta do comando.'
+    PRIVATE_COMMAND: ClassVar[str] = 'Esse comando só funciona digitado com / 🔒'
     GENERIC_ERROR: ClassVar[str] = 'Erro ao processar comando.'
     EMPTY_TEXT_PLACEHOLDER: ClassVar[str] = '\u200b'
     _CLARIFY_PREFIX: ClassVar[str] = CLARIFY_PREFIX
@@ -68,6 +69,11 @@ class DiscordAgentRouter:
         strategy = self._registry.get_strategy(result.text)
         if strategy is None:
             await message.reply(self.UNKNOWN_COMMAND)
+            return
+
+        # This reply is public, and only a slash command can answer one person.
+        if strategy.config.private:
+            await message.reply(self.PRIVATE_COMMAND)
             return
 
         command_data = replace(data, text=result.text)

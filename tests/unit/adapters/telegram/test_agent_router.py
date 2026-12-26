@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 from fakeredis.aioredis import FakeRedis
 from telegram.constants import ChatType
+from telegram.error import Forbidden
 
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
@@ -14,6 +15,8 @@ from bot.domain.models.message import BotMessage, MediaUrl
 from bot.infrastructure.execution_store import ExecutionStore
 from tests.factories.command_data import PrivateCommandDataFactory
 from tests.unit.adapters.telegram.conftest import (
+    DEFAULT_CHAT_ID,
+    DEFAULT_USER_ID,
     make_mention_update,
     make_strategy,
     make_update,
@@ -107,6 +110,52 @@ class TestGroupAgentMention:
         port.send.assert_called()
 
 
+class TestRefusedSend:
+    @pytest.mark.anyio
+    async def test_a_public_command_still_answers_with_an_error(
+        self, handler, port, mocker, registry
+    ):
+        stub_registry(registry, strategy=make_strategy(mocker, messages=[_ok_message()]))
+        port.send.side_effect = [Forbidden('not enough rights'), '2']
+
+        await handler.handle(port, make_update('/d20', chat_type=ChatType.GROUP))
+
+        assert port.send.await_args.args[0].text == TelegramAgentRouter.GENERIC_ERROR_MESSAGE
+
+
+class TestPrivateCommand:
+    @pytest.mark.anyio
+    async def test_the_reply_goes_to_the_person(self, handler, port, mocker, registry):
+        strategy = make_strategy(mocker, messages=[_ok_message()], private=True)
+        stub_registry(registry, strategy=strategy)
+
+        await handler.handle(port, make_update('/login', chat_type=ChatType.GROUP))
+
+        assert [call.args[0].chat_id for call in port.send.await_args_list] == [DEFAULT_USER_ID]
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        'failure',
+        [
+            (Forbidden("can't initiate conversation"), TelegramAgentRouter.START_FIRST_MESSAGE),
+            (RuntimeError('boom'), TelegramAgentRouter.GENERIC_ERROR_MESSAGE),
+        ],
+    )
+    async def test_an_undelivered_reply_is_explained_in_the_group_without_it(
+        self, handler, port, mocker, registry, failure
+    ):
+        error, reply = failure
+        stub_registry(
+            registry, strategy=make_strategy(mocker, messages=[_ok_message()], private=True)
+        )
+        port.send.side_effect = [error, '2']
+
+        await handler.handle(port, make_update('/login', chat_type=ChatType.GROUP))
+
+        sent = port.send.await_args.args[0]
+        assert (sent.chat_id, sent.text) == (DEFAULT_CHAT_ID, reply)
+
+
 class TestGate:
     @pytest.fixture
     def route(self, mocker, port, core, mock_dev_list):
@@ -193,7 +242,7 @@ class TestRunAndReply:
         renderer = mocker.MagicMock()
         renderer.render_many.return_value = []
         router = TelegramAgentRouter(renderer, core)
-        strategy = mocker.MagicMock()
+        strategy = make_strategy(mocker)
         strategy.run = mocker.AsyncMock(side_effect=BotError('custom error'))
 
         await router.run_and_reply(port, strategy, _data(), 123, 'cmd')
@@ -205,7 +254,7 @@ class TestRunAndReply:
     async def test_generic_error_sends_generic_message(self, mocker, port, core):
         renderer = mocker.MagicMock()
         router = TelegramAgentRouter(renderer, core)
-        strategy = mocker.MagicMock()
+        strategy = make_strategy(mocker)
         strategy.run = mocker.AsyncMock(side_effect=RuntimeError('boom'))
 
         await router.run_and_reply(port, strategy, _data(), 123, 'cmd')
@@ -217,7 +266,7 @@ class TestRunAndReply:
     async def test_empty_messages_sends_empty_reply(self, mocker, port, core):
         renderer = mocker.MagicMock()
         router = TelegramAgentRouter(renderer, core)
-        strategy = mocker.MagicMock()
+        strategy = make_strategy(mocker)
         strategy.run = mocker.AsyncMock(return_value=[])
 
         await router.run_and_reply(port, strategy, _data(), 123, 'cmd')
@@ -231,7 +280,7 @@ class TestRunAndReply:
         outbound = mocker.MagicMock()
         renderer.render_many.return_value = [outbound]
         router = TelegramAgentRouter(renderer, core)
-        strategy = mocker.MagicMock()
+        strategy = make_strategy(mocker)
         strategy.run = mocker.AsyncMock(return_value=[_ok_message()])
         mocker.patch(
             'bot.adapters.telegram.agent_router.preprocess_for_telegram',
@@ -287,7 +336,7 @@ class TestExecutionRecord:
     async def test_a_reply_is_recorded_under_its_message_id(self, mocker, port, store, core):
         port.send.side_effect = ['501', '502']
         router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
-        strategy = mocker.MagicMock()
+        strategy = make_strategy(mocker)
         strategy.run = mocker.AsyncMock(return_value=[_ok_message()])
 
         await router.run_and_reply(port, strategy, _data(), 123, 'd20')
@@ -299,7 +348,7 @@ class TestExecutionRecord:
     async def test_an_error_reply_is_recorded_too(self, mocker, port, store, core):
         port.send.side_effect = ['501']
         router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
-        strategy = mocker.MagicMock()
+        strategy = make_strategy(mocker)
         strategy.run = mocker.AsyncMock(side_effect=BotError('Moeda inválida'))
 
         await router.run_and_reply(port, strategy, _data(), 123, 'moeda')
@@ -311,7 +360,7 @@ class TestExecutionRecord:
     async def test_a_media_reply_is_remembered_by_its_kind(self, mocker, port, store, core):
         port.send.side_effect = ['501']
         router = TelegramAgentRouter(TelegramResponseRenderer(), replace(core, executions=store))
-        strategy = mocker.MagicMock()
+        strategy = make_strategy(mocker)
         image = BotMessage(jid='1', content=ImageContent(MediaUrl('https://x/y.png')))
         strategy.run = mocker.AsyncMock(return_value=[image])
         mocker.patch(

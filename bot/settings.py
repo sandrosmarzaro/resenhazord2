@@ -124,6 +124,12 @@ class Settings(BaseSettings):
     MIN_JWT_SECRET_BYTES: ClassVar[int] = 32
 
     @property
+    def panel_ready(self) -> bool:
+        secret = self.jwt_secret.encode()
+        configured = bool(self.redis_url and self.web_origin)
+        return configured and len(secret) >= self.MIN_JWT_SECRET_BYTES
+
+    @property
     def media_by_reference(self) -> bool:
         secret = self.media_url_secret.encode()
         return bool(self.media_base_url) and len(secret) >= self.MIN_MEDIA_SECRET_BYTES

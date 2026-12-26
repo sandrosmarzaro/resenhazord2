@@ -19,7 +19,7 @@ resenhazord2/
     data/                        Lookup tables, emoji maps, static datasets, broker topology
     domain/
       builders/reply.py          Fluent Reply.to(data).text(...) API
-      commands/                  56 command implementations (base.py + subclasses)
+      commands/                  57 command implementations (base.py + subclasses)
       models/                    CommandData, BotMessage, content types
       parsers/command_parser.py  Regex + tokenizer generated from CommandConfig
       services/                  Shared business logic used by commands

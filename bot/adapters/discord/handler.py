@@ -54,7 +54,7 @@ class DiscordInteractionHandler:
             await port.send_message('Esse comando so funciona em servidores.')
             return
 
-        await port.defer()
+        await port.defer(ephemeral=strategy.config.private)
 
         if wrong_channel := nsfw_channel_rejection(strategy, interaction.channel):
             await port.send_followup(wrong_channel)

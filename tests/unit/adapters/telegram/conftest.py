@@ -119,10 +119,11 @@ def make_strategy(
     *,
     group_only: bool = False,
     scope: CommandScope = CommandScope.PUBLIC,
+    private: bool = False,
 ):
     strategy = mocker.MagicMock()
     strategy.run = mocker.AsyncMock(return_value=messages or [])
-    strategy.config = mocker.MagicMock(group_only=group_only, scope=scope)
+    strategy.config = mocker.MagicMock(group_only=group_only, scope=scope, private=private)
     return strategy
 
 

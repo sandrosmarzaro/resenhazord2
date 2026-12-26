@@ -86,6 +86,18 @@ class TestHandle:
         port.defer.assert_called_once()
 
     @pytest.mark.anyio
+    async def test_a_private_command_is_answered_to_the_person_only(
+        self, handler, port, mocker, registry
+    ):
+        strategy = make_strategy(mocker, [BotMessage(jid='1', content=TextContent(text='link'))])
+        strategy.config.private = True
+        registry.get_strategy.return_value = strategy
+
+        await handler.handle(port, make_interaction(mocker))
+
+        port.defer.assert_awaited_once_with(ephemeral=True)
+
+    @pytest.mark.anyio
     async def test_text_command_sends_followup(self, handler, port, mocker, registry):
         interaction = make_interaction(mocker)
         strategy = make_strategy(
