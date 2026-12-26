@@ -12,6 +12,7 @@ pieces below. A new screen reuses them before it adds one.
   There are no rounded corners, blurs or soft shadows.
 - **Pink means active.** The front window, the chosen item and the one main action are
   pink. Green belongs to the terminal and to the lamp of a platform that is up.
+- **Links to other sites open a new tab.** The bot's own pages stay in the same one.
 - **Things move in steps.** Windows open in five jumps, meters fill in blocks and commands type
   themselves. Nothing moves for who asked the system for less motion.
 
@@ -40,9 +41,10 @@ They are in `web/src/ui/`.
 |---|---|
 | `Window` | everything with a title bar. The title is the page's heading. With `desktop` it can be dragged, raised and closed |
 | `Message` | one thing to say, with an icon: login, errors |
+| `Dialog` | the box with an OK that stops everything to say what went wrong |
 | `Tabs` | views of the same thing |
 | `GroupBox` | a frame with a name around related things |
-| `Taskbar` | the way around the site, on every page. The administration appears in it only to who is there |
+| `Taskbar` | the way around the site, on every page. The administration appears in it only to who is there, and is always in the start menu |
 | `Icon` | the pixel icons, drawn in `icons.ts` as text, 16 by 16 |
 
 `Page` (`web/src/Page.tsx`) is a panel screen: a window with the list of sections beside its

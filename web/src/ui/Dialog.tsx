@@ -1,0 +1,47 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import Icon from './Icon.js';
+
+/** The box that stops everything to say what went wrong. */
+export default function Dialog({
+  title,
+  children,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const box = useRef<HTMLDialogElement>(null);
+  const close = () => box.current?.close();
+  const accept = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    box.current?.showModal();
+    // The browser would pick the first button, which is the one that closes.
+    accept.current?.focus();
+  }, []);
+  return (
+    <dialog
+      ref={box}
+      className="window dialog"
+      role="alertdialog"
+      aria-labelledby={`${id}title`}
+      aria-describedby={`${id}text`}
+      onClose={onClose}
+    >
+      <header className="title-bar">
+        <strong id={`${id}title`}>{title}</strong>
+        <div className="controls">
+          <button type="button" className="close" aria-label="Fechar" onClick={close} />
+        </div>
+      </header>
+      <div className="message-body">
+        <Icon name="error" size={40} />
+        <p id={`${id}text`}>{children}</p>
+      </div>
+      <button ref={accept} type="button" onClick={close}>
+        OK
+      </button>
+    </dialog>
+  );
+}

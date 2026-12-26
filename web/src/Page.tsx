@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
+import Dialog from './ui/Dialog.js';
 import Icon from './ui/Icon.js';
 import type { IconName } from './ui/icons.js';
 import Window from './ui/Window.js';
@@ -15,7 +16,6 @@ const sections: Record<'member' | 'owner', Section[]> = {
   ],
   owner: [
     { to: '/ops', name: 'Plataformas', icon: 'globe' },
-    { to: '/ops/whatsapp', name: 'WhatsApp', icon: 'phone' },
     { to: '/ops/access', name: 'Acessos', icon: 'key' },
     { to: '/ops/dlq', name: 'Falhas', icon: 'terminal' },
     { to: '/ops/curation', name: 'Curadoria', icon: 'mail' },
@@ -27,19 +27,32 @@ export default function Page({
   of,
   title,
   status,
+  locked,
   children,
 }: {
   of: keyof typeof sections;
   title: string;
   status?: ReactNode[];
+  /** Why the other sections can't be opened yet. */
+  locked?: string;
   children: ReactNode;
 }) {
+  const [refused, setRefused] = useState(false);
   return (
     <Window title={title} icon={of === 'owner' ? 'flag' : 'gear'} className="page" status={status}>
       <div className="page-columns">
         <nav className="sections" aria-label="Painel">
           {sections[of].map(({ to, name, icon }) => (
-            <NavLink key={to} to={to} end>
+            <NavLink
+              key={to}
+              to={to}
+              end
+              onClick={(event) => {
+                if (!locked) return;
+                event.preventDefault();
+                setRefused(true);
+              }}
+            >
               <Icon name={icon} />
               {name}
             </NavLink>
@@ -47,6 +60,11 @@ export default function Page({
         </nav>
         <div className="page-body">{children}</div>
       </div>
+      {refused && (
+        <Dialog title="Painel do grupo" onClose={() => setRefused(false)}>
+          {locked}
+        </Dialog>
+      )}
     </Window>
   );
 }

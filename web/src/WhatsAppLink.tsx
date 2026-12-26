@@ -1,34 +1,28 @@
 import { useEffect } from 'react';
-import { redirect, useLoaderData, useRevalidator } from 'react-router';
-import type { components } from '../api/schema.js';
-import { api } from '../api/client.js';
-import Page from '../Page.js';
-import { useChange } from '../useChange.js';
+import { useRevalidator } from 'react-router';
+import type { components } from './api/schema.js';
+import { api } from './api/client.js';
+import GroupBox from './ui/GroupBox.js';
+import { useChange } from './useChange.js';
 
 const POLLING_MS = 3000;
 
-const titles: Record<components['schemas']['LinkStatus'], string> = {
+type Link = components['schemas']['LinkState'];
+
+const titles: Record<Link['status'], string> = {
   open: 'O WhatsApp está conectado',
   lost: 'O WhatsApp caiu',
   pairing: 'Conectando o WhatsApp',
   unknown: 'O WhatsApp ainda não deu notícia',
 };
 
-export async function whatsappLoader() {
-  const { data, response } = await api.GET('/v1/ops/whatsapp');
-  if (data) return data;
-  if (response.status === 401) return redirect('/ops');
-  if (response.status === 404) return null;
-  throw response;
-}
-
 const when = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
-export default function WhatsApp() {
-  const link = useLoaderData<typeof whatsappLoader>();
+/** The bot's own session on WhatsApp, and the way to pair it again. */
+export default function WhatsAppLink({ link }: { link: Link }) {
   const { busy, problem, change } = useChange();
   const { revalidate } = useRevalidator();
-  const pairing = link?.status === 'pairing';
+  const pairing = link.status === 'pairing';
 
   useEffect(() => {
     if (!pairing) return;
@@ -36,15 +30,8 @@ export default function WhatsApp() {
     return () => clearInterval(timer);
   }, [pairing, revalidate]);
 
-  if (!link) {
-    return (
-      <Page of="owner" title="O bot está sem WhatsApp">
-        <p>Esta instalação não usa o WhatsApp.</p>
-      </Page>
-    );
-  }
   return (
-    <Page of="owner" title={titles[link.status]}>
+    <GroupBox title={titles[link.status]}>
       {link.since && <p>Desde {when.format(new Date(link.since))}.</p>}
       {link.status === 'lost' && (
         <>
@@ -72,6 +59,6 @@ export default function WhatsApp() {
         </>
       )}
       <p role="alert">{problem}</p>
-    </Page>
+    </GroupBox>
   );
 }
