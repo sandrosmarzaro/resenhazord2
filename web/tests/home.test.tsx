@@ -22,6 +22,6 @@ describe('home', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Entra no painel' }));
 
     expect(await screen.findByText('Grupo do Discord, como membro.')).toBeTruthy();
-    expect(window.location.pathname).toBe('/painel');
+    expect(window.location.pathname).toBe('/panel');
   });
 });

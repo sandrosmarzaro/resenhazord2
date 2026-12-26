@@ -16,7 +16,7 @@ export default function Home() {
         ))}
       </ul>
       <p>
-        Já tem o bot no grupo? <Link to="/painel">Entra no painel</Link>
+        Já tem o bot no grupo? <Link to="/panel">Entra no painel</Link>
       </p>
     </>
   );

@@ -19,7 +19,7 @@ export async function loginLoader() {
   // The token goes before anything else, so it never stays in the address bar or history.
   window.history.replaceState(window.history.state, '', window.location.pathname);
   const { response } = await api.POST('/v1/auth/exchange', { body: { token } });
-  if (response.ok) return redirect('/painel');
+  if (response.ok) return redirect('/panel');
   if (response.status === 401 || response.status === 422) return { refusal: refusals.expired };
   if (response.status === 429) return { refusal: refusals.tooMany };
   throw response;

@@ -258,7 +258,8 @@ TanStack Query, routes through React Router. Strict CSP via Pages `_headers`.
 Deployed with `wrangler pages deploy` on releases, no previews.
 
 `/` is the public home, with the invite to each platform. The member's screens start at
-`/painel` and the owner's at `/ops`. Search engines may index only the home.
+`/panel` and the owner's at `/ops`. Search engines may index only the home.
+Addresses are in English, and the text on the page in Portuguese.
 
 ## 11. Phased plan (PRs ≤ 5 production files)
 

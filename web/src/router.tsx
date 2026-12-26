@@ -16,7 +16,7 @@ export function createPanelRouter() {
           ErrorBoundary: Unavailable,
           children: [
             { path: '/', Component: Home },
-            { path: '/painel', Component: Group, loader: groupLoader, action: logout },
+            { path: '/panel', Component: Group, loader: groupLoader, action: logout },
             { path: '/login', Component: Login, loader: loginLoader },
             { path: '/ops', Component: Ops, loader: opsLoader },
             { path: '*', Component: Unavailable },

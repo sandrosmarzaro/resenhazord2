@@ -11,7 +11,7 @@ describe('group', () => {
   it('sends a visitor without a session to the login', async () => {
     meAnswers(401);
 
-    open('/painel');
+    open('/panel');
 
     expect(await screen.findByText(',login')).toBeTruthy();
     expect(window.location.pathname).toBe('/login');
@@ -20,7 +20,7 @@ describe('group', () => {
   it('says so when the API is down', async () => {
     meAnswers(503);
 
-    open('/painel');
+    open('/panel');
 
     expect(await screen.findByText('O painel não respondeu')).toBeTruthy();
   });
@@ -33,7 +33,7 @@ describe('group', () => {
       http.get('*/v1/me', () => HttpResponse.json({ chat: 'discord:1', role: 'member' })),
       http.post('*/v1/auth/logout', () => new HttpResponse(null, { status })),
     );
-    open('/painel');
+    open('/panel');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
 

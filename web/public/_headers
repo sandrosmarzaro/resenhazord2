@@ -5,7 +5,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 /login
   X-Robots-Tag: noindex
-/painel
+/panel
   X-Robots-Tag: noindex
 /ops
   X-Robots-Tag: noindex
