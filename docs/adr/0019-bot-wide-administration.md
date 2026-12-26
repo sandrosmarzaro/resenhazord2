@@ -63,6 +63,16 @@ database reveals no phone number.
 The audit entry is written in the same transaction as the change, so neither exists
 without the other. It names the actor as `owner` or by the dev's key.
 
+The dev list is the exception, since it lives in MongoDB. Its entry is written first and
+committed after the change, so an audit that can't be written stops the change. Only a crash
+between the two can leave a change without its entry.
+
+### 6. Command health is counted in Redis
+
+Grafana Cloud already has the numbers, but its API was slow or down when they were needed, and
+the core would need one more token. Counting next to the usage counts costs one small hash per
+hour, kept for 8 days.
+
 ## Considered options
 
 - **Argon2 for the contacts**, as fastpath does with passwords. Rejected: it can't be reversed,

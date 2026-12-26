@@ -30,6 +30,10 @@ class CommandRegistry:
         for command in self._commands:
             command._on_success = listener
 
+    def on_end(self, listener: Callable[[str, BaseException | None], None]) -> None:
+        for command in self._commands:
+            command._on_end = listener
+
     def get_strategy(self, text: str) -> Command | None:
         candidate = self._lookup_by_leading_token(text)
         if candidate is not None and candidate.matches(text):

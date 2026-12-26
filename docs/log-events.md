@@ -60,6 +60,7 @@ count, group or alert on. The other events explain one.
 | `group_name_unavailable` | warning | `error_type` | the panel couldn't learn a group's name, so the screen shows it without one |
 | `member_auth_disabled` | error | `reason` | `JWT_SECRET` is too short, so nobody can log in to the panel with `,login` |
 | `usage_not_counted` | warning | `error` | Redis failed, so one command is missing from the usage stats. The reply isn't affected |
+| `health_not_counted` | warning | `error` | Redis failed, so one run is missing from the health screen. The reply isn't affected |
 | `usage_copy_failed` | warning | `error` | the hourly copy of the usage counts to Postgres failed. The counts stay in Redis and the next run copies them |
 | `whatsapp_session_lost` | warning | none | the gateway told the core that WhatsApp dropped the pairing. The WhatsApp session lost alert looks for it |
 | `session_event_error` | error | traceback | the core couldn't handle a session event from the gateway, so `/ops` may show an old state |

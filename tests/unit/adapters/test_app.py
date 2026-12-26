@@ -467,6 +467,8 @@ class TestLifespan:
         listener = app.register_all_commands.return_value.registry.on_success
         [call] = listener.call_args_list
         assert call.args[0].__func__ is app.UsageCounter.record
+        [call] = app.register_all_commands.return_value.registry.on_end.call_args_list
+        assert call.args[0] == fastapi_app.state.health_log.record
 
     @pytest.mark.anyio
     async def test_counts_nothing_without_redis(self):
@@ -474,8 +476,11 @@ class TestLifespan:
 
         async with app.lifespan(fastapi_app):
             assert fastapi_app.state.usage_report is None
+            assert fastapi_app.state.health_log is None
 
-        app.register_all_commands.return_value.registry.on_success.assert_not_called()
+        registry = app.register_all_commands.return_value.registry
+        registry.on_success.assert_not_called()
+        registry.on_end.assert_not_called()
 
     @pytest.mark.anyio
     async def test_opens_the_panel_once_configured(self, mocker):
