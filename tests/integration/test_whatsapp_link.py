@@ -1,5 +1,6 @@
 import asyncio
 import json
+from pathlib import Path
 
 import aio_pika
 import pytest
@@ -31,6 +32,13 @@ async def link(redis_url, rabbitmq_url, broker):
     await SessionEventConsumer(broker, link).start()
     yield link
     await redis.aclose()
+
+
+@pytest.fixture
+def alert_query() -> str:
+    rules = json.loads(Path('observability/grafana/alert-rules.json').read_text())
+    [alert] = [rule for rule in rules if rule['uid'] == 'rz2-whatsapp-session-lost']
+    return alert['data'][0]['model']['expr']
 
 
 async def _tell(broker: RabbitBroker, event: str, **fields: str) -> None:
@@ -79,3 +87,12 @@ class TestEvents:
             await _until(link, LinkStatus.OPEN)
 
         assert [log['event'] for log in logs] == ['session_event_error']
+
+    @pytest.mark.anyio
+    async def test_logs_the_loss_the_alert_looks_for(self, broker, link, alert_query):
+        with capture_logs() as logs:
+            await _tell(broker, 'session_lost')
+            await _until(link, LinkStatus.LOST)
+
+        [loss] = logs
+        assert f'{{service_name="bot"}} |= "{loss["event"]}"' in alert_query
