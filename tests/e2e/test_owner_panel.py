@@ -1,3 +1,5 @@
+from http import HTTPStatus
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -14,4 +16,4 @@ def test_a_stranger_is_sent_to_cloudflare_access(gateway: Gateway, page: Page):
     # Without Cloudflare in front, nobody has the identity that opens it.
     with page.expect_response('**/v1/owner/session') as answer:
         door.click()
-    assert answer.value.status == 401
+    assert answer.value.status == HTTPStatus.UNAUTHORIZED

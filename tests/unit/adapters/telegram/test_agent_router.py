@@ -131,7 +131,8 @@ class TestPrivateCommand:
 
         await handler.handle(port, make_update('/login', chat_type=ChatType.GROUP))
 
-        assert [call.args[0].chat_id for call in port.send.await_args_list] == [DEFAULT_USER_ID]
+        sent = [call.args[0] for call in port.send.await_args_list]
+        assert [(reply.chat_id, reply.text) for reply in sent] == [(DEFAULT_USER_ID, 'pong')]
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(

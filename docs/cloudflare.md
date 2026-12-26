@@ -48,10 +48,19 @@ The custom rules all have the action **Block**. `API` stands for
 
 The release pipeline deploys the panel with the `CLOUDFLARE_API_TOKEN` secret (**Account >
 Cloudflare Pages > Edit** only) and the `CLOUDFLARE_ACCOUNT_ID` secret. The repository
-variable `PAGES_PROJECT` turns that job on.
+variable `PAGES_PROJECT` turns that job on. The panel went live with v2.27.0.
 
-## Left to go live
+## Left to turn on the decoys
 
-1. The core `.env` needs `COMPOSE_PROFILES=panel`, `CLOUDFLARE_TUNNEL_TOKEN`, `JWT_SECRET`,
-   `WEB_ORIGIN`, `OWNER_EMAILS`, `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD`.
-2. A release. It starts the tunnel's container and deploys the panel.
+The Worker's routes and dataset come from `workers/decoy/wrangler.jsonc`, so nothing is
+created by hand for them ([ADR 0018](adr/0018-scanner-decoys-at-the-edge.md)). Before the
+release that carries it:
+
+1. Add **Account > Workers Scripts > Edit** and **Zone > Workers Routes > Edit** (only on
+   `smarzaro.dev`) to the token in `CLOUDFLARE_API_TOKEN`.
+2. Add a proxied DNS record for the apex: `AAAA`, name `@`, address `100::`. The address
+   discards traffic, and Cloudflare only runs a Worker on a host that has a record.
+3. Set the repository variable `DECOY_WORKER` to `on`.
+
+After it, `/.env` on `resenhazord.smarzaro.dev` must answer 404. It answered 200 with the
+panel's page before, so this also proves that a Worker route runs ahead of Pages.
