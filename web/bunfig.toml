@@ -1,2 +1,5 @@
 [install]
 minimumReleaseAge = 604800
+# Fixes younger than the window (GHSA-69rp-mmxg-f33g, minimatch 11.0.26 of 2026-12-25).
+# Drop once they are a week old.
+minimumReleaseAgeExcludes = ["minimatch", "@isaacs/nonrecursive-glob-match"]
