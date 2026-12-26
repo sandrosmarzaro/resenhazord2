@@ -54,7 +54,7 @@ class WhatsAppLink:
     async def _publish(self) -> None:
         async with (
             await aio_pika.connect(self._url) as connection,
-            connection.channel(publisher_confirms=True) as channel,
+            connection.channel(publisher_confirms=True, on_return_raises=True) as channel,
         ):
             exchange = await channel.get_exchange(COMMANDS_EXCHANGE)
             await exchange.publish(aio_pika.Message(b'{}'), routing_key=WHATSAPP_REPAIR_KEY)
