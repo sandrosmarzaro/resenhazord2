@@ -61,8 +61,7 @@ export default class MediaHandler {
 
   private findQuotedMedia(msg: AnyMsg): MediaInfo | null {
     const quoted = (msg.extendedTextMessage?.contextInfo as AnyMsg | undefined)?.quotedMessage as
-      | AnyMsg
-      | undefined;
+      AnyMsg | undefined;
     if (!quoted) return null;
 
     const sticker = quoted.stickerMessage;
