@@ -1,4 +1,4 @@
-import { Form, redirect, useLoaderData, useNavigation } from 'react-router';
+import { Form, Link, redirect, useLoaderData, useNavigation } from 'react-router';
 import { api } from '../api/client.js';
 import GroupConfig from '../GroupConfig.js';
 import { platformName, roleName } from '../names.js';
@@ -31,6 +31,9 @@ export default function Group() {
       <Form method="post">
         <button disabled={state !== 'idle'}>Sair</button>
       </Form>
+      <p>
+        <Link to="/panel/stats">Ver os comandos mais usados</Link>
+      </p>
       <GroupConfig config={config} role={role} />
     </div>
   );

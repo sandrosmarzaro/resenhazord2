@@ -31,3 +31,5 @@ export const categoryName: Record<Schemas['Category'], string> = {
   group: 'Grupo',
   other: 'Outros',
 };
+
+export const commandName = (name: string) => `,${name}`;
