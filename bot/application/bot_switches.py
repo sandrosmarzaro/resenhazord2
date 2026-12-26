@@ -1,4 +1,5 @@
 import asyncio
+from time import monotonic
 from typing import ClassVar
 
 import structlog
@@ -25,6 +26,7 @@ class BotSwitches:
     def __init__(self, store: SqlSwitchStore) -> None:
         self.current = Switches()
         self._store = store
+        self._reload_at = 0.0
         # Without it, a reload that read before a change could land after it.
         self._loading = asyncio.Lock()
 
@@ -41,16 +43,19 @@ class BotSwitches:
         await self._store.set_maintenance(actor, maintenance)
         await self.reload()
 
-    async def reload(self) -> bool:
+    async def reload(self) -> None:
         async with self._loading:
             try:
                 self.current = await self._store.load()
             except (SQLAlchemyError, OSError) as error:
                 logger.warning('switches_reload_failed', error=type(error).__name__)
-                return False
-            return True
+                # Due at once: this may be the reading after a change.
+                self._reload_at = 0.0
+                return
+            self._reload_at = monotonic() + self.RELOAD_SECONDS
 
     async def run(self) -> None:
         while True:
-            loaded = await self.reload()
-            await asyncio.sleep(self.RELOAD_SECONDS if loaded else self.RETRY_SECONDS)
+            if monotonic() >= self._reload_at:
+                await self.reload()
+            await asyncio.sleep(self.RETRY_SECONDS)

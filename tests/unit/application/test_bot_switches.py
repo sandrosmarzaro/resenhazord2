@@ -85,7 +85,7 @@ class TestOutage:
         store.load.side_effect = error
 
         with capture_logs() as logs:
-            assert await switches.reload() is False
+            await switches.reload()
 
         assert switches.current == LOADED
         assert logs[0]['event'] == 'switches_reload_failed'
@@ -95,16 +95,44 @@ class TestOutage:
 
 
 class TestRun:
+    @pytest.fixture
+    def run_for(self, switches, mocker):
+        async def _run_for(seconds: int) -> None:
+            clock = mocker.patch('bot.application.bot_switches.monotonic', return_value=0.0)
+
+            async def sleep(waited: float) -> None:
+                clock.return_value += waited
+                if clock.return_value > seconds:
+                    raise asyncio.CancelledError
+
+            mocker.patch('bot.application.bot_switches.asyncio.sleep', sleep)
+            with pytest.raises(asyncio.CancelledError):
+                await switches.run()
+
+        return _run_for
+
     @pytest.mark.anyio
-    async def test_tries_again_sooner_after_a_failure(self, switches, store, mocker):
+    async def test_reads_the_table_again_every_hour(self, run_for, store):
+        await run_for(2 * BotSwitches.RELOAD_SECONDS)
+
+        assert store.load.await_count == 3
+
+    @pytest.mark.anyio
+    async def test_tries_again_in_a_minute_after_a_failure(self, run_for, switches, store):
         store.load.side_effect = [OSError(), LOADED]
-        sleep = mocker.patch(
-            'bot.application.bot_switches.asyncio.sleep',
-            side_effect=[None, asyncio.CancelledError],
-        )
 
-        with pytest.raises(asyncio.CancelledError):
-            await switches.run()
+        await run_for(BotSwitches.RETRY_SECONDS)
 
-        waits = [call.args[0] for call in sleep.await_args_list]
-        assert waits == [BotSwitches.RETRY_SECONDS, BotSwitches.RELOAD_SECONDS]
+        assert switches.current == LOADED
+
+    @pytest.mark.anyio
+    async def test_a_change_that_could_not_be_read_back_takes_effect_soon(
+        self, run_for, switches, store
+    ):
+        await switches.reload()
+        store.load.side_effect = [OSError(), Switches()]
+        await switches.clear_flag('owner', 'short', Platform.ALL)
+
+        await run_for(BotSwitches.RETRY_SECONDS)
+
+        assert switches.current == Switches()
