@@ -36,7 +36,9 @@ export default function Home() {
         <Await resolve={ranking}>
           {(tallies) =>
             tallies.length > 0 && (
-              <Ranking title="Os mais usados do mês" tallies={tallies} label={commandName} />
+              <div className="rankings">
+                <Ranking title="Os mais usados do mês" tallies={tallies} label={commandName} />
+              </div>
             )
           }
         </Await>
