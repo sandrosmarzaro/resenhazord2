@@ -6,6 +6,7 @@ from redis.asyncio import Redis
 
 from bot.application.agent_response import AgentResponseTranslator
 from bot.application.bot_core import BotCore
+from bot.application.chat_settings import ChatSettings
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_editor import ConfigEditor
 from bot.application.config_service import ConfigService
@@ -13,6 +14,7 @@ from bot.application.example_selector import ExampleSelector
 from bot.application.live_roles import LiveRoles
 from bot.application.llm_command_mapper import LLMCommandMapper
 from bot.application.member_blocks import MemberBlocks
+from bot.application.togglable_commands import TogglableCommands
 from bot.domain.commands.add import AddCommand
 from bot.domain.commands.adm import AdmCommand
 from bot.domain.commands.animal import AnimalCommand
@@ -108,7 +110,8 @@ def register_all_commands(
     registry = CommandRegistry()
     _register_simple_commands(registry)
     _register_configured_commands(registry, settings, media_spool)
-    registry.register(_config_command(config_store, registry))
+    commands = TogglableCommands(registry)
+    registry.register(_config_command(config_store, commands))
     registry.register(_bug_report_command(settings, executions))
     admin = GroupAdminService(config_store)
     if (redis := _redis(settings)) and settings.panel_ready:
@@ -116,7 +119,14 @@ def register_all_commands(
 
     # After commands are registered, so the mapper sees the full tool set.
     agent = build_agent_graph(registry, settings, settings.redis_url)
-    return BotCore(agent, executions, ConfigService(config_store), registry, LiveRoles(admin))
+    return BotCore(
+        agent,
+        executions,
+        ConfigService(config_store),
+        registry,
+        LiveRoles(admin),
+        ChatSettings(config_store, commands),
+    )
 
 
 def build_agent_graph(
@@ -244,9 +254,9 @@ def _register_configured_commands(
     registry.register(BeerCommand(off_session=settings.off_session))
 
 
-def _config_command(store: CachedConfigStore, registry: CommandRegistry) -> ConfigCommand:
+def _config_command(store: CachedConfigStore, commands: TogglableCommands) -> ConfigCommand:
     return ConfigCommand(
-        GroupAdminService(store), ConfigEditor(store, registry), MemberBlocks(store)
+        GroupAdminService(store), ConfigEditor(store, commands), MemberBlocks(store)
     )
 
 

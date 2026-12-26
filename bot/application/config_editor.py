@@ -1,9 +1,7 @@
 from collections.abc import Awaitable, Callable
 from typing import ClassVar
 
-from bot.application.command_registry import CommandRegistry
-from bot.data.config_defaults import NSFW_SUBTYPE, SUBTYPE_CATEGORIES, TOGGLABLE_SCOPES
-from bot.domain.commands.base import Command, CommandScope
+from bot.application.togglable_commands import TogglableCommands
 from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
 from bot.domain.models.command_data import CommandData
 from bot.ports.config_store_port import ConfigStorePort
@@ -32,10 +30,10 @@ class ConfigEditor:
     def __init__(
         self,
         store: ConfigStorePort,
-        registry: CommandRegistry,
+        commands: TogglableCommands,
     ) -> None:
         self._store = store
-        self._registry = registry
+        self._commands = commands
         self._verbs: dict[str, Handler] = {
             'on': self._enable,
             'off': self._disable,
@@ -63,7 +61,7 @@ class ConfigEditor:
     async def _write_override(
         self, data: CommandData, token: str, *, enabled: bool, label: str
     ) -> str:
-        targets = self._resolve(token)
+        targets = self._commands.resolve(token)
         if not targets:
             return self._INVALID.format(token=token)
         key = self._key(data)
@@ -72,7 +70,7 @@ class ConfigEditor:
         return f'{label}: {", ".join(targets)}'
 
     async def _reset(self, data: CommandData, token: str) -> str:
-        targets = self._resolve(token)
+        targets = self._commands.resolve(token)
         if not targets:
             return self._INVALID.format(token=token)
         key = self._key(data)
@@ -97,21 +95,6 @@ class ConfigEditor:
     async def _render(self, data: CommandData) -> str:
         config = await self._store.load(data.platform or '', data.jid)
         return self._format_status(config)
-
-    def _resolve(self, token: str) -> list[str]:
-        token = token.lower()
-        if token == NSFW_SUBTYPE:
-            return [c.config.name for c in self._togglable() if c.config.scope == CommandScope.NSFW]
-        category = SUBTYPE_CATEGORIES.get(token)
-        if category is not None:
-            return [c.config.name for c in self._togglable() if c.config.category == category]
-        command = self._registry.get_by_name(token)
-        if command is not None and command.config.scope in TOGGLABLE_SCOPES:
-            return [command.config.name]
-        return []
-
-    def _togglable(self) -> list[Command]:
-        return [c for c in self._registry.get_all() if c.config.scope in TOGGLABLE_SCOPES]
 
     @staticmethod
     def _key(data: CommandData) -> ChatKey:

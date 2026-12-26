@@ -2,6 +2,7 @@ import pytest
 
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_editor import ConfigEditor
+from bot.application.togglable_commands import TogglableCommands
 from bot.domain.commands.base import (
     Category,
     Command,
@@ -52,7 +53,7 @@ def store(mocker):
 
 @pytest.fixture
 def editor(store, registry):
-    return ConfigEditor(store=store, registry=registry)
+    return ConfigEditor(store=store, commands=TogglableCommands(registry))
 
 
 @pytest.fixture
