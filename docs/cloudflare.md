@@ -36,4 +36,16 @@ In this order, so the API is never reachable without its protection
    and one-time PIN logins. One **Allow** policy, with the emails in `OWNER_EMAILS`.
 5. The tunnel, with one public hostname: `resenhazord-api.smarzaro.dev`, path `^/v1/`, to
    `http://bot:8000`. Every other request gets the tunnel's 404. Its token goes in the
-   core `.env` as `CLOUDFLARE_TUNNEL_TOKEN`.
+   core `.env` as `CLOUDFLARE_TUNNEL_TOKEN`, with `COMPOSE_PROFILES=panel` to start the
+   container. The same file needs `JWT_SECRET`, `WEB_ORIGIN`, `OWNER_EMAILS`,
+   `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD`.
+
+The front has its own switch, and is harmless on its own:
+
+1. A Pages project of the **Direct Upload** kind, with the custom domain
+   `resenhazord.smarzaro.dev`.
+2. An API token with **Account > Cloudflare Pages > Edit** on this account only, saved as
+   the `CLOUDFLARE_API_TOKEN` secret of the GitHub repository, next to
+   `CLOUDFLARE_ACCOUNT_ID`.
+3. The repository variable `PAGES_PROJECT` with the project's name. The next release
+   deploys the panel. Without the variable the job is skipped.
