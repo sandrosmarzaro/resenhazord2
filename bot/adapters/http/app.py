@@ -19,6 +19,7 @@ from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.config import router as config_router
+from bot.adapters.http.endpoints.v1.dlq import router as dlq_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
 from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
@@ -44,6 +45,7 @@ from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.cloudflare_analytics import CloudflareAnalytics
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
+from bot.infrastructure.dead_letters import DeadLetters
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
@@ -192,6 +194,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
     if settings.rabbitmq_url:
+        fastapi_app.state.dead_letters = DeadLetters(settings.rabbitmq_url)
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
         platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, core, media_links))
     if settings.discord_token and settings.discord_server_guild_id:
@@ -231,6 +234,7 @@ app = FastAPI(title='Resenhazord2 Python Core', lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(platforms_router)
 app.include_router(traffic_router)
+app.include_router(dlq_router)
 app.include_router(media_router)
 allow_panel(app, settings.web_origin)
 app.include_router(auth_router)

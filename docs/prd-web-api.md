@@ -207,9 +207,9 @@ each host's own log.
 
 ### 7.5 Dead letters
 
-`DlqReplayer` moves out of `scripts/replay_dlq.py` so the route and the task share it.
-It gains replay by envelope id, since the owner picks what to run again. The screen shows
-each command's age, because a reply to an old command may surprise the chat.
+`DeadLetters` serves the route and the `dlq:replay` task. It replays by envelope id,
+since the owner picks what to run again. The screen shows when each command failed,
+because a reply to an old command may surprise the chat.
 
 ## 8. Data model (Alembic)
 
@@ -284,7 +284,7 @@ Addresses are in English, and the text on the page in Portuguese.
    routes, screens, the Upstash upsert.
 8. **Stats.** `command_usage_daily` with its idempotency gate, the member screen and the
    public ranking.
-9. **Dead letters.** Extract `DlqReplayer`, the ops routes and screen.
+9. **Dead letters.** `DeadLetters`, the ops routes and screen.
 10. **Deeper decoys.** Canary tokens, slow answers and the bounded maze
     ([ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md)).
 

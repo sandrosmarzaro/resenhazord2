@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import UTC, datetime
 
 import aio_pika
 import pytest
@@ -7,8 +8,10 @@ import pytest
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
+from bot.infrastructure.dead_letters import DeadLetters
 from bot.ports.broker_port import Delivery
-from scripts.replay_dlq import DlqReplayer
+
+DIED_AT = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
 
 
 def _dead_letter(text: str) -> aio_pika.Message:
@@ -16,13 +19,7 @@ def _dead_letter(text: str) -> aio_pika.Message:
         'id': f'corr-{text}',
         'data': {'text': text, 'jid': 'g@g.us', 'sender_jid': 'u@s.whatsapp.net'},
     }
-    # What a command that ran out the ladder carries: the quorum queue rejected it 4 times.
-    death = {
-        'queue': CommandConsumer.COMMANDS_QUEUE,
-        'reason': 'rejected',
-        'count': CommandConsumer.MAX_ATTEMPTS + 1,
-    }
-    return aio_pika.Message(json.dumps(envelope).encode(), headers={'x-death': [death]})
+    return aio_pika.Message(json.dumps(envelope).encode(), timestamp=DIED_AT)
 
 
 @pytest.fixture
@@ -51,27 +48,84 @@ async def _drain(connection, name: str) -> list[dict]:
 
 class TestPreview:
     @pytest.mark.anyio
-    async def test_lists_the_dead_letters(self, connection):
-        dead_letters = await DlqReplayer(connection).preview()
+    async def test_lists_the_dead_letters(self, connection, rabbitmq_url):
+        dead_letters = await DeadLetters(rabbitmq_url).preview()
 
-        assert [envelope['data']['text'] for envelope in dead_letters] == ['ping', 'pong']
+        assert [(letter.id, letter.chat, letter.text) for letter in dead_letters] == [
+            ('corr-ping', 'g@g.us', 'ping'),
+            ('corr-pong', 'g@g.us', 'pong'),
+        ]
+        assert {letter.failed_at for letter in dead_letters} == {DIED_AT}
 
     @pytest.mark.anyio
-    async def test_keeps_the_dead_letters_queued(self, connection):
-        await DlqReplayer(connection).preview()
+    async def test_keeps_the_dead_letters_queued(self, connection, rabbitmq_url):
+        await DeadLetters(rabbitmq_url).preview()
 
         assert len(await _drain(connection, CommandConsumer.DLQ_QUEUE)) == 2
+
+    @pytest.mark.anyio
+    async def test_dates_a_command_the_broker_gave_up_on(self, connection, rabbitmq_url):
+        channel = await connection.channel()
+        dead_letters = await channel.get_queue(CommandConsumer.DLQ_QUEUE)
+        await dead_letters.purge()
+        source = await channel.declare_queue(
+            exclusive=True,
+            arguments={
+                'x-dead-letter-exchange': '',
+                'x-dead-letter-routing-key': CommandConsumer.DLQ_QUEUE,
+            },
+        )
+        envelope = {'id': 'poison', 'data': {'text': None, 'jid': 'g@g.us'}}
+        before = datetime.now(UTC).replace(microsecond=0)
+        await channel.default_exchange.publish(
+            aio_pika.Message(json.dumps(envelope).encode()), routing_key=source.name
+        )
+        await (await source.get()).reject()
+
+        async with asyncio.timeout(10):
+            while not (letters := await DeadLetters(rabbitmq_url).preview()):
+                pass
+        [letter] = letters
+
+        assert letter.text == ''
+        assert letter.failed_at is not None
+        assert letter.failed_at >= before
+
+    @pytest.mark.anyio
+    async def test_two_listings_at_once_see_the_same(self, connection, rabbitmq_url):
+        dead_letters = DeadLetters(rabbitmq_url)
+
+        one, other = await asyncio.gather(dead_letters.preview(), dead_letters.preview())
+
+        assert one == other
+        assert len(one) == 2
 
 
 class TestReplay:
     @pytest.mark.anyio
-    async def test_moves_dead_letters_back_to_the_commands_queue(self, connection):
-        replayed = await DlqReplayer(connection).replay()
+    async def test_moves_dead_letters_back_to_the_commands_queue(self, connection, rabbitmq_url):
+        replayed = await DeadLetters(rabbitmq_url).replay()
 
         commands = await _drain(connection, CommandConsumer.COMMANDS_QUEUE)
         assert replayed == 2
         assert [envelope['data']['text'] for envelope in commands] == ['ping', 'pong']
         assert await _drain(connection, CommandConsumer.DLQ_QUEUE) == []
+
+    @pytest.mark.anyio
+    async def test_moves_only_the_one_asked_for(self, connection, rabbitmq_url):
+        replayed = await DeadLetters(rabbitmq_url).replay('corr-pong')
+
+        [command] = await _drain(connection, CommandConsumer.COMMANDS_QUEUE)
+        [left] = await _drain(connection, CommandConsumer.DLQ_QUEUE)
+        assert replayed == 1
+        assert (command['id'], left['id']) == ('corr-pong', 'corr-ping')
+
+    @pytest.mark.anyio
+    async def test_an_unknown_id_moves_nothing(self, connection, rabbitmq_url):
+        replayed = await DeadLetters(rabbitmq_url).replay('corr-gone')
+
+        assert replayed == 0
+        assert len(await _drain(connection, CommandConsumer.DLQ_QUEUE)) == 2
 
     @pytest.mark.anyio
     async def test_replayed_commands_restart_the_retry_ladder(self, connection, rabbitmq_url):
@@ -86,7 +140,7 @@ class TestReplay:
 
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
-        await DlqReplayer(connection).replay()
+        await DeadLetters(rabbitmq_url).replay()
 
         await broker.consume(CommandConsumer.COMMANDS_QUEUE, record)
         async with asyncio.timeout(10):
