@@ -37,7 +37,6 @@
     { "pattern": "*smarzaro.dev/backup.sql*", "zone_name": "smarzaro.dev" },
     { "pattern": "*smarzaro.dev/backup.zip*", "zone_name": "smarzaro.dev" },
     // The maze. Only on the host whose robots.txt keeps honest crawlers out of it.
-    { "pattern": "resenhazord.smarzaro.dev/backup", "zone_name": "smarzaro.dev" },
-    { "pattern": "resenhazord.smarzaro.dev/backup/*", "zone_name": "smarzaro.dev" },
+    { "pattern": "resenhazord.smarzaro.dev/backup*", "zone_name": "smarzaro.dev" },
   ],
 }
