@@ -173,7 +173,8 @@ class TestDevAccess:
         response = await _call('PUT', '/v1/config/dev-admin', {'enabled': enabled})
 
         assert response.status_code == status
-        assert store.set_dev_admin.await_count == (status == HTTPStatus.NO_CONTENT)
+        written = [(call.args, call.kwargs) for call in store.set_dev_admin.await_args_list]
+        assert written == ([((KEY,), {'enabled': enabled})] if response.is_success else [])
 
 
 class TestAuthority:
