@@ -122,7 +122,7 @@ main a:not(.button) {
 
 .platforms {
   max-width: 340px;
-  margin: 0;
+  margin: 0 0 16px;
   padding: 4px 20px;
   border-radius: 20px;
   background: var(--card);
@@ -145,6 +145,72 @@ main a:not(.button) {
 
 .platforms .failed {
   color: light-dark(#b3261e, #ff8a8a);
+}
+
+/* A long page of lists: the whole width, and no mascot behind them. */
+.scene:has(.traffic) {
+  grid-template-columns: minmax(0, 1fr);
+  background: none;
+}
+
+.scene:has(.traffic) .mascot {
+  display: none;
+}
+
+.traffic nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.traffic nav a {
+  padding: 12px 0;
+}
+
+.traffic nav [aria-current] {
+  text-decoration: none;
+}
+
+.traffic h2 {
+  margin: 32px 0 16px;
+}
+
+.rankings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.rankings section {
+  padding: 16px 20px;
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.rankings h3,
+.rankings p {
+  margin: 0 0 8px;
+}
+
+.ranking {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranking li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+}
+
+.ranking span {
+  overflow-wrap: anywhere;
+}
+
+.ranking strong {
+  flex: none;
 }
 
 @media (max-width: 640px) {

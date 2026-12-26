@@ -196,7 +196,7 @@ totals only, never a chat. The response is cacheable for an hour.
 A Worker answers the decoy paths and records each probe in Workers Analytics Engine
 ([ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md)). The owner screen shows the top
 paths, countries, regions, networks and user agents, plus requests the WAF or Bot Fight
-Mode stopped, from the `firewallEventsAdaptive` dataset. Visitor countries come from
+Mode stopped, from the `firewallEventsAdaptive` dataset. It covers 1 to 7 days. Visitor countries come from
 `httpRequestsAdaptiveGroups` on the front's host, with decoy paths left out. Those counts
 are sampled and include bots. The core queries Cloudflare and caches the answer in
 Redis, and the API token never reaches the browser.
