@@ -22,14 +22,19 @@ def base_url() -> str:
 
 
 @pytest.fixture(scope='session')
-def gateway(base_url, tmp_path_factory) -> Iterator[Gateway]:
+def redis() -> Iterator[RedisContainer]:
+    with RedisContainer('redis:7-alpine') as container:
+        yield container
+
+
+@pytest.fixture(scope='session')
+def gateway(base_url, redis, tmp_path_factory) -> Iterator[Gateway]:
     workdir = tmp_path_factory.mktemp('e2e')
     api_port = free_port()
     api_origin = f'http://localhost:{api_port}'
     build_panel(workdir / 'panel', api_origin)
     with (
         RabbitMqContainer('rabbitmq:3.13') as rabbitmq,
-        RedisContainer('redis:7-alpine') as redis,
         PostgresContainer('postgres:17-alpine', driver='asyncpg') as postgres,
     ):
         broker = rabbitmq.get_connection_params()
@@ -54,7 +59,9 @@ def gateway(base_url, tmp_path_factory) -> Iterator[Gateway]:
 
 
 @pytest.fixture
-def group(gateway) -> Group:
+def group(gateway, redis) -> Group:
+    # Every test comes from the same address, so none may count against another's limits.
+    redis.exec('redis-cli FLUSHALL')
     group = Group(gateway)
     group.promote()
     return group
