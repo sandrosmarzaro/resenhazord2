@@ -48,10 +48,12 @@ def redgifs(respx_mock):
     respx_mock.get(VIDEO_URL).mock(return_value=httpx.Response(200, content=b'm4v'))
 
     def search_returns(kind: int):
-        item = {'type': kind, 'tags': ['Feet'], 'niches': [], 'urls': {'sd': VIDEO_URL}}
-        return respx_mock.get(url__startswith=SEARCH_URL).mock(
-            return_value=httpx.Response(200, json={'gifs': [item], 'pages': 1})
-        )
+        def answer(request):
+            tag = request.url.params['tags']
+            item = {'type': kind, 'tags': [tag], 'niches': [], 'urls': {'sd': VIDEO_URL}}
+            return httpx.Response(200, json={'gifs': [item], 'pages': 1})
+
+        return respx_mock.get(url__startswith=SEARCH_URL).mock(side_effect=answer)
 
     return search_returns
 
@@ -99,6 +101,20 @@ class TestCategory:
         await command.run(GroupCommandDataFactory.build(text=', porno Pés'))
 
         assert search.calls[0].request.url.params['tags'] == 'Feet'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('term', 'tag'),
+        [('pé', 'Feet'), ('loiras', 'Blonde'), ('lésbica', 'Lesbian'), ('gays', 'Gay')],
+    )
+    async def test_knows_a_category_in_the_singular_and_the_plural(
+        self, command, redgifs, term, tag
+    ):
+        search = redgifs(1)
+
+        await command.run(GroupCommandDataFactory.build(text=f', porno {term}'))
+
+        assert search.calls[0].request.url.params['tags'] == tag
 
     @pytest.mark.anyio
     async def test_show_flag_disables_view_once(self, command, redgifs):

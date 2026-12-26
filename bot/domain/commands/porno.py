@@ -93,12 +93,17 @@ class PornoCommand(Command):
     async def _searched_porn(self, data: CommandData, term: str) -> list[BotMessage]:
         if MinorsFilter.flags('redgifs', [term]):
             return [Reply.to(data).text('Essa busca não rola 🚫')]
-        media = await self._redgifs.random_media(PORN_CATEGORIES.get(term, term))
+        media = await self._redgifs.random_media(self._tag_of(term))
         if media.is_video:
             target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
             video = await RedGifs.download(media.url, target)
             return [Reply.to(data).video_buffer(video, 'Aqui está seu vídeo 🤤')]
         return [Reply.to(data).image(media.url, 'Aqui está sua imagem 🤤')]
+
+    @staticmethod
+    def _tag_of(term: str) -> str:
+        spellings = (term, f'{term}s', term.removesuffix('s'))
+        return next((PORN_CATEGORIES[one] for one in spellings if one in PORN_CATEGORIES), term)
 
     async def _real_porn(self, data: CommandData) -> list[BotMessage]:
         try:
