@@ -84,5 +84,5 @@ class ApprovalBody(BaseModel):
 class DeadLetterActions(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    # By id, so a command that fails after the owner looked is never touched.
+    # By id, so a command the owner never saw is never touched.
     actions: dict[str, LetterAction] = Field(min_length=1, max_length=DeadLetters.MAX_LISTED)

@@ -230,7 +230,7 @@ each host's own log.
 ### 7.5 Dead letters
 
 `DeadLetters` serves the route and the `dlq:replay` task. It replays or deletes by envelope
-id, one or many at once, so a command that fails after the owner looked is never touched.
+id, one or many at once, so a command the owner never saw is never touched.
 The screen shows when each command failed, who sent it and the group's name, because a
 reply to an old command may surprise the chat. The names of the groups are asked to
 WhatsApp on each listing.
