@@ -2,6 +2,7 @@ import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from 'react-ro
 import { api } from '../api/client.js';
 import { commandName } from '../names.js';
 import Ranking from '../Ranking.js';
+import Sections from '../Sections.js';
 
 const periods = [
   { days: 7, label: 'Últimos 7 dias' },
@@ -23,6 +24,7 @@ export default function Stats() {
   const total = tallies.reduce((sum, { count }) => sum + count, 0);
   return (
     <div className="wide">
+      <Sections of="member" />
       <h1>O que o grupo mais usa</h1>
       <nav aria-label="Período">
         {periods.map((period) => (
@@ -34,7 +36,6 @@ export default function Stats() {
             {period.label}
           </Link>
         ))}
-        <Link to="/panel">Configurações</Link>
       </nav>
       <p>Os números chegam aqui de hora em hora.</p>
       <div className="rankings">

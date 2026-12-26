@@ -2,6 +2,7 @@ import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from 'react-ro
 import { api } from '../api/client.js';
 import { countryName, withFlag } from '../countries.js';
 import Ranking from '../Ranking.js';
+import Sections from '../Sections.js';
 
 const DEFAULT_DAYS = 7;
 
@@ -19,17 +20,16 @@ export default function Traffic() {
   if (!traffic) {
     return (
       <>
+        <Sections of="owner" />
         <h1>Falta ligar os acessos</h1>
         <p>O bot ainda não tem o token que lê os números da Cloudflare.</p>
-        <Link className="button" to="/ops">
-          Voltar
-        </Link>
       </>
     );
   }
   const { probes, blocked, visitors } = traffic;
   return (
     <div className="wide">
+      <Sections of="owner" />
       <h1>Quem bateu na porta</h1>
       <nav aria-label="Período">
         <Link to="?days=1" aria-current={days === 1 ? 'page' : undefined}>
@@ -38,7 +38,6 @@ export default function Traffic() {
         <Link to="?days=7" aria-current={days === 7 ? 'page' : undefined}>
           Últimos 7 dias
         </Link>
-        <Link to="/ops">Plataformas</Link>
       </nav>
 
       <h2>Iscas: {probes.total.toLocaleString('pt-BR')} tentativas</h2>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link, redirect, useLoaderData } from 'react-router';
+import { redirect, useLoaderData } from 'react-router';
 import type { components } from '../api/schema.js';
 import { api } from '../api/client.js';
+import Sections from '../Sections.js';
 import { useChange } from '../useChange.js';
 
 type Item = components['schemas']['CurationItem'];
@@ -87,10 +88,8 @@ export default function Curation() {
   const { busy, problem, change } = useChange({ 422: 'Esse comando não existe.' });
   return (
     <div className="wide">
+      <Sections of="owner" />
       <h1>O que ensinar pro bot</h1>
-      <nav aria-label="Dono">
-        <Link to="/ops">Plataformas</Link>
-      </nav>
       <p>O que você aprovar vira exemplo na hora. O resto some em 30 dias.</p>
       <p role="alert">{problem}</p>
       {items.length === 0 && <p>Nada para olhar.</p>}

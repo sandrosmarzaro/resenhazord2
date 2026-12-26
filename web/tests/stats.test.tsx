@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { open } from './open.js';
@@ -19,7 +19,8 @@ describe('stats', () => {
 
     const ranking = await screen.findByRole('list', { name: '1.234 comandos' });
     expect(ranking.textContent).toBe(',d20 1.200,oi 34');
-    expect(screen.getByRole('link', { current: 'page' }).textContent).toBe('Desde sempre');
+    const periods = within(screen.getByRole('navigation', { name: 'Período' }));
+    expect(periods.getByRole('link', { current: 'page' }).textContent).toBe('Desde sempre');
   });
 
   it('changes the period', async () => {

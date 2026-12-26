@@ -1,4 +1,4 @@
-import { redirect, useLoaderData } from 'react-router';
+import { Link, redirect, useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
 
 const refusals = {
@@ -36,6 +36,9 @@ export default function Login() {
         <small>No Discord e no Telegram, /login</small>
       </p>
       <p>O bot te responde no privado com o link.</p>
+      <Link className="button" to="/">
+        Voltar ao início
+      </Link>
     </>
   );
 }
