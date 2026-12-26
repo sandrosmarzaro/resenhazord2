@@ -4,6 +4,7 @@ import Group, { groupLoader, logout } from './pages/Group.js';
 import Home from './pages/Home.js';
 import Login, { loginLoader } from './pages/Login.js';
 import Ops, { opsLoader } from './pages/Ops.js';
+import Traffic, { trafficLoader } from './pages/Traffic.js';
 import Unavailable from './pages/Unavailable.js';
 
 export function createPanelRouter() {
@@ -19,6 +20,7 @@ export function createPanelRouter() {
             { path: '/panel', Component: Group, loader: groupLoader, action: logout },
             { path: '/login', Component: Login, loader: loginLoader },
             { path: '/ops', Component: Ops, loader: opsLoader },
+            { path: '/ops/access', Component: Traffic, loader: trafficLoader },
             { path: '*', Component: Unavailable },
           ],
         },

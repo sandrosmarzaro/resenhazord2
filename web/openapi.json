@@ -54,6 +54,53 @@
         ]
       }
     },
+    "/v1/ops/traffic": {
+      "get": {
+        "summary": "Read Traffic",
+        "operationId": "read_traffic_v1_ops_traffic_get",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Traffic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/media/{media_id}": {
       "get": {
         "summary": "Media",
@@ -311,6 +358,57 @@
   },
   "components": {
     "schemas": {
+      "Blocked": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "capped": {
+            "type": "boolean",
+            "title": "Capped"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "networks": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Networks"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "capped",
+          "paths",
+          "countries",
+          "networks",
+          "sources"
+        ],
+        "title": "Blocked",
+        "description": "What the firewall stopped before it reached anything."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -399,6 +497,110 @@
           "failed"
         ],
         "title": "PlatformStatus"
+      },
+      "Probes": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "networks": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Networks"
+          },
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Addresses"
+          },
+          "user_agents": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "User Agents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "paths",
+          "countries",
+          "regions",
+          "networks",
+          "addresses",
+          "user_agents"
+        ],
+        "title": "Probes",
+        "description": "Who asked for the paths only scanners want (ADR 0018)."
+      },
+      "Tally": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "Tally"
+      },
+      "Traffic": {
+        "properties": {
+          "probes": {
+            "$ref": "#/components/schemas/Probes"
+          },
+          "blocked": {
+            "$ref": "#/components/schemas/Blocked"
+          },
+          "visitors": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Visitors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "probes",
+          "blocked",
+          "visitors"
+        ],
+        "title": "Traffic"
       },
       "ValidationError": {
         "properties": {

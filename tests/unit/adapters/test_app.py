@@ -460,6 +460,34 @@ class TestLifespan:
             assert auth.emails == {'owner@panel.test', 'second@panel.test'}
 
     @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('missing', 'exists'),
+        [
+            ({}, True),
+            ({'cloudflare_analytics_token': ''}, False),
+            ({'cloudflare_account_id': ''}, False),
+            ({'cloudflare_zone_id': ''}, False),
+            ({'redis_url': ''}, False),
+        ],
+    )
+    async def test_reports_traffic_once_cloudflare_is_configured(self, mocker, missing, exists):
+        configured = {
+            'cloudflare_analytics_token': 'token',
+            'cloudflare_account_id': 'account',
+            'cloudflare_zone_id': 'zone',
+            'redis_url': 'redis://cache',
+            'web_origin': 'https://site.test',
+        }
+        for name, value in {**configured, **missing}.items():
+            mocker.patch.object(app.settings, name, value)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            report = fastapi_app.state.traffic_report
+
+        assert (report is not None) is exists
+
+    @pytest.mark.anyio
     async def test_watches_the_event_loop_lag_until_shutdown(self, mocker):
         started = asyncio.Event()
         stopped = asyncio.Event()

@@ -32,6 +32,7 @@ The domain sends no email. Before it does, add the sender's SPF and DKIM records
 | Access logins | Zero Trust > Integrations > Identity providers | Cloudflare account and one-time PIN |
 | Tunnel `resenhazord-core` | Networking > Tunnels | `resenhazord-api.smarzaro.dev`, path `^/v1/`, to `http://bot:8000`. Every other request gets the tunnel's 404 |
 | DNS record `resenhazord-api` | DNS > Records | proxied, to the tunnel |
+| DNS record `@` | DNS > Records | `AAAA` to `100::`, proxied. The address discards traffic; the record exists because a Worker only runs on a host that has one |
 | Pages project `resenhazord` | Workers & Pages | Direct Upload, custom domain `resenhazord.smarzaro.dev` |
 
 The custom rules all have the action **Block**. `API` stands for
@@ -46,21 +47,24 @@ The custom rules all have the action **Block**. `API` stands for
   "BT" "LK" "MV" "MM" "KH" "LA" "VN" "BN" "TL" "MN" "KZ" "KG" "TJ" "TM" "UZ"}`, on every
   host of the zone
 
-The release pipeline deploys the panel with the `CLOUDFLARE_API_TOKEN` secret (**Account >
-Cloudflare Pages > Edit** only) and the `CLOUDFLARE_ACCOUNT_ID` secret. The repository
-variable `PAGES_PROJECT` turns that job on. The panel went live with v2.27.0.
+The release pipeline deploys with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+secrets. The token has **Cloudflare Pages > Edit** and **Workers Scripts > Edit** on the
+account, and **Workers Routes > Edit** on `smarzaro.dev` only. Two repository variables turn
+the jobs on:
 
-## Left to turn on the decoys
+- `PAGES_PROJECT` deploys the panel, live since v2.27.0.
+- `DECOY_WORKER` set to `on` deploys the scanner decoys, live since v2.28.0. Their routes and
+  dataset come from `workers/decoy/wrangler.jsonc`
+  ([ADR 0018](adr/0018-scanner-decoys-at-the-edge.md)).
 
-The Worker's routes and dataset come from `workers/decoy/wrangler.jsonc`, so nothing is
-created by hand for them ([ADR 0018](adr/0018-scanner-decoys-at-the-edge.md)). Before the
-release that carries it:
+## Left to turn on the traffic screen
 
-1. Add **Account > Workers Scripts > Edit** and **Zone > Workers Routes > Edit** (only on
-   `smarzaro.dev`) to the token in `CLOUDFLARE_API_TOKEN`.
-2. Add a proxied DNS record for the apex: `AAAA`, name `@`, address `100::`. The address
-   discards traffic, and Cloudflare only runs a Worker on a host that has a record.
-3. Set the repository variable `DECOY_WORKER` to `on`.
+The owner's `/ops/access` page needs a token of its own, which only reads. Until the core
+has it, the page says so.
 
-After it, `/.env` on `resenhazord.smarzaro.dev` must answer 404. It answered 200 with the
-panel's page before, so this also proves that a Worker route runs ahead of Pages.
+1. In **My Profile > API Tokens**, create a custom token with **Account > Account Analytics >
+   Read** (the owner's account) and **Zone > Analytics > Read** (only `smarzaro.dev`). Limit it
+   to the core's public IP under **Client IP Address Filtering**.
+2. In the core's `.env`, set `CLOUDFLARE_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
+   `CLOUDFLARE_ZONE_ID`. Both ids are on the domain's **Overview** page.
+3. Recreate the bot: `docker compose -f compose.core.yml up -d bot`.
