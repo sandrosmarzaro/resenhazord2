@@ -124,11 +124,17 @@ button:disabled {
 .invites {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  max-width: 480px;
+  gap: 8px;
+  width: max-content;
+  /* One line when it fits beside the mascot, whose width follows the screen's height. */
+  max-width: max(100%, 94vw - 60vh - 24px);
   margin: 0 0 24px;
   padding: 0;
   list-style: none;
+}
+
+.invites .button {
+  padding-inline: 20px;
 }
 
 main a:not(.button) {
