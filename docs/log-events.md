@@ -56,6 +56,7 @@ count, group or alert on. The other events explain one.
 | `platform_up`, `platform_failed`, `platform_retrying` | info, error, warning | `platform` | a platform adapter connected, crashed, or is backing off |
 | `dev_admin_bypass` | info | `chat`, `dev` | a dev who isn't an admin passed a `,config` check because the chat turned on `,config dev on`. The reply doesn't say so |
 | `live_role_unavailable` | warning | `platform`, `error_type` | a panel session asked for its role again and the platform failed or took over 10 s. The renewal got a 503 and the session kept its current cookie |
+| `whatsapp_session_lost` | warning | none | the gateway told the core that WhatsApp dropped the pairing. The WhatsApp session lost alert looks for it |
 | `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |
 | `rpc_cleanup_timeout` | warning | `queue` | a WhatsApp RPC (`group_metadata` and others) couldn't cancel its reply consumer within 5 s, a sign of a wedged broker. The caller still got its own reply or timeout. The cancel keeps going in the background, and the reply queue goes away once it lands or the connection closes |
 | `curation_not_captured` | warning | `source`, `error` | the core couldn't store an uncertain (`low_confidence`) or denied (`denied`) agent mapping for the owner to curate. The reply went out. `error` is the exception class, since its message holds the request |
@@ -64,7 +65,8 @@ count, group or alert on. The other events explain one.
 
 ## Gateway events
 
-The gateway logs to Loki as `service_name="whatsapp"`, with camelCase fields.
+The gateway sends only metrics to Grafana, so its logs stay on the edge: `docker logs whatsapp`.
+Their fields are camelCase.
 
 | Event | Level | Fields | Means |
 |---|---|---|---|

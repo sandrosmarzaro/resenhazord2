@@ -665,7 +665,7 @@
         "model": {
           "refId": "A",
           "queryType": "instant",
-          "expr": "sum(count_over_time({service_name=\"whatsapp\"} |= \"session_unpaired\" [10m]))"
+          "expr": "sum(count_over_time({service_name=\"bot\"} |= \"whatsapp_session_lost\" [10m]))"
         }
       },
       {
