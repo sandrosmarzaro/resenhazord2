@@ -1,6 +1,7 @@
+from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, ForeignKey, String, UniqueConstraint, false
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from bot.infrastructure.models import Base
@@ -15,6 +16,10 @@ class ChatRow(Base):
     type: Mapped[str] = mapped_column(String(8))
     default_policy: Mapped[str] = mapped_column(String(8), default='open')
     dev_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    name: Mapped[str | None] = mapped_column(String(256))
+    last_seen_on: Mapped[date | None] = mapped_column(Date)
+    # When the bot left the group. A private chat never sets it.
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     overrides: Mapped[list['CommandOverrideRow']] = relationship(
         back_populates='chat',

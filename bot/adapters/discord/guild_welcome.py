@@ -1,28 +1,26 @@
 import discord
 import structlog
 
+from bot.adapters.discord.channels import writable_channel
+from bot.application.chat_directory import ChatDirectory
 from bot.data.welcome_messages import DISCORD_WELCOME
+from bot.domain.commands.base import Platform
 
 logger = structlog.get_logger()
 
 
 class DiscordGuildWelcome:
-    # Named for the discord.py event, so client.event() registers it as-is.
+    def __init__(self, chats: ChatDirectory) -> None:
+        self._chats = chats
+
+    # Named for the discord.py events, so client.event() registers them as they are.
     async def on_guild_join(self, guild: discord.Guild) -> None:
-        channel = self._writable_channel(guild)
+        await self._chats.refresh(Platform.DISCORD)
+        channel = writable_channel(guild)
         if channel is None:
             logger.info('discord_guild_welcome_skipped', guild_id=guild.id)
             return
         await channel.send(DISCORD_WELCOME)
 
-    @staticmethod
-    def _writable_channel(guild: discord.Guild) -> discord.TextChannel | None:
-        candidates = [guild.system_channel, *guild.text_channels]
-        return next(
-            (
-                channel
-                for channel in candidates
-                if channel is not None and channel.permissions_for(guild.me).send_messages
-            ),
-            None,
-        )
+    async def on_guild_remove(self, _guild: discord.Guild) -> None:
+        await self._chats.refresh(Platform.DISCORD)

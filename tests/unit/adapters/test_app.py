@@ -46,7 +46,7 @@ class TestConnectWhatsapp:
         agent = mocker.Mock()
 
         with pytest.raises(BrokerConnectionError):
-            await app._connect_whatsapp(agent, People())
+            await app._connect_whatsapp(agent, People(), mocker.Mock())
 
     @pytest.mark.anyio
     async def test_closes_the_half_open_broker_when_consumers_fail(self, broker, consumers, mocker):
@@ -55,7 +55,7 @@ class TestConnectWhatsapp:
         agent = mocker.Mock()
 
         with pytest.raises(RuntimeError):
-            await app._connect_whatsapp(agent, People())
+            await app._connect_whatsapp(agent, People(), mocker.Mock())
 
         broker.close.assert_awaited_once_with()
 
@@ -69,7 +69,7 @@ class TestConnectWhatsapp:
 
         people = People()
 
-        await app._connect_whatsapp(core, people)
+        await app._connect_whatsapp(core, people, mocker.Mock())
 
         core.registry.set_whatsapp.assert_called_once_with(whatsapp.return_value)
         assert people.whatsapp is whatsapp.return_value
@@ -83,7 +83,7 @@ class TestConnectWhatsapp:
         whatsapp.group_metadata = mocker.AsyncMock(return_value={'participants': [admin]})
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core, People())
+        await app._connect_whatsapp(core, People(), mocker.Mock())
 
         platform, standing, other_id = core.roles.register.call_args.args
         assert platform is Platform.WHATSAPP
@@ -96,11 +96,24 @@ class TestConnectWhatsapp:
         whatsapp.group_metadata = mocker.AsyncMock(return_value={'subject': 'Resenha'})
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core, People())
+        await app._connect_whatsapp(core, People(), mocker.Mock())
 
         platform, lookup = core.group_names.register.call_args.args
         assert platform is Platform.WHATSAPP
         assert await lookup('120363@g.us') == 'Resenha'
+
+    @pytest.mark.anyio
+    async def test_lists_and_leaves_the_groups_through_the_gateway(self, mocker, broker, consumers):
+        whatsapp = mocker.patch.object(app, 'BrokerWhatsAppClient').return_value
+        whatsapp.group_list = mocker.AsyncMock(return_value=[{'id': '1@g.us', 'subject': 'Bola'}])
+        chats = mocker.Mock()
+
+        await app._connect_whatsapp(mocker.Mock(), People(), chats)
+
+        platform, lister, leaver = chats.register.call_args.args
+        assert platform is Platform.WHATSAPP
+        assert await lister([]) == {'1@g.us': 'Bola'}
+        assert leaver is whatsapp.group_leave
 
     @pytest.mark.anyio
     async def test_handler_runs_the_agent_throttled_by_redis(self, mocker, broker, consumers):
@@ -110,7 +123,7 @@ class TestConnectWhatsapp:
         handler = mocker.patch.object(app, 'CommandHandler')
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core, People())
+        await app._connect_whatsapp(core, People(), mocker.Mock())
 
         from_url.assert_called_once_with('redis://cache')
         throttled.assert_called_once_with(core.agent, from_url.return_value)
@@ -122,7 +135,7 @@ class TestConnectWhatsapp:
         throttled = mocker.patch.object(app, 'ThrottledAgent')
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core, People())
+        await app._connect_whatsapp(core, People(), mocker.Mock())
 
         throttled.assert_called_once_with(core.agent, None)
 
@@ -137,7 +150,7 @@ class TestConnectWhatsapp:
 
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core, People())
+        await app._connect_whatsapp(core, People(), mocker.Mock())
 
         from_url.assert_called_once_with('redis://cache')
         command_consumer.assert_called_once_with(
@@ -156,7 +169,7 @@ class TestConnectWhatsapp:
 
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core, People())
+        await app._connect_whatsapp(core, People(), mocker.Mock())
 
         command_consumer.assert_called_once_with(
             broker, handler.return_value, core.executions, inbox=None, media_links=None
@@ -173,7 +186,7 @@ class TestConnectWhatsapp:
 
         core = mocker.Mock()
 
-        await app._connect_whatsapp(core, People(), links)
+        await app._connect_whatsapp(core, People(), mocker.Mock(), links)
 
         command_consumer.assert_called_once_with(
             broker, handler.return_value, core.executions, inbox=None, media_links=links
@@ -187,7 +200,7 @@ class TestConnectWhatsapp:
         from_url = mocker.patch.object(app.Redis, 'from_url')
         whatsapp = mocker.patch.object(app, 'BrokerWhatsAppClient')
 
-        await app._connect_whatsapp(mocker.Mock(), People())
+        await app._connect_whatsapp(mocker.Mock(), People(), mocker.Mock())
 
         from_url.assert_called_with('redis://cache')
         birthday_scheduler.assert_called_once_with(whatsapp.return_value, from_url.return_value)
@@ -199,7 +212,7 @@ class TestConnectWhatsapp:
         mocker.patch.object(app.settings, 'redis_url', '')
         whatsapp = mocker.patch.object(app, 'BrokerWhatsAppClient')
 
-        await app._connect_whatsapp(mocker.Mock(), People())
+        await app._connect_whatsapp(mocker.Mock(), People(), mocker.Mock())
 
         birthday_scheduler.assert_called_once_with(whatsapp.return_value, None)
 
@@ -219,7 +232,7 @@ class TestConnectWhatsapp:
                 raise
 
         birthday_scheduler.return_value.run = run_until_cancelled
-        shutdown = await app._connect_whatsapp(mocker.Mock(), People())
+        shutdown = await app._connect_whatsapp(mocker.Mock(), People(), mocker.Mock())
         await started.wait()
 
         await shutdown()
@@ -238,9 +251,11 @@ class TestConnectTelegram:
 
         core = mocker.Mock()
 
-        shutdown = await app._connect_telegram(core)
+        chats = mocker.Mock()
 
-        telegram_bot.assert_called_once_with('token', 'resenhazord_bot', core)
+        shutdown = await app._connect_telegram(core, chats)
+
+        telegram_bot.assert_called_once_with('token', 'resenhazord_bot', core, chats)
         telegram_bot.return_value.start.assert_awaited_once_with()
         assert shutdown == telegram_bot.return_value.stop
         core.roles.register.assert_called_once_with(
@@ -248,6 +263,9 @@ class TestConnectTelegram:
         )
         core.group_names.register.assert_called_once_with(
             Platform.TELEGRAM, telegram_bot.return_value.group_name
+        )
+        chats.register.assert_called_once_with(
+            Platform.TELEGRAM, telegram_bot.return_value.groups, telegram_bot.return_value.leave
         )
 
 
@@ -261,9 +279,11 @@ class TestConnectDiscord:
 
         core = mocker.Mock()
 
-        shutdown = await app._connect_discord(core)
+        chats = mocker.Mock()
 
-        discord_bot.assert_called_once_with('123', core)
+        shutdown = await app._connect_discord(core, chats)
+
+        discord_bot.assert_called_once_with('123', core, chats)
         discord_bot.return_value.register_commands.assert_called_once_with()
         discord_bot.return_value.start.assert_awaited_once_with('token')
         assert shutdown == discord_bot.return_value.stop
@@ -272,6 +292,9 @@ class TestConnectDiscord:
         )
         core.group_names.register.assert_called_once_with(
             Platform.DISCORD, discord_bot.return_value.group_name
+        )
+        chats.register.assert_called_once_with(
+            Platform.DISCORD, discord_bot.return_value.channels, discord_bot.return_value.leave
         )
 
 
@@ -305,7 +328,7 @@ class TestLifespan:
         )
         connected = asyncio.Event()
 
-        async def connect(_core, _people, _media_links):
+        async def connect(_core, _people, _chats, _media_links):
             steps.append('whatsapp')
             connected.set()
             return mocker.AsyncMock()
@@ -344,7 +367,7 @@ class TestLifespan:
         connected = asyncio.Event()
         received: list = []
 
-        async def connect(core, people, media_links):
+        async def connect(core, people, chats, media_links):
             received.append((core, people, media_links))
             connected.set()
             return mocker.AsyncMock()

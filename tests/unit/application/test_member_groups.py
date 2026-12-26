@@ -64,7 +64,7 @@ def groups(mocker, standings, store, roles, switches):
     roles.register(Platform.TELEGRAM, standing)
     names = GroupNames()
     names.register(Platform.TELEGRAM, name)
-    known = mocker.AsyncMock(return_value=list(standings))
+    known = mocker.AsyncMock(return_value={'-1': 'Resenha', '-2': 'Outro', '-3': 'Bola'})
     return MemberGroups(known, roles, names, ConfigService(store, switches))
 
 

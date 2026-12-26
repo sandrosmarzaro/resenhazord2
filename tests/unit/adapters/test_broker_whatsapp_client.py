@@ -105,6 +105,17 @@ class TestOnWhatsApp:
         assert json.loads(body) == {'method': 'group_metadata', 'jid': 'g@g.us'}
 
     @pytest.mark.anyio
+    async def test_group_list_resolves_via_rpc(self):
+        broker = MockBrokerPort()
+        groups = [{'id': 'g@g.us', 'subject': 'Resenha'}]
+        broker.rpc_response = json.dumps({'groups': groups}).encode()
+
+        assert await BrokerWhatsAppClient(broker).group_list() == groups
+
+        _, _, body = broker.rpc_calls[0]
+        assert json.loads(body) == {'method': 'group_list'}
+
+    @pytest.mark.anyio
     async def test_download_media_tells_the_user_the_media_is_unavailable(self):
         client = BrokerWhatsAppClient(MockBrokerPort())
 

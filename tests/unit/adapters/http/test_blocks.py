@@ -15,6 +15,7 @@ from bot.domain.commands.base import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.switches import Switches
 from bot.infrastructure.block_store import SqlBlockStore
+from bot.infrastructure.chat_store import SqlChatStore
 from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.switch_store import SqlSwitchStore
 
@@ -58,7 +59,8 @@ def switches(mocker):
 @pytest.fixture
 async def anyone(mocker, roster, store, switches):
     async def known(platform):
-        return {'whatsapp': ['1@g.us', '2@g.us'], 'telegram': ['-3']}.get(platform, [])
+        groups = {'whatsapp': {'1@g.us': 'Resenha', '2@g.us': ''}, 'telegram': {'-3': ''}}
+        return groups.get(platform, {})
 
     async def name(chat):
         return {'1@g.us': 'Resenha'}.get(chat)
@@ -67,12 +69,14 @@ async def anyone(mocker, roster, store, switches):
     names.register(Platform.WHATSAPP, name)
     people = mocker.create_autospec(People, instance=True)
     people.ids_of.return_value = [PHONE, '77@lid']
-    mocker.patch.object(blocks, 'known_groups', known)
+    chats = mocker.create_autospec(SqlChatStore, instance=True)
+    chats.names.side_effect = known
     auth = OwnerAuth(mocker.Mock(), TOKENS, frozenset(), ORIGIN)
     state = {'owner_auth': auth, 'people': people, 'switches': switches, 'group_names': names}
     for key, value in state.items():
         mocker.patch.object(app.state, key, value, create=True)
     app.dependency_overrides[SqlBlockStore] = lambda: store
+    app.dependency_overrides[SqlChatStore] = lambda: chats
     app.dependency_overrides[DevRoster] = lambda: roster
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url='https://api.test') as client:

@@ -17,7 +17,8 @@ class TestGroupEventsOverBroker:
 
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
-        await GroupEventConsumer(broker, steal_group, mocker.AsyncMock()).start()
+        others = [mocker.AsyncMock(), mocker.AsyncMock()]
+        await GroupEventConsumer(broker, steal_group, *others).start()
 
         payload = {'action': 'promote', 'id': 'g@g.us', 'participants': []}
         await broker.publish(EVENTS_EXCHANGE, 'group.promote', json.dumps(payload).encode())

@@ -8,7 +8,6 @@ from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatKey, ChatPolicy, ChatType
 from bot.infrastructure.config_store import SqlConfigStore
 from bot.infrastructure.database import Database
-from bot.infrastructure.known_groups import known_groups
 from bot.infrastructure.models import Base
 
 
@@ -296,13 +295,3 @@ class TestConcurrentWrites:
 
             config = await store.load('whatsapp', '120@g.us')
             assert config.overrides == {}
-
-
-class TestKnownGroups:
-    @pytest.mark.anyio
-    async def test_lists_the_groups_of_one_platform_and_no_private_chat(self, store):
-        await store.set_policy(group_key('1@g.us'), ChatPolicy.OPEN)
-        await store.set_policy(ChatKey('telegram', '-1', ChatType.GROUP), ChatPolicy.OPEN)
-        await store.set_policy(ChatKey('whatsapp', '55@lid', ChatType.PRIVATE), ChatPolicy.OPEN)
-
-        assert await known_groups('whatsapp') == ['1@g.us']

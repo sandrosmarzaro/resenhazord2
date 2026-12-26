@@ -108,10 +108,16 @@ Three sources fill the list:
 
 - WhatsApp and Discord list their groups, so the core imports them once a day and on demand.
 - Every platform reports when the bot joins or leaves.
-- Telegram can't list groups. Its older ones appear when someone runs a command.
+- Telegram can't list groups. Its older ones appear when someone runs a command, and the
+  import checks which of them the bot is still in.
 
-A chat has a name, a platform, its use in 30 days and its last activity. The owner can make
-the bot leave.
+A chat has a name, a platform, its use in 30 days and its last activity, which is the last day
+someone ran a command. A chat the bot left keeps its configuration, in case it comes back.
+
+The owner can make the bot leave. On Discord a chat is a channel, and leaving one takes the
+bot out of the whole server.
+
+The same list feeds the groups a member may open and the ones the owner may block.
 
 ### 6.5 Announcements
 

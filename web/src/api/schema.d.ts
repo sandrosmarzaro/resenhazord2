@@ -605,7 +605,7 @@ export interface paths {
         };
         /**
          * List Groups
-         * @description The groups that may be blocked: where the bot was used or configured.
+         * @description The groups that may be blocked: every one the bot is in.
          */
         get: operations["list_groups_v1_blocks_groups_get"];
         put?: never;

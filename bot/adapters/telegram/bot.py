@@ -19,10 +19,12 @@ from telegram.ext import (
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
+from bot.adapters.telegram.groups import groups
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.join_handler import TelegramJoinHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.application.bot_core import BotCore
+from bot.application.chat_directory import ChatDirectory
 from bot.domain.commands.base import Command, CommandScope, Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
@@ -54,6 +56,7 @@ class TelegramBot:
         token: str,
         bot_username: str,
         core: BotCore,
+        chats: ChatDirectory,
     ) -> None:
         self._app = (
             Application.builder()
@@ -66,7 +69,7 @@ class TelegramBot:
         self._registry = core.registry
         router = TelegramAgentRouter(TelegramResponseRenderer(), core)
         self._handler = TelegramUpdateHandler(bot_username, router, core)
-        self._join_handler = TelegramJoinHandler()
+        self._join_handler = TelegramJoinHandler(chats)
         self._original_updater_level = _UPDATER_LOGGER.level
 
     async def start(self) -> None:
@@ -96,6 +99,12 @@ class TelegramBot:
 
     async def group_name(self, chat: str) -> str | None:
         return (await self._app.bot.get_chat(int(chat))).title
+
+    async def groups(self, known: list[str]) -> dict[str, str]:
+        return await groups(self._app.bot, known)
+
+    async def leave(self, chat: str) -> None:
+        await self._app.bot.leave_chat(int(chat))
 
     def _register_handlers(self) -> None:
         callback = self._make_callback(self._handler.handle)

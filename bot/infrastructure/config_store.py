@@ -12,7 +12,7 @@ from bot.infrastructure.config_tables import BlockedUserRow, ChatRow, CommandOve
 from bot.infrastructure.database import Database
 
 
-async def upsert_chat(session: AsyncSession, key: ChatKey, **fields: str | bool) -> UUID:
+async def upsert_chat(session: AsyncSession, key: ChatKey, **fields: str | bool | None) -> UUID:
     result = await session.execute(
         insert(ChatRow)
         .values(platform=key.platform, native_id=key.native_id, type=key.type.value, **fields)

@@ -46,7 +46,7 @@ def names():
 @pytest.fixture
 def auth(mocker, standing, names):
     store = mocker.AsyncMock(load=mocker.AsyncMock(return_value=ChatConfig()))
-    known = mocker.AsyncMock(return_value=['120363@g.us', '777@g.us'])
+    known = mocker.AsyncMock(return_value={'120363@g.us': 'Resenha', '777@g.us': 'Bola'})
     roles = LiveRoles(GroupAdminService(store))
     roles.register(Platform.WHATSAPP, standing)
     app.state.member_auth = MemberAuth(
@@ -278,9 +278,7 @@ def newcomer(auth, session):
 
 class TestGroups:
     @pytest.mark.anyio
-    async def test_lists_the_groups_of_the_person(self, auth, newcomer, names, mocker):
-        names.register(Platform.WHATSAPP, mocker.AsyncMock(side_effect=['Resenha', 'Bola']))
-
+    async def test_lists_the_groups_of_the_person(self, auth, newcomer):
         response = await _request('GET', '/v1/groups', headers=newcomer)
 
         assert response.json() == [
