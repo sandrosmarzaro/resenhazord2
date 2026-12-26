@@ -282,9 +282,9 @@ class TestApprove:
         assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
 
     @pytest.mark.anyio
-    async def test_says_when_there_is_no_index(self, store):
+    async def test_says_when_there_is_no_index(self, store, monkeypatch):
         registry = app.state.curation._registry
-        app.state.curation = Curation(store, registry, None)
+        monkeypatch.setattr(app.state, 'curation', Curation(store, registry, None))
 
         response = await _call('POST', f'{ITEMS}/{ITEM.id}/approve', {}, cookie=owner())
 
@@ -316,8 +316,8 @@ class TestOwnerOnly:
     @pytest.mark.anyio
     @pytest.mark.parametrize(('method', 'path', 'body'), OWNER_CALLS)
     async def test_needs_the_curation_scope(self, store, mocker, method, path, body):
-        app.state.owner_auth.tokens = mocker.Mock()
-        app.state.owner_auth.tokens.read.return_value = {OwnerScope.OPS}
+        tokens = mocker.patch.object(app.state.owner_auth, 'tokens')
+        tokens.read.return_value = {OwnerScope.OPS}
 
         response = await _call(method, path, body, cookie=owner())
 

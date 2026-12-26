@@ -147,6 +147,8 @@ class AgentGraphNodes:
         result = self._run(config, command)
         return self._finish(AgentDecision(AgentOutcome.CONFIRMED), result, Conversation())
 
+    # Async with nothing to await: LangGraph runs a plain node in a thread, where the capture
+    # couldn't start its background save.
     async def _confirm(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
         curation_id = self._feedback.proposed(self._data(config), self._decision(state))
         turn = self._propose(state, config)

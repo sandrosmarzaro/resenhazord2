@@ -32,9 +32,10 @@ class TestRun:
     async def test_drops_what_is_older_than_thirty_days_every_day(self, store, sleeps, mocker):
         clock = mocker.patch('bot.domain.models.curation_item.datetime')
         clock.now.side_effect = datetime(2026, 12, 31, 12, tzinfo=UTC).astimezone
+        curation = Curation(store, CommandRegistry(), None)
 
         with pytest.raises(asyncio.CancelledError):
-            await Curation(store, CommandRegistry(), None).run()
+            await curation.run()
 
         assert store.expire.await_args_list == [mocker.call(date(2026, 12, 1))] * 2
         sleeps.assert_awaited_with(86_400)
@@ -43,9 +44,10 @@ class TestRun:
     @pytest.mark.parametrize('error', [SQLAlchemyError(), ConnectionRefusedError()])
     async def test_tries_again_the_next_day_after_a_failure(self, store, sleeps, error):
         store.expire.side_effect = [error, None]
+        curation = Curation(store, CommandRegistry(), None)
 
         with capture_logs() as logs, pytest.raises(asyncio.CancelledError):
-            await Curation(store, CommandRegistry(), None).run()
+            await curation.run()
 
         assert [(log['event'], log['error']) for log in logs] == [
             ('curation_sweep_failed', type(error).__name__)
