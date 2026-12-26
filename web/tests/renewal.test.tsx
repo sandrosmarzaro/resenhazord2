@@ -88,14 +88,19 @@ describe('renewal', () => {
         return new Promise<Response>(() => {});
       }),
     );
-    server.use(http.post('*/v1/auth/logout', () => new HttpResponse(null, { status: 204 })));
+    let answerLogout: (answer: Response) => void = () => {};
+    const loggedOut = new Promise<Response>((resolve) => (answerLogout = resolve));
+    server.use(http.post('*/v1/auth/logout', () => loggedOut));
     open('/');
     await vi.waitFor(() => expect(inFlight).toHaveLength(1));
     await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+    // Before the logout is even answered, or a late cookie could outlive it.
+    await vi.waitFor(() => expect(inFlight[0]?.signal.aborted).toBe(true));
+    answerLogout(new HttpResponse(null, { status: 204 }));
     await screen.findByText(',login');
 
     await later();
 
-    expect(inFlight.map(({ signal }) => signal.aborted)).toEqual([true]);
+    expect(inFlight).toHaveLength(1);
   });
 });

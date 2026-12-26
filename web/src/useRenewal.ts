@@ -1,15 +1,17 @@
 import { useEffect } from 'react';
-import { useRevalidator } from 'react-router';
+import { useNavigation, useRevalidator } from 'react-router';
 import { api } from './api/client.js';
 
-// Three tries fit in the 15 minutes of a cookie, so one failure doesn't end the session.
+// Two tries fit in the 15 minutes of a cookie, so one failure doesn't end the session.
 export const RENEWAL_INTERVAL_MS = 5 * 60 * 1000;
 
 export function useRenewal() {
   const { revalidate } = useRevalidator();
+  const staying = useNavigation().state === 'idle';
 
   useEffect(() => {
-    // Leaving the page drops a renewal in flight, so it can't bring back a closed session.
+    if (!staying) return;
+    // The click on logout drops a renewal in flight, so it can't bring back the session.
     const leaving = new AbortController();
     const renew = async () => {
       const answer = await api
@@ -26,5 +28,5 @@ export function useRenewal() {
       clearInterval(timer);
       leaving.abort();
     };
-  }, [revalidate]);
+  }, [revalidate, staying]);
 }
