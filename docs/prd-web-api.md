@@ -140,6 +140,7 @@ The chat always comes from the token, never from the path.
 
 The config screen shows blocked members and can unblock them. Blocking stays in chat,
 because it needs a mention, and it works only in WhatsApp groups.
+Members see the commands but not who is blocked, as in the chat.
 
 ### 7.1 Re-pair (event-driven, no RPC)
 

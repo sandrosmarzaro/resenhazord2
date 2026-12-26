@@ -22,3 +22,12 @@ export const statusName: Record<Schemas['PlatformStatus'], string> = {
   up: 'no ar',
   failed: 'fora do ar',
 };
+
+// In the order the panel lists them.
+export const categoryName: Record<Schemas['Category'], string> = {
+  download: 'Downloads',
+  random: 'Aleatórios',
+  info: 'Informação',
+  group: 'Grupo',
+  other: 'Outros',
+};

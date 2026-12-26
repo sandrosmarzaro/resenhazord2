@@ -90,6 +90,18 @@ class TestRenewal:
         expect_inside(panel)
 
 
+class TestConfig:
+    def test_a_command_turned_off_stays_off(self, panel):
+        switch = panel.get_by_role('switch', name=',d20')
+        expect(switch).to_be_checked()
+
+        switch.click()
+        expect(switch).not_to_be_checked()
+        panel.reload()
+
+        expect(panel.get_by_role('switch', name=',d20')).not_to_be_checked()
+
+
 class TestLogout:
     def test_the_button_ends_the_session(self, panel):
         panel.get_by_role('button', name='Sair').click()
