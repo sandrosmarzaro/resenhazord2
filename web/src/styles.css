@@ -43,11 +43,11 @@ main {
 }
 
 .mascot {
-  align-self: end;
-  justify-self: center;
-  width: min(90%, 62vh);
-  max-height: 88vh;
-  padding-bottom: 5vh;
+  position: absolute;
+  bottom: 2vh;
+  left: 84%;
+  height: min(96vh, 70vw);
+  translate: -50%;
 }
 
 h1 {
@@ -136,7 +136,7 @@ button:disabled {
 @media (max-width: 640px) {
   .scene {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
+    align-items: start;
   }
 
   main {
@@ -144,7 +144,7 @@ button:disabled {
   }
 
   .mascot {
-    width: auto;
-    height: 46vh;
+    left: 68%;
+    height: min(48vh, 100vh - 400px);
   }
 }
