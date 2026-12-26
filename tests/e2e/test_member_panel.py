@@ -22,7 +22,9 @@ def expect_login(page: Page) -> None:
 
 @pytest.fixture
 def panel(page: Page, group: Group) -> Page:
-    page.goto(group.ask_for_link())
+    # The page renews on opening. Left in flight, that answer would pass for a later one.
+    with page.expect_response('**/v1/auth/renew'):
+        page.goto(group.ask_for_link())
     expect_inside(page)
     return page
 
@@ -90,12 +92,24 @@ class TestRenewal:
         expect_inside(panel)
 
 
+class TestConfig:
+    def test_a_command_turned_off_stays_off(self, panel):
+        switch = panel.get_by_role('switch', name=',d20')
+        expect(switch).to_be_checked()
+
+        switch.click()
+        expect(switch).not_to_be_checked()
+        panel.reload()
+
+        expect(panel.get_by_role('switch', name=',d20')).not_to_be_checked()
+
+
 class TestLogout:
     def test_the_button_ends_the_session(self, panel):
         panel.get_by_role('button', name='Sair').click()
         expect_login(panel)
 
-        panel.goto('/')
+        panel.goto('/panel')
 
         expect_login(panel)
 
@@ -105,10 +119,10 @@ class TestSmallScreen:
     def browser_context_args(self, browser_context_args):
         return {**browser_context_args, 'viewport': {'width': 360, 'height': 480}}
 
-    def test_the_logout_is_within_reach_by_scrolling(self, panel):
-        button = panel.get_by_role('button', name='Sair')
+    def test_everything_is_within_reach_by_scrolling(self, panel):
+        expect(panel.get_by_role('button', name='Sair')).to_be_in_viewport()
 
-        panel.mouse.wheel(0, 2000)
+        panel.mouse.wheel(0, 100_000)
 
-        expect(button).to_be_in_viewport()
+        expect(panel.get_by_role('switch').last).to_be_in_viewport()
         assert panel.evaluate('document.documentElement.scrollWidth <= innerWidth')

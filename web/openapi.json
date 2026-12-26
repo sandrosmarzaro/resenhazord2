@@ -54,6 +54,206 @@
         ]
       }
     },
+    "/v1/ops/traffic": {
+      "get": {
+        "summary": "Read Traffic",
+        "operationId": "read_traffic_v1_ops_traffic_get",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Traffic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ops/dlq": {
+      "get": {
+        "summary": "List Dead Letters",
+        "operationId": "list_dead_letters_v1_ops_dlq_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeadLetter"
+                  },
+                  "type": "array",
+                  "title": "Response List Dead Letters V1 Ops Dlq Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          }
+        ]
+      }
+    },
+    "/v1/ops/dlq/replay": {
+      "post": {
+        "summary": "Replay",
+        "operationId": "replay_v1_ops_dlq_replay_post",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ops/whatsapp": {
+      "get": {
+        "summary": "Read Link",
+        "operationId": "read_link_v1_ops_whatsapp_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          }
+        ]
+      }
+    },
+    "/v1/ops/whatsapp/repair": {
+      "post": {
+        "summary": "Repair",
+        "operationId": "repair_v1_ops_whatsapp_repair_post",
+        "security": [
+          {
+            "Owner": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/media/{media_id}": {
       "get": {
         "summary": "Media",
@@ -264,6 +464,305 @@
         ]
       }
     },
+    "/v1/config": {
+      "get": {
+        "summary": "Read Config",
+        "operationId": "read_config_v1_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Member": []
+          }
+        ]
+      }
+    },
+    "/v1/config/overrides/{command}": {
+      "put": {
+        "summary": "Set Override",
+        "operationId": "set_override_v1_config_overrides__command__put",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "command",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Command"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Clear Override",
+        "operationId": "clear_override_v1_config_overrides__command__delete",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "command",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Command"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config/policy": {
+      "put": {
+        "summary": "Set Policy",
+        "operationId": "set_policy_v1_config_policy_put",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config/dev-admin": {
+      "put": {
+        "summary": "Set Dev Admin",
+        "operationId": "set_dev_admin_v1_config_dev_admin_put",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config/unblock": {
+      "post": {
+        "summary": "Unblock",
+        "operationId": "unblock_v1_config_unblock_post",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/owner/session": {
       "get": {
         "summary": "Open Session",
@@ -307,10 +806,267 @@
           }
         }
       }
+    },
+    "/v1/stats": {
+      "get": {
+        "summary": "Read Stats",
+        "description": "Without days, since the bot started counting.",
+        "operationId": "read_stats_v1_stats_get",
+        "security": [
+          {
+            "Member": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 366,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Tally"
+                  },
+                  "title": "Response Read Stats V1 Stats Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/ranking": {
+      "get": {
+        "summary": "Read Public Ranking",
+        "operationId": "read_public_ranking_v1_public_ranking_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Tally"
+                  },
+                  "type": "array",
+                  "title": "Response Read Public Ranking V1 Public Ranking Get"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Blocked": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "capped": {
+            "type": "boolean",
+            "title": "Capped"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "networks": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Networks"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "capped",
+          "paths",
+          "countries",
+          "networks",
+          "sources"
+        ],
+        "title": "Blocked",
+        "description": "What the firewall stopped before it reached anything."
+      },
+      "Category": {
+        "type": "string",
+        "enum": [
+          "random",
+          "download",
+          "group",
+          "info",
+          "other"
+        ],
+        "title": "Category"
+      },
+      "ChatPolicy": {
+        "type": "string",
+        "enum": [
+          "open",
+          "curated"
+        ],
+        "title": "ChatPolicy"
+      },
+      "CommandState": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "nsfw": {
+            "type": "boolean",
+            "title": "Nsfw"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "overridden": {
+            "type": "boolean",
+            "title": "Overridden"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "category",
+          "nsfw",
+          "enabled",
+          "overridden"
+        ],
+        "title": "CommandState"
+      },
+      "ConfigResponse": {
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/ChatPolicy"
+          },
+          "dev_admin": {
+            "type": "boolean",
+            "title": "Dev Admin"
+          },
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/CommandState"
+            },
+            "type": "array",
+            "title": "Commands"
+          },
+          "blocked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "policy",
+          "dev_admin",
+          "commands",
+          "blocked"
+        ],
+        "title": "ConfigResponse"
+      },
+      "DeadLetter": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "chat": {
+            "type": "string",
+            "title": "Chat"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "failed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "chat",
+          "text",
+          "failed_at"
+        ],
+        "title": "DeadLetter",
+        "description": "A command that failed every attempt. Its media stays in the queue."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -323,6 +1079,50 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "LinkState": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/LinkStatus",
+            "default": "unknown"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "pairing_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pairing Code"
+          }
+        },
+        "type": "object",
+        "title": "LinkState",
+        "description": "Whether WhatsApp is paired, as the gateway last told."
+      },
+      "LinkStatus": {
+        "type": "string",
+        "enum": [
+          "unknown",
+          "open",
+          "lost",
+          "pairing"
+        ],
+        "title": "LinkStatus"
       },
       "LoginToken": {
         "properties": {
@@ -354,6 +1154,20 @@
           "role"
         ],
         "title": "MeResponse"
+      },
+      "MemberBody": {
+        "properties": {
+          "member": {
+            "type": "string",
+            "title": "Member"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "member"
+        ],
+        "title": "MemberBody"
       },
       "MemberRole": {
         "type": "string",
@@ -399,6 +1213,152 @@
           "failed"
         ],
         "title": "PlatformStatus"
+      },
+      "PolicyBody": {
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/ChatPolicy"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "policy"
+        ],
+        "title": "PolicyBody"
+      },
+      "Probes": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "networks": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Networks"
+          },
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Addresses"
+          },
+          "user_agents": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "User Agents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "paths",
+          "countries",
+          "regions",
+          "networks",
+          "addresses",
+          "user_agents"
+        ],
+        "title": "Probes",
+        "description": "Who asked for the paths only scanners want (ADR 0018)."
+      },
+      "ReplayBody": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "ReplayBody"
+      },
+      "SwitchBody": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "SwitchBody"
+      },
+      "Tally": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "Tally"
+      },
+      "Traffic": {
+        "properties": {
+          "probes": {
+            "$ref": "#/components/schemas/Probes"
+          },
+          "blocked": {
+            "$ref": "#/components/schemas/Blocked"
+          },
+          "visitors": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "type": "array",
+            "title": "Visitors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "probes",
+          "blocked",
+          "visitors"
+        ],
+        "title": "Traffic"
       },
       "ValidationError": {
         "properties": {

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from bot.application.chat_settings import ChatSettings
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_service import ConfigService
 from bot.application.live_roles import LiveRoles
@@ -16,3 +17,4 @@ class BotCore:
     config: ConfigService
     registry: CommandRegistry
     roles: LiveRoles
+    chat_settings: ChatSettings

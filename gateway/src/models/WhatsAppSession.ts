@@ -15,6 +15,8 @@ import GroupEventPublisher from '../bridge/GroupEventPublisher.js';
 import BrokerConsumers from '../bridge/BrokerConsumers.js';
 import BrokerLink from '../bridge/BrokerLink.js';
 import InFlightCommands from '../bridge/InFlightCommands.js';
+import SessionLink from '../bridge/SessionLink.js';
+import Pairing from './Pairing.js';
 import { Sentry } from '../infra/Sentry.js';
 import logger from '../infra/Logger.js';
 
@@ -25,13 +27,16 @@ export default class WhatsAppSession {
   readonly broker: BrokerLink;
   readonly consumers: BrokerConsumers;
   readonly groupEvents: GroupEventPublisher;
-  private socket: WASocket | null = null;
+  readonly pairing: Pairing;
+  socket: WASocket | null = null;
   private authState: MongoDBAuthResult | null = null;
   private isConnecting = false;
 
   constructor(broker: BrokerPort) {
     const inFlight = new InFlightCommands();
-    this.consumers = new BrokerConsumers(broker, inFlight);
+    const link = new SessionLink(broker, () => void this.pairing.restart());
+    this.pairing = new Pairing(this, link);
+    this.consumers = new BrokerConsumers(broker, inFlight, link);
     this.broker = new BrokerLink(broker, inFlight, this.consumers);
     this.groupEvents = new GroupEventPublisher(broker);
   }

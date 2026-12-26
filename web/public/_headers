@@ -3,3 +3,9 @@
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+/login
+  X-Robots-Tag: noindex
+/panel*
+  X-Robots-Tag: noindex
+/ops*
+  X-Robots-Tag: noindex

@@ -105,9 +105,24 @@ button:disabled {
   outline-offset: 3px;
 }
 
+.invites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+main a:not(.button) {
+  color: inherit;
+  font-weight: 700;
+}
+
 .platforms {
   max-width: 340px;
-  margin: 0;
+  margin: 0 0 16px;
   padding: 4px 20px;
   border-radius: 20px;
   background: var(--card);
@@ -132,6 +147,148 @@ button:disabled {
   color: light-dark(#b3261e, #ff8a8a);
 }
 
+/* A long page of lists: the whole width, and no mascot behind them. */
+.scene:has(.wide) {
+  grid-template-columns: minmax(0, 1fr);
+  background: none;
+}
+
+.scene:has(.wide) .mascot {
+  display: none;
+}
+
+.wide nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.wide nav a {
+  padding: 12px 0;
+}
+
+.wide nav [aria-current] {
+  text-decoration: none;
+}
+
+.wide h2 {
+  margin: 32px 0 16px;
+}
+
+.rankings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.rankings section {
+  padding: 16px 20px;
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.rankings h3,
+.rankings p {
+  margin: 0 0 8px;
+}
+
+.ranking {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranking li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+}
+
+.ranking span {
+  overflow-wrap: anywhere;
+}
+
+.ranking strong {
+  flex: none;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.options li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-radius: 20px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+.options small {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.quiet {
+  flex: none;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 56px;
+  min-height: 32px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: none;
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.switch[aria-checked='true'] {
+  background: var(--ink);
+}
+
+.switch[aria-checked='true']::before {
+  left: 28px;
+  background: var(--card);
+}
+
+input[type='search'] {
+  width: min(100%, 360px);
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
 @media (max-width: 640px) {
   .scene {
     grid-template-columns: minmax(0, 1fr);
@@ -145,4 +302,24 @@ button:disabled {
   .mascot {
     height: min(62vh, 100vh - 340px);
   }
+
+  /* The home has more text above it. */
+  .scene:has(.invites) .mascot {
+    height: min(62vh, 100vh - 470px);
+  }
+
+  /* The ranking takes the mascot's place, so the page grows and it stands below. */
+  .scene:has(.invites):has(.rankings) main {
+    padding-bottom: 52vh;
+  }
+
+  .scene:has(.invites):has(.rankings) .mascot {
+    height: 48vh;
+  }
+}
+
+.code {
+  font-size: 2.5rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
 }

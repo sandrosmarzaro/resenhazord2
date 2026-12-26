@@ -2,6 +2,35 @@
 
 <!-- version list -->
 
+## v2.29.0 (2026-12-26)
+
+### Feat
+
+- **panel**: pair WhatsApp again from the panel (#647)
+- **web**: show the most used commands to the group and on the home
+- **stats**: count each group's commands and rank them over the API
+- **web**: show the owner the commands that failed
+- **panel**: list the failed commands and run one again over the API
+- **web**: configure the group's commands in the panel
+- **panel**: read and change a chat's configuration over the API
+- **web**: show the owner who knocked on the door
+- **ops**: answer who probed, was blocked and visited the site
+- **web**: open the site with a public home and the bot's invites
+- **commands**: point stickers, menu, links and welcome to the site (#641)
+
+### Fix
+
+- **stats**: lose no day and count no cancelled run
+- **web**: stand the mascot below the ranking on a phone
+- **panel**: keep a dead letter that no queue took back
+- **panel**: keep a blocked member's number out of the address
+- **ops**: say when Cloudflare lists only part of the blocks
+
+### Refactor
+
+- **web**: name the traffic address in English
+- **web**: name the panel's address in English
+
 ## v2.28.0 (2026-12-26)
 
 ### Feat

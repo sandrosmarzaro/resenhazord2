@@ -1,35 +1,48 @@
-import { Form, redirect, useLoaderData, useNavigation } from 'react-router';
+import { Suspense } from 'react';
+import { Await, Link, useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
-import { platformName, roleName } from '../names.js';
-import { useRenewal } from '../useRenewal.js';
+import { invites } from '../invites.js';
+import { commandName } from '../names.js';
+import Ranking from '../Ranking.js';
 
-export async function homeLoader() {
-  const { data, response } = await api.GET('/v1/me');
-  if (data) return data;
-  if (response.status === 401) return redirect('/login');
-  throw response;
-}
-
-export async function logout() {
-  const { response } = await api.POST('/v1/auth/logout');
-  if (!response.ok) throw response;
-  return redirect('/login');
+// Not awaited: the invites show at once, and stay when the API is down.
+export function homeLoader() {
+  const ranking = api.GET('/v1/public/ranking').then(
+    ({ data }) => data ?? [],
+    () => [],
+  );
+  return { ranking };
 }
 
 export default function Home() {
-  const { chat, role } = useLoaderData<typeof homeLoader>();
-  const { state } = useNavigation();
-  useRenewal();
+  const { ranking } = useLoaderData<typeof homeLoader>();
   return (
     <>
-      <h1>Você entrou</h1>
+      <h1>Bota o Resenhazord na resenha</h1>
+      <p>Memes, downloads, figurinhas, jogos e mais uns cinquenta comandos no seu grupo.</p>
+      <ul className="invites">
+        {invites.map(({ label, href }) => (
+          <li key={href}>
+            <a className="button" href={href}>
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
       <p>
-        Grupo do {platformName(chat.split(':')[0])}, como {roleName[role]}.
+        Já tem o bot no grupo? <Link to="/panel">Entra no painel</Link>
       </p>
-      <p>As telas do grupo ainda estão em construção.</p>
-      <Form method="post">
-        <button disabled={state !== 'idle'}>Sair</button>
-      </Form>
+      <Suspense>
+        <Await resolve={ranking}>
+          {(tallies) =>
+            tallies.length > 0 && (
+              <div className="rankings">
+                <Ranking title="Os mais usados do mês" tallies={tallies} label={commandName} />
+              </div>
+            )
+          }
+        </Await>
+      </Suspense>
     </>
   );
 }

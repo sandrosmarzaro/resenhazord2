@@ -205,7 +205,7 @@ class TestStickerCreation:
         assert messages[0].content.type == 'sticker'
         assert messages[0].content.data == b'webp-sticker'
         assert messages[0].content.pack == 'Resenha'
-        assert messages[0].content.author == 'Resenhazord2'
+        assert messages[0].content.author == 'resenhazord.smarzaro.dev'
 
     @pytest.mark.anyio
     async def test_uses_proactive_media_buffer(self, command, mock_whatsapp, mocker):
@@ -265,7 +265,7 @@ class TestPackAuthor:
         messages = await command.run(data)
 
         assert messages[0].content.pack == 'Meu Pack'
-        assert messages[0].content.author == 'Resenhazord2'
+        assert messages[0].content.author == 'resenhazord.smarzaro.dev'
 
     @pytest.mark.anyio
     async def test_custom_pack_with_type(self, command, mock_whatsapp, mocker):

@@ -57,6 +57,16 @@ describe('ConnectionWatchdog', () => {
   });
 
   describe('disable', () => {
+    it('watches again once a new pairing opens the connection', () => {
+      ConnectionWatchdog.disable();
+      ConnectionWatchdog.disarm();
+
+      ConnectionWatchdog.arm();
+      vi.advanceTimersByTime(120_000);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+
     it('ignores a later arm so a terminal session does not crash-loop the container', () => {
       ConnectionWatchdog.disable();
       ConnectionWatchdog.arm();

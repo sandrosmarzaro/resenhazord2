@@ -2,6 +2,7 @@ import io
 
 from PIL import Image
 
+from bot.data.site import SITE_NAME
 from bot.data.sticker import MAX_ANIMATED_STICKER_BYTES, MAX_STICKER_QUALITY, STICKER_SIZE
 from bot.domain.services.sticker.animated_webp_encoder import AnimatedWebpEncoder
 from bot.domain.services.sticker.frame_shaper import FrameShaper
@@ -15,7 +16,7 @@ class StickerCreator:
     MIN_WEBP_QUALITY = 1
     MIN_WORKING_SIZE = 16
     DEFAULT_PACK = 'Resenha'
-    DEFAULT_AUTHOR = 'Resenhazord2'
+    DEFAULT_AUTHOR = SITE_NAME
 
     @classmethod
     async def create(

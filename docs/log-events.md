@@ -28,7 +28,7 @@ count, group or alert on. The other events explain one.
 | `platform` | `whatsapp`, `discord`, `telegram` |
 | `chat_type` | `group`, `private` |
 | `chat` | the chat id: the WhatsApp JID, the Discord channel or the Telegram chat |
-| `outcome` | `success`, `bot_error` (the user's mistake), `external_error`, `unexpected_error` |
+| `outcome` | `success`, `bot_error` (the user's mistake), `external_error`, `unexpected_error`, `cancelled` (the bot stopped or reconnected mid-run) |
 | `error_type` | the exception class on a failure, `null` otherwise. Never its message, which can carry a URL with a secret in it |
 | `duration_ms` | the run, as the `command.run` span measures it |
 

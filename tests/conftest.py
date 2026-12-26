@@ -55,6 +55,7 @@ def bot_core(mocker, mock_config_service):
         mock_config_service,
         CommandRegistry(),
         mocker.Mock(),
+        mocker.Mock(),
     )
 
 

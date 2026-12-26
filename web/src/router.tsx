@@ -1,8 +1,13 @@
 import { createBrowserRouter } from 'react-router';
 import Layout from './Layout.js';
-import Home, { homeLoader, logout } from './pages/Home.js';
+import DeadLetters, { deadLettersLoader } from './pages/DeadLetters.js';
+import Group, { groupLoader, logout } from './pages/Group.js';
+import Home, { homeLoader } from './pages/Home.js';
 import Login, { loginLoader } from './pages/Login.js';
 import Ops, { opsLoader } from './pages/Ops.js';
+import Stats, { statsLoader } from './pages/Stats.js';
+import Traffic, { trafficLoader } from './pages/Traffic.js';
+import WhatsApp, { whatsappLoader } from './pages/WhatsApp.js';
 import Unavailable from './pages/Unavailable.js';
 
 export function createPanelRouter() {
@@ -14,9 +19,14 @@ export function createPanelRouter() {
         {
           ErrorBoundary: Unavailable,
           children: [
-            { path: '/', Component: Home, loader: homeLoader, action: logout },
+            { path: '/', Component: Home, loader: homeLoader },
+            { path: '/panel', Component: Group, loader: groupLoader, action: logout },
+            { path: '/panel/stats', Component: Stats, loader: statsLoader },
             { path: '/login', Component: Login, loader: loginLoader },
             { path: '/ops', Component: Ops, loader: opsLoader },
+            { path: '/ops/access', Component: Traffic, loader: trafficLoader },
+            { path: '/ops/whatsapp', Component: WhatsApp, loader: whatsappLoader },
+            { path: '/ops/dlq', Component: DeadLetters, loader: deadLettersLoader },
             { path: '*', Component: Unavailable },
           ],
         },

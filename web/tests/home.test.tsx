@@ -4,45 +4,50 @@ import { http, HttpResponse } from 'msw';
 import { open } from './open.js';
 import { server } from './server.js';
 
-const meAnswers = (status: number) =>
-  server.use(http.get('*/v1/me', () => new HttpResponse(null, { status })));
-
 describe('home', () => {
-  it('sends a visitor without a session to the login', async () => {
-    meAnswers(401);
-
+  it('invites the bot to each platform', async () => {
     open('/');
 
-    expect(await screen.findByText(',login')).toBeTruthy();
-    expect(window.location.pathname).toBe('/login');
+    await screen.findByRole('heading', { name: 'Bota o Resenhazord na resenha' });
+    const address = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(address('Chamar no WhatsApp')).toBe('https://wa.me/5528999034725');
+    expect(address('Adicionar ao Discord')).toContain('client_id=1226632697363959951');
+    expect(address('Abrir no Telegram')).toBe('https://t.me/resenhazord_bot');
   });
 
-  it('says so when the API is down', async () => {
-    meAnswers(503);
+  it('leads to the panel', async () => {
+    server.use(http.get('*/v1/me', () => HttpResponse.json({ chat: 'discord:1', role: 'member' })));
+    open('/');
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Entra no painel' }));
+
+    expect(await screen.findByText('Grupo do Discord, como membro.')).toBeTruthy();
+    expect(window.location.pathname).toBe('/panel');
+  });
+
+  it('ranks the most used commands', async () => {
+    server.use(
+      http.get('*/v1/public/ranking', () => HttpResponse.json([{ name: 'd20', count: 1234 }])),
+    );
 
     open('/');
 
-    expect(await screen.findByText('O painel não respondeu')).toBeTruthy();
+    const ranking = await screen.findByRole('list', { name: 'Os mais usados do mês' });
+    expect(ranking.textContent).toBe(',d20 1.234');
   });
 
   it.each([
-    [204, 'O painel do seu grupo'],
-    [503, 'O painel não respondeu'],
-  ])('answers a logout that got %i with "%s"', async (status, heading) => {
-    server.use(
-      http.get('*/v1/me', () => HttpResponse.json({ chat: 'discord:1', role: 'member' })),
-      http.post('*/v1/auth/logout', () => new HttpResponse(null, { status })),
-    );
+    ['is empty', () => HttpResponse.json([])],
+    ['is refused', () => new HttpResponse(null, { status: 503 })],
+    ['never arrives', () => HttpResponse.error()],
+  ])('leaves the ranking out when it %s', async (_case, answer) => {
+    const answered = vi.fn(answer);
+    server.use(http.get('*/v1/public/ranking', answered));
+
     open('/');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
-
-    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
-  });
-
-  it('knows an address that does not exist', async () => {
-    open('/nada');
-
-    expect(await screen.findByText('Não tem nada aqui')).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Chamar no WhatsApp' })).toBeTruthy();
+    await vi.waitFor(() => expect(answered).toHaveBeenCalled());
+    expect(screen.queryByText('Os mais usados do mês')).toBeNull();
   });
 });

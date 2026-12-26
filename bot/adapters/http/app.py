@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import structlog
 from fastapi import FastAPI
@@ -14,12 +15,18 @@ from redis.asyncio import Redis
 
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
+from bot.adapters.broker.session_event_consumer import SessionEventConsumer
 from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
+from bot.adapters.http.endpoints.v1.config import router as config_router
+from bot.adapters.http.endpoints.v1.dlq import router as dlq_router
 from bot.adapters.http.endpoints.v1.health import router as health_router
 from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
+from bot.adapters.http.endpoints.v1.stats import router as stats_router
+from bot.adapters.http.endpoints.v1.traffic import router as traffic_router
+from bot.adapters.http.endpoints.v1.whatsapp import router as whatsapp_router
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.adapters.telegram.bot import TelegramBot
@@ -28,17 +35,23 @@ from bot.adapters.whatsapp.member_standing import standing as whatsapp_standing
 from bot.application.birthday_scheduler import BirthdayScheduler
 from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
+from bot.application.command_registry import CommandRegistry
 from bot.application.live_roles import LiveRoles
 from bot.application.register_commands import register_all_commands
 from bot.application.throttled_agent import ThrottledAgent
+from bot.application.traffic_report import TrafficReport
+from bot.application.usage_counter import UsageCounter
+from bot.application.usage_report import UsageReport
 from bot.domain.commands.base import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
 from bot.infrastructure.access_identity import AccessIdentity
 from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.broker import RabbitBroker
+from bot.infrastructure.cloudflare_analytics import CloudflareAnalytics
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
+from bot.infrastructure.dead_letters import DeadLetters
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
@@ -48,6 +61,9 @@ from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
 from bot.infrastructure.schema_migrator import SchemaMigrator
 from bot.infrastructure.session_tokens import SessionTokens
+from bot.infrastructure.usage_store import SqlUsageStore
+from bot.infrastructure.whatsapp_link import WhatsAppLink
+from bot.infrastructure.write_limit import WriteLimit
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 
@@ -68,6 +84,8 @@ async def _connect_whatsapp(core: BotCore, media_links: MediaLinks | None = None
         ).start()
         steal_group = StealGroupService(whatsapp, settings.resenhazord2_jid, settings.resenha_jid)
         await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp)).start()
+        if link := _whatsapp_link():
+            await SessionEventConsumer(broker, link).start()
     except BaseException:
         # Close the half-open connections before the supervisor retries with a fresh broker.
         await broker.close()
@@ -110,7 +128,9 @@ def _member_auth(roles: LiveRoles) -> MemberAuth | None:
     if len(secret) < settings.MIN_JWT_SECRET_BYTES:
         logger.error('member_auth_disabled', reason='JWT_SECRET is too short')
         return None
-    return MemberAuth(SessionTokens(secret), LoginLinks(redis), roles, settings.web_origin)
+    return MemberAuth(
+        SessionTokens(secret), LoginLinks(redis), WriteLimit(redis), roles, settings.web_origin
+    )
 
 
 def _owner_auth() -> OwnerAuth | None:
@@ -123,6 +143,35 @@ def _owner_auth() -> OwnerAuth | None:
         frozenset(filter(None, emails)),
         settings.web_origin,
     )
+
+
+def _traffic_report() -> TrafficReport | None:
+    token = settings.cloudflare_analytics_token
+    ids = (settings.cloudflare_account_id, settings.cloudflare_zone_id)
+    redis = _redis()
+    if redis is None or not token or not all(ids):
+        return None
+    site = urlsplit(settings.web_origin).hostname or ''
+    return TrafficReport(CloudflareAnalytics(*ids, site, token), redis)
+
+
+def _whatsapp_link() -> WhatsAppLink | None:
+    redis = _redis()
+    return WhatsAppLink(redis, settings.rabbitmq_url) if redis else None
+
+
+def _usage_counter(registry: CommandRegistry) -> UsageCounter | None:
+    redis = _redis()
+    if redis is None:
+        return None
+    counter = UsageCounter(redis, SqlUsageStore())
+    registry.on_success(counter.record)
+    return counter
+
+
+def _usage_report(registry: CommandRegistry) -> UsageReport | None:
+    redis = _redis()
+    return UsageReport(SqlUsageStore(), registry, redis) if redis else None
 
 
 async def _sweep_media(spool: MediaSpool) -> None:
@@ -166,12 +215,18 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     media_links = _media_links(spool.path)
     fastapi_app.state.media_links = media_links
     fastapi_app.state.owner_auth = _owner_auth()
+    fastapi_app.state.traffic_report = _traffic_report()
     core = register_all_commands(media_spool=spool.path)
     fastapi_app.state.member_auth = _member_auth(core.roles)
+    fastapi_app.state.chat_settings = core.chat_settings
     await SchemaMigrator.upgrade(Database.engine())
+    usage = _usage_counter(core.registry)
+    fastapi_app.state.usage_report = _usage_report(core.registry)
     platforms = PlatformSupervisor()
     fastapi_app.state.platforms = platforms
     if settings.rabbitmq_url:
+        fastapi_app.state.dead_letters = DeadLetters(settings.rabbitmq_url)
+        fastapi_app.state.whatsapp_link = _whatsapp_link()
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
         platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, core, media_links))
     if settings.discord_token and settings.discord_server_guild_id:
@@ -182,6 +237,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run()),
         asyncio.create_task(_sweep_media(spool)),
     ]
+    if usage:
+        background.append(asyncio.create_task(usage.run()))
     logger.info('app_started')
     yield
     for task in background:
@@ -210,7 +267,12 @@ def allow_panel(fastapi_app: FastAPI, origin: str) -> None:
 app = FastAPI(title='Resenhazord2 Python Core', lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(platforms_router)
+app.include_router(traffic_router)
+app.include_router(dlq_router)
+app.include_router(whatsapp_router)
 app.include_router(media_router)
 allow_panel(app, settings.web_origin)
 app.include_router(auth_router)
+app.include_router(config_router)
 app.include_router(owner_router)
+app.include_router(stats_router)

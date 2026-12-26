@@ -27,6 +27,9 @@ COMMAND_ROUTING_PATTERN = 'command.#'
 WHATSAPP_COMMAND_KEY = 'command.whatsapp'
 # What the core publishes each WhatsApp reply with.
 WHATSAPP_REPLY_KEY = 'reply.whatsapp'
+# Whether the gateway is paired, and its pairing code.
+WHATSAPP_SESSION_QUEUE = 'whatsapp_session'
+WHATSAPP_REPAIR_KEY = 'whatsapp.repair_requested'
 # The retry ladder (ADR 0004). A rejected command dead-letters with the routing key it
 # arrived with, and each step dead-letters it back with the key of the next step, so the
 # key counts the attempts: the first rejection waits 5 s, the second 30 s, the third 2 m,
@@ -68,6 +71,9 @@ REPLIES_QUORUM_QUEUE_ARGUMENTS: frozendict[str, int | str] = frozendict(
         'x-dead-letter-routing-key': REPLIES_DEAD_LETTER_QUEUE,
     }
 )
+# The gateway listens only while its session is lost. A request it didn't take soon must not
+# wait for the next loss and erase that session unasked.
+WHATSAPP_REPAIRS_ARGUMENTS: frozendict[str, int | str] = frozendict({'x-message-ttl': 60_000})
 DURABLE_QUEUES: frozendict[str, frozendict[str, int | str]] = frozendict(
     {
         COMMANDS_QUEUE: COMMANDS_QUEUE_ARGUMENTS,
@@ -77,6 +83,8 @@ DURABLE_QUEUES: frozendict[str, frozendict[str, int | str]] = frozendict(
         'wa_actions': frozendict(),
         'wa_rpc': frozendict(),
         'group_events': frozendict(),
+        WHATSAPP_SESSION_QUEUE: frozendict(),
+        'whatsapp_repairs': WHATSAPP_REPAIRS_ARGUMENTS,
         DEAD_LETTER_QUEUE: frozendict(),
         RETRY_LADDER[0]: _retry_step(5_000, LADDER_TO_30S),
         RETRY_LADDER[1]: _retry_step(30_000, LADDER_TO_2M),
@@ -90,6 +98,8 @@ BINDINGS = (
     (COMMANDS_EXCHANGE, 'wa.action.#', 'wa_actions'),
     (COMMANDS_EXCHANGE, 'wa.rpc.#', 'wa_rpc'),
     (EVENTS_EXCHANGE, 'group.#', 'group_events'),
+    (EVENTS_EXCHANGE, 'whatsapp.#', WHATSAPP_SESSION_QUEUE),
+    (COMMANDS_EXCHANGE, WHATSAPP_REPAIR_KEY, 'whatsapp_repairs'),
     (EVENTS_EXCHANGE, WHATSAPP_REPLY_KEY, REPLIES_QUORUM_QUEUE),
     # A rejected command dead-letters with the key it was published with: command.<platform>
     # through the commands exchange, as the gateway publishes, or the quorum queue's name

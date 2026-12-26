@@ -3,6 +3,7 @@ import contextlib
 import itertools
 import json
 import time
+from datetime import UTC, datetime
 
 import aio_pika
 import pytest
@@ -140,6 +141,22 @@ class TestRoundTrip:
         await broker.close()
 
         assert message.correlation_id == 'corr-1'
+
+    @pytest.mark.anyio
+    async def test_dates_the_message(self, rabbitmq_url):
+        broker = RabbitBroker()
+        await broker.connect(rabbitmq_url)
+        before = datetime.now(UTC).replace(microsecond=0)
+        async with await aio_pika.connect(rabbitmq_url) as connection:
+            queue = await (await connection.channel()).declare_queue('dated', durable=True)
+
+            await broker.publish(DEFAULT_EXCHANGE, 'dated', b'reply')
+
+            message = await queue.get(no_ack=True, timeout=10)
+        await broker.close()
+
+        assert message.timestamp is not None
+        assert message.timestamp >= before
 
 
 class TestPublishInsideConsume:

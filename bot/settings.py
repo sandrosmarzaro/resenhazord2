@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     owner_emails: str = ''
     cf_access_team_domain: str = ''
     cf_access_aud: str = ''
+    # What the owner sees of the site's traffic (ADR 0018). The token only reads analytics.
+    # With any of them unset, or no REDIS_URL, /v1/ops/traffic answers 404.
+    cloudflare_analytics_token: str = ''
+    cloudflare_account_id: str = ''
+    cloudflare_zone_id: str = ''
 
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
     # Empty = no auth; path is in-container, mounted as a secret on the core node.

@@ -126,13 +126,13 @@ Each is added in the phase whose screen needs it.
 |---|---|---|
 | Session | `POST /v1/auth/exchange`, `POST /v1/auth/renew`, `POST /v1/auth/logout`, `GET /v1/me` | none for exchange, else any session |
 | Owner session | `GET /v1/owner/session` | Access |
-| Config | `GET /v1/config`, `PUT` + `DELETE /v1/config/overrides/{command}`, `PUT /v1/config/policy`, `DELETE /v1/config/blocks/{member}` | member, `admin` or `dev` for writes |
+| Config | `GET /v1/config`, `PUT` + `DELETE /v1/config/overrides/{command}`, `PUT /v1/config/policy`, `POST /v1/config/unblock` | member, `admin` or `dev` for writes |
 | Dev access | `PUT /v1/config/dev-admin` | member, `admin`; a `dev` can only turn it off |
 | Re-pair | `GET /v1/ops/whatsapp`, `POST /v1/ops/whatsapp/repair` | owner `ops` |
 | Suggestions | `GET /v1/commands` (autocomplete), `POST /v1/suggestions` | member |
 | Curation | `GET /v1/curation/items`, `POST /v1/curation/items/{id}/approve` (optional corrected `command`), `DELETE /v1/curation/items/{id}` | owner `curation` |
-| Stats | `GET /v1/stats?days=` | member |
-| Public ranking | `GET /v1/public/ranking?days=` | none |
+| Stats | `GET /v1/stats?days=` (all time without it) | member |
+| Public ranking | `GET /v1/public/ranking` | none |
 | Probes and visitors | `GET /v1/ops/traffic?days=` | owner `ops` |
 | Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/replay` | owner `ops` |
 
@@ -140,14 +140,18 @@ The chat always comes from the token, never from the path.
 
 The config screen shows blocked members and can unblock them. Blocking stays in chat,
 because it needs a mention, and it works only in WhatsApp groups.
+Members see the commands but not who is blocked, as in the chat.
 
 ### 7.1 Re-pair (event-driven, no RPC)
 
-The edge publishes `whatsapp.session_lost` / `whatsapp.session_open`. The core keeps
-the latest state in Redis. The owner clicks re-pair: the core publishes
-`whatsapp.repair_requested`, the edge wipes `auth_state`, opens a fresh socket and
-calls `requestPairingCode(BOT_PHONE_NUMBER)`, then publishes
-`whatsapp.pairing_code`. The core stores it with a short TTL and the panel shows it.
+The edge publishes `whatsapp.session_lost` and `whatsapp.session_open`. The core keeps the
+latest state in Redis. Only a lost session listens for a repair, and the core refuses to
+ask for one in any other state. When the owner clicks re-pair, the core publishes
+`whatsapp.repair_requested`. The edge wipes `auth_state`, opens a fresh socket, calls
+`requestPairingCode` with the bot's number on the first QR, and publishes
+`whatsapp.pairing_code`. The core stores it for three minutes and the panel shows it. A code
+nobody types ends in a 401, which is `session_lost` again, so the owner can ask for another.
+A request the edge doesn't take expires in a minute, so it can't erase a later session.
 Nothing wipes credentials automatically: a transient 401 or a duplicate-socket
 conflict must never erase a good session.
 
@@ -178,25 +182,32 @@ keys, which is an additive queue-contract change. Consumers ship before producer
 
 ### 7.3 Stats
 
-`CommandHandler` upserts `command_usage_daily` with
-`ON CONFLICT DO UPDATE count = count + 1`. It's a counter, so a redelivery must not
-count twice. `RedisCommandInbox` doesn't cover that: it marks a command done after the
-reply, so a crash between the count and the mark repeats the count. The upsert is gated
-on its own Redis `SET NX usage:<platform>:<chat>:<message_id>` with a one-day TTL. The
-chat is in the key because Telegram message ids repeat across chats. A failed upsert
-deletes the key. A crash between the two loses one count, which is acceptable for a
-statistic. Usage rows are kept forever: they hold no person, and even 50 chats running
-20 different commands every day add about 365,000 small rows a year.
+`Command.run` tells `UsageCounter` of each run that succeeds, on every platform. It counts
+in Redis, in one hash per day, and copies the day's totals to `command_usage_daily` once an
+hour. An upsert per command would keep Neon awake all day, which its free plan doesn't
+cover. The copy keeps the greatest of the stored and the copied total, so running it twice
+changes nothing.
 
-The public ranking sums the same table over all chats and returns command names and
-totals only, never a chat. The response is cacheable for an hour.
+A redelivery must not count twice either, so the count is gated on its own Redis
+`SET NX usage_seen:<platform>|<chat>:<message_id>:<command>` with a one-day TTL. The chat is
+in the key because Telegram message ids repeat across chats, and the command because the
+agent may run several for one message. A crash between the two loses one count, which is
+acceptable for a statistic.
+
+Only groups are counted, since a private chat's id is a phone number. Usage rows are kept
+forever: they hold no person, and even 50 chats running 20 different commands every day add
+about 365,000 small rows a year.
+
+The public ranking sums the last 30 days of the same table over all groups and returns
+the ten most used command names and their totals, never a chat, without the adult
+commands. The answer is kept in Redis for an hour.
 
 ### 7.4 Probes and visitors
 
 A Worker answers the decoy paths and records each probe in Workers Analytics Engine
 ([ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md)). The owner screen shows the top
 paths, countries, regions, networks and user agents, plus requests the WAF or Bot Fight
-Mode stopped, from the `firewallEventsAdaptive` dataset. Visitor countries come from
+Mode stopped, from the `firewallEventsAdaptive` dataset. It covers 1 to 7 days. Visitor countries come from
 `httpRequestsAdaptiveGroups` on the front's host, with decoy paths left out. Those counts
 are sampled and include bots. The core queries Cloudflare and caches the answer in
 Redis, and the API token never reaches the browser.
@@ -206,9 +217,9 @@ each host's own log.
 
 ### 7.5 Dead letters
 
-`DlqReplayer` moves out of `scripts/replay_dlq.py` so the route and the task share it.
-It gains replay by envelope id, since the owner picks what to run again. The screen shows
-each command's age, because a reply to an old command may surprise the chat.
+`DeadLetters` serves the route and the `dlq:replay` task. It replays by envelope id,
+since the owner picks what to run again. The screen shows when each command failed,
+because a reply to an old command may surprise the chat.
 
 ## 8. Data model (Alembic)
 
@@ -257,6 +268,10 @@ called through `openapi-fetch`, so a contract change breaks `tsc`. Data through
 TanStack Query, routes through React Router. Strict CSP via Pages `_headers`.
 Deployed with `wrangler pages deploy` on releases, no previews.
 
+`/` is the public home, with the invite to each platform. The member's screens start at
+`/panel` and the owner's at `/ops`. Search engines may index only the home.
+Addresses are in English, and the text on the page in Portuguese.
+
 ## 11. Phased plan (PRs ≤ 5 production files)
 
 1. **Domain (done 2026-12-25).** `smarzaro.dev` is on Cloudflare Registrar, with the
@@ -279,7 +294,7 @@ Deployed with `wrangler pages deploy` on releases, no previews.
    routes, screens, the Upstash upsert.
 8. **Stats.** `command_usage_daily` with its idempotency gate, the member screen and the
    public ranking.
-9. **Dead letters.** Extract `DlqReplayer`, the ops routes and screen.
+9. **Dead letters.** `DeadLetters`, the ops routes and screen.
 10. **Deeper decoys.** Canary tokens, slow answers and the bounded maze
     ([ADR 0018](./adr/0018-scanner-decoys-at-the-edge.md)).
 

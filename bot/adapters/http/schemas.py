@@ -1,6 +1,8 @@
 from pydantic import BaseModel, ConfigDict, Field
 
+from bot.application.chat_settings import CommandState
 from bot.domain.commands.base import Platform
+from bot.domain.models.chat_config import ChatPolicy
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformStatus
 
@@ -37,3 +39,35 @@ class LoginToken(BaseModel):
 class MeResponse(BaseModel):
     chat: str
     role: MemberRole
+
+
+class ConfigResponse(BaseModel):
+    policy: ChatPolicy
+    dev_admin: bool
+    commands: list[CommandState]
+    blocked: list[str]
+
+
+class SwitchBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    enabled: bool
+
+
+class PolicyBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    policy: ChatPolicy
+
+
+class MemberBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    member: str = Field(repr=False)
+
+
+class ReplayBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    # One at a time: an old command's reply may surprise its chat, so the owner picks.
+    id: str = Field(min_length=1)

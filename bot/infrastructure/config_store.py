@@ -12,6 +12,19 @@ from bot.infrastructure.config_tables import BlockedUserRow, ChatRow, CommandOve
 from bot.infrastructure.database import Database
 
 
+async def upsert_chat(session: AsyncSession, key: ChatKey, **fields: str | bool) -> UUID:
+    result = await session.execute(
+        insert(ChatRow)
+        .values(platform=key.platform, native_id=key.native_id, type=key.type.value, **fields)
+        .on_conflict_do_update(
+            constraint='uq_chat_platform_native',
+            set_={**fields, 'updated_at': func.now()},
+        )
+        .returning(ChatRow.id)
+    )
+    return result.scalar_one()
+
+
 class SqlConfigStore:
     async def load(self, platform: str, native_id: str) -> ChatConfig:
         async with Database.session() as session:
@@ -31,7 +44,7 @@ class SqlConfigStore:
 
     async def set_override(self, key: ChatKey, command_name: str, *, enabled: bool) -> None:
         async with Database.session() as session:
-            chat_id = await self._upsert_chat(session, key)
+            chat_id = await upsert_chat(session, key)
             # onupdate doesn't fire on a conflict, so updated_at is set by hand.
             await session.execute(
                 insert(CommandOverrideRow)
@@ -55,17 +68,17 @@ class SqlConfigStore:
 
     async def set_policy(self, key: ChatKey, policy: ChatPolicy) -> None:
         async with Database.session() as session:
-            await self._upsert_chat(session, key, default_policy=policy.value)
+            await upsert_chat(session, key, default_policy=policy.value)
             await session.commit()
 
     async def set_dev_admin(self, key: ChatKey, *, enabled: bool) -> None:
         async with Database.session() as session:
-            await self._upsert_chat(session, key, dev_admin=enabled)
+            await upsert_chat(session, key, dev_admin=enabled)
             await session.commit()
 
     async def block_members(self, key: ChatKey, members: Sequence[BlockedMember]) -> None:
         async with Database.session() as session:
-            chat_id = await self._upsert_chat(session, key)
+            chat_id = await upsert_chat(session, key)
             rows = [
                 {'chat_id': chat_id, 'user_key': member.key, 'alt_key': member.alt_key}
                 for member in members
@@ -105,16 +118,3 @@ class SqlConfigStore:
             .where(ChatRow.platform == platform, ChatRow.native_id == native_id)
         )
         return result.scalar_one_or_none()
-
-    @staticmethod
-    async def _upsert_chat(session: AsyncSession, key: ChatKey, **fields: str | bool) -> UUID:
-        result = await session.execute(
-            insert(ChatRow)
-            .values(platform=key.platform, native_id=key.native_id, type=key.type.value, **fields)
-            .on_conflict_do_update(
-                constraint='uq_chat_platform_native',
-                set_={**fields, 'updated_at': func.now()},
-            )
-            .returning(ChatRow.id)
-        )
-        return result.scalar_one()

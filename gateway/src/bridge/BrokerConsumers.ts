@@ -1,6 +1,7 @@
 import type BrokerPort from '../ports/BrokerPort.js';
 import type WhatsAppPort from '../ports/WhatsAppPort.js';
 import type InFlightCommands from './InFlightCommands.js';
+import type SessionLink from './SessionLink.js';
 import ReplyConsumer from './ReplyConsumer.js';
 import WaActionConsumer from './WaActionConsumer.js';
 import WaRpcConsumer from './WaRpcConsumer.js';
@@ -23,12 +24,14 @@ export default class BrokerConsumers {
   constructor(
     private readonly broker: BrokerPort,
     private readonly inFlight: InFlightCommands,
+    private readonly link: SessionLink,
   ) {}
 
   // The broker connection to register on, or null once it is gone.
   async attach(lease: BrokerLease | null): Promise<void> {
     this.lease = lease;
     this.started = false;
+    if (lease) await this.guard(lease, () => this.link.waitForRepair());
     await this.consume();
   }
 
@@ -54,6 +57,14 @@ export default class BrokerConsumers {
     }
   }
 
+  // The pairing died: nothing to send until the owner pairs again.
+  async sessionLost(): Promise<void> {
+    await this.stop();
+    this.link.markLost();
+    // Without a broker, the next connection tells the core instead.
+    if (this.lease) await this.guard(this.lease, () => this.link.waitForRepair());
+  }
+
   // Once per broker connection, as soon as both it and the socket are up, in either order.
   private async consume(): Promise<void> {
     const lease = this.lease;
@@ -64,14 +75,22 @@ export default class BrokerConsumers {
       new WaActionConsumer(this.broker, lease.whatsapp),
       new WaRpcConsumer(this.broker, lease.whatsapp),
     ];
-    try {
+    await this.guard(lease, async () => {
       for (const consumer of consumers) {
         // A connection that came back mid-registration belongs to its own run (#580).
         if (lease !== this.lease) return;
         await consumer.start();
       }
       // An unpair that landed mid-registration cancelled only the ones already up.
-      if (lease === this.lease && !this.socketOpen) await this.stop();
+      if (lease !== this.lease) return;
+      if (this.socketOpen) await this.link.opened();
+      else await this.stop();
+    });
+  }
+
+  private async guard(lease: BrokerLease, work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
     } catch (error) {
       logger.warn({ event: 'broker_unavailable', error: String(error) });
       lease.retry();

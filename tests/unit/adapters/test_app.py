@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from fakeredis.aioredis import FakeRedis
 from fastapi import FastAPI
 from structlog.testing import capture_logs
 
@@ -263,6 +264,8 @@ class TestLifespan:
         mocker.patch.object(app.settings, 'telegram_token', '')
         mocker.patch.object(app.settings, 'rabbitmq_url', '')
         mocker.patch.object(app.settings, 'media_base_url', '')
+        # Never the Redis in .env: the usage copy reads it at startup.
+        mocker.patch.object(app.settings, 'redis_url', '')
 
     @pytest.mark.anyio
     async def test_migrates_the_schema_before_any_platform_starts(self, mocker):
@@ -390,6 +393,31 @@ class TestLifespan:
         assert 'media_links_disabled' in [log['event'] for log in logs]
 
     @pytest.mark.anyio
+    async def test_counts_usage_once_redis_is_configured(self, mocker):
+        mocker.patch.object(app.Redis, 'from_url', return_value=FakeRedis())
+        mocker.patch.object(app.settings, 'redis_url', 'redis://redis:6379')
+        copied = asyncio.Event()
+        mocker.patch.object(app.UsageCounter, 'copy', side_effect=copied.set)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app), asyncio.timeout(5):
+            await copied.wait()
+
+            assert fastapi_app.state.usage_report is not None
+        listener = app.register_all_commands.return_value.registry.on_success
+        [call] = listener.call_args_list
+        assert call.args[0].__func__ is app.UsageCounter.record
+
+    @pytest.mark.anyio
+    async def test_counts_nothing_without_redis(self):
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            assert fastapi_app.state.usage_report is None
+
+        app.register_all_commands.return_value.registry.on_success.assert_not_called()
+
+    @pytest.mark.anyio
     async def test_opens_the_panel_once_configured(self, mocker):
         mocker.patch.object(app.settings, 'redis_url', 'redis://localhost:6379')
         mocker.patch.object(app.settings, 'jwt_secret', 's' * 32)
@@ -458,6 +486,34 @@ class TestLifespan:
         assert (auth is not None) is is_open
         if auth:
             assert auth.emails == {'owner@panel.test', 'second@panel.test'}
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('missing', 'exists'),
+        [
+            ({}, True),
+            ({'cloudflare_analytics_token': ''}, False),
+            ({'cloudflare_account_id': ''}, False),
+            ({'cloudflare_zone_id': ''}, False),
+            ({'redis_url': ''}, False),
+        ],
+    )
+    async def test_reports_traffic_once_cloudflare_is_configured(self, mocker, missing, exists):
+        configured = {
+            'cloudflare_analytics_token': 'token',
+            'cloudflare_account_id': 'account',
+            'cloudflare_zone_id': 'zone',
+            'redis_url': 'redis://cache',
+            'web_origin': 'https://site.test',
+        }
+        for name, value in {**configured, **missing}.items():
+            mocker.patch.object(app.settings, name, value)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            report = fastapi_app.state.traffic_report
+
+        assert (report is not None) is exists
 
     @pytest.mark.anyio
     async def test_watches_the_event_loop_lag_until_shutdown(self, mocker):
