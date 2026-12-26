@@ -38,6 +38,14 @@ describe('login', () => {
     expect(window.location.href).not.toContain('used');
   });
 
+  it('asks someone who tried too often to wait', async () => {
+    exchangeAnswers(429);
+
+    open('/login#t=abc');
+
+    expect(await screen.findByRole('heading', { name: 'Calma aí' })).toBeTruthy();
+  });
+
   it('explains how to get a link', async () => {
     open('/login');
 

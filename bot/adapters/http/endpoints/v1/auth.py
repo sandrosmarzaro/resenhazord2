@@ -12,6 +12,7 @@ from bot.adapters.http.member_auth import (
     member_auth,
     member_cookie,
     member_session,
+    within_the_limit,
 )
 from bot.adapters.http.schemas import LoginToken, MeResponse
 from bot.application.live_roles import RoleUnavailableError
@@ -21,7 +22,9 @@ router = APIRouter(prefix='/v1')
 
 
 @router.post(
-    '/auth/exchange', status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(from_the_panel)]
+    '/auth/exchange',
+    status_code=HTTPStatus.NO_CONTENT,
+    dependencies=[Depends(from_the_panel), Depends(within_the_limit)],
 )
 async def exchange(
     body: LoginToken, response: Response, auth: Annotated[MemberAuth, Depends(member_auth)]

@@ -5,6 +5,8 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from bot.infrastructure.hit_counter import count_hit
+
 logger = structlog.get_logger()
 
 
@@ -25,11 +27,7 @@ class AgentRateLimiter:
     async def allow(self, conversation: str) -> bool:
         key = f'{self._KEY_PREFIX}:{conversation}'
         try:
-            async with self._redis.pipeline() as pipeline:
-                # SET NX opens the window with its TTL; INCR keeps that TTL.
-                pipeline.set(key, 0, ex=self.WINDOW_SECONDS, nx=True)
-                pipeline.incr(key)
-                _, turns = await pipeline.execute()
+            turns = await count_hit(self._redis, key, self.WINDOW_SECONDS)
         except RedisError as error:
             # A lost limiter beats a silent bot: fail open.
             logger.warning('agent_rate_limit_unavailable', error=str(error))
