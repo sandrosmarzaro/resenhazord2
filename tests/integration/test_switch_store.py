@@ -105,6 +105,10 @@ class TestBlocks:
         assert await SqlBlockStore().add('owner', replace(SPAMMER, id=UUID(int=2))) is True
 
         assert (await store.load()).blocks == (SPAMMER,)
+        assert [(before, after) for *_, before, after in await audit()] == [
+            (None, {'native_id': 'a', 'alt_id': None}),
+            ({'native_id': 'a', 'alt_id': None}, {'native_id': 'a', 'alt_id': 'b'}),
+        ]
 
     @pytest.mark.anyio
     async def test_a_block_is_lifted_and_recorded(self, store):

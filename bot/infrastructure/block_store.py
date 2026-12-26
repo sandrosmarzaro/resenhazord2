@@ -23,18 +23,20 @@ class SqlBlockStore:
             alt_id=block.alt_id,
         )
         async with Database.session() as session:
-            added = await session.scalar(
+            saved = await session.scalar(
                 new.on_conflict_do_update(
                     constraint='uq_global_block_platform_native',
                     set_={'alt_id': new.excluded.alt_id},
                     where=GlobalBlockRow.alt_id.is_(None) & new.excluded.alt_id.is_not(None),
                 ).returning(GlobalBlockRow.id)
             )
-            if added is None:
+            if saved is None:
                 return False
             after = self._described(block)
+            # Another id is the block that was already there.
+            before = None if saved == block.id else after | {'alt_id': None}
             await SqlAuditStore.record(
-                session, Change(actor, 'block.add', self._target(block), None, after)
+                session, Change(actor, 'block.add', self._target(block), before, after)
             )
             await session.commit()
             return True
