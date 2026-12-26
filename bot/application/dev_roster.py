@@ -36,4 +36,7 @@ class DevRoster:
             return removed
 
     async def has_any(self, ids: list[str]) -> bool:
-        return any([await self._devs.is_dev(one) for one in ids])
+        for one in ids:
+            if await self._devs.is_dev(one):
+                return True
+        return False
