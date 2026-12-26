@@ -15,6 +15,7 @@ from redis.asyncio import Redis
 
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
+from bot.adapters.broker.session_event_consumer import SessionEventConsumer
 from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
@@ -25,6 +26,7 @@ from bot.adapters.http.endpoints.v1.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
 from bot.adapters.http.endpoints.v1.stats import router as stats_router
 from bot.adapters.http.endpoints.v1.traffic import router as traffic_router
+from bot.adapters.http.endpoints.v1.whatsapp import router as whatsapp_router
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.adapters.telegram.bot import TelegramBot
@@ -60,6 +62,7 @@ from bot.infrastructure.runtime_metrics import LoopLagMonitor
 from bot.infrastructure.schema_migrator import SchemaMigrator
 from bot.infrastructure.session_tokens import SessionTokens
 from bot.infrastructure.usage_store import SqlUsageStore
+from bot.infrastructure.whatsapp_link import WhatsAppLink
 from bot.infrastructure.write_limit import WriteLimit
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
@@ -81,6 +84,8 @@ async def _connect_whatsapp(core: BotCore, media_links: MediaLinks | None = None
         ).start()
         steal_group = StealGroupService(whatsapp, settings.resenhazord2_jid, settings.resenha_jid)
         await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp)).start()
+        if link := _whatsapp_link():
+            await SessionEventConsumer(broker, link).start()
     except BaseException:
         # Close the half-open connections before the supervisor retries with a fresh broker.
         await broker.close()
@@ -150,6 +155,11 @@ def _traffic_report() -> TrafficReport | None:
     return TrafficReport(CloudflareAnalytics(*ids, site, token), redis)
 
 
+def _whatsapp_link() -> WhatsAppLink | None:
+    redis = _redis()
+    return WhatsAppLink(redis, settings.rabbitmq_url) if redis else None
+
+
 def _usage_counter(registry: CommandRegistry) -> UsageCounter | None:
     redis = _redis()
     if redis is None:
@@ -216,6 +226,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.platforms = platforms
     if settings.rabbitmq_url:
         fastapi_app.state.dead_letters = DeadLetters(settings.rabbitmq_url)
+        fastapi_app.state.whatsapp_link = _whatsapp_link()
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
         platforms.start(Platform.WHATSAPP, partial(_connect_whatsapp, core, media_links))
     if settings.discord_token and settings.discord_server_guild_id:
@@ -258,6 +269,7 @@ app.include_router(health_router)
 app.include_router(platforms_router)
 app.include_router(traffic_router)
 app.include_router(dlq_router)
+app.include_router(whatsapp_router)
 app.include_router(media_router)
 allow_panel(app, settings.web_origin)
 app.include_router(auth_router)

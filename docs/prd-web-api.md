@@ -144,11 +144,14 @@ Members see the commands but not who is blocked, as in the chat.
 
 ### 7.1 Re-pair (event-driven, no RPC)
 
-The edge publishes `whatsapp.session_lost` / `whatsapp.session_open`. The core keeps
-the latest state in Redis. The owner clicks re-pair: the core publishes
-`whatsapp.repair_requested`, the edge wipes `auth_state`, opens a fresh socket and
-calls `requestPairingCode(BOT_PHONE_NUMBER)`, then publishes
-`whatsapp.pairing_code`. The core stores it with a short TTL and the panel shows it.
+The edge publishes `whatsapp.session_lost` and `whatsapp.session_open`. The core keeps the
+latest state in Redis. Only a lost session listens for a repair, and the core refuses to
+ask for one in any other state. When the owner clicks re-pair, the core publishes
+`whatsapp.repair_requested`. The edge wipes `auth_state`, opens a fresh socket, calls
+`requestPairingCode` with the bot's number on the first QR, and publishes
+`whatsapp.pairing_code`. The core stores it for three minutes and the panel shows it. A code
+nobody types ends in a 401, which is `session_lost` again, so the owner can ask for another.
+A request the edge doesn't take expires in a minute, so it can't erase a later session.
 Nothing wipes credentials automatically: a transient 401 or a duplicate-socket
 conflict must never erase a good session.
 
