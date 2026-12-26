@@ -5,10 +5,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from bot.adapters.http.member_auth import live_writer, member_session
+from bot.adapters.http.member_auth import chat_key, live_writer, member_session
 from bot.adapters.http.schemas import ConfigResponse, MemberBody, PolicyBody, SwitchBody
 from bot.application.chat_settings import ChatSettings, UnknownCommandError
-from bot.domain.models.chat_config import ChatKey, ChatType
+from bot.domain.models.chat_config import ChatKey
 from bot.domain.models.member_session import MemberRole, MemberSession
 
 router = APIRouter(prefix='/v1/config')
@@ -16,12 +16,6 @@ router = APIRouter(prefix='/v1/config')
 
 def chat_settings(request: Request) -> ChatSettings:
     return request.app.state.chat_settings
-
-
-def chat_key(session: Annotated[MemberSession, Depends(member_session)]) -> ChatKey:
-    # The chat always comes from the session, never from the address. ,login only runs in groups.
-    platform, _, native_id = session.chat.partition(':')
-    return ChatKey(platform=platform, native_id=native_id, type=ChatType.GROUP)
 
 
 Settings = Annotated[ChatSettings, Depends(chat_settings)]

@@ -131,8 +131,8 @@ Each is added in the phase whose screen needs it.
 | Re-pair | `GET /v1/ops/whatsapp`, `POST /v1/ops/whatsapp/repair` | owner `ops` |
 | Suggestions | `GET /v1/commands` (autocomplete), `POST /v1/suggestions` | member |
 | Curation | `GET /v1/curation/items`, `POST /v1/curation/items/{id}/approve` (optional corrected `command`), `DELETE /v1/curation/items/{id}` | owner `curation` |
-| Stats | `GET /v1/stats?days=` | member |
-| Public ranking | `GET /v1/public/ranking?days=` | none |
+| Stats | `GET /v1/stats?days=` (all time without it) | member |
+| Public ranking | `GET /v1/public/ranking` | none |
 | Probes and visitors | `GET /v1/ops/traffic?days=` | owner `ops` |
 | Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/replay` | owner `ops` |
 
@@ -179,18 +179,25 @@ keys, which is an additive queue-contract change. Consumers ship before producer
 
 ### 7.3 Stats
 
-`CommandHandler` upserts `command_usage_daily` with
-`ON CONFLICT DO UPDATE count = count + 1`. It's a counter, so a redelivery must not
-count twice. `RedisCommandInbox` doesn't cover that: it marks a command done after the
-reply, so a crash between the count and the mark repeats the count. The upsert is gated
-on its own Redis `SET NX usage:<platform>:<chat>:<message_id>` with a one-day TTL. The
-chat is in the key because Telegram message ids repeat across chats. A failed upsert
-deletes the key. A crash between the two loses one count, which is acceptable for a
-statistic. Usage rows are kept forever: they hold no person, and even 50 chats running
-20 different commands every day add about 365,000 small rows a year.
+`Command.run` tells `UsageCounter` of each run that succeeds, on every platform. It counts
+in Redis, in one hash per day, and copies the day's totals to `command_usage_daily` once an
+hour. An upsert per command would keep Neon awake all day, which its free plan doesn't
+cover. The copy keeps the greatest of the stored and the copied total, so running it twice
+changes nothing.
 
-The public ranking sums the same table over all chats and returns command names and
-totals only, never a chat. The response is cacheable for an hour.
+A redelivery must not count twice either, so the count is gated on its own Redis
+`SET NX usage_seen:<platform>|<chat>:<message_id>:<command>` with a one-day TTL. The chat is
+in the key because Telegram message ids repeat across chats, and the command because the
+agent may run several for one message. A crash between the two loses one count, which is
+acceptable for a statistic.
+
+Only groups are counted, since a private chat's id is a phone number. Usage rows are kept
+forever: they hold no person, and even 50 chats running 20 different commands every day add
+about 365,000 small rows a year.
+
+The public ranking sums the last 30 days of the same table over all groups and returns
+the ten most used command names and their totals, never a chat, without the adult
+commands. The answer is kept in Redis for an hour.
 
 ### 7.4 Probes and visitors
 

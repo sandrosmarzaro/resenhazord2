@@ -307,4 +307,13 @@ input[type='search'] {
   .scene:has(.invites) .mascot {
     height: min(62vh, 100vh - 470px);
   }
+
+  /* The ranking takes the mascot's place, so the page grows and it stands below. */
+  .scene:has(.invites):has(.rankings) main {
+    padding-bottom: 52vh;
+  }
+
+  .scene:has(.invites):has(.rankings) .mascot {
+    height: 48vh;
+  }
 }

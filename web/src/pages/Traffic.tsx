@@ -1,8 +1,6 @@
 import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from 'react-router';
-import type { components } from '../api/schema.js';
 import { api } from '../api/client.js';
-
-type Tally = components['schemas']['Tally'];
+import Ranking from '../Ranking.js';
 
 const DEFAULT_DAYS = 7;
 
@@ -19,31 +17,6 @@ const countries = new Intl.DisplayNames('pt-BR', { type: 'region', fallback: 'co
 
 // Cloudflare also answers codes that aren't regions, such as T1 for Tor.
 const countryName = (code: string) => (/^[A-Z]{2}$/.test(code) ? countries.of(code)! : code);
-
-function Ranking({
-  title,
-  tallies,
-  label = (name) => name,
-}: {
-  title: string;
-  tallies: Tally[];
-  label?: (name: string) => string;
-}) {
-  return (
-    <section>
-      <h3>{title}</h3>
-      {tallies.length === 0 && <p>Nada ainda.</p>}
-      <ol className="ranking" aria-label={title}>
-        {tallies.map(({ name, count }) => (
-          <li key={name}>
-            <span>{name ? label(name) : 'Não informado'}</span>{' '}
-            <strong>{count.toLocaleString('pt-BR')}</strong>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
 
 export default function Traffic() {
   const { days, traffic } = useLoaderData<typeof trafficLoader>();
