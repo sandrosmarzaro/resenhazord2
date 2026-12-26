@@ -36,11 +36,13 @@ describe('ReplyConsumer on a real broker', () => {
 
     await new ReplyConsumer(broker, whatsapp, new InFlightCommands()).start();
     await vi.waitFor(() => expect(whatsapp.sendMessage).toHaveBeenCalled(), { timeout: 10_000 });
-    const parked = await countReady(url, 'replies.dlq');
+    // The broker moves a rejected reply to the DLQ on its own time.
+    await vi.waitFor(async () => expect(await countReady(url, 'replies.dlq')).toBe(2), {
+      timeout: 10_000,
+    });
 
     await broker.close();
     expect(whatsapp.sendMessage).toHaveBeenCalledExactlyOnceWith('g@g.us', { text: 'pong' }, {});
-    expect(parked).toBe(2);
   });
 
   // The same 47 MiB video, sent by reference: the reply stays small and the gateway
