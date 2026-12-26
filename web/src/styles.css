@@ -44,10 +44,9 @@ main {
 
 .mascot {
   position: absolute;
-  bottom: 2vh;
-  left: 84%;
-  height: min(96vh, 70vw);
-  translate: -50%;
+  right: 0;
+  bottom: 0;
+  height: min(100%, 90vw);
 }
 
 h1 {
@@ -144,7 +143,6 @@ button:disabled {
   }
 
   .mascot {
-    left: 68%;
-    height: min(48vh, 100vh - 400px);
+    height: min(62vh, 100vh - 340px);
   }
 }
