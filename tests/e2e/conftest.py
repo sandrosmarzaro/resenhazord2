@@ -9,6 +9,8 @@ from testcontainers.redis import RedisContainer
 from tests.e2e.gateway import Gateway, Group
 from tests.e2e.stack import bot_process, build_panel, free_port, pages_server
 
+JWT_SECRET = 'e2e-only-secret-of-at-least-32-bytes'
+
 
 @pytest.fixture(scope='session')
 def browser_type_launch_args(browser_type_launch_args):
@@ -46,7 +48,7 @@ def gateway(base_url, redis, tmp_path_factory) -> Iterator[Gateway]:
             'MONGODB_URI': 'mongodb://127.0.0.1:1/e2e?serverSelectionTimeoutMS=100',
             'DATABASE_URL': postgres.get_connection_url(),
             'WEB_ORIGIN': base_url,
-            'JWT_SECRET': 'e2e-only-secret-of-at-least-32-bytes',
+            'JWT_SECRET': JWT_SECRET,
             'OWNER_EMAILS': 'owner@panel.test',
             'CF_ACCESS_TEAM_DOMAIN': 'access.test',
             'CF_ACCESS_AUD': 'e2e',

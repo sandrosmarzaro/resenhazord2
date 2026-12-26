@@ -96,6 +96,10 @@ class Group:
     def go_silent(self) -> None:
         del self.gateway.groups[self.jid]
 
+    def say(self, text: str) -> str:
+        [message] = self.gateway.send(self.jid, self.person, text)['messages']
+        return message['content']['text']
+
     def ask_for_link(self) -> str:
         return self._link(self.gateway.send(self.jid, self.person, ',login'))
 
