@@ -42,6 +42,7 @@ const sentences: Record<string, (change: Change) => string> = {
   'block.add': ({ target }) => `bloqueou ${blockTarget(target)}`,
   'block.remove': ({ target }) => `desbloqueou ${blockTarget(target)}`,
   'dev.add': ({ target }) => `adicionou um dev no ${platformName(target)}`,
+  'chat.leave': ({ target }) => `tirou o bot de um grupo no ${platformName(target)}`,
   'dev.remove': ({ target }) => `tirou um dev no ${platformName(target)}`,
 };
 
@@ -55,7 +56,7 @@ const who = (values: Change['after']) => {
 };
 
 const words = ({ before, after }: Change) =>
-  String(after?.reason ?? after?.message ?? who(after) ?? who(before) ?? '');
+  String(after?.reason ?? after?.message ?? who(after) ?? (before?.name || who(before)) ?? '');
 
 export default function Audit() {
   const entries = useLoaderData<typeof auditLoader>();

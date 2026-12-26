@@ -60,7 +60,15 @@ describe('audit', () => {
       change('dev.remove', { target: 'discord', before: { ids: ['discord:42'] } }),
       'Você tirou um dev no Discord42',
     ],
-    [change('chat.leave', { target: 'someone' }), 'Você chat.leave someone'],
+    [
+      change('chat.leave', { target: 'whatsapp', before: { native_id: '1@g.us', name: 'Bola' } }),
+      'Você tirou o bot de um grupo no WhatsAppBola',
+    ],
+    [
+      change('chat.leave', { target: 'whatsapp', before: { native_id: '1@g.us', name: '' } }),
+      'Você tirou o bot de um grupo no WhatsApp1',
+    ],
+    [change('moon.eat', { target: 'someone' }), 'Você moon.eat someone'],
   ])('tells what happened: %#', async (one, words) => {
     history(one);
 

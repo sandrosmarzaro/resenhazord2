@@ -1,6 +1,7 @@
 import time
 from dataclasses import replace
 from http import HTTPStatus
+from uuid import UUID
 
 import httpx
 import pytest
@@ -55,6 +56,7 @@ async def client(mocker, devs, switches):
     state = {'member_auth': members, 'owner_auth': owner, 'switches': switches}
     for key, value in state.items():
         mocker.patch.object(app.state, key, value, create=True)
+    mocker.patch.object(app.state, 'chats', mocker.Mock(), create=True)
     app.dependency_overrides[DevListService] = lambda: devs
     app.dependency_overrides[SqlAuditStore] = lambda: audit
     transport = httpx.ASGITransport(app=app)
@@ -144,7 +146,7 @@ class TestMe:
 
         assert response.json() == {
             'actor': 'telegram:42',
-            'scopes': ['audit', 'flags', 'health'],
+            'scopes': ['audit', 'chats', 'flags', 'health'],
         }
 
     @pytest.mark.anyio
@@ -155,7 +157,7 @@ class TestMe:
 
         assert response.json() == {
             'actor': 'owner',
-            'scopes': ['audit', 'blocks', 'curation', 'devs', 'flags', 'health', 'ops'],
+            'scopes': ['audit', 'blocks', 'chats', 'curation', 'devs', 'flags', 'health', 'ops'],
         }
 
 
@@ -195,6 +197,14 @@ class TestDevSession:
         wear(client, staff=STAFF.issue(AS_STAFF))
 
         assert (await client.get(address)).status_code == HTTPStatus.FORBIDDEN
+
+    @pytest.mark.anyio
+    async def test_sees_the_groups_but_does_not_leave_them(self, client):
+        wear(client, staff=STAFF.issue(AS_STAFF))
+
+        response = await client.delete(f'/v1/chats/{UUID(int=1)}')
+
+        assert response.status_code == HTTPStatus.FORBIDDEN
 
     @pytest.mark.anyio
     async def test_ends_once_off_the_dev_list(self, client, devs):

@@ -1977,6 +1977,156 @@
           }
         }
       }
+    },
+    "/v1/chats": {
+      "get": {
+        "summary": "List Chats",
+        "description": "The most used in the last 30 days first.",
+        "operationId": "list_chats_v1_chats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ListedChat"
+                  },
+                  "type": "array",
+                  "title": "Response List Chats V1 Chats Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ]
+      }
+    },
+    "/v1/chats/import": {
+      "post": {
+        "summary": "Import Chats",
+        "description": "Ask every platform for its groups now, instead of waiting for the daily import.",
+        "operationId": "import_chats_v1_chats_import_post",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatImport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/chats/{chat_id}": {
+      "delete": {
+        "summary": "Leave Chat",
+        "description": "Take the bot out of a group. Only the owner may.",
+        "operationId": "leave_chat_v1_chats__chat_id__delete",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Chat Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The bot is not in this group"
+          },
+          "503": {
+            "description": "The platform did not let the bot leave"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2183,6 +2333,22 @@
           "chat"
         ],
         "title": "ChatChoice"
+      },
+      "ChatImport": {
+        "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/Platform"
+            },
+            "type": "array",
+            "title": "Failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "failed"
+        ],
+        "title": "ChatImport"
       },
       "ChatPolicy": {
         "type": "string",
@@ -2652,6 +2818,47 @@
         ],
         "title": "ListedBlock"
       },
+      "ListedChat": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/Platform"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "last_seen_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen On"
+          },
+          "uses": {
+            "type": "integer",
+            "title": "Uses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform",
+          "name",
+          "last_seen_on",
+          "uses"
+        ],
+        "title": "ListedChat"
+      },
       "LoginToken": {
         "properties": {
           "token": {
@@ -2800,7 +3007,8 @@
           "audit",
           "blocks",
           "devs",
-          "health"
+          "health",
+          "chats"
         ],
         "title": "OwnerScope"
       },

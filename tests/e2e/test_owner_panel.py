@@ -27,7 +27,7 @@ def owner(page: Page, context: BrowserContext, base_url: str) -> Page:
     # Cloudflare isn't here to say who the owner is, so the session is signed by hand.
     claims = {
         'sub': 'owner@panel.test',
-        'scope': 'ops curation flags audit blocks devs health',
+        'scope': 'ops curation flags audit blocks devs health chats',
         'aud': 'owner',
         'exp': int(time.time()) + 600,
     }
@@ -98,3 +98,20 @@ def test_a_dev_gets_in_through_the_bot_until_taken_off_the_list(
         dev.get_by_role('link', name='Histórico').click()
 
         expect(dev.get_by_role('heading', name='Só para o dono')).to_be_visible()
+
+
+def test_a_group_where_nobody_used_the_bot_is_listed_and_left(owner: Page, group: Group):
+    group.invite_the_bot('Quietos')
+    owner.goto('/ops/chats')
+    way_out = owner.get_by_role('button', name='Tirar o bot de Quietos')
+    owner.get_by_role('button', name='Atualizar agora').click()
+    expect(way_out).to_be_visible()
+
+    way_out.click()
+    owner.get_by_role('button', name='Tirar o bot', exact=True).click()
+
+    expect(way_out).to_have_count(0)
+    # The bot tells WhatsApp before it takes the group off the list.
+    owner.get_by_role('button', name='Atualizar agora').click()
+    expect(owner.get_by_role('button', name='Atualizar agora')).to_be_enabled()
+    assert not group.has_the_bot()
