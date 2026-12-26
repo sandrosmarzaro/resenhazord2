@@ -67,7 +67,7 @@ class TestDynamicMenu:
 
         assert len(messages) == 1
         text = messages[0].content.text
-        assert 'MENU DE COMANDOS' in text
+        assert 'MENU DE COMANDOS* 📝\n🔗 https://resenhazord.smarzaro.dev\n' in text
         assert 'OUTRAS FUNÇÕES' in text
         assert ',menu' in text
         assert 'Exibe o menu' in text
