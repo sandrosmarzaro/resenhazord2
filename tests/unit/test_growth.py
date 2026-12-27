@@ -14,6 +14,7 @@ from bot.domain.models.command.config import Category, CommandConfig, ParsedComm
 from bot.domain.models.contents.message import BotMessage
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.ports.outside.http_port import HttpPort
+from tests.factories.command_data import PrivateCommandDataFactory
 
 COMMANDS = 1000
 PLATFORM_LIMIT = 100
@@ -80,7 +81,7 @@ class TestMenu:
     async def test_lists_every_command(self, registry):
         menu = registry.get_by_name('menu')
 
-        [message] = await menu.run(CommandData(text=',menu', jid='1', sender_jid='1'))
+        [message] = await menu.run(PrivateCommandDataFactory.build(text=',menu'))
 
         assert message.content.text.count('- *,comando') == COMMANDS
 
@@ -103,5 +104,5 @@ class TestPlatforms:
 
         await bot._publish_command_menu()
 
-        [published] = bot._app.bot.set_my_commands.call_args.args
+        [published] = bot._app.bot.set_my_commands.await_args.args
         assert len(published) == PLATFORM_LIMIT
