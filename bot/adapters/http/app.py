@@ -18,6 +18,7 @@ from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.adapters.broker.session_event_consumer import SessionEventConsumer
 from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
+from bot.adapters.http.endpoints.v1.announcements import router as announcements_router
 from bot.adapters.http.endpoints.v1.audit import router as audit_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.blocks import router as blocks_router
@@ -39,11 +40,16 @@ from bot.adapters.http.endpoints.v1.whatsapp import router as whatsapp_router
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.adapters.telegram.bot import TelegramBot
+from bot.adapters.whatsapp.announcements import WhatsAppAnnouncements
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
 from bot.adapters.whatsapp.groups import groups as whatsapp_groups
 from bot.adapters.whatsapp.member_standing import group_name as whatsapp_group_name
 from bot.adapters.whatsapp.member_standing import other_id as whatsapp_other_id
 from bot.adapters.whatsapp.member_standing import standing as whatsapp_standing
+from bot.application.announcement_audience import AnnouncementAudience
+from bot.application.announcement_pace import SteadyPace, WhatsAppPace
+from bot.application.announcements import Announcements
+from bot.application.announcer import AnnouncementRoute, Announcer
 from bot.application.birthday_scheduler import BirthdayScheduler
 from bot.application.bot_core import BotCore
 from bot.application.chat_directory import ChatDirectory
@@ -64,6 +70,8 @@ from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
 from bot.infrastructure.access_identity import AccessIdentity
 from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
+from bot.infrastructure.announcement_store import SqlAnnouncementStore
+from bot.infrastructure.audience_store import SqlAudienceStore
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.chat_store import SqlChatStore
 from bot.infrastructure.cloudflare_analytics import CloudflareAnalytics
@@ -71,6 +79,7 @@ from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.dead_letters import DeadLetters
+from bot.infrastructure.delivery_store import SqlDeliveryStore
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
@@ -91,7 +100,11 @@ settings = Settings()
 
 
 async def _connect_whatsapp(
-    core: BotCore, people: People, chats: ChatDirectory, media_links: MediaLinks | None = None
+    core: BotCore,
+    people: People,
+    chats: ChatDirectory,
+    announcements: Announcements,
+    media_links: MediaLinks | None = None,
 ) -> Shutdown:
     broker = RabbitBroker()
     try:
@@ -114,12 +127,29 @@ async def _connect_whatsapp(
         await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp), chats).start()
         if link := _whatsapp_link():
             await SessionEventConsumer(broker, link).start()
+        # Last, so nothing leaves through a broker that didn't finish starting.
+        announcements.register(Platform.WHATSAPP, _whatsapp_route(whatsapp, media_links))
     except BaseException:
         # Close the half-open connections before the supervisor retries with a fresh broker.
         await broker.close()
         raise
     birthdays = asyncio.create_task(BirthdayScheduler(whatsapp, _redis()).run())
     return partial(_stop_whatsapp, broker, birthdays)
+
+
+def _whatsapp_route(
+    whatsapp: BrokerWhatsAppClient, media_links: MediaLinks | None
+) -> AnnouncementRoute:
+    link = _whatsapp_link()
+    sender = WhatsAppAnnouncements(whatsapp, media_links)
+    return AnnouncementRoute(
+        sender.to_group,
+        sender.to_person,
+        sender.retract,
+        WhatsAppPace(
+            partial(SqlDeliveryStore().tried_since, Platform.WHATSAPP), link.read if link else None
+        ),
+    )
 
 
 async def _stop_whatsapp(broker: RabbitBroker, birthdays: asyncio.Task[None]) -> None:
@@ -176,6 +206,11 @@ def _owner_auth() -> OwnerAuth | None:
         frozenset(filter(None, emails)),
         settings.web_origin,
     )
+
+
+def _owner_contact() -> str | None:
+    jids = (jid.strip() for jid in settings.owner_jids.split(','))
+    return next(filter(None, jids), None)
 
 
 def _traffic_report() -> TrafficReport | None:
@@ -235,23 +270,38 @@ def _redis() -> Redis | None:
     return Redis.from_url(settings.redis_url) if settings.redis_url else None
 
 
-async def _connect_telegram(core: BotCore, chats: ChatDirectory) -> Shutdown:
+async def _connect_telegram(
+    core: BotCore, chats: ChatDirectory, announcements: Announcements
+) -> Shutdown:
     # A fresh bot per attempt: a half-initialized one would re-register its handlers.
     telegram_bot = TelegramBot(settings.telegram_token, settings.telegram_bot_username, core, chats)
     await telegram_bot.start()
     core.roles.register(Platform.TELEGRAM, telegram_bot.standing)
     core.group_names.register(Platform.TELEGRAM, telegram_bot.group_name)
     chats.register(Platform.TELEGRAM, telegram_bot.groups, telegram_bot.leave)
+    sender = telegram_bot.announcements()
+    announcements.register(
+        Platform.TELEGRAM,
+        AnnouncementRoute(sender.send, sender.send, sender.retract, SteadyPace()),
+    )
     return telegram_bot.stop
 
 
-async def _connect_discord(core: BotCore, chats: ChatDirectory) -> Shutdown:
+async def _connect_discord(
+    core: BotCore, chats: ChatDirectory, announcements: Announcements
+) -> Shutdown:
     discord_bot = DiscordBot(settings.discord_server_guild_id, core, chats)
     discord_bot.register_commands()
     await discord_bot.start(settings.discord_token)
     core.roles.register(Platform.DISCORD, discord_bot.standing)
     core.group_names.register(Platform.DISCORD, discord_bot.group_name)
     chats.register(Platform.DISCORD, discord_bot.channels, discord_bot.leave)
+    sender = discord_bot.announcements()
+    announcements.register(
+        Platform.DISCORD,
+        AnnouncementRoute(sender.to_group, sender.to_person, sender.retract, SteadyPace()),
+        sender.servers,
+    )
     return discord_bot.stop
 
 
@@ -268,6 +318,13 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.group_names = core.group_names
     chats = ChatDirectory(SqlChatStore())
     fastapi_app.state.chats = chats
+    announcements = Announcements(
+        SqlAnnouncementStore(),
+        AnnouncementAudience(SqlAudienceStore()),
+        Announcer(SqlAnnouncementStore(), SqlDeliveryStore()),
+    )
+    fastapi_app.state.announcements = announcements
+    fastapi_app.state.owner_contact = _owner_contact()
     people = People()
     fastapi_app.state.people = people
     await SchemaMigrator.upgrade(Database.engine())
@@ -288,18 +345,21 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         fastapi_app.state.whatsapp_link = _whatsapp_link()
         # Broker outages heal on their own, so WhatsApp never gives up retrying.
         platforms.start(
-            Platform.WHATSAPP, partial(_connect_whatsapp, core, people, chats, media_links)
+            Platform.WHATSAPP,
+            partial(_connect_whatsapp, core, people, chats, announcements, media_links),
         )
     if settings.discord_token and settings.discord_server_guild_id:
-        platforms.start(Platform.DISCORD, partial(_connect_discord, core, chats))
+        platforms.start(Platform.DISCORD, partial(_connect_discord, core, chats, announcements))
     if settings.telegram_token:
-        platforms.start(Platform.TELEGRAM, partial(_connect_telegram, core, chats))
+        platforms.start(Platform.TELEGRAM, partial(_connect_telegram, core, chats, announcements))
     background = [
         asyncio.create_task(LoopLagMonitor(metrics.get_meter(__name__)).run()),
         asyncio.create_task(_sweep_media(spool)),
         asyncio.create_task(curation.run()),
         asyncio.create_task(switches.run()),
         asyncio.create_task(chats.run()),
+        asyncio.create_task(announcements.announcer.run()),
+        asyncio.create_task(announcements.run()),
     ]
     if usage:
         background.append(asyncio.create_task(usage.run()))
@@ -349,3 +409,4 @@ app.include_router(blocks_router)
 app.include_router(devs_router)
 app.include_router(command_health_router)
 app.include_router(chats_router)
+app.include_router(announcements_router)

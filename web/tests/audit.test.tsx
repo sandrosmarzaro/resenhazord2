@@ -68,6 +68,27 @@ describe('audit', () => {
       change('chat.leave', { target: 'whatsapp', before: { native_id: '1@g.us', name: '' } }),
       'Você tirou o bot de um grupo no WhatsApp1',
     ],
+    [
+      change('announcement.create', { after: { text: 'Volto já.' } }),
+      'Você escreveu um avisoVolto já.',
+    ],
+    [change('announcement.edit', { after: { text: 'Oi' } }), 'Você mudou um avisoOi'],
+    [change('announcement.delete', { before: { text: 'Oi' } }), 'Você apagou um avisoOi'],
+    [
+      change('announcement.send', { before: { text: 'Oi' }, after: { chats: 23 } }),
+      'Você mandou um aviso para 23 chatsOi',
+    ],
+    [
+      change('announcement.stop', { actor: 'bot', before: { text: 'Oi' } }),
+      'O bot parou um avisoOi',
+    ],
+    [
+      change('announcement.schedule', { after: { at: '2026-12-31T15:00:00Z' } }),
+      'Você agendou um aviso para 31/12/2026',
+    ],
+    [change('announcement.unschedule'), 'Você cancelou o horário de um aviso'],
+    [change('announcement.retract'), 'Você mandou apagar um aviso para todos'],
+    [change('announcement.resume', { before: { text: 'Oi' } }), 'Você continuou um avisoOi'],
     [change('moon.eat', { target: 'someone' }), 'Você moon.eat someone'],
   ])('tells what happened: %#', async (one, words) => {
     history(one);

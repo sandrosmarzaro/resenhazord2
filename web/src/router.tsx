@@ -1,6 +1,7 @@
 import { createBrowserRouter, redirect } from 'react-router';
 import Administration, { ADMINISTRATION, administrationLoader } from './Administration.js';
 import Layout from './Layout.js';
+import Announcements, { announcementsLoader } from './pages/Announcements.js';
 import Audit, { auditLoader } from './pages/Audit.js';
 import Chats, { chatsLoader } from './pages/Chats.js';
 import Curation, { curationLoader } from './pages/Curation.js';
@@ -51,6 +52,11 @@ export function createPanelRouter() {
                 { path: '/ops/flags', Component: Flags, loader: flagsLoader },
                 { path: '/ops/people', Component: People, loader: peopleLoader },
                 { path: '/ops/chats', Component: Chats, loader: chatsLoader },
+                {
+                  path: '/ops/announcements',
+                  Component: Announcements,
+                  loader: announcementsLoader,
+                },
                 { path: '/ops/health', Component: Health, loader: healthLoader },
                 { path: '/ops/audit', Component: Audit, loader: auditLoader },
                 { path: '/ops/curation', Component: Curation, loader: curationLoader },

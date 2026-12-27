@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
-const SCOPES = ['ops', 'curation', 'flags', 'audit', 'blocks', 'devs', 'health'];
+const SCOPES = ['ops', 'curation', 'flags', 'audit', 'blocks', 'devs', 'health', 'announcements'];
 
 // What the pages ask for whatever the test is about.
 export const server = setupServer(

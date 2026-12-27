@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.postgres import PostgresContainer
 
 from bot.infrastructure import (  # noqa: F401
+    announcement_tables,
     config_tables,
     curation_tables,
     switch_tables,
@@ -29,6 +30,8 @@ CURATION = '8d2f6b1c40e7'
 SWITCHES = 'a71c05e9d3f4'
 GLOBAL_BLOCKS = 'c40f8a6e2b17'
 CHAT_PRESENCE = 'e5b27c91a4d6'
+ANNOUNCEMENTS = 'b81f3d6c5e20'
+ATTACHMENTS = 'c92a4e7d1f38'
 
 
 @pytest.fixture(scope='module')
@@ -214,12 +217,12 @@ class TestGlobalBlocksRevision:
         assert 'global_block' not in tables
 
 
-class TestChatPresenceRevision:
+class TestAnnouncementsRevision:
     @pytest.mark.anyio
     async def test_creates_what_the_models_declare(self, engine):
         await _migrate(engine, command.downgrade, 'base')
 
-        await _migrate(engine, command.upgrade, CHAT_PRESENCE)
+        await _migrate(engine, command.upgrade, ATTACHMENTS)
 
         async with engine.connect() as connection:
             differences = await connection.run_sync(
@@ -227,6 +230,20 @@ class TestChatPresenceRevision:
             )
         assert differences == []
 
+    @pytest.mark.anyio
+    async def test_downgrade_drops_the_tables(self, engine):
+        await _migrate(engine, command.upgrade, ATTACHMENTS)
+
+        await _migrate(engine, command.downgrade, ANNOUNCEMENTS)
+        _, before = await _schema(engine)
+        await _migrate(engine, command.downgrade, CHAT_PRESENCE)
+
+        _, after = await _schema(engine)
+        assert 'announcement_attachment' not in before
+        assert before - after == {'announcement', 'announcement_delivery'}
+
+
+class TestChatPresenceRevision:
     @pytest.mark.anyio
     async def test_the_last_command_of_each_chat_dates_it(self, engine):
         await _migrate(engine, command.downgrade, 'base')

@@ -8,6 +8,7 @@ import structlog
 from discord import app_commands
 
 from bot.adapters.discord.agent_router import DiscordAgentRouter
+from bot.adapters.discord.announcements import DiscordAnnouncements
 from bot.adapters.discord.channels import channels, leave_guild
 from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
 from bot.adapters.discord.handler import DiscordInteractionHandler
@@ -73,6 +74,9 @@ class DiscordBot:
 
     async def leave(self, chat: str) -> None:
         await leave_guild(self._client, chat)
+
+    def announcements(self) -> DiscordAnnouncements:
+        return DiscordAnnouncements(self._client)
 
     async def _stay_connected(self) -> None:
         # connect() reconnects on its own once a session exists, but dies when the

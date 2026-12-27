@@ -19,6 +19,7 @@ from telegram.ext import (
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
+from bot.adapters.telegram.announcements import TelegramAnnouncements
 from bot.adapters.telegram.groups import groups
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.join_handler import TelegramJoinHandler
@@ -105,6 +106,9 @@ class TelegramBot:
 
     async def leave(self, chat: str) -> None:
         await self._app.bot.leave_chat(int(chat))
+
+    def announcements(self) -> TelegramAnnouncements:
+        return TelegramAnnouncements(self._app.bot)
 
     def _register_handlers(self) -> None:
         callback = self._make_callback(self._handler.handle)

@@ -14,11 +14,14 @@ export function useChange(ownRefusals: Record<number, string> = {}) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
-  const change = async (request: () => Promise<{ response: Response }>) => {
+  const change = async (
+    request: () => Promise<{ response: Response }>,
+    itsRefusals: Record<number, string> = {},
+  ) => {
     setBusy(true);
     const answer = await request().catch(() => undefined);
     const accepted = answer?.response.ok ?? false;
-    const words = { ...refusals, ...ownRefusals };
+    const words = { ...refusals, ...ownRefusals, ...itsRefusals };
     const refusal = words[answer?.response.status ?? 0] ?? 'Não deu certo. Tenta de novo.';
     setProblem(accepted ? '' : refusal);
     await revalidate();

@@ -11,6 +11,7 @@ const when = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: '
 
 const actorName = (actor: string, me?: string) => {
   if (actor === me) return 'Você';
+  if (actor === 'bot') return 'O bot';
   return actor === 'owner' ? 'O dono' : personName(actor);
 };
 
@@ -43,6 +44,16 @@ const sentences: Record<string, (change: Change) => string> = {
   'block.remove': ({ target }) => `desbloqueou ${blockTarget(target)}`,
   'dev.add': ({ target }) => `adicionou um dev no ${platformName(target)}`,
   'chat.leave': ({ target }) => `tirou o bot de um grupo no ${platformName(target)}`,
+  'announcement.create': () => 'escreveu um aviso',
+  'announcement.edit': () => 'mudou um aviso',
+  'announcement.delete': () => 'apagou um aviso',
+  'announcement.send': ({ after }) => `mandou um aviso para ${String(after?.chats)} chats`,
+  'announcement.schedule': ({ after }) =>
+    `agendou um aviso para ${when.format(new Date(String(after?.at)))}`,
+  'announcement.unschedule': () => 'cancelou o horário de um aviso',
+  'announcement.retract': () => 'mandou apagar um aviso para todos',
+  'announcement.stop': () => 'parou um aviso',
+  'announcement.resume': () => 'continuou um aviso',
   'dev.remove': ({ target }) => `tirou um dev no ${platformName(target)}`,
 };
 
@@ -56,7 +67,15 @@ const who = (values: Change['after']) => {
 };
 
 const words = ({ before, after }: Change) =>
-  String(after?.reason ?? after?.message ?? who(after) ?? (before?.name || who(before)) ?? '');
+  String(
+    after?.reason ??
+      after?.message ??
+      who(after) ??
+      (before?.name || who(before)) ??
+      after?.text ??
+      before?.text ??
+      '',
+  );
 
 export default function Audit() {
   const entries = useLoaderData<typeof auditLoader>();

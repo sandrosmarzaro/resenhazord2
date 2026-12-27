@@ -57,6 +57,12 @@ count, group or alert on. The other events explain one.
 | `dev_admin_bypass` | info | `chat`, `dev` | a dev who isn't an admin passed a `,config` check because the chat turned on `,config dev on`. The reply doesn't say so |
 | `live_role_unavailable` | warning | `platform`, `error_type` | the panel asked who a person is in the chat now, and the platform failed or took over 10 s. A renewal, a config write or opening a group got a 503, and the current cookie stays |
 | `member_group_skipped` | warning | `error_type` | a group was left out of the panel's group list, because the platform failed or took over 5 s to say who the person is there |
+| `announcement_not_delivered` | warning | `platform`, traceback | a platform refused an announcement for one chat. Five in a row stop it |
+| `announcement_not_retracted` | warning | `platform`, traceback | a platform didn't let the bot delete an announcement in one chat |
+| `announcement_not_started`, `announcement_without_audience` | warning | traceback on the first | a scheduled announcement didn't start: an error, tried again in a minute, or no chat left to tell |
+| `announcement_stopped` | warning | `reason` | an announcement stopped by itself: `session_lost` or `failures` |
+| `announcements_interrupted` | warning | `platform`, traceback | the task that sends them hit an error outside a send, a database outage for one. It tries again in a minute |
+| `announcement_audience_unavailable`, `announcement_test_failed` | warning | `platform`, traceback | Discord couldn't say its servers, or a test message wasn't sent |
 | `group_name_unavailable` | warning | `error_type` | the panel couldn't learn a group's name, so the screen shows it without one |
 | `member_auth_disabled` | error | `reason` | `JWT_SECRET` is too short, so nobody can log in to the panel with `,login` |
 | `usage_not_counted` | warning | `error` | Redis failed, so one command is missing from the usage stats. The reply isn't affected |
