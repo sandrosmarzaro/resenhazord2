@@ -6,7 +6,7 @@ export default function Unavailable() {
   const { pathname } = useLocation();
   return (
     <Message title={failed ? 'O painel não respondeu' : 'Não tem nada aqui'} icon="warning">
-      <p>{failed ? 'Espera um pouco e tenta de novo.' : 'Esse endereço não existe no painel.'}</p>
+      <p>{failed ? 'Espera um pouco e tenta de novo.' : 'Esse endereço não existe.'}</p>
       <Link className="button" to={failed ? pathname : '/'} reloadDocument>
         {failed ? 'Tentar de novo' : 'Ir para o início'}
       </Link>

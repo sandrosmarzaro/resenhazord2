@@ -6,6 +6,7 @@ import Dialog from './ui/Dialog.js';
 import Icon from './ui/Icon.js';
 import type { IconName } from './ui/icons.js';
 import Window from './ui/Window.js';
+import { useTitle } from './useTitle.js';
 
 type Scope = components['schemas']['OwnerScope'];
 type Section = { to: string; name: string; icon: IconName; scope?: Scope };
@@ -60,6 +61,7 @@ export default function Page({
 }) {
   const [refused, setRefused] = useState(false);
   const shown = useSections(of);
+  useTitle(`${title} | Resenhazord`);
   return (
     <Window title={title} icon={of === 'owner' ? 'flag' : 'gear'} className="page" status={status}>
       <div className="page-columns">
