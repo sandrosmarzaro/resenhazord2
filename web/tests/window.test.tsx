@@ -57,15 +57,6 @@ describe('a window', () => {
       expect(await screen.findByRole('region', { name })).toBeTruthy();
     },
   );
-
-  it.each(['Comandos', 'Ver os comandos'])('opens the commands again from %s', async (name) => {
-    await openHome();
-    await press('Prompt da resenha', 'Fechar');
-
-    await userEvent.click(screen.getByRole('button', { name }));
-
-    expect(windowOf('Prompt da resenha').className).not.toContain('back');
-  });
 });
 
 describe('dragging a window', () => {
@@ -114,4 +105,15 @@ describe('dragging a window', () => {
 
     expect(windowOf('Resenhazord').style.translate).toBe('');
   });
+});
+
+it.each(['/login', '/nada'])('a message at %s does not repeat its icon', async (address) => {
+  open(address);
+
+  const { innerHTML } = await screen.findByRole('main');
+  const [bar, body] = innerHTML.match(/<svg.*?<\/svg>/gs) ?? [];
+
+  const drawing = (icon = '') => icon.replace(/<svg[^>]*>/, '');
+  expect(drawing(bar)).not.toBe('');
+  expect(drawing(bar)).not.toBe(drawing(body));
 });

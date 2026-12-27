@@ -117,3 +117,8 @@ small {
     animation: none !important;
   }
 }
+
+/* It takes the focus only when the page changes, so there is nothing to point at. */
+main:focus {
+  outline: none;
+}

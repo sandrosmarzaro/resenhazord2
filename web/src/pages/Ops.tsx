@@ -23,7 +23,7 @@ export default function Ops() {
   const ops = useLoaderData<typeof opsLoader>();
   if (!ops) {
     return (
-      <Message title="Só para o dono" icon="key">
+      <Message title="Só para o dono" icon="key" program="flag">
         <p>A Cloudflare confirma quem você é e te traz de volta.</p>
         <a className="button" href={`${apiOrigin}/v1/owner/session`}>
           Entrar pela Cloudflare

@@ -32,6 +32,7 @@ export default function Login() {
     <Message
       title={refusal?.title ?? 'O painel dos seus grupos'}
       icon={refusal ? 'warning' : 'key'}
+      program="gear"
     >
       <p>{refusal?.advice ?? 'Para entrar, manda isto no privado do bot e escolhe o grupo:'}</p>
       <p className="terminal">

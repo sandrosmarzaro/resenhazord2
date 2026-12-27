@@ -1,5 +1,4 @@
 import { Suspense, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { Await, Link, useLoaderData, useLocation } from 'react-router';
 import { api } from '../api/client.js';
 import Chat from '../Chat.js';
@@ -40,23 +39,15 @@ function Desktop() {
       dismiss: () => dismiss(program),
     },
   });
-  // Opens it if it was closed, and scrolls to it where the windows are stacked.
-  const show = (program: Program) => {
-    flushSync(() => {
-      setClosed((before) => before.filter((one) => one !== program));
-      setFront(program);
-    });
-    document.getElementById(program)?.scrollIntoView({ block: 'nearest' });
-  };
   const isOpen = (program: Program) => !closed.includes(program);
   return (
     <div className="desktop">
       <ul className="shortcuts">
         <li>
-          <button type="button" onClick={() => show('showcase')}>
+          <Link to="/commands">
             <Icon name="terminal" size={40} />
             <span>Comandos</span>
-          </button>
+          </Link>
         </li>
         <li>
           <Link to="/panel">
@@ -99,7 +90,7 @@ function Desktop() {
                 ))}
               </ul>
               <div className="group-panel">
-                <Icon name="gear" size={40} />
+                <Icon name="key" size={40} />
                 <div>
                   <strong>Já tem o bot no grupo?</strong>
                   <p>Liga e desliga comandos, ensina o bot e vê os mais usados.</p>
@@ -107,9 +98,9 @@ function Desktop() {
                     <Link className="button" to="/panel">
                       Entrar no painel
                     </Link>
-                    <button type="button" onClick={() => show('showcase')}>
+                    <Link className="button" to="/commands">
                       Ver os comandos
-                    </button>
+                    </Link>
                   </div>
                 </div>
               </div>

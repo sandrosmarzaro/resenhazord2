@@ -7,6 +7,7 @@ import type { IconName } from './icons.js';
 
 const programs: { to: string; name: string; icon: IconName }[] = [
   { to: '/', name: 'Resenhazord', icon: 'face' },
+  { to: '/commands', name: 'Comandos', icon: 'terminal' },
   { to: '/panel', name: 'Painel do grupo', icon: 'gear' },
   { to: '/ops', name: 'Administração', icon: 'flag' },
 ];
