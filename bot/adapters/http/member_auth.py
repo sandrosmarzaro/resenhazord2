@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import APIKeyCookie
 
+from bot.adapters.http.visitor_address import visitor_address
 from bot.application.live_roles import LiveRoles, RoleUnavailableError
 from bot.application.member_groups import MemberGroups
 from bot.domain.models.chat_config import ChatKey, ChatType
@@ -46,14 +47,10 @@ def from_the_panel(
 
 
 async def within_the_limit(
-    request: Request,
     auth: Annotated[MemberAuth, Depends(member_auth)],
-    cf_connecting_ip: Annotated[str | None, Header(include_in_schema=False)] = None,
+    address: Annotated[str, Depends(visitor_address)],
 ) -> None:
-    # Behind the tunnel every connection comes from cloudflared, and Cloudflare names the
-    # visitor. It overwrites the header, so a visitor can't pick another address.
-    connection = request.client.host if request.client else ''
-    if not await auth.links.admits(cf_connecting_ip or connection):
+    if not await auth.links.admits(address):
         raise HTTPException(
             HTTPStatus.TOO_MANY_REQUESTS, headers={'Retry-After': str(auth.links.TRY_SECONDS)}
         )

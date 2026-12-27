@@ -46,7 +46,7 @@ count, group or alert on. The other events explain one.
 | `media_link_refused` | warning | `reason` | `GET /media/{id}` refused a link: `unknown id`, `bad signature`, `expired` or `gone` |
 | `media_links_disabled` | error | `reason` | `MEDIA_BASE_URL` is set but the secret is too short, so media stays inline |
 | `media_spool_default_untrusted` | warning | `path` | the default spool name in the temp directory was a symlink or not the bot's own private directory, so this run spools in a fresh `mkdtemp` directory |
-| `short_skipped` | warning | `url` | yt-dlp couldn't download one of the shorts `,short` drew, so it tried the next (three at most). YouTube refuses some shorts to a datacenter IP that plays the rest |
+| `short_skipped` | warning | `url` | yt-dlp couldn't download one of the shorts `,short` drew, so it tried the next (three at most). After the third it sends the link of the first. YouTube refuses some shorts to a datacenter IP that plays the rest |
 | `discord_audio_downloaded`, `discord_audio_http_error`, `discord_audio_download_failed` | info, warning, warning | `host`, plus `size`, `status` or `error_type` | Discord fetched an audio URL to upload it as a file, got an HTTP error, or failed to connect or timed out. On a failure the chat got the link instead. Only the host and the exception class are logged: a `,áudio` TTS URL carries the user's text, and aiohttp puts the URL in some exception messages |
 | `video_thumbnail_failed` | warning | `error` | the core couldn't draw or fetch a video's thumbnail. The video went out without one |
 | `command_duplicate_skipped`, `command_redelivery_skipped` | info | none | at-least-once delivery handed over a command already running or already answered |
@@ -68,8 +68,12 @@ count, group or alert on. The other events explain one.
 | `group_name_unavailable` | warning | `error_type` | the panel couldn't learn a group's name, so the screen shows it without one |
 | `member_auth_disabled` | error | `reason` | `JWT_SECRET` is too short, so nobody can log in to the panel with `,login` |
 | `usage_not_counted` | warning | `error` | Redis failed, so one command is missing from the usage stats. The reply isn't affected |
+| `moment_not_counted`, `visit_not_counted` | warning | `error` | Redis failed, so one run is missing from the usage map, or one request from the chat's visitors |
+| `group_owner_unavailable` | warning | `error_type` | WhatsApp didn't say who owns a group, so a run by someone with a hidden number has no country |
 | `health_not_counted` | warning | `error` | Redis failed, so one run is missing from the health screen. The reply isn't affected |
 | `usage_copy_failed` | warning | `error` | the hourly copy of the usage counts to Postgres failed. The counts stay in Redis and the next run copies them |
+| `web_chat_failed` | warning | `command`, `error_type` | a command broke in the chat of the home. The visitor is told to try another |
+| `web_chat_image_failed` | warning | `error_type` | a command answered in the chat without its picture, which didn't download |
 | `whatsapp_session_lost` | warning | none | the gateway told the core that WhatsApp dropped the pairing. The WhatsApp session lost alert looks for it |
 | `session_event_error` | error | traceback | the core couldn't handle a session event from the gateway, so `/ops` may show an old state |
 | `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |

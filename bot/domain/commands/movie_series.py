@@ -19,6 +19,7 @@ from bot.infrastructure.http_client import HttpClient
 
 class MovieSeriesCommand(Command):
     MAX_PAGE = 25
+    TMDB_LAST_PAGE: ClassVar[int] = 500
     ITEMS_PER_PAGE = 20
     POSTER_SIZE = 'w500'
     MOVIE_NAMES: frozenset[str] = frozenset({'filme', 'movie'})
@@ -96,11 +97,8 @@ class MovieSeriesCommand(Command):
         rank_limit = parsed.number('pop') if mode == 'popular' else top_n
         if not rank_limit:
             return mode, self.MAX_PAGE, 0
-        return (
-            mode,
-            max(1, (rank_limit + self.ITEMS_PER_PAGE - 1) // self.ITEMS_PER_PAGE),
-            rank_limit,
-        )
+        pages = (rank_limit + self.ITEMS_PER_PAGE - 1) // self.ITEMS_PER_PAGE
+        return mode, min(pages, self.TMDB_LAST_PAGE), rank_limit
 
     def _listing(self, media_type: str, mode: str) -> tuple[str, dict[str, str | int]]:
         if mode == 'popular':

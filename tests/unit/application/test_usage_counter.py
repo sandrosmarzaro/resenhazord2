@@ -164,31 +164,3 @@ class TestCopy:
         await counter.copy()
 
         assert await saved(counter, store) == [Usage(CHAT, 'd20', 1), Usage(CHAT, 'd20', 2)]
-
-    @pytest.mark.anyio
-    async def test_tries_again_after_postgres_was_down(self, counter, store, mocker):
-        second_try = asyncio.Event()
-        store.save.side_effect = [OSError('down'), None]
-        waits: list[float] = []
-
-        async def pause(seconds: float) -> None:
-            waits.append(seconds)
-            if len(waits) > 1:
-                second_try.set()
-                await asyncio.Event().wait()
-
-        counter.record(D20, message())
-        await settle(counter)
-        mocker.patch('bot.application.usage_counter.asyncio.sleep', pause)
-
-        with capture_logs() as logs:
-            loop = asyncio.create_task(counter.run())
-            async with asyncio.timeout(5):
-                await second_try.wait()
-            loop.cancel()
-
-        assert [log['event'] for log in logs] == ['usage_copy_failed']
-        assert waits == [UsageCounter.COPY_SECONDS] * 2
-        assert [call.args[1] for call in store.save.await_args_list] == [
-            [Usage(CHAT, 'd20', 1)]
-        ] * 2

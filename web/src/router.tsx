@@ -17,6 +17,7 @@ import People, { peopleLoader } from './pages/People.js';
 import Stats, { statsLoader } from './pages/Stats.js';
 import Suggest, { suggestLoader } from './pages/Suggest.js';
 import Traffic, { trafficLoader } from './pages/Traffic.js';
+import Usage, { usageLoader } from './pages/Usage.js';
 import Unavailable from './pages/Unavailable.js';
 
 export function createPanelRouter() {
@@ -58,6 +59,7 @@ export function createPanelRouter() {
                   loader: announcementsLoader,
                 },
                 { path: '/ops/health', Component: Health, loader: healthLoader },
+                { path: '/ops/usage', Component: Usage, loader: usageLoader },
                 { path: '/ops/audit', Component: Audit, loader: auditLoader },
                 { path: '/ops/curation', Component: Curation, loader: curationLoader },
               ],

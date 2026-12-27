@@ -19,7 +19,7 @@ describe('home', () => {
     server.use(http.get('*/v1/me', () => HttpResponse.json({ chat: 'discord:1', role: 'member' })));
     open('/');
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Entra no painel' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Entrar no painel' }));
 
     expect(await screen.findByText('Grupo do Discord, como membro.')).toBeTruthy();
     expect(window.location.pathname).toBe('/panel');

@@ -1,7 +1,7 @@
 """FastAPI app factory — assembles routers and lifespan."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from functools import partial
 from pathlib import Path
@@ -36,9 +36,12 @@ from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
 from bot.adapters.http.endpoints.v1.staff import router as staff_router
 from bot.adapters.http.endpoints.v1.stats import router as stats_router
 from bot.adapters.http.endpoints.v1.traffic import router as traffic_router
+from bot.adapters.http.endpoints.v1.usage import router as usage_router
+from bot.adapters.http.endpoints.v1.web_chat import router as web_chat_router
 from bot.adapters.http.endpoints.v1.whatsapp import router as whatsapp_router
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
+from bot.adapters.http.web_chat_access import WebChatAccess
 from bot.adapters.telegram.bot import TelegramBot
 from bot.adapters.whatsapp.announcements import WhatsAppAnnouncements
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
@@ -58,6 +61,8 @@ from bot.application.command_registry import CommandRegistry
 from bot.application.curation import Curation
 from bot.application.health_log import HealthLog
 from bot.application.member_groups import MemberGroups
+from bot.application.moment_log import MomentLog
+from bot.application.origins import Origins
 from bot.application.people import People
 from bot.application.register_commands import (
     example_index,
@@ -67,8 +72,11 @@ from bot.application.register_commands import (
 from bot.application.switchable_commands import SwitchableCommands
 from bot.application.throttled_agent import ThrottledAgent
 from bot.application.traffic_report import TrafficReport
+from bot.application.usage_copy import copy_hourly
 from bot.application.usage_counter import UsageCounter
 from bot.application.usage_report import UsageReport
+from bot.application.visit_log import VisitLog
+from bot.application.web_chat import WebChat
 from bot.domain.commands.base import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
@@ -87,13 +95,18 @@ from bot.infrastructure.delivery_store import SqlDeliveryStore
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
+from bot.infrastructure.moment_store import SqlMomentStore
 from bot.infrastructure.mongodb import MongoDBConnection
 from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
 from bot.infrastructure.schema_migrator import SchemaMigrator
 from bot.infrastructure.session_tokens import SessionTokens
+from bot.infrastructure.turnstile import Turnstile
 from bot.infrastructure.usage_store import SqlUsageStore
+from bot.infrastructure.visit_store import SqlVisitStore
+from bot.infrastructure.visitor_limit import VisitorLimit
+from bot.infrastructure.visitor_tokens import VisitorTokens
 from bot.infrastructure.whatsapp_link import WhatsAppLink
 from bot.infrastructure.write_limit import WriteLimit
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
@@ -200,6 +213,20 @@ def _member_auth(core: BotCore) -> MemberAuth | None:
     )
 
 
+def _web_chat(core: BotCore) -> WebChatAccess | None:
+    redis = _redis()
+    if redis is None or not settings.web_chat_ready:
+        return None
+    return WebChatAccess(
+        WebChat(core.registry, core.config.switches),
+        Turnstile(settings.turnstile_site_key, settings.turnstile_secret),
+        VisitorTokens(settings.jwt_secret.encode()),
+        VisitorLimit(redis),
+        VisitLog(redis, SqlVisitStore()),
+        settings.web_origin,
+    )
+
+
 def _owner_auth() -> OwnerAuth | None:
     if not settings.owner_ready:
         return None
@@ -232,13 +259,18 @@ def _whatsapp_link() -> WhatsAppLink | None:
     return WhatsAppLink(redis, settings.rabbitmq_url) if redis else None
 
 
-def _usage_counter(registry: CommandRegistry) -> UsageCounter | None:
+def _usage_copies(
+    registry: CommandRegistry, people: People, web_chat: WebChatAccess | None
+) -> list[Callable[[], Awaitable[None]]]:
+    """Start counting what runs. Each count is copied to Postgres every hour."""
     redis = _redis()
     if redis is None:
-        return None
-    counter = UsageCounter(redis, SqlUsageStore())
-    registry.on_success(counter.record)
-    return counter
+        return []
+    usage = UsageCounter(redis, SqlUsageStore())
+    registry.on_success(usage.record)
+    moments = MomentLog(redis, SqlMomentStore(), Origins(people))
+    registry.on_end(moments.record)
+    return [usage.copy, moments.copy, *([web_chat.visits.copy] if web_chat else [])]
 
 
 def _health_log(registry: CommandRegistry) -> HealthLog | None:
@@ -246,7 +278,7 @@ def _health_log(registry: CommandRegistry) -> HealthLog | None:
     if redis is None:
         return None
     log = HealthLog(redis)
-    registry.on_end(log.record)
+    registry.on_end(lambda config, _, failure: log.record(config.name, failure))
     return log
 
 
@@ -327,10 +359,10 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.traffic_report = _traffic_report()
     core = register_all_commands(media_spool=spool.path)
     fastapi_app.state.member_auth = _member_auth(core)
+    fastapi_app.state.web_chat = _web_chat(core)
     fastapi_app.state.chat_settings = core.chat_settings
     fastapi_app.state.group_names = core.group_names
-    chats = ChatDirectory(SqlChatStore())
-    fastapi_app.state.chats = chats
+    fastapi_app.state.chats = chats = ChatDirectory(SqlChatStore())
     announcements = _announcements()
     fastapi_app.state.announcements = announcements
     fastapi_app.state.owner_contact = _owner_contact()
@@ -342,7 +374,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.switchable_commands = SwitchableCommands(core.registry)
     # Loaded before the first command can arrive.
     await switches.reload()
-    usage = _usage_counter(core.registry)
+    copies = _usage_copies(core.registry, people, fastapi_app.state.web_chat)
     fastapi_app.state.health_log = _health_log(core.registry)
     fastapi_app.state.usage_report = _usage_report(core.registry)
     curation = Curation(SqlCurationStore(), core.registry, example_index(settings))
@@ -369,9 +401,8 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         asyncio.create_task(chats.run()),
         asyncio.create_task(announcements.announcer.run()),
         asyncio.create_task(announcements.run()),
+        asyncio.create_task(copy_hourly(*copies)),
     ]
-    if usage:
-        background.append(asyncio.create_task(usage.run()))
     logger.info('app_started')
     yield
     for task in background:
@@ -394,6 +425,7 @@ def allow_panel(fastapi_app: FastAPI, origin: str) -> None:
             allow_credentials=True,
             allow_methods=['GET', 'POST', 'PUT', 'DELETE'],
             allow_headers=['Content-Type'],
+            expose_headers=['Retry-After'],
         )
 
 
@@ -410,6 +442,8 @@ app.include_router(config_router)
 app.include_router(owner_router)
 app.include_router(staff_router)
 app.include_router(stats_router)
+app.include_router(web_chat_router)
+app.include_router(usage_router)
 app.include_router(suggestions_router)
 app.include_router(curation_router)
 app.include_router(audit_router)

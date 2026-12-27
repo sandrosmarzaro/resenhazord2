@@ -206,7 +206,7 @@ class TestListener:
         registry = CommandRegistry()
         command = _Echo(failure)
         registry.register(command)
-        registry.on_end(lambda name, broken: heard.append((name, broken)))
+        registry.on_end(lambda config, _, broken: heard.append((config.name, broken)))
 
         with contextlib.suppress(BotError, RuntimeError, asyncio.CancelledError):
             await command.run(GroupCommandDataFactory(text=',eco'))

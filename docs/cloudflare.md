@@ -80,3 +80,15 @@ has it, the page says so.
 2. In the core's `.env`, set `CLOUDFLARE_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
    `CLOUDFLARE_ZONE_ID`. Both ids are on the domain's **Overview** page.
 3. Recreate the bot: `docker compose -f compose.core.yml up -d bot`.
+
+## Left to turn on the chat
+
+The chat on the home ([ADR 0020](adr/0020-public-chat-in-the-browser.md)) needs a Turnstile
+widget. Until the core has both keys, the home has no chat.
+
+1. In **Turnstile**, add a widget with the hostname `resenhazord.smarzaro.dev` and the mode
+   **Managed**.
+2. In the core's `.env`, set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`.
+3. Recreate the bot: `docker compose -f compose.core.yml up -d bot`.
+
+**Ligar e desligar** in the panel closes the chat without touching the keys.

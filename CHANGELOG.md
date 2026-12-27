@@ -2,6 +2,29 @@
 
 <!-- version list -->
 
+## v2.35.0 (2026-12-27)
+
+### Feat
+
+- **usage**: show at what hours the bot is used (#694)
+- **web**: talk to the bot on the home
+- **api**: open the chat to who passes the check
+- **chat**: run a few commands for the home
+- **web**: show fifteen commands in the showcase
+- **web**: play the showcase in a loop, with pictures
+
+### Fix
+
+- **commands**: send the link of a short that won't download (#696)
+- **chat**: keep what an error says out of the log
+- **commands**: stop at the last page TMDB has
+
+### Refactor
+
+- **web**: measure a drawing by its widest row
+- **web**: share the marks of a message
+- **api**: read the visitor's address in one place
+
 ## v2.34.0 (2026-12-26)
 
 ### Feat

@@ -52,6 +52,7 @@ curation, usage stats, and watching who probes the site. Decisions of record: [A
 
 Deferred, with its own decision when it starts: host configuration as code (Ansible).
 Running the whole bot from the panel has its own [PRD](./prd-bot-admin.md).
+The chat on the home has [another](./prd-browser-chat.md).
 
 ## 4. Domain language
 
@@ -347,6 +348,7 @@ The look and the components are in [design-system.md](./design-system.md).
 | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | core `.env` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | core `.env` |
 | `CLOUDFLARE_ANALYTICS_TOKEN` (read-only analytics), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` | core `.env` |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` | core `.env` |
 | `BOT_PHONE_NUMBER` | edge `.env` |
 | `CLOUDFLARE_API_TOKEN` for Pages and Worker deploys | GitHub Actions secret |
 | `VITE_API_ORIGIN` (public by design) | `web/` build env |

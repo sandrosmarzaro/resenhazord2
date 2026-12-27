@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from bot.application.command_registry import CommandRegistry
 from bot.data.flags import ALWAYS_ON
 from bot.domain.commands.base import CommandScope
-from bot.domain.constants import AGENT_FLAG
+from bot.domain.constants import AGENT_FLAG, WEB_CHAT_FLAG
 
 
 @dataclass(frozen=True)
@@ -13,7 +13,7 @@ class Switchable:
 
 
 class SwitchableCommands:
-    """What a bot-wide flag may turn off: the agent and nearly every command."""
+    """What a bot-wide flag may turn off: the agent, the chat on the home and most commands."""
 
     def __init__(self, registry: CommandRegistry) -> None:
         self._registry = registry
@@ -26,7 +26,8 @@ class SwitchableCommands:
             and command.config.name not in ALWAYS_ON
         ]
         agent = Switchable(AGENT_FLAG, 'Responde quem fala com o bot sem usar um comando.')
-        return [agent, *sorted(commands, key=lambda command: command.name)]
+        web_chat = Switchable(WEB_CHAT_FLAG, 'Deixa testar uns comandos na página inicial.')
+        return [agent, web_chat, *sorted(commands, key=lambda command: command.name)]
 
     def has(self, name: str) -> bool:
         return any(switchable.name == name for switchable in self.all())

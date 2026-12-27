@@ -149,3 +149,20 @@ class TestDownload:
             task_group.cancel_scope.cancel()
 
         assert not file.exists()
+
+
+class TestGetCapped:
+    @pytest.mark.anyio
+    async def test_reads_what_fits(self):
+        with respx.mock() as mock:
+            mock.get('https://example.com/a.png').respond(content=b'12345')
+
+            assert await HttpClient.get_capped('https://example.com/a.png', 5) == b'12345'
+
+    @pytest.mark.anyio
+    async def test_gives_up_on_what_does_not(self):
+        with respx.mock() as mock:
+            mock.get('https://example.com/a.png').respond(content=b'123456')
+
+            with pytest.raises(ResponseTooLargeError):
+                await HttpClient.get_capped('https://example.com/a.png', 5)

@@ -2,14 +2,15 @@ import { Suspense, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Await, Link, useLoaderData, useLocation } from 'react-router';
 import { api } from '../api/client.js';
-import Demo from '../Demo.js';
+import Chat from '../Chat.js';
 import { invites, REPOSITORY } from '../invites.js';
 import { commandName } from '../names.js';
 import Ranking from '../Ranking.js';
+import Showcase from '../Showcase.js';
 import Icon from '../ui/Icon.js';
 import Window from '../ui/Window.js';
 
-type Program = 'invite' | 'ranking' | 'panel' | 'demo';
+type Program = 'invite' | 'chat' | 'ranking' | 'showcase';
 
 // Not awaited: the invites show at once, and stay when the API is down.
 export function homeLoader() {
@@ -17,11 +18,15 @@ export function homeLoader() {
     ({ data }) => data ?? [],
     () => [],
   );
-  return { ranking };
+  const chat = api.GET('/v1/public/chat').then(
+    ({ data }) => data,
+    () => undefined,
+  );
+  return { ranking, chat };
 }
 
 function Desktop() {
-  const { ranking } = useLoaderData<typeof homeLoader>();
+  const { ranking, chat } = useLoaderData<typeof homeLoader>();
   const [front, setFront] = useState<Program>('invite');
   const [closed, setClosed] = useState<Program[]>([]);
   const dismiss = (program: Program) => setClosed((before) => [...before, program]);
@@ -47,7 +52,7 @@ function Desktop() {
     <div className="desktop">
       <ul className="shortcuts">
         <li>
-          <button type="button" onClick={() => show('demo')}>
+          <button type="button" onClick={() => show('showcase')}>
             <Icon name="terminal" size={40} />
             <span>Comandos</span>
           </button>
@@ -92,11 +97,44 @@ function Desktop() {
                   </li>
                 ))}
               </ul>
+              <div className="group-panel">
+                <Icon name="gear" size={40} />
+                <div>
+                  <strong>Já tem o bot no grupo?</strong>
+                  <p>Liga e desliga comandos, ensina o bot e vê os mais usados.</p>
+                  <div className="buttons">
+                    <Link className="button" to="/panel">
+                      Entrar no painel
+                    </Link>
+                    <button type="button" onClick={() => show('showcase')}>
+                      Ver os comandos
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
             <img src="/mascot.svg" alt="" />
           </div>
         </Window>
       )}
+      <Suspense>
+        <Await resolve={chat}>
+          {(open) =>
+            open &&
+            isOpen('chat') && (
+              <Window
+                title="Fala com o Resenhazord"
+                icon="chat"
+                heading="h2"
+                {...placed('chat')}
+                className="on-desktop talk"
+              >
+                <Chat siteKey={open.site_key} />
+              </Window>
+            )
+          }
+        </Await>
+      </Suspense>
       <Suspense>
         <Await resolve={ranking}>
           {(tallies) =>
@@ -114,30 +152,9 @@ function Desktop() {
           }
         </Await>
       </Suspense>
-      {isOpen('panel') && (
-        <Window title="Painel do grupo" icon="gear" heading="h2" {...placed('panel')}>
-          <div className="message-body">
-            <Icon name="key" size={40} />
-            <div>
-              <p>
-                Já tem o bot no grupo? Manda <strong>,login</strong> no privado dele e escolhe o
-                grupo.
-              </p>
-              <div className="buttons">
-                <Link className="button" to="/panel">
-                  Entra no painel
-                </Link>
-                <button type="button" onClick={() => dismiss('panel')}>
-                  Agora não
-                </button>
-              </div>
-            </div>
-          </div>
-        </Window>
-      )}
-      {isOpen('demo') && (
-        <Window title="Prompt da resenha" icon="terminal" heading="h2" {...placed('demo')}>
-          <Demo />
+      {isOpen('showcase') && (
+        <Window title="Prompt da resenha" icon="terminal" heading="h2" {...placed('showcase')}>
+          <Showcase />
         </Window>
       )}
     </div>

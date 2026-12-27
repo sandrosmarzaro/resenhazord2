@@ -111,6 +111,9 @@ class ParsedCommand:
         return int(digits or 0)
 
 
+type EndListener = Callable[[CommandConfig, CommandData, BaseException | None], None]
+
+
 class Command(ABC):
     # The one span every platform's run goes through: spanmetrics turns its
     # dimensions into per-command, per-platform latency and error rate.
@@ -128,7 +131,7 @@ class Command(ABC):
         # Told of every run that succeeds, on every platform.
         self._on_success: Callable[[CommandConfig, CommandData], None] | None = None
         # Told of every run that ends, with what broke it. A user's mistake breaks nothing.
-        self._on_end: Callable[[str, BaseException | None], None] | None = None
+        self._on_end: list[EndListener] = []
 
     @property
     def parser(self) -> CommandParser:
@@ -207,8 +210,9 @@ class Command(ABC):
     def _tell(self, data: CommandData, outcome: str, broken: BaseException | None) -> None:
         if outcome == 'success' and self._on_success:
             self._on_success(self.config, data)
-        if outcome != 'cancelled' and self._on_end:
-            self._on_end(self.config.name, broken)
+        if outcome != 'cancelled':
+            for listener in self._on_end:
+                listener(self.config, data, broken)
 
     async def _run(self, data: CommandData) -> list[BotMessage]:
         if self.config.group_only and not data.is_group:

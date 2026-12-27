@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 from typing import Self
 
+from bot.domain.models.moment import Origin
+
 
 @dataclass(frozen=True)
 class CommandData:
@@ -28,6 +30,8 @@ class CommandData:
     # Set by the adapter whose platform takes reply media from the spool: WhatsApp by
     # reference, Discord and Telegram by upload. None keeps the media inline (#462).
     reply_media_max_bytes: int | None = None
+    # Set where the platform says it. WhatsApp's is worked out from the phone number.
+    origin: Origin | None = None
 
     @property
     def has_media(self) -> bool:

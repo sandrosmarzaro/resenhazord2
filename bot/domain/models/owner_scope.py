@@ -9,6 +9,7 @@ class OwnerScope(StrEnum):
     BLOCKS = 'blocks'
     DEVS = 'devs'
     HEALTH = 'health'
+    USAGE = 'usage'
     CHATS = 'chats'
     ANNOUNCEMENTS = 'announcements'
 
@@ -19,6 +20,7 @@ DEV_SCOPES = frozenset(
         OwnerScope.FLAGS,
         OwnerScope.AUDIT,
         OwnerScope.HEALTH,
+        OwnerScope.USAGE,
         OwnerScope.CHATS,
         OwnerScope.ANNOUNCEMENTS,
     }

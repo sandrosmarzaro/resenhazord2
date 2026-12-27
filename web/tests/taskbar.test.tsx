@@ -78,7 +78,7 @@ describe('taskbar', () => {
     );
     open('/');
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Entra no painel' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Entrar no painel' }));
     expect(await screen.findByRole('status', { name: 'Carregando' })).toBeTruthy();
     answer();
 

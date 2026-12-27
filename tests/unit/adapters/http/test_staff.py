@@ -146,7 +146,7 @@ class TestMe:
 
         assert response.json() == {
             'actor': 'telegram:42',
-            'scopes': ['announcements', 'audit', 'chats', 'flags', 'health'],
+            'scopes': ['announcements', 'audit', 'chats', 'flags', 'health', 'usage'],
         }
 
     @pytest.mark.anyio
@@ -167,6 +167,7 @@ class TestMe:
                 'flags',
                 'health',
                 'ops',
+                'usage',
             ],
         }
 
