@@ -1,3 +1,4 @@
+import re
 import time
 from http import HTTPStatus
 
@@ -27,7 +28,7 @@ def owner(page: Page, context: BrowserContext, base_url: str) -> Page:
     # Cloudflare isn't here to say who the owner is, so the session is signed by hand.
     claims = {
         'sub': 'owner@panel.test',
-        'scope': 'ops curation flags audit blocks devs health',
+        'scope': 'ops curation flags audit blocks devs health chats announcements',
         'aud': 'owner',
         'exp': int(time.time()) + 600,
     }
@@ -98,3 +99,57 @@ def test_a_dev_gets_in_through_the_bot_until_taken_off_the_list(
         dev.get_by_role('link', name='Histórico').click()
 
         expect(dev.get_by_role('heading', name='Só para o dono')).to_be_visible()
+
+
+def test_a_group_where_nobody_used_the_bot_is_listed_and_left(owner: Page, group: Group):
+    group.invite_the_bot('Quietos')
+    owner.goto('/ops/chats')
+    way_out = owner.get_by_role('button', name='Tirar o bot de Quietos')
+    owner.get_by_role('button', name='Atualizar agora').click()
+    expect(way_out).to_be_visible()
+
+    way_out.click()
+    owner.get_by_role('button', name='Tirar o bot', exact=True).click()
+
+    expect(way_out).to_have_count(0)
+    # The bot tells WhatsApp before it takes the group off the list.
+    owner.get_by_role('button', name='Atualizar agora').click()
+    expect(owner.get_by_role('button', name='Atualizar agora')).to_be_enabled()
+    assert not group.has_the_bot()
+
+
+def test_an_announcement_is_written_and_starts_only_after_asking(owner: Page, group: Group):
+    group.invite_the_bot('Avisados')
+    owner.goto('/ops/chats')
+    owner.get_by_role('button', name='Atualizar agora').click()
+    expect(owner.get_by_text('Avisados')).to_be_visible()
+
+    owner.get_by_role('link', name='Avisos').click()
+    owner.get_by_label('Mensagem').fill('*Novidade* no bot')
+    owner.get_by_role('button', name='Salvar rascunho').click()
+    announcement = owner.get_by_role('listitem').filter(has_text='*Novidade* no bot')
+    expect(announcement).to_contain_text('Rascunho')
+
+    announcement.get_by_role('button', name='Mandar pra todos').click()
+    owner.get_by_role('button', name='Mandar', exact=True).click()
+
+    # On WhatsApp it leaves only by day, so how far it goes depends on the hour.
+    expect(announcement).to_contain_text(re.compile('Mandando agora|Terminado|Parou'))
+
+
+def test_an_announcement_with_a_file_waits_for_its_hour(owner: Page):
+    owner.goto('/ops/announcements')
+    owner.get_by_label('Mensagem').fill('Feliz ano novo')
+    photo = {'name': 'foto.png', 'mimeType': 'image/png', 'buffer': b'png'}
+    owner.get_by_label('Anexo, se quiser').set_input_files(photo)
+    owner.get_by_role('button', name='Salvar rascunho').click()
+    announcement = owner.get_by_role('listitem').filter(has_text='Feliz ano novo')
+    expect(announcement).to_contain_text('Anexo: foto.png')
+
+    announcement.get_by_role('button', name='Agendar').click()
+    owner.get_by_label('Quando').fill('2999-01-01T09:00')
+    owner.get_by_role('button', name='Agendar o aviso').click()
+    expect(announcement).to_contain_text('Sai em 01/01/2999')
+
+    announcement.get_by_role('button', name='Cancelar o horário').click()
+    expect(announcement).to_contain_text('Rascunho')

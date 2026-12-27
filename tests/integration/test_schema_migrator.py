@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,13 @@ from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.postgres import PostgresContainer
 
-from bot.infrastructure import config_tables, curation_tables, usage_tables  # noqa: F401
+from bot.infrastructure import (  # noqa: F401
+    announcement_tables,
+    config_tables,
+    curation_tables,
+    switch_tables,
+    usage_tables,
+)
 from bot.infrastructure.models import Base
 from bot.infrastructure.schema_migrator import SchemaMigrator
 
@@ -22,6 +29,10 @@ COMMAND_USAGE = 'c3a94e17b5d8'
 CURATION = '8d2f6b1c40e7'
 SWITCHES = 'a71c05e9d3f4'
 GLOBAL_BLOCKS = 'c40f8a6e2b17'
+CHAT_PRESENCE = 'e5b27c91a4d6'
+ANNOUNCEMENTS = 'b81f3d6c5e20'
+ATTACHMENTS = 'c92a4e7d1f38'
+SUBSCRIBERS = 'd47b0a9e6c21'
 
 
 @pytest.fixture(scope='module')
@@ -198,10 +209,21 @@ class TestSwitchesRevision:
 
 class TestGlobalBlocksRevision:
     @pytest.mark.anyio
+    async def test_downgrade_drops_the_tables(self, engine):
+        await _migrate(engine, command.upgrade, GLOBAL_BLOCKS)
+
+        await _migrate(engine, command.downgrade, SWITCHES)
+
+        _, tables = await _schema(engine)
+        assert 'global_block' not in tables
+
+
+class TestAnnouncementsRevision:
+    @pytest.mark.anyio
     async def test_creates_what_the_models_declare(self, engine):
         await _migrate(engine, command.downgrade, 'base')
 
-        await _migrate(engine, command.upgrade, GLOBAL_BLOCKS)
+        await _migrate(engine, command.upgrade, SUBSCRIBERS)
 
         async with engine.connect() as connection:
             differences = await connection.run_sync(
@@ -211,9 +233,47 @@ class TestGlobalBlocksRevision:
 
     @pytest.mark.anyio
     async def test_downgrade_drops_the_tables(self, engine):
+        await _migrate(engine, command.upgrade, SUBSCRIBERS)
+
+        _, everything = await _schema(engine)
+        await _migrate(engine, command.downgrade, ANNOUNCEMENTS)
+        _, before = await _schema(engine)
+        await _migrate(engine, command.downgrade, CHAT_PRESENCE)
+
+        _, after = await _schema(engine)
+        assert everything - before == {'announcement_attachment', 'subscriber'}
+        assert before - after == {'announcement', 'announcement_delivery'}
+
+
+class TestChatPresenceRevision:
+    @pytest.mark.anyio
+    async def test_the_last_command_of_each_chat_dates_it(self, engine):
+        await _migrate(engine, command.downgrade, 'base')
         await _migrate(engine, command.upgrade, GLOBAL_BLOCKS)
+        chat = (
+            'INSERT INTO chat (id, platform, native_id, type, default_policy, dev_admin,'
+            " created_at, updated_at) VALUES (gen_random_uuid(), 'whatsapp', '1@g.us', 'group',"
+            " 'open', false, now(), now())"
+        )
+        usage = (
+            'INSERT INTO command_usage_daily (id, chat_id, command_name, day, count, created_at,'
+            " updated_at) SELECT gen_random_uuid(), id, 'd20', day, 1, now(), now()"
+            " FROM chat, (VALUES (date '2026-12-01'), (date '2026-12-20')) AS days (day)"
+        )
+        async with engine.begin() as connection:
+            await connection.execute(text(chat))
+            await connection.execute(text(usage))
 
-        await _migrate(engine, command.downgrade, SWITCHES)
+        await _migrate(engine, command.upgrade, CHAT_PRESENCE)
 
-        _, tables = await _schema(engine)
-        assert 'global_block' not in tables
+        async with engine.connect() as connection:
+            seen = await connection.scalar(text('SELECT last_seen_on FROM chat'))
+        assert seen == date(2026, 12, 20)
+
+    @pytest.mark.anyio
+    async def test_downgrade_drops_the_columns(self, engine):
+        await _migrate(engine, command.upgrade, CHAT_PRESENCE)
+
+        await _migrate(engine, command.downgrade, GLOBAL_BLOCKS)
+
+        assert not {'name', 'last_seen_on', 'left_at'} & await _chat_columns(engine)

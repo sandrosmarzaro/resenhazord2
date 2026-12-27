@@ -1,7 +1,9 @@
 import pytest
 
 from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
+from bot.application.chat_directory import ChatDirectory
 from bot.data.welcome_messages import DISCORD_WELCOME
+from bot.domain.commands.base import Platform
 
 
 def _channel(mocker, *, writable: bool):
@@ -21,7 +23,7 @@ class TestGreetsOnJoin:
         system = _channel(mocker, writable=True)
         other = _channel(mocker, writable=True)
 
-        await DiscordGuildWelcome().on_guild_join(
+        await DiscordGuildWelcome(mocker.AsyncMock()).on_guild_join(
             _guild(mocker, system_channel=system, text_channels=[other])
         )
 
@@ -35,7 +37,7 @@ class TestGreetsOnJoin:
         read_only = _channel(mocker, writable=False)
         writable = _channel(mocker, writable=True)
 
-        await DiscordGuildWelcome().on_guild_join(
+        await DiscordGuildWelcome(mocker.AsyncMock()).on_guild_join(
             _guild(mocker, system_channel=system, text_channels=[read_only, writable])
         )
 
@@ -46,7 +48,7 @@ class TestGreetsOnJoin:
     async def test_stays_quiet_without_a_writable_channel(self, mocker):
         read_only = _channel(mocker, writable=False)
 
-        await DiscordGuildWelcome().on_guild_join(
+        await DiscordGuildWelcome(mocker.AsyncMock()).on_guild_join(
             _guild(mocker, system_channel=None, text_channels=[read_only])
         )
 
@@ -55,3 +57,15 @@ class TestGreetsOnJoin:
     def test_welcome_uses_discord_bold_and_slash_menu(self):
         assert '**E aí, galera!' in DISCORD_WELCOME
         assert '/menu' in DISCORD_WELCOME
+
+
+class TestTellsTheDirectory:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('event', ['on_guild_join', 'on_guild_remove'])
+    async def test_the_bot_came_in_or_out(self, mocker, event):
+        chats = mocker.create_autospec(ChatDirectory, instance=True)
+        guild = _guild(mocker, system_channel=None, text_channels=[])
+
+        await getattr(DiscordGuildWelcome(chats), event)(guild)
+
+        chats.refresh.assert_awaited_once_with(Platform.DISCORD)

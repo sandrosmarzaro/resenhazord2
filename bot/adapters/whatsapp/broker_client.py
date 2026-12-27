@@ -3,7 +3,7 @@
 Writes are fire-and-forget actions published as ``wa.action.<method>`` (the gateway
 consumes and applies them via Baileys); only their *failure to publish* is observable,
 which matches how the commands use them (they check whether the call threw, not its
-return value). Reads (group_metadata, on_whatsapp) are RPCs published as
+return value). Reads (group_list, group_metadata, on_whatsapp) are RPCs published as
 ``wa.rpc.<method>``. Both keys go through resenhazord.commands to the gateway's
 ``wa_actions`` and ``wa_rpc`` queues (ADR 0017).
 """
@@ -32,6 +32,12 @@ class BrokerWhatsAppClient:
 
     async def group_metadata(self, jid: str) -> dict:
         return await self._rpc('group_metadata', jid=jid)
+
+    async def group_list(self) -> list[dict]:
+        return (await self._rpc('group_list'))['groups']
+
+    async def group_leave(self, jid: str) -> None:
+        await self._publish('group_leave', jid=jid)
 
     async def download_media(self, message_id: str, source: str) -> bytes:
         # The gateway downloads media up front and inlines it on the command

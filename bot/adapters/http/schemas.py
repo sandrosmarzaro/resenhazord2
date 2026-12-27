@@ -1,6 +1,8 @@
+from datetime import date
 from typing import Literal
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from bot.application.chat_settings import CommandState
 from bot.application.switchable_commands import Switchable
@@ -123,10 +125,13 @@ class MaintenanceBody(BaseModel):
     message: str = Field(default='', max_length=500)
 
 
+type OnePlatform = Literal[Platform.WHATSAPP, Platform.DISCORD, Platform.TELEGRAM]
+
+
 class PersonBody(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
 
-    platform: Literal[Platform.WHATSAPP, Platform.DISCORD, Platform.TELEGRAM]
+    platform: OnePlatform
     # A phone number with the country code on WhatsApp, or the platform's user id.
     id: str = Field(min_length=1, max_length=64, repr=False)
 
@@ -144,7 +149,7 @@ class ListedBlock(BaseModel):
 class NamedGroup(BaseModel):
     platform: Platform
     id: str
-    # Empty when the bot has left it or the platform is down.
+    # Empty until the platform says it.
     name: str
 
 
@@ -155,3 +160,35 @@ class StaffEntry(BaseModel):
 class StaffResponse(BaseModel):
     actor: str
     scopes: list[OwnerScope]
+
+
+class ListedChat(BaseModel):
+    id: UUID
+    platform: Platform
+    # Empty until the platform says it.
+    name: str
+    last_seen_on: date | None
+    uses: int
+
+
+class ChatImport(BaseModel):
+    # The platforms that didn't answer. Their lists stay as they were.
+    failed: list[Platform]
+
+
+class AnnouncementBody(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+
+    # What Telegram takes under an attachment, the smallest limit of the three.
+    text: str = Field(min_length=1, max_length=1024)
+    platforms: set[OnePlatform] = Field(min_length=1)
+
+
+class NewAnnouncement(BaseModel):
+    id: UUID
+
+
+class ScheduleBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    at: AwareDatetime

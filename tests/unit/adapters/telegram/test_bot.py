@@ -9,6 +9,7 @@ from telegram.ext import ChatMemberHandler
 from bot.adapters.telegram.bot import TelegramBot
 from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import CommandScope, Platform
+from bot.domain.models.announcement import Notice
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 from tests.unit.adapters.telegram.conftest import FakeCommand
@@ -25,6 +26,7 @@ def _make_bot(mocker, commands=()):
         token=FAKE_TOKEN,
         bot_username='resenhazord_bot',
         core=mocker.Mock(registry=registry),
+        chats=mocker.Mock(),
     )
     bot._app = mocker.MagicMock()
     bot._app.bot = mocker.AsyncMock()
@@ -384,3 +386,24 @@ class TestStanding:
 
         assert await bot.group_name('-100') == 'Resenha'
         bot._app.bot.get_chat.assert_awaited_once_with(-100)
+
+    @pytest.mark.anyio
+    async def test_lists_and_leaves_groups_with_its_own_bot(self, mocker):
+        lister = mocker.patch('bot.adapters.telegram.bot.groups', mocker.AsyncMock())
+        lister.return_value = {'-100': 'Resenha'}
+        bot = _make_bot(mocker)
+
+        assert await bot.groups(['-100']) == {'-100': 'Resenha'}
+        await bot.leave('-100')
+
+        lister.assert_awaited_once_with(bot._app.bot, ['-100'])
+        bot._app.bot.leave_chat.assert_awaited_once_with(-100)
+
+
+class TestAnnouncements:
+    @pytest.mark.anyio
+    async def test_are_sent_by_this_bot(self, mocker):
+        bot = _make_bot(mocker)
+        bot._app.bot.send_message.return_value.message_id = 9
+
+        assert await bot.announcements().send('-1', Notice('Oi', '3EB0A')) == '9'

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { WASocket } from '@whiskeysockets/baileys';
 import type { MockInstance } from 'vitest';
 import GroupParticipantsUpdateEvent from '../../../src/events/GroupParticipantsUpdateEvent.js';
 import WhatsAppSession from '../../../src/models/WhatsAppSession.js';
@@ -36,6 +37,42 @@ describe('GroupParticipantsUpdateEvent', () => {
     expect(publish).toHaveBeenCalledWith({
       id: 'group@g.us',
       action: 'promote',
+      participants: [participant],
+    });
+  });
+
+  it.each([
+    ['by the number', { id: '77@lid', phoneNumber: '5511@s.whatsapp.net' }],
+    ['by the LID', { id: '99@lid' }],
+  ])('tells when the bot is out of the group, listed %s', async (_, bot) => {
+    session.adapter = createMockWhatsAppPort();
+    session.socket = {
+      user: { id: '5511:3@s.whatsapp.net', lid: '99:3@lid' },
+    } as unknown as WASocket;
+
+    await GroupParticipantsUpdateEvent.run(
+      { ...update, participants: [bot], action: 'remove' },
+      session,
+    );
+
+    expect(publish).toHaveBeenLastCalledWith({ id: 'group@g.us', action: 'left' });
+  });
+
+  it.each([
+    ['someone else', { id: '77@lid' }, 'remove' as const],
+    ['a promotion of the bot', { id: '99@lid' }, 'promote' as const],
+  ])('says nothing more about %s', async (_, participant, action) => {
+    session.adapter = createMockWhatsAppPort();
+    session.socket = { user: { id: '5511@s.whatsapp.net', lid: '99@lid' } } as unknown as WASocket;
+
+    await GroupParticipantsUpdateEvent.run(
+      { ...update, participants: [participant], action },
+      session,
+    );
+
+    expect(publish).toHaveBeenCalledExactlyOnceWith({
+      id: 'group@g.us',
+      action,
       participants: [participant],
     });
   });

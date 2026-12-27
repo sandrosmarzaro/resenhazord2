@@ -1,24 +1,27 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import Icon from './Icon.js';
 
-/** The box that stops everything to say what went wrong. */
+/** The box that stops everything to say what went wrong, or to ask before what can't be undone. */
 export default function Dialog({
   title,
   children,
+  accept,
   onClose,
 }: {
   title: string;
   children: ReactNode;
+  /** What it asks about. Without it there is only an OK. */
+  accept?: { label: string; run: () => void };
   onClose: () => void;
 }) {
   const id = useId();
   const box = useRef<HTMLDialogElement>(null);
   const close = () => box.current?.close();
-  const accept = useRef<HTMLButtonElement>(null);
+  const safe = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     box.current?.showModal();
     // The browser would pick the first button, which is the one that closes.
-    accept.current?.focus();
+    safe.current?.focus();
   }, []);
   return (
     <dialog
@@ -36,12 +39,25 @@ export default function Dialog({
         </div>
       </header>
       <div className="message-body">
-        <Icon name="error" size={40} />
+        <Icon name={accept ? 'warning' : 'error'} size={40} />
         <p id={`${id}text`}>{children}</p>
       </div>
-      <button ref={accept} type="button" onClick={close}>
-        OK
-      </button>
+      <div className="buttons">
+        {accept && (
+          <button
+            type="button"
+            onClick={() => {
+              accept.run();
+              close();
+            }}
+          >
+            {accept.label}
+          </button>
+        )}
+        <button ref={safe} type="button" onClick={close}>
+          {accept ? 'Cancelar' : 'OK'}
+        </button>
+      </div>
     </dialog>
   );
 }

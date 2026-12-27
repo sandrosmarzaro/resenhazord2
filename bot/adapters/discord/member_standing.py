@@ -12,7 +12,11 @@ async def group_name(client: discord.Client, chat: str) -> str | None:
     found = await client.fetch_channel(int(chat))
     if isinstance(found, discord.abc.PrivateChannel):
         return None
-    return f'{found.guild.name} #{found.name}'
+    return channel_name(found)
+
+
+def channel_name(channel: discord.abc.GuildChannel | discord.Thread) -> str:
+    return f'{channel.guild.name} #{channel.name}'
 
 
 async def standing(client: discord.Client, chat: str, person: str) -> MemberRole | None:

@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from bot.domain.models.chat_config import ChatKey
@@ -39,6 +39,11 @@ class SqlUsageStore:
                     constraint='uq_usage_chat_command_day',
                     set_={'count': count, 'updated_at': func.now()},
                 )
+            )
+            await session.execute(
+                update(ChatRow)
+                .where(ChatRow.id.in_(chat_ids.values()))
+                .values(last_seen_on=func.greatest(ChatRow.last_seen_on, day))
             )
             await session.commit()
 

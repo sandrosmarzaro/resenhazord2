@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "resenhazord2-core"
-version = "2.33.0"
+version = "2.34.0"
 description = "Python core for Resenhazord2 WhatsApp bot"
 requires-python = ">=3.15"
 dependencies = [
@@ -43,6 +43,7 @@ dependencies = [
     "opentelemetry-instrumentation-aio-pika>=0.51b0",
     "meteorjson[orjson]>=3.13.0",
     "pyjwt[crypto]>=2.15.0",
+    "cryptography>=51.0.0",
 ]
 
 [dependency-groups]
@@ -138,7 +139,7 @@ exclude = ["tests/"]
 
 [tool.commitizen]
 name = "cz_customize"
-version = "2.33.0"
+version = "2.34.0"
 tag_format = "v$version"
 version_files = ["pyproject.toml:version"]
 changelog_file = "CHANGELOG.md"

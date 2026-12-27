@@ -21,11 +21,13 @@ const sections: Record<'member' | 'owner', Section[]> = {
     { to: '/ops', name: 'Plataformas', icon: 'globe', scope: 'ops' },
     { to: '/ops/flags', name: 'Ligar e desligar', icon: 'gear', scope: 'flags' },
     { to: '/ops/people', name: 'Pessoas', icon: 'face', scope: 'blocks' },
+    { to: '/ops/chats', name: 'Chats', icon: 'chat', scope: 'chats' },
+    { to: '/ops/announcements', name: 'Avisos', icon: 'horn', scope: 'announcements' },
     { to: '/ops/health', name: 'Saúde', icon: 'chart', scope: 'health' },
     { to: '/ops/access', name: 'Acessos', icon: 'key', scope: 'ops' },
     { to: '/ops/dlq', name: 'Falhas', icon: 'terminal', scope: 'ops' },
     { to: '/ops/curation', name: 'Curadoria', icon: 'mail', scope: 'curation' },
-    { to: '/ops/audit', name: 'Histórico', icon: 'folder', scope: 'audit' },
+    { to: '/ops/audit', name: 'Histórico', icon: 'clock', scope: 'audit' },
   ],
 };
 

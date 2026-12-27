@@ -108,20 +108,37 @@ Three sources fill the list:
 
 - WhatsApp and Discord list their groups, so the core imports them once a day and on demand.
 - Every platform reports when the bot joins or leaves.
-- Telegram can't list groups. Its older ones appear when someone runs a command.
+- Telegram can't list groups. Its older ones appear when someone runs a command, and the
+  import checks which of them the bot is still in.
 
-A chat has a name, a platform, its use in 30 days and its last activity. The owner can make
-the bot leave.
+A chat has a name, a platform, its use in 30 days and its last activity, which is the last day
+someone ran a command. A chat the bot left keeps its configuration, in case it comes back.
+
+The owner can make the bot leave. On Discord a chat is a channel, and leaving one takes the
+bot out of the whole server.
+
+The same list feeds the groups a member may open and the ones the owner may block.
 
 ### 6.5 Announcements
 
 **Who gets them.** Every group, until an admin turns it off with `,config off avisos` or in
-the group's panel. In private, only who sent `,avisos on`. `,avisos off` deletes the
-contact. On Discord a server gets one, in the channel used by the welcome message.
+the group's panel. A group whose policy is `curated` has it off like any other command, so it
+gets none until an admin turns it on. In private, only who sent `,avisos on`. `,avisos off` deletes the
+contact. On Discord a server gets one, in the channel used by the welcome message,
+and none if any of its channels turned it off. Someone the bot ignores gets none either, since it
+wouldn't hear their `,avisos off`.
+
+Without `CONTACT_ENCRYPTION_KEY` and `CONTACT_HASH_KEY` in the core's `.env`, `,avisos on` answers
+that it isn't available. Before changing either key,
+empty the `subscriber` table: with only the second one changed, the bot would go on writing to
+people whose `,avisos off` it can no longer match.
 
 **What it holds.** A text, with one optional attachment: image, video, audio or
 document. These are the types all three platforms accept from a bot. Stickers, polls,
-locations and contacts are out. The size limit is the smallest among the chosen platforms.
+locations and contacts are out. The file has up to 10 MB, what Discord takes from a bot, whichever
+the platforms. It waits in Postgres, because the disk of the core is swept every ten minutes and an
+announcement can take days, and it is dropped once every chat got it. WhatsApp shows no text
+under an audio, so there the text goes in a second message.
 
 **Before sending.** The screen shows the message as each platform renders it and how many
 chats get it. **Mandar só pra mim** sends a test. Sending takes a confirmation with the count.
@@ -131,11 +148,20 @@ from 9:00 to 21:00 in São Paulo. What is left continues the next day. Discord a
 follow their own rate limits.
 
 **While it runs.** The screen shows sent, failed and waiting, with a stop button. It
-stops by itself when the WhatsApp session is lost or five sends in a row fail.
+stops by itself when the WhatsApp session is lost or five sends in a row fail. Someone who
+blocked the bot doesn't count towards the five. Going on with a
+stopped one tries the failed chats again. A send whose answer never came counts as unknown
+and isn't repeated.
 
-**After.** **Apagar para todos** deletes it wherever the platform still allows.
+The gateway confirms no send, so on WhatsApp the core first asks it for the group's data,
+which only comes back while it is connected. Without that, messages would pile up in the
+queue and leave all at once.
 
-**Later.** It can be scheduled for a date and time, and cancelled until then.
+**After.** **Apagar para todos** deletes it wherever the platform still allows, and can try
+again the ones that were kept. Telegram allows it for 48 hours.
+
+**Later.** It can be scheduled for a date and time, and cancelled until then. The chats
+are chosen when it starts. With none left to tell, it becomes a draft again.
 
 ### 6.6 Audit
 
@@ -155,7 +181,7 @@ Plural resources, HTTP verbs, errors declared in `responses=`, and dependencies 
 | Devs | `GET` + `POST /v1/devs`, `DELETE /v1/devs/{id}` |
 | Health | `GET /v1/health/commands?days=` |
 | Chats | `GET /v1/chats`, `POST /v1/chats/import`, `DELETE /v1/chats/{id}` (leave) |
-| Announcements | `GET` + `POST /v1/announcements`, `GET` + `PATCH` + `DELETE /v1/announcements/{id}`, `POST /v1/announcements/{id}/test`, `/send`, `/stop`, `/retract` |
+| Announcements | `GET` + `POST /v1/announcements`, `GET /v1/announcements/reach`, `PUT` + `DELETE /v1/announcements/{id}`, `/{id}/schedule` and `/{id}/attachment`, `POST /v1/announcements/{id}/test`, `/send`, `/stop`, `/retract` |
 | Dev session | `GET /v1/staff/me`, `GET` + `POST /v1/staff/session` |
 | Audit | `GET /v1/audit` |
 
@@ -167,7 +193,9 @@ maintenance        enabled, message                               one row
 global_block       platform, kind (person | group), native_id, alt_id null
                                                                   unique (platform, native_id)
 chat               + name, announcements, last_seen_on, left_at
-announcement       text, media_key null, audience jsonb, status, scheduled_for null, created_by
+announcement       text, audience jsonb, status, scheduled_for null, created_by
+announcement_attachment
+                   announcement_id, kind, filename, mimetype, data null     unique (announcement_id)
 announcement_delivery
                    announcement_id, target, status, message_id, sent_at, error
                                                                   unique (announcement_id, target)

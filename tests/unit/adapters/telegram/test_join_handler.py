@@ -15,7 +15,9 @@ from telegram.constants import ChatType
 
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
 from bot.adapters.telegram.join_handler import TelegramJoinHandler
+from bot.application.chat_directory import ChatDirectory
 from bot.data.welcome_messages import TELEGRAM_WELCOME
+from bot.domain.commands.base import Platform
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 
 GROUP_ID = -100123
@@ -65,6 +67,11 @@ def _membership_update(old, new, *, chat_type=ChatType.SUPERGROUP):
     return Update(update_id=1, my_chat_member=change)
 
 
+@pytest.fixture
+def chats(mocker):
+    return mocker.create_autospec(ChatDirectory, instance=True)
+
+
 class TestGreetsOnJoin:
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -72,8 +79,8 @@ class TestGreetsOnJoin:
         [(_left, _member), (_left, _admin), (_banned, _member)],
         ids=['added', 'added-as-admin', 'unbanned-and-added'],
     )
-    async def test_greets_the_group_the_bot_joined(self, port, old, new):
-        await TelegramJoinHandler().handle(port, _membership_update(old(), new()))
+    async def test_greets_the_group_the_bot_joined(self, port, chats, old, new):
+        await TelegramJoinHandler(chats).handle(port, _membership_update(old(), new()))
 
         port.send.assert_awaited_once_with(
             TelegramOutbound(
@@ -94,21 +101,38 @@ class TestStaysQuiet:
         [(_member, _admin), (_member, _left), (_admin, _banned)],
         ids=['promoted', 'removed', 'banned'],
     )
-    async def test_ignores_changes_that_are_not_a_join(self, port, old, new):
-        await TelegramJoinHandler().handle(port, _membership_update(old(), new()))
+    async def test_ignores_changes_that_are_not_a_join(self, port, chats, old, new):
+        await TelegramJoinHandler(chats).handle(port, _membership_update(old(), new()))
 
         port.send.assert_not_awaited()
 
     @pytest.mark.anyio
-    async def test_ignores_private_chats(self, port):
+    async def test_ignores_private_chats(self, port, chats):
         update = _membership_update(_banned(), _member(), chat_type=ChatType.PRIVATE)
 
-        await TelegramJoinHandler().handle(port, update)
+        await TelegramJoinHandler(chats).handle(port, update)
 
         port.send.assert_not_awaited()
 
     @pytest.mark.anyio
-    async def test_ignores_updates_without_a_membership_change(self, port):
-        await TelegramJoinHandler().handle(port, Update(update_id=1))
+    async def test_ignores_updates_without_a_membership_change(self, port, chats):
+        await TelegramJoinHandler(chats).handle(port, Update(update_id=1))
 
         port.send.assert_not_awaited()
+
+
+class TestTellsTheDirectory:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('old', 'new'), [(_left, _member), (_member, _left)], ids=['added', 'removed']
+    )
+    async def test_the_bot_came_in_or_out(self, port, chats, old, new):
+        await TelegramJoinHandler(chats).handle(port, _membership_update(old(), new()))
+
+        chats.refresh.assert_awaited_once_with(Platform.TELEGRAM, str(GROUP_ID))
+
+    @pytest.mark.anyio
+    async def test_a_promotion_changes_nothing(self, port, chats):
+        await TelegramJoinHandler(chats).handle(port, _membership_update(_member(), _admin()))
+
+        chats.refresh.assert_not_awaited()

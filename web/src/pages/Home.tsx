@@ -115,7 +115,7 @@ function Desktop() {
         </Await>
       </Suspense>
       {isOpen('panel') && (
-        <Window title="Painel do grupo" icon="key" heading="h2" {...placed('panel')}>
+        <Window title="Painel do grupo" icon="gear" heading="h2" {...placed('panel')}>
           <div className="message-body">
             <Icon name="key" size={40} />
             <div>

@@ -21,6 +21,7 @@ from bot.application.togglable_commands import TogglableCommands
 from bot.domain.commands.add import AddCommand
 from bot.domain.commands.adm import AdmCommand
 from bot.domain.commands.animal import AnimalCommand
+from bot.domain.commands.announcements import AnnouncementsCommand
 from bot.domain.commands.audio import AudioCommand
 from bot.domain.commands.ban import BanCommand
 from bot.domain.commands.beer import BeerCommand
@@ -83,6 +84,7 @@ from bot.domain.services.discord import DiscordService
 from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.config_store import SqlConfigStore
+from bot.infrastructure.contact_cipher import ContactCipher
 from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
@@ -97,6 +99,7 @@ from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.mongodb import MongoDBConnection
 from bot.infrastructure.opgg_client import OpggClient
+from bot.infrastructure.subscriber_store import SqlSubscriberStore
 from bot.infrastructure.switch_store import SqlSwitchStore
 from bot.infrastructure.token_budget import TokenBudget, TokenBudgetPolicy
 from bot.settings import Settings
@@ -172,6 +175,11 @@ def example_index(settings: Settings) -> UpstashExampleRetriever | None:
     )
 
 
+def subscriber_store(settings: Settings) -> SqlSubscriberStore | None:
+    cipher = ContactCipher.from_keys(settings.contact_encryption_key, settings.contact_hash_key)
+    return SqlSubscriberStore(cipher) if cipher else None
+
+
 def _curation_capture(settings: Settings) -> CurationCapture | None:
     # Only the owner's screen reads what it keeps.
     if not settings.owner_ready:
@@ -234,6 +242,7 @@ def _register_configured_commands(
     registry: CommandRegistry, settings: Settings, media_spool: Path | None
 ) -> None:
     registry.register(AddCommand(bot_jid=settings.resenhazord2_jid))
+    registry.register(AnnouncementsCommand(subscriber_store(settings)))
     registry.register(BanCommand(bot_jid=settings.resenhazord2_jid))
     registry.register(BibleCommand())
     registry.register(LeagueOfLegendsCommand(OpggClient(settings.opgg_mcp_url)))
