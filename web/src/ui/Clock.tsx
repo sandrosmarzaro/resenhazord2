@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { tags, useLanguage } from '../language.js';
 
 const TICK_MS = 10_000;
-const time = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' });
 
 function everyTick(changed: () => void) {
   const timer = setInterval(changed, TICK_MS);
@@ -9,9 +9,10 @@ function everyTick(changed: () => void) {
 }
 
 export default function Clock() {
+  const language = useLanguage();
   const now = useSyncExternalStore(
     everyTick,
-    () => time.format(new Date()),
+    () => new Date().toLocaleTimeString(tags[language], { timeStyle: 'short' }),
     () => '--:--',
   );
   return <time className="clock">{now}</time>;

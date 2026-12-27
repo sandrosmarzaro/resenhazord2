@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { turns } from './turns.js';
+import { useTexts } from './language.js';
+import { turns as written } from './turns.js';
 
 const TURN_MS = 6500;
 
 /** What talking to the bot looks like, over and over, until someone points at it. */
 export default function Showcase() {
+  const turns = useTexts(written);
   const [last, setLast] = useState(0);
   const [paused, setPaused] = useState(false);
   useEffect(() => {

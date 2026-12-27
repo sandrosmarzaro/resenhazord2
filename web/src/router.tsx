@@ -43,6 +43,9 @@ export function createPanelRouter() {
             { path: '/panel/suggest', Component: Suggest, loader: suggestLoader },
             { path: '/commands', Component: Commands },
             { path: '/commands/:slug', Component: Command },
+            { path: '/en', Component: Home, loader: homeLoader },
+            { path: '/en/commands', Component: Commands },
+            { path: '/en/commands/:slug', Component: Command },
             { path: '/login', Component: Login, loader: loginLoader },
             {
               id: ADMINISTRATION,

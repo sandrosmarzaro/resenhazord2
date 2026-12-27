@@ -13,3 +13,5 @@
   X-Robots-Tag: noindex
 /commands/*.md
   X-Robots-Tag: noindex
+/en/commands/*.md
+  X-Robots-Tag: noindex

@@ -2,13 +2,23 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { commands } from '../src/commands/catalog.js';
 import listed from '../src/commands/commands.json';
+import { languages } from '../src/language.js';
 import { open } from './open.js';
 
 describe('the commands', () => {
-  it('have each a page of their own', () => {
-    expect(commands).toHaveLength(listed.length);
-    expect(new Set(commands.map(({ slug }) => slug)).size).toBe(listed.length);
-    for (const { slug } of commands) expect(slug).toMatch(/^[a-z0-9]+$/);
+  it.each(languages)('have each a page of their own in %s', (language) => {
+    const slugs = commands[language].map(({ slug }) => slug);
+
+    expect(slugs).toHaveLength(listed.length);
+    expect(new Set(slugs).size).toBe(listed.length);
+    for (const slug of slugs) expect(slug).toMatch(/^[a-z0-9]+$/);
+  });
+
+  it.each(languages)('are shown in %s by a name the bot knows', (language) => {
+    for (const { key, name } of commands[language]) {
+      const { aliases } = listed.find((command) => command.name === key)!;
+      expect([key, ...aliases]).toContain(name);
+    }
   });
 
   it('are listed, and lead to their page', async () => {
