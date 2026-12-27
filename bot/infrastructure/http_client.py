@@ -48,6 +48,17 @@ class HttpClient:
         return response.content
 
     @classmethod
+    async def get_capped(cls, url: str, max_bytes: int) -> bytes:
+        async with cls.client().stream('GET', url) as response:
+            response.raise_for_status()
+            content = bytearray()
+            async for chunk in response.aiter_bytes():
+                content += chunk
+                if len(content) > max_bytes:
+                    raise ResponseTooLargeError(max_bytes)
+            return bytes(content)
+
+    @classmethod
     async def download(cls, url: str, file: Path, max_bytes: int, **kwargs) -> None:
         try:
             await cls._stream_to(file, url, max_bytes, **kwargs)

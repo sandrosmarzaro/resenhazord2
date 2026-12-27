@@ -105,7 +105,12 @@ class TestFlags:
         response = await owner.get('/v1/flags')
 
         answer = response.json()
-        assert [command['name'] for command in answer['commands']] == ['agent', 'adm', 'short']
+        assert [command['name'] for command in answer['commands']] == [
+            'agent',
+            'web-chat',
+            'adm',
+            'short',
+        ]
         assert answer['flags'] == [
             {
                 'name': 'short',
