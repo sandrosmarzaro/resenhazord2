@@ -14,6 +14,7 @@ from tests.factories.command_data import GroupCommandDataFactory
 
 MERGED_FORMAT = 'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]'
 DOWNLOAD_FAILED = 'Não consegui baixar um short agora, tenta de novo! 😅'
+LINK = 'Não consegui baixar esse short, mas dá pra ver por aqui 👇\n{url}'
 FEED_URL = 'https://www.youtube.com/shorts/'
 SEQUENCE_URL = 'https://www.youtube.com/youtubei/v1/reel/reel_watch_sequence'
 
@@ -337,22 +338,6 @@ class TestErrors:
 
         assert exc_info.value.user_message == DOWNLOAD_FAILED
 
-    @pytest.mark.parametrize(
-        ('video', 'returncode'),
-        [(b'partial', 1), (None, 0)],
-        ids=['yt-dlp-failed', 'over-the-cap'],
-    )
-    @pytest.mark.anyio
-    async def test_download_failure_is_a_download_error(self, command, yt_dlp, video, returncode):
-        # An over-cap file aborts with exit 0 and writes nothing.
-        data = GroupCommandDataFactory.build(text=',short gato')
-        yt_dlp.download = (video, b'ERROR: [youtube] BC4IgSHz03o: Video unavailable', returncode)
-
-        with pytest.raises(DownloadError) as exc_info:
-            await command.run(data)
-
-        assert 'Video unavailable' in str(exc_info.value)
-
 
 class TestUnavailableShort:
     @pytest.mark.anyio
@@ -373,28 +358,38 @@ class TestUnavailableShort:
         data = GroupCommandDataFactory.build(text=',short')
         yt_dlp.refusals = len(FEED_URLS)
 
-        with capture_logs() as logs, pytest.raises(DownloadError):
+        with capture_logs() as logs:
             await command.run(data)
 
         # The url alone: yt-dlp's stderr can carry a signed media URL.
         skipped = [log for log in logs if log['event'] == 'short_skipped']
         assert skipped == [
             {'event': 'short_skipped', 'log_level': 'warning', 'url': url}
-            for url in yt_dlp.downloaded()[:2]
+            for url in yt_dlp.downloaded()
         ]
 
     @pytest.mark.anyio
-    async def test_gives_up_after_three_unavailable_shorts(self, command, yt_dlp):
+    async def test_sends_the_link_after_three_unavailable_shorts(self, command, yt_dlp):
         data = GroupCommandDataFactory.build(text=',short gato')
         entries = [{**SHORT_ENTRY, 'url': f'https://www.youtube.com/watch?v={i}'} for i in range(5)]
         yt_dlp.search = (_search_output(*entries), b'', 0)
         yt_dlp.refusals = len(entries)
 
-        with pytest.raises(DownloadError):
-            await command.run(data)
+        [message] = await command.run(data)
 
         downloaded = yt_dlp.downloaded()
         assert len(set(downloaded)) == len(downloaded) == 3
+        assert message.content.text == LINK.format(url=downloaded[0])
+
+    @pytest.mark.anyio
+    async def test_sends_the_link_of_a_short_over_the_cap(self, command, yt_dlp):
+        # An over-cap file aborts with exit 0 and writes nothing.
+        data = GroupCommandDataFactory.build(text=',short gato')
+        yt_dlp.download = (None, b'', 0)
+
+        [message] = await command.run(data)
+
+        assert message.content.text == LINK.format(url=SHORT_ENTRY['url'])
 
 
 class TestDeadline:
@@ -404,18 +399,19 @@ class TestDeadline:
         return 'asyncio'
 
     @pytest.mark.anyio
-    async def test_gives_up_when_a_hung_short_eats_the_deadline(self, command, yt_dlp, mocker):
+    async def test_sends_the_link_when_a_hung_short_eats_the_deadline(
+        self, command, yt_dlp, mocker
+    ):
         mocker.patch.object(ShortCommand, 'DOWNLOAD_DEADLINE_SECONDS', 0.1)
         data = GroupCommandDataFactory.build(text=',short gato')
         entries = [{**SHORT_ENTRY, 'url': f'https://www.youtube.com/watch?v={i}'} for i in range(5)]
         yt_dlp.search = (_search_output(*entries), b'', 0)
         yt_dlp.hangs = True
 
-        with pytest.raises(DownloadError) as exc_info:
-            await command.run(data)
+        [message] = await command.run(data)
 
-        assert exc_info.value.user_message == DOWNLOAD_FAILED
-        assert len(yt_dlp.downloaded()) == 1
+        [hung] = yt_dlp.downloaded()
+        assert message.content.text == LINK.format(url=hung)
 
 
 class TestByReference:

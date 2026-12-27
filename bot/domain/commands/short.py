@@ -30,8 +30,9 @@ logger = structlog.get_logger()
 class ShortCommand(Command):
     NO_RESULTS: ClassVar[str] = 'Não achei nenhum short sobre *{term}* 😕'
     DOWNLOAD_FAILED: ClassVar[str] = 'Não consegui baixar um short agora, tenta de novo! 😅'
+    LINK: ClassVar[str] = 'Não consegui baixar esse short, mas dá pra ver por aqui 👇\n{url}'
     # YouTube refuses some shorts to a datacenter IP that plays the rest (#490), so a
-    # failed one gives way to the next.
+    # failed one gives way to the next. When it refuses them all, the link goes instead (#525).
     MAX_DOWNLOAD_ATTEMPTS: ClassVar[int] = 3
     # All the attempts together hold the exclusive lane no longer than one ,dl download.
     DOWNLOAD_DEADLINE_SECONDS: ClassVar[float] = YtDlpService.DOWNLOAD_TIMEOUT_SECONDS
@@ -63,28 +64,25 @@ class ShortCommand(Command):
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:
             return await self._send_random_short(data, parsed.rest.strip())
-        except (RuntimeError, TimeoutError, httpx.HTTPError) as error:
+        except (RuntimeError, httpx.HTTPError) as error:
             raise DownloadError(self.DOWNLOAD_FAILED, detail=str(error)) from error
 
     async def _send_random_short(self, data: CommandData, term: str) -> list[BotMessage]:
         shorts = await YouTubeShorts.search(term) if term else await YouTubeShorts.feed()
         if not shorts:
             return [Reply.to(data).text(self.NO_RESULTS.format(term=term))]
-        with anyio.fail_after(self.DOWNLOAD_DEADLINE_SECONDS):
-            video, caption = await self._download_first(
-                random.sample(shorts, min(len(shorts), self.MAX_DOWNLOAD_ATTEMPTS)),
-                DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes),
-            )
-        return [Reply.to(data).video_buffer(video, caption, gif_playback=Mp4.is_silent(video))]
-
-    async def _download_first(
-        self, urls: list[str], target: DownloadTarget
-    ) -> tuple[bytes | Path, str]:
-        *spares, last = urls
-        for url in spares:
-            try:
-                return await YtDlpService.download_merged(url, self._cookies_path, target=target)
-            except RuntimeError:
-                # Not the error: yt-dlp's stderr can carry a signed media URL.
-                logger.warning('short_skipped', url=url)
-        return await YtDlpService.download_merged(last, self._cookies_path, target=target)
+        urls = random.sample(shorts, min(len(shorts), self.MAX_DOWNLOAD_ATTEMPTS))
+        target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
+        with anyio.move_on_after(self.DOWNLOAD_DEADLINE_SECONDS):
+            for url in urls:
+                try:
+                    video, caption = await YtDlpService.download_merged(
+                        url, self._cookies_path, target=target
+                    )
+                except RuntimeError:
+                    # Not the error: yt-dlp's stderr can carry a signed media URL.
+                    logger.warning('short_skipped', url=url)
+                    continue
+                silent = Mp4.is_silent(video)
+                return [Reply.to(data).video_buffer(video, caption, gif_playback=silent)]
+        return [Reply.to(data).text(self.LINK.format(url=urls[0]))]
