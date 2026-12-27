@@ -17,31 +17,31 @@ from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.adapters.broker.session_event_consumer import SessionEventConsumer
 from bot.adapters.discord.bot import DiscordBot
+from bot.adapters.http.auth.member_auth import MemberAuth
+from bot.adapters.http.auth.owner_auth import OwnerAuth
+from bot.adapters.http.auth.web_chat_access import WebChatAccess
 from bot.adapters.http.endpoints.media import router as media_router
-from bot.adapters.http.endpoints.v1.announcements import router as announcements_router
-from bot.adapters.http.endpoints.v1.audit import router as audit_router
-from bot.adapters.http.endpoints.v1.auth import router as auth_router
-from bot.adapters.http.endpoints.v1.blocks import router as blocks_router
-from bot.adapters.http.endpoints.v1.chats import router as chats_router
-from bot.adapters.http.endpoints.v1.command_health import router as command_health_router
-from bot.adapters.http.endpoints.v1.config import router as config_router
-from bot.adapters.http.endpoints.v1.curation import member_router as suggestions_router
-from bot.adapters.http.endpoints.v1.curation import router as curation_router
-from bot.adapters.http.endpoints.v1.devs import router as devs_router
-from bot.adapters.http.endpoints.v1.dlq import router as dlq_router
-from bot.adapters.http.endpoints.v1.flags import router as flags_router
-from bot.adapters.http.endpoints.v1.health import router as health_router
-from bot.adapters.http.endpoints.v1.owner import router as owner_router
-from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
-from bot.adapters.http.endpoints.v1.staff import router as staff_router
-from bot.adapters.http.endpoints.v1.stats import router as stats_router
-from bot.adapters.http.endpoints.v1.traffic import router as traffic_router
-from bot.adapters.http.endpoints.v1.usage import router as usage_router
+from bot.adapters.http.endpoints.v1.bot.announcements import router as announcements_router
+from bot.adapters.http.endpoints.v1.bot.curation import member_router as suggestions_router
+from bot.adapters.http.endpoints.v1.bot.curation import router as curation_router
+from bot.adapters.http.endpoints.v1.bot.dlq import router as dlq_router
+from bot.adapters.http.endpoints.v1.bot.flags import router as flags_router
+from bot.adapters.http.endpoints.v1.bot.health import router as health_router
+from bot.adapters.http.endpoints.v1.bot.platforms import router as platforms_router
+from bot.adapters.http.endpoints.v1.bot.whatsapp import router as whatsapp_router
+from bot.adapters.http.endpoints.v1.group.blocks import router as blocks_router
+from bot.adapters.http.endpoints.v1.group.chats import router as chats_router
+from bot.adapters.http.endpoints.v1.group.config import router as config_router
+from bot.adapters.http.endpoints.v1.staff.audit import router as audit_router
+from bot.adapters.http.endpoints.v1.staff.auth import router as auth_router
+from bot.adapters.http.endpoints.v1.staff.devs import router as devs_router
+from bot.adapters.http.endpoints.v1.staff.owner import router as owner_router
+from bot.adapters.http.endpoints.v1.staff.staff import router as staff_router
+from bot.adapters.http.endpoints.v1.usage.command_health import router as command_health_router
+from bot.adapters.http.endpoints.v1.usage.stats import router as stats_router
+from bot.adapters.http.endpoints.v1.usage.traffic import router as traffic_router
+from bot.adapters.http.endpoints.v1.usage.usage import router as usage_router
 from bot.adapters.http.endpoints.v1.web_chat import router as web_chat_router
-from bot.adapters.http.endpoints.v1.whatsapp import router as whatsapp_router
-from bot.adapters.http.member_auth import MemberAuth
-from bot.adapters.http.owner_auth import OwnerAuth
-from bot.adapters.http.web_chat_access import WebChatAccess
 from bot.adapters.telegram.bot import TelegramBot
 from bot.adapters.whatsapp.announcements import WhatsAppAnnouncements
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient

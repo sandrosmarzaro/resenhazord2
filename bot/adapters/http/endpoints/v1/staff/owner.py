@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import RedirectResponse
 
-from bot.adapters.http.owner_auth import OwnerAuth, owner_auth, owner_cookie
+from bot.adapters.http.auth.owner_auth import OwnerAuth, owner_auth, owner_cookie
 from bot.infrastructure.access.access_identity import AccessUnavailableError, InvalidAssertionError
 
 router = APIRouter(prefix='/v1/owner')

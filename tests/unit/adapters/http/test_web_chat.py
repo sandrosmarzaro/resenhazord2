@@ -6,7 +6,7 @@ from fakeredis.aioredis import FakeRedis
 from redis.exceptions import RedisError
 
 from bot.adapters.http.app import app
-from bot.adapters.http.web_chat_access import WebChatAccess
+from bot.adapters.http.auth.web_chat_access import WebChatAccess
 from bot.application.commands.web_chat import WebChat, WebChatBusyError
 from bot.application.usage.visit_log import VisitLog
 from bot.domain.models.contents.web_answer import AnswerKind, Part, WebAnswer

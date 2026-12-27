@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.owner_auth import OwnerAuth
+from bot.adapters.http.auth.owner_auth import OwnerAuth
 from bot.application.commands.bot_switches import BotSwitches
 from bot.application.commands.switchable_commands import SwitchableCommands
 from bot.domain.commands.base import Command

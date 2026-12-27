@@ -5,8 +5,8 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.endpoints.v1 import usage
-from bot.adapters.http.staff_auth import Staff, staff
+from bot.adapters.http.auth.staff_auth import Staff, staff
+from bot.adapters.http.endpoints.v1.usage import usage
 from bot.domain.models.people.owner_scope import DEV_SCOPES, OwnerScope
 from bot.domain.models.usage.traffic import Tally
 from bot.domain.models.usage.usage_map import HourTally, UsageMap, Visitor

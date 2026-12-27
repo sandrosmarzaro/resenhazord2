@@ -6,7 +6,7 @@ import jwt
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.owner_auth import OwnerAuth
+from bot.adapters.http.auth.owner_auth import OwnerAuth
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.access.access_identity import AccessUnavailableError, InvalidAssertionError
 from bot.infrastructure.access.owner_tokens import OwnerTokens

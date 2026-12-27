@@ -7,8 +7,8 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.member_auth import MemberAuth
-from bot.adapters.http.owner_auth import OwnerAuth
+from bot.adapters.http.auth.member_auth import MemberAuth
+from bot.adapters.http.auth.owner_auth import OwnerAuth
 from bot.application.commands.bot_switches import BotSwitches
 from bot.domain.models.chats.switches import Maintenance
 from bot.domain.models.people.member_session import MemberRole, MemberSession

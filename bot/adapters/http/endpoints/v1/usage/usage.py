@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from bot.adapters.http.staff_auth import staff_with
+from bot.adapters.http.auth.staff_auth import staff_with
 from bot.application.usage.visit_log import VisitLog
 from bot.domain.models.people.owner_scope import OwnerScope
 from bot.domain.models.usage.usage_map import UsageMap, Visitor

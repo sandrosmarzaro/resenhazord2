@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
-from bot.adapters.http.member_auth import chat_key
+from bot.adapters.http.auth.member_auth import chat_key
 from bot.application.usage.usage_report import UsageReport
 from bot.domain.models.chats.chat_config import ChatKey
 from bot.domain.models.usage.traffic import Tally

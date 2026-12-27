@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.owner_auth import OwnerAuth
+from bot.adapters.http.auth.owner_auth import OwnerAuth
 from bot.application.chats.chat_directory import ChatDirectory, ChatUnavailableError
 from bot.domain.models.chats.known_chat import ChatUse, KnownChat
 from bot.domain.models.command.config import Platform

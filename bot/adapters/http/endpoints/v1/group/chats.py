@@ -7,9 +7,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from bot.adapters.http.owner_auth import owner_from_the_panel
+from bot.adapters.http.auth.owner_auth import owner_from_the_panel
+from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
 from bot.adapters.http.schemas import ChatImport, ListedChat
-from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.chats.chat_directory import ChatDirectory, ChatUnavailableError
 from bot.application.usage.usage_counter import UsageCounter
 from bot.domain.models.people.owner_scope import OwnerScope

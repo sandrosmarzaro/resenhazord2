@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from bot.adapters.http.member_auth import chat_key, live_writer, member_session
+from bot.adapters.http.auth.member_auth import chat_key, live_writer, member_session
 from bot.adapters.http.schemas import ConfigResponse, MemberBody, PolicyBody, SwitchBody
 from bot.application.chats.chat_settings import ChatSettings, UnknownCommandError
 from bot.domain.models.chats.chat_config import ChatKey

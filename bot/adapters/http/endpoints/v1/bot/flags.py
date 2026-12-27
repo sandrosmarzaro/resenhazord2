@@ -5,9 +5,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from bot.adapters.http.owner_auth import owner_from_the_panel
+from bot.adapters.http.auth.owner_auth import owner_from_the_panel
+from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
 from bot.adapters.http.schemas import FlagBody, FlagsResponse, MaintenanceBody
-from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.commands.bot_switches import BotSwitches
 from bot.application.commands.switchable_commands import SwitchableCommands
 from bot.domain.models.chats.switches import Flag, Maintenance

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.owner_auth import OwnerAuth
+from bot.adapters.http.auth.owner_auth import OwnerAuth
 from bot.application.usage.health_log import HealthLog
 from bot.domain.models.usage.command_health import CommandHealth
 from bot.infrastructure.access.owner_tokens import OwnerTokens

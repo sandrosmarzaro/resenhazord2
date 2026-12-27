@@ -8,7 +8,7 @@ from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import APIKeyCookie
 from redis.exceptions import RedisError
 
-from bot.adapters.http.visitor_address import visitor_address
+from bot.adapters.http.auth.visitor_address import visitor_address
 from bot.application.commands.web_chat import WebChat
 from bot.application.usage.visit_log import VisitLog
 from bot.domain.models.usage.moment import VisitOutcome

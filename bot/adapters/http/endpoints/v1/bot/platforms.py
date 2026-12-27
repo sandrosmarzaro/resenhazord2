@@ -4,8 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
+from bot.adapters.http.auth.staff_auth import staff_with
 from bot.adapters.http.schemas import PlatformResponse
-from bot.adapters.http.staff_auth import staff_with
 from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.platform.platform_supervisor import PlatformSupervisor
 

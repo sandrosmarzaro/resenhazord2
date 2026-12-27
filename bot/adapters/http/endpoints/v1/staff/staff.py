@@ -6,9 +6,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
-from bot.adapters.http.member_auth import from_the_panel
+from bot.adapters.http.auth.member_auth import from_the_panel
+from bot.adapters.http.auth.staff_auth import Devs, Staff, Tokens, logged_in, staff, staff_cookie
 from bot.adapters.http.schemas import StaffEntry, StaffResponse
-from bot.adapters.http.staff_auth import Devs, Staff, Tokens, logged_in, staff, staff_cookie
 from bot.domain.models.people.member_session import MemberRole, MemberSession
 
 router = APIRouter(

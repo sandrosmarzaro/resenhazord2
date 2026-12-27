@@ -7,7 +7,7 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.http.app import app
-from bot.adapters.http.member_auth import MemberAuth
+from bot.adapters.http.auth.member_auth import MemberAuth
 from bot.application.chats.live_roles import LiveRoles
 from bot.application.chats.member_groups import MemberGroups
 from bot.application.usage.usage_report import UsageReport

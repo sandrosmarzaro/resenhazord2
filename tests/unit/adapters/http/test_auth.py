@@ -8,7 +8,7 @@ import jwt
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.member_auth import MemberAuth
+from bot.adapters.http.auth.member_auth import MemberAuth
 from bot.adapters.http.schemas import LoginToken
 from bot.application.chats.config_service import ConfigService
 from bot.application.chats.group_names import GroupNames

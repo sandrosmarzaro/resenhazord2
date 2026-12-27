@@ -2,7 +2,7 @@
   "file_lines": {
     "bot/adapters/broker/command_consumer.py": 227,
     "bot/adapters/http/app.py": 454,
-    "bot/adapters/http/endpoints/v1/announcements.py": 260,
+    "bot/adapters/http/endpoints/v1/bot/announcements.py": 260,
     "bot/adapters/http/schemas.py": 228,
     "bot/application/announcements/announcer.py": 206,
     "bot/infrastructure/announcements/announcement_store.py": 216,
@@ -118,8 +118,8 @@
     "bot/adapters/discord/handler.py": 2,
     "bot/adapters/discord/member_standing.py": 2,
     "bot/adapters/discord/renderer.py": 4,
+    "bot/adapters/http/auth/visitor_address.py": 2,
     "bot/adapters/http/schemas.py": 2,
-    "bot/adapters/http/visitor_address.py": 2,
     "bot/adapters/telegram/adapter.py": 2,
     "bot/adapters/telegram/agent_router.py": 2,
     "bot/adapters/whatsapp/announcements.py": 2,
@@ -214,12 +214,8 @@
     "bot/ports/platform/broker_port.py": 2,
     "bot/settings.py": 5
   },
-  "folder_modules": {
-    "bot/adapters/http/endpoints/v1": 20
-  },
-  "loose_modules": {
-    "bot/adapters/http": 7
-  },
+  "folder_modules": {},
+  "loose_modules": {},
   "forbidden_imports": {
     "bot/application/agent/curation.py": 1,
     "bot/application/agent/curation_capture.py": 1,

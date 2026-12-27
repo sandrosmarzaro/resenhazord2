@@ -10,9 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.datastructures import UploadFile
 from starlette.types import Message
 
-from bot.adapters.http.owner_auth import owner_from_the_panel
+from bot.adapters.http.auth.owner_auth import owner_from_the_panel
+from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
 from bot.adapters.http.schemas import AnnouncementBody, NewAnnouncement, ScheduleBody
-from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.announcements.announcement_audience import AudienceUnavailableError
 from bot.application.announcements.announcements import (
     AnnouncementNotSentError,

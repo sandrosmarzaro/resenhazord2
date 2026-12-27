@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.member_auth import MemberAuth
+from bot.adapters.http.auth.member_auth import MemberAuth
 from bot.application.chats.chat_settings import ChatSettings
 from bot.application.chats.live_roles import LiveRoles, RoleUnavailableError
 from bot.application.chats.member_groups import MemberGroups

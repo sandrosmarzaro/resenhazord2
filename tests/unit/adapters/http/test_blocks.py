@@ -5,8 +5,8 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.endpoints.v1 import blocks
-from bot.adapters.http.owner_auth import OwnerAuth
+from bot.adapters.http.auth.owner_auth import OwnerAuth
+from bot.adapters.http.endpoints.v1.group import blocks
 from bot.application.chats.dev_roster import DevRoster
 from bot.application.chats.group_names import GroupNames
 from bot.application.chats.people import People

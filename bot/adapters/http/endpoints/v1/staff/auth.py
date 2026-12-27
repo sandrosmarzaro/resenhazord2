@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.security import APIKeyCookie
 
-from bot.adapters.http.member_auth import (
+from bot.adapters.http.auth.member_auth import (
     MemberAuth,
     from_the_panel,
     group_seeker,
@@ -16,8 +16,8 @@ from bot.adapters.http.member_auth import (
     member_session,
     within_the_limit,
 )
+from bot.adapters.http.auth.staff_auth import staff_cookie
 from bot.adapters.http.schemas import ChatChoice, LoginToken, MeResponse
-from bot.adapters.http.staff_auth import staff_cookie
 from bot.application.chats.live_roles import RoleUnavailableError
 from bot.application.chats.member_groups import MemberGroup
 from bot.domain.models.people.member_session import MemberSession

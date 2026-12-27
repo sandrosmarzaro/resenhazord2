@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import APIKeyCookie
 
-from bot.adapters.http.visitor_address import visitor_address
+from bot.adapters.http.auth.visitor_address import visitor_address
 from bot.application.chats.live_roles import LiveRoles, RoleUnavailableError
 from bot.application.chats.member_groups import MemberGroups
 from bot.domain.models.chats.chat_config import ChatKey, ChatType
