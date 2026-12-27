@@ -16,9 +16,12 @@ const styled = (part: string, platform: string, index: number): ReactNode => {
 /** An announcement as each platform shows it. */
 export default function AnnouncementPreview({
   text,
+  attachment,
   platforms,
 }: {
   text: string;
+  /** Its file name. */
+  attachment?: string | null;
   platforms: string[];
 }) {
   return (
@@ -26,6 +29,7 @@ export default function AnnouncementPreview({
       {platforms.map((platform) => (
         <figure key={platform}>
           <figcaption>{platformName(platform)}</figcaption>
+          {attachment && <small>Anexo: {attachment}</small>}
           <p>{text.split(marks).map((part, index) => styled(part, platform, index))}</p>
         </figure>
       ))}

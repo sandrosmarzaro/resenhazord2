@@ -48,6 +48,10 @@ const sentences: Record<string, (change: Change) => string> = {
   'announcement.edit': () => 'mudou um aviso',
   'announcement.delete': () => 'apagou um aviso',
   'announcement.send': ({ after }) => `mandou um aviso para ${String(after?.chats)} chats`,
+  'announcement.schedule': ({ after }) =>
+    `agendou um aviso para ${when.format(new Date(String(after?.at)))}`,
+  'announcement.unschedule': () => 'cancelou o horário de um aviso',
+  'announcement.retract': () => 'mandou apagar um aviso para todos',
   'announcement.stop': () => 'parou um aviso',
   'announcement.resume': () => 'continuou um aviso',
   'dev.remove': ({ target }) => `tirou um dev no ${platformName(target)}`,

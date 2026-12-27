@@ -15,6 +15,8 @@ type OnePlatform = Schemas['AnnouncementBody']['platforms'][number];
 type Reach = Record<string, number | null>;
 
 const LIMIT = 1024;
+// What Discord takes from a bot, the smallest limit of the three.
+const MAX_FILE_BYTES = 10_000_000;
 
 const when = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -45,6 +47,8 @@ const results: [Schemas['DeliveryStatus'], (many: number) => string][] = [
   ['failed', (many) => count(many, 'falhou', 'falharam')],
   ['unknown', (many) => `${many} sem saber se chegou`],
   ['skipped', (many) => count(many, 'pulado', 'pulados')],
+  ['retracted', (many) => count(many, 'apagado', 'apagados')],
+  ['kept', (many) => `${many} sem dar pra apagar`],
 ];
 
 const waiting = ({ deliveries = {} }: Announcement) =>
@@ -62,9 +66,14 @@ const progress = (announcement: Announcement) => {
 };
 
 const situation = (announcement: Announcement) => {
-  const { status, stop_reason, platforms, created_at } = announcement;
-  if (status === 'draft') return `Rascunho. ${platforms.map(platformName).join(', ')}.`;
+  const { status, stop_reason, platforms, created_at, scheduled_for } = announcement;
+  const places = `${platforms.map(platformName).join(', ')}.`;
+  if (status === 'draft') return `Rascunho. ${places}`;
+  if (scheduled_for) return `Sai em ${when.format(new Date(scheduled_for))}. ${places}`;
   const words = {
+    scheduled: 'Agendado.',
+    retracting: 'Apagando para todos.',
+    retracted: 'Apagado para todos.',
     sending: 'Mandando agora.',
     done: 'Terminado.',
     stopped: stop_reason ? stopReasons[stop_reason] : 'Parado.',
@@ -73,17 +82,31 @@ const situation = (announcement: Announcement) => {
   return `${written}${words} ${progress(announcement)}`;
 };
 
+// The generated types say a file is a string, so the form is written here.
+const attach = (id: string, file: File) =>
+  api.PUT('/v1/announcements/{announcement_id}/attachment', {
+    params: { path: { announcement_id: id } },
+    body: { file: file.name },
+    bodySerializer: () => {
+      const form = new FormData();
+      form.append('file', file);
+      return form;
+    },
+  });
+
 function Editor({
   draft,
   reach,
   busy,
   save,
+  detach,
   cancel,
 }: {
   draft?: Announcement;
   reach: Reach;
   busy: boolean;
-  save: (body: Schemas['AnnouncementBody']) => Promise<boolean>;
+  save: (body: Schemas['AnnouncementBody'], file?: File) => Promise<boolean>;
+  detach: () => void;
   cancel: () => void;
 }) {
   const known = Object.keys(reach) as OnePlatform[];
@@ -91,13 +114,20 @@ function Editor({
   const [platforms, setPlatforms] = useState<OnePlatform[]>(
     (draft?.platforms as OnePlatform[] | undefined) ?? known,
   );
+  const [file, setFile] = useState<File>();
+  const tooBig = (file?.size ?? 0) > MAX_FILE_BYTES;
+  const attached = file?.name ?? draft?.attachment;
   return (
     <GroupBox title={draft ? 'Mudar o rascunho' : 'Escrever'}>
       <form
         className="fields wide"
         onSubmit={async (event) => {
           event.preventDefault();
-          if ((await save({ text, platforms })) && !draft) setText('');
+          const form = event.currentTarget;
+          if (!(await save({ text, platforms }, file)) || draft) return;
+          form.reset();
+          setText('');
+          setFile(undefined);
         }}
       >
         <label>
@@ -135,9 +165,28 @@ function Editor({
             </label>
           ))}
         </fieldset>
-        {text.trim() && <AnnouncementPreview text={text} platforms={platforms} />}
+        <label>
+          Anexo, se quiser
+          <input
+            type="file"
+            disabled={busy}
+            onChange={({ target }) => setFile(target.files?.[0])}
+          />
+        </label>
+        {tooBig && <p role="alert">O anexo passa de 10 MB, o limite do Discord.</p>}
+        {draft?.attachment && !file && (
+          <button type="button" className="quiet" disabled={busy} onClick={detach}>
+            Tirar {draft.attachment}
+          </button>
+        )}
+        {text.trim() && (
+          <AnnouncementPreview text={text} attachment={attached} platforms={platforms} />
+        )}
         <div className="buttons">
-          <button className="primary" disabled={busy || !text.trim() || platforms.length === 0}>
+          <button
+            className="primary"
+            disabled={busy || tooBig || !text.trim() || platforms.length === 0}
+          >
             Salvar rascunho
           </button>
           {draft && (
@@ -151,14 +200,62 @@ function Editor({
   );
 }
 
+function Schedule({
+  busy,
+  save,
+  cancel,
+}: {
+  busy: boolean;
+  save: (at: string) => void;
+  cancel: () => void;
+}) {
+  const [moment, setMoment] = useState('');
+  return (
+    <GroupBox title="Agendar">
+      <form
+        className="fields"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save(new Date(moment).toISOString());
+        }}
+      >
+        <label>
+          Quando
+          <input
+            required
+            type="datetime-local"
+            disabled={busy}
+            value={moment}
+            onChange={(event) => setMoment(event.target.value)}
+          />
+        </label>
+        <div className="buttons">
+          <button className="primary" disabled={busy}>
+            Agendar o aviso
+          </button>
+          <button type="button" disabled={busy} onClick={cancel}>
+            Agora não
+          </button>
+        </div>
+      </form>
+    </GroupBox>
+  );
+}
+
 export default function Announcements() {
   const { announcements, reach } = useLoaderData<typeof announcementsLoader>();
   const { revalidate } = useRevalidator();
   const [editing, setEditing] = useState<Announcement>();
-  const [asked, setAsked] = useState<{ what: 'send' | 'delete'; about: Announcement }>();
+  const [scheduling, setScheduling] = useState<Announcement>();
+  const [asked, setAsked] = useState<{
+    what: 'send' | 'delete' | 'retract';
+    about: Announcement;
+  }>();
   const [notice, setNotice] = useState('');
   const { busy, problem, change } = useChange({
     401: 'Sua sessão acabou. Entra de novo.',
+    400: 'Essa hora já passou.',
+    413: 'O anexo passa de 10 MB, o limite do Discord.',
     409: 'Esse aviso mudou enquanto você olhava. Confere a lista.',
     422: 'Nenhum grupo dessas plataformas recebe avisos.',
     503: 'A plataforma não respondeu. Tenta de novo daqui a pouco.',
@@ -171,23 +268,43 @@ export default function Announcements() {
     if (accepted) setNotice(done);
     return accepted;
   };
-  const save = async (body: Schemas['AnnouncementBody']) => {
-    const saved = await run(
-      () =>
-        editing
-          ? api.PUT('/v1/announcements/{announcement_id}', { ...at(editing), body })
-          : api.POST('/v1/announcements', { body }),
-      'Rascunho salvo. Ninguém recebeu nada ainda.',
-    );
+  const save = async (body: Schemas['AnnouncementBody'], file?: File) => {
+    const saved = await run(async () => {
+      const answer = editing
+        ? await api.PUT('/v1/announcements/{announcement_id}', { ...at(editing), body })
+        : await api.POST('/v1/announcements', { body });
+      const id = editing?.id ?? answer.data?.id;
+      return file && id && answer.response.ok ? attach(id, file) : answer;
+    }, 'Rascunho salvo. Ninguém recebeu nada ainda.');
     if (saved) setEditing(undefined);
     return saved;
   };
+  const detach = async (announcement: Announcement) => {
+    const taken = await run(
+      () => api.DELETE('/v1/announcements/{announcement_id}/attachment', at(announcement)),
+      'Tirei o anexo.',
+    );
+    if (taken) setEditing(undefined);
+  };
+  const schedule = async (announcement: Announcement, moment: string) => {
+    const scheduled = await run(() =>
+      api.PUT('/v1/announcements/{announcement_id}/schedule', {
+        ...at(announcement),
+        body: { at: moment },
+      }),
+    );
+    if (scheduled) setScheduling(undefined);
+  };
+  const retract = (announcement: Announcement) =>
+    void run(() => api.POST('/v1/announcements/{announcement_id}/retract', at(announcement)));
   const send = (announcement: Announcement) =>
     void run(() => api.POST('/v1/announcements/{announcement_id}/send', at(announcement)));
   const remove = (announcement: Announcement) => {
     setEditing(undefined);
     void run(() => api.DELETE('/v1/announcements/{announcement_id}', at(announcement)));
   };
+
+  const askToRetract = (about: Announcement) => setAsked({ what: 'retract', about });
 
   const actions: Record<Announcement['status'] & string, [string, (one: Announcement) => void][]> =
     {
@@ -202,7 +319,15 @@ export default function Announcements() {
             ),
         ],
         ['Mandar pra todos', (about) => setAsked({ what: 'send', about })],
+        ['Agendar', setScheduling],
         ['Apagar', (about) => setAsked({ what: 'delete', about })],
+      ],
+      scheduled: [
+        [
+          'Cancelar o horário',
+          (one) =>
+            void run(() => api.DELETE('/v1/announcements/{announcement_id}/schedule', at(one))),
+        ],
       ],
       sending: [
         [
@@ -210,8 +335,13 @@ export default function Announcements() {
           (one) => void run(() => api.POST('/v1/announcements/{announcement_id}/stop', at(one))),
         ],
       ],
-      stopped: [['Continuar', send]],
-      done: [],
+      stopped: [
+        ['Continuar', send],
+        ['Apagar para todos', askToRetract],
+      ],
+      done: [['Apagar para todos', askToRetract]],
+      retracting: [],
+      retracted: [],
     };
 
   return (
@@ -237,8 +367,17 @@ export default function Announcements() {
         reach={reach}
         busy={busy}
         save={save}
+        detach={() => editing && void detach(editing)}
         cancel={() => setEditing(undefined)}
       />
+      {scheduling && (
+        <Schedule
+          key={scheduling.id}
+          busy={busy}
+          save={(moment) => void schedule(scheduling, moment)}
+          cancel={() => setScheduling(undefined)}
+        />
+      )}
       {announcements.length > 0 && (
         <GroupBox title="Avisos">
           <ul className="rows stacked" aria-label="Avisos">
@@ -246,9 +385,15 @@ export default function Announcements() {
               <li key={announcement.id}>
                 <div>
                   <p className="announcement">{announcement.text}</p>
+                  {announcement.attachment && <small>Anexo: {announcement.attachment}</small>}
                   <small>{situation(announcement)}</small>
                 </div>
                 <div className="buttons">
+                  {announcement.deliveries?.kept && announcement.status === 'retracted' && (
+                    <button type="button" disabled={busy} onClick={() => retract(announcement)}>
+                      Tentar os que faltaram
+                    </button>
+                  )}
                   {actions[announcement.status ?? 'draft'].map(([name, act]) => (
                     <button
                       key={name}
@@ -272,7 +417,18 @@ export default function Announcements() {
           onClose={() => setAsked(undefined)}
         >
           Vai para {count(groupsOf(asked.about.platforms, reach), 'chat', 'chats')} em{' '}
-          {asked.about.platforms.map(platformName).join(', ')}. O que já saiu não volta.
+          {asked.about.platforms.map(platformName).join(', ')}. Dá pra apagar depois, mas quem já
+          leu, leu.
+        </Dialog>
+      )}
+      {asked?.what === 'retract' && (
+        <Dialog
+          title="Apagar para todos"
+          accept={{ label: 'Apagar de todos', run: () => retract(asked.about) }}
+          onClose={() => setAsked(undefined)}
+        >
+          O bot apaga a mensagem em cada chat, onde a plataforma ainda deixar. O Telegram só deixa
+          nas primeiras 48 horas.
         </Dialog>
       )}
       {asked?.what === 'delete' && (

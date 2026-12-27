@@ -27,6 +27,16 @@ button:disabled {
   cursor: default;
 }
 
+::file-selector-button {
+  margin-right: 8px;
+  padding: 2px 12px;
+  border: 0;
+  background: var(--face);
+  box-shadow: var(--raised);
+  color: var(--ink);
+  font: inherit;
+}
+
 /* The one thing the screen is for. */
 .primary {
   background: var(--pink-light);

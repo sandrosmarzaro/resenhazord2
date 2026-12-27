@@ -25,8 +25,13 @@ function bot({
   const calls: unknown[] = [];
   const answer = async ({ request }: { request: Request }) => {
     const address = new URL(request.url).pathname.replace('/v1/announcements', '');
+    if (request.method === 'PUT' && address.endsWith('/attachment')) {
+      calls.push([request.method, address]);
+      return new HttpResponse(null, { status: 204 });
+    }
     const body = await request.text();
     calls.push([request.method, address, ...(body ? [JSON.parse(body)] : [])]);
+    if (request.method === 'POST' && !address) return HttpResponse.json({ id: 'new' }, { status });
     return new HttpResponse(null, { status });
   };
   server.use(
@@ -38,6 +43,8 @@ function bot({
     http.put('*/v1/announcements/:id', answer),
     http.delete('*/v1/announcements/:id', answer),
     http.post('*/v1/announcements/:id/:action', answer),
+    http.put('*/v1/announcements/:id/:action', answer),
+    http.delete('*/v1/announcements/:id/:action', answer),
   );
   open('/ops/announcements');
   return calls;
@@ -171,6 +178,131 @@ describe('sending', () => {
   });
 });
 
+describe('attachment', () => {
+  const photo = new File(['png'], 'foto.png', { type: 'image/png' });
+
+  it('goes up after the draft is created', async () => {
+    // Vitest can't send a jsdom file. The end-to-end test sends a real one.
+    const append = vi.spyOn(FormData.prototype, 'append').mockReturnValue();
+    const calls = bot({ announcements: [], status: 201 });
+
+    await userEvent.type(await screen.findByLabelText('Mensagem'), 'Oi');
+    await userEvent.upload(screen.getByLabelText('Anexo, se quiser'), photo);
+    expect(screen.getAllByText('Anexo: foto.png')).toHaveLength(3);
+    await click('Salvar rascunho');
+
+    await vi.waitFor(() => expect(calls[1]).toEqual(['PUT', '/new/attachment']));
+    expect(append).toHaveBeenCalledExactlyOnceWith('file', photo);
+    append.mockRestore();
+    await vi.waitFor(() => expect(screen.queryByText('Anexo: foto.png')).toBeNull());
+  });
+
+  it('is not sent up when the draft was refused', async () => {
+    const calls = bot({ status: 409 });
+
+    await click('Mudar');
+    await userEvent.upload(await screen.findByLabelText('Anexo, se quiser'), photo);
+    await click('Salvar rascunho');
+
+    expect(await screen.findByText(/mudou enquanto você olhava/)).toBeTruthy();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('can not be over 10 MB', async () => {
+    bot();
+    await userEvent.type(await screen.findByLabelText('Mensagem'), 'Oi');
+
+    const film = new File([new Uint8Array(10_000_001)], 'filme.mp4', { type: 'video/mp4' });
+    await userEvent.upload(screen.getByLabelText('Anexo, se quiser'), film);
+
+    expect(screen.getByText('O anexo passa de 10 MB, o limite do Discord.')).toBeTruthy();
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar rascunho' });
+    expect(save.disabled).toBe(true);
+  });
+
+  it('is taken off a draft', async () => {
+    const calls = bot({ announcements: [one({ attachment: 'foto.png' })] });
+
+    await click('Mudar');
+    await click('Tirar foto.png');
+
+    expect(await screen.findByText('Tirei o anexo.')).toBeTruthy();
+    expect(calls).toEqual([['DELETE', '/a1/attachment']]);
+    expect(screen.getByRole('heading', { name: 'Escrever' })).toBeTruthy();
+  });
+
+  it('stays in the form when it could not be taken off', async () => {
+    bot({ announcements: [one({ attachment: 'foto.png' })], status: 409 });
+
+    await click('Mudar');
+    await click('Tirar foto.png');
+
+    expect(await screen.findByText(/mudou enquanto você olhava/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tirar foto.png' })).toBeTruthy();
+  });
+});
+
+describe('scheduling', () => {
+  const choose = async () => {
+    await click('Agendar');
+    await userEvent.type(await screen.findByLabelText('Quando'), '2999-01-01T12:00');
+    await click('Agendar o aviso');
+  };
+
+  it('leaves a draft to start by itself', async () => {
+    const calls = bot();
+
+    await choose();
+
+    const at = new Date('2999-01-01T12:00').toISOString();
+    await vi.waitFor(() => expect(calls).toEqual([['PUT', '/a1/schedule', { at }]]));
+    await vi.waitFor(() => expect(screen.queryByLabelText('Quando')).toBeNull());
+  });
+
+  it('says when the moment has passed, and can be given up', async () => {
+    bot({ status: 400 });
+
+    await choose();
+    expect(await screen.findByText('Essa hora já passou.')).toBeTruthy();
+    await click('Agora não');
+
+    expect(screen.queryByLabelText('Quando')).toBeNull();
+  });
+
+  it('can be taken back', async () => {
+    const calls = bot({
+      announcements: [one({ status: 'scheduled', scheduled_for: '2999-01-01T15:00:00Z' })],
+    });
+
+    await click('Cancelar o horário');
+
+    await vi.waitFor(() => expect(calls).toEqual([['DELETE', '/a1/schedule']]));
+  });
+});
+
+describe('deleting for everyone', () => {
+  it('asks first', async () => {
+    const calls = bot({ announcements: [one({ status: 'done' })] });
+
+    await click('Apagar para todos');
+    expect(await screen.findByText(/nas primeiras 48 horas/)).toBeTruthy();
+    await click('Cancelar');
+    expect(calls).toEqual([]);
+    await click('Apagar para todos');
+    await click('Apagar de todos');
+
+    await vi.waitFor(() => expect(calls).toEqual([['POST', '/a1/retract']]));
+  });
+
+  it('tries again the ones that were kept', async () => {
+    const calls = bot({ announcements: [one({ status: 'retracted', deliveries: { kept: 1 } })] });
+
+    await click('Tentar os que faltaram');
+
+    await vi.waitFor(() => expect(calls).toEqual([['POST', '/a1/retract']]));
+  });
+});
+
 describe('the list', () => {
   it('tells how each one is going', async () => {
     bot({
@@ -191,6 +323,9 @@ describe('the list', () => {
         }),
         one({ id: 'a5', status: 'stopped', deliveries: undefined }),
         one({ id: 'a6', status: undefined }),
+        one({ id: 'a7', status: 'scheduled', scheduled_for: '2026-12-31T15:00:00Z' }),
+        one({ id: 'a8', status: 'retracted', deliveries: { retracted: 2, kept: 1 } }),
+        one({ id: 'a9', status: 'retracted', deliveries: { retracted: 1 } }),
       ],
     });
 
@@ -205,6 +340,10 @@ describe('the list', () => {
       'Terminado. 2 mandados, 2 falharam, 1 sem saber se chegou, 1 pulado.',
     );
     expect(rows[4]).toContain('Parado.');
+    expect(rows[6]).toMatch(/Sai em 31\/12\/2026, .* WhatsApp, Discord\./);
+    expect(rows[7]).toContain('Apagado para todos. 2 apagados, 1 sem dar pra apagar.');
+    expect(rows[7]).toContain('Tentar os que faltaram');
+    expect(rows[8]).not.toContain('Tentar os que faltaram');
     expect(screen.getByText('3 chats recebem')).toBeTruthy();
   });
 
