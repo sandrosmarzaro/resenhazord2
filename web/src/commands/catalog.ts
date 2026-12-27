@@ -20,12 +20,12 @@ const EVERYWHERE = ['discord', 'telegram', 'whatsapp'];
 const slugOf = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '');
 
 /** Every command the site explains. `uv run task web:commands` takes the list from the bot. */
-export const commands: CommandPage[] = listed.flatMap((command) => {
-  const guide = guides[command.name];
-  if (!guide) return [];
-  const name = guide.called ?? command.name;
-  return [
-    {
+export const commands: CommandPage[] = listed
+  .filter((command) => command.name in guides)
+  .map((command) => {
+    const { called, ...guide } = guides[command.name]!;
+    const name = called ?? command.name;
+    return {
       ...guide,
       name,
       slug: slugOf(name),
@@ -34,9 +34,8 @@ export const commands: CommandPage[] = listed.flatMap((command) => {
       platforms: command.platforms.includes('all') ? EVERYWHERE : command.platforms,
       groupOnly: command.group_only,
       inChat: command.in_chat,
-    },
-  ];
-});
+    };
+  });
 
 export const commandAt = (slug = '') => commands.find((command) => command.slug === slug);
 
