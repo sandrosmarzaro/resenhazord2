@@ -52,6 +52,7 @@ curation, usage stats, and watching who probes the site. Decisions of record: [A
 
 Deferred, with its own decision when it starts: host configuration as code (Ansible).
 Running the whole bot from the panel has its own [PRD](./prd-bot-admin.md).
+The chat on the home has [another](./prd-browser-chat.md).
 
 ## 4. Domain language
 
