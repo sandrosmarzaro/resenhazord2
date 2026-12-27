@@ -12,7 +12,8 @@ import {
 } from '../language.js';
 
 const names = { pt: 'Português (Brasil)', en: 'English (United States)' };
-const labels = { pt: 'Idioma: português', en: 'Language: English' };
+// Starts with the code, for who asks by voice for what the button shows.
+const labels = { pt: 'PT, idioma: português', en: 'EN, language: English' };
 
 // Each in its own language, for who can't read the page.
 const offers = {
