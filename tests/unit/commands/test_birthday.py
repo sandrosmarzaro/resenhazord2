@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 
 from bot.domain.commands.group.birthday import BirthdayCommand
+from bot.domain.exceptions import GatewayTimeoutError
 from bot.domain.models.chats.birthday import Birthday
 from bot.infrastructure.mongo.birthday_store import BirthdayBook, BirthdayCalendar
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
@@ -10,6 +11,7 @@ from tests.factories.command_data import GroupCommandDataFactory, PrivateCommand
 SENDER = '5511999990000@s.whatsapp.net'
 ALICE = '5511999990001@s.whatsapp.net'
 BOB = '123456789012345@lid'
+BOT = '5511999990009@s.whatsapp.net'
 
 
 @pytest.fixture
@@ -23,8 +25,11 @@ def birthday_calendar(mocker):
 
 
 @pytest.fixture
-def command(book, birthday_calendar):
-    return BirthdayCommand(book, birthday_calendar, today=lambda: date(2026, 10, 23))
+def command(book, birthday_calendar, mock_whatsapp):
+    mock_whatsapp.group_metadata.return_value = {'participants': []}
+    command = BirthdayCommand(book, birthday_calendar, BOT, today=lambda: date(2026, 10, 23))
+    command._whatsapp = mock_whatsapp
+    return command
 
 
 def _group(text: str, **kwargs):
@@ -172,6 +177,70 @@ class TestList:
         messages = await command.run(_group(',niver'))
 
         assert 'Ninguém' in messages[0].content.text
+
+
+class TestWhoIsMissing:
+    @staticmethod
+    async def _listed(command, birthday_calendar, *known: str):
+        birthday_calendar.of_chat.return_value = [Birthday(jid, day=1, month=1) for jid in known]
+        [message] = await command.run(_group(',niver'))
+        return message.content
+
+    @pytest.mark.anyio
+    async def test_shows_the_number_and_mentions_only_who_has_a_date(
+        self, command, birthday_calendar, mock_whatsapp
+    ):
+        mock_whatsapp.group_metadata.return_value = {
+            'participants': [
+                {'id': '1@lid', 'phoneNumber': SENDER},
+                {'id': '2@lid', 'phoneNumber': ALICE},
+                {'id': '3@lid', 'phoneNumber': BOT},
+            ]
+        }
+
+        content = await self._listed(command, birthday_calendar, SENDER)
+
+        assert content.text.endswith('🤷 *SEM DATA* 🤷\n\n- +5511999990001')
+        assert content.mentions == [SENDER]
+
+    @pytest.mark.anyio
+    async def test_a_date_kept_under_the_lid_counts(
+        self, command, birthday_calendar, mock_whatsapp
+    ):
+        participants = [{'id': BOB, 'phoneNumber': ALICE}]
+        mock_whatsapp.group_metadata.return_value = {'participants': participants}
+
+        content = await self._listed(command, birthday_calendar, BOB)
+
+        assert content.text.endswith('Todo mundo do grupo já tem data!')
+
+    @pytest.mark.anyio
+    async def test_counts_who_hides_the_number(self, command, birthday_calendar, mock_whatsapp):
+        mock_whatsapp.group_metadata.return_value = {'participants': [{'id': BOB}]}
+
+        content = await self._listed(command, birthday_calendar, SENDER)
+
+        assert content.text.endswith('- 1 sem número visível')
+
+    @pytest.mark.anyio
+    async def test_a_big_group_ends_in_a_count(self, command, birthday_calendar, mock_whatsapp):
+        numbers = [{'id': f'55119{n:08}@s.whatsapp.net'} for n in range(40)]
+        mock_whatsapp.group_metadata.return_value = {'participants': numbers}
+
+        content = await self._listed(command, birthday_calendar, SENDER)
+
+        assert content.text.count('- +') == 30
+        assert content.text.endswith('- e mais 10')
+
+    @pytest.mark.anyio
+    async def test_the_dates_still_come_without_whatsapp(
+        self, command, birthday_calendar, mock_whatsapp
+    ):
+        mock_whatsapp.group_metadata.side_effect = GatewayTimeoutError('group_metadata')
+
+        content = await self._listed(command, birthday_calendar, SENDER)
+
+        assert content.text.endswith('- 01/01 @5511999990000')
 
 
 class TestSave:

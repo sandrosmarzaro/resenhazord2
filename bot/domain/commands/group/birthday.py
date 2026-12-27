@@ -6,10 +6,12 @@ from typing import ClassVar
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.constants import BR_TIMEZONE
+from bot.domain.exceptions import GatewayTimeoutError
 from bot.domain.models.chats.birthday import Birthday
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.contents.message import BotMessage
+from bot.domain.services.group.birthday_gaps import BirthdayGaps
 from bot.domain.shared.jid import normalize_jid, strip_jid
 from bot.ports.storage.birthdays_port import BirthdayBookPort, BirthdayCalendarPort
 
@@ -37,11 +39,13 @@ class BirthdayCommand(Command):
         self,
         book: BirthdayBookPort,
         birthday_calendar: BirthdayCalendarPort,
+        bot_jid: str,
         today: Callable[[], date] | None = None,
     ) -> None:
         super().__init__()
         self._book = book
         self._calendar = birthday_calendar
+        self._bot_jid = bot_jid
         self._today = today or (lambda: datetime.now(BR_TIMEZONE).date())
 
     @property
@@ -59,8 +63,8 @@ class BirthdayCommand(Command):
     def menu_description(self) -> str:
         return (
             'Cadastra aniversários e parabeniza à meia-noite. *,niver 21/02*, '
-            '*,niver @fulano 01/12*, *,niver @fulano* (hoje), *,niver* lista, *,niver remove* '
-            'e *,niver save* no quote.'
+            '*,niver @fulano 01/12*, *,niver @fulano* (hoje), *,niver* lista e mostra quem '
+            'falta, *,niver remove* e *,niver save* no quote.'
         )
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
@@ -120,7 +124,16 @@ class BirthdayCommand(Command):
         )
         lines = [f'- {self._format(b)} @{strip_jid(b.user_jid)}' for b in upcoming]
         mentions = [birthday.user_jid for birthday in upcoming]
-        return [Reply.to(data).text_with('🎂 *ANIVERSÁRIOS* 🎂\n\n' + '\n'.join(lines), mentions)]
+        text = '🎂 *ANIVERSÁRIOS* 🎂\n\n' + '\n'.join(lines)
+        return [Reply.to(data).text_with(f'{text}{await self._gaps(data, mentions)}', mentions)]
+
+    async def _gaps(self, data: CommandData, known: list[str]) -> str:
+        try:
+            metadata = await self.whatsapp.group_metadata(data.jid)
+        except GatewayTimeoutError:
+            # The dates come from the database, so they go without the rest.
+            return ''
+        return f'\n\n{BirthdayGaps(metadata["participants"], [*known, self._bot_jid])}'
 
     async def _save(self, data: CommandData) -> list[BotMessage]:
         if not data.quoted_text:

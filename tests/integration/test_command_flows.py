@@ -49,6 +49,7 @@ RETRY_TTL_MS = 100
 ADMIN_ONLY = 'Só admin pode usar esse comando. 🙅'
 DEV_ONLY = 'Esse comando é apenas para desenvolvedores. 🛠️'
 CREATED = 'Grupo *futebol* criado com sucesso! 🎉'
+EVERYONE_HAS_A_DATE = '🎉 Todo mundo do grupo já tem data!'
 SKIPPED = frozenset({'command_redelivery_skipped', 'command_duplicate_skipped'})
 HANG_SECONDS = 5
 ADMIN_LID = '200000000000002@lid'
@@ -610,6 +611,15 @@ class TestMentionLists:
         assert texts(reply) == ['@5527900000003']
 
     @pytest.mark.anyio
+    async def test_a_nickname_calls_the_same_list(self, bot):
+        await bot.send(',grupo create lol', sender=MEMBER_JID)
+        await bot.send(',grupo alias lol league')
+
+        reply = await bot.send(',grupo league')
+
+        assert texts(reply) == ['@5527900000003']
+
+    @pytest.mark.anyio
     async def test_the_same_creation_twice_at_once_creates_one_list(self, bot):
         first = bot.envelope(',grupo create futebol', sender=MEMBER_JID)
         second = bot.envelope(',grupo create futebol', sender=OTHER_JID)
@@ -630,7 +640,9 @@ class TestBirthdays:
 
         emptied = await bot.send(',niver')
 
-        assert texts(listed) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 21/02 @5527900000003']
+        assert texts(listed) == [
+            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 21/02 @5527900000003\n\n{EVERYONE_HAS_A_DATE}'
+        ]
         assert texts(emptied) == ['Ninguém cadastrou aniversário ainda 🎈']
 
     @pytest.mark.anyio
@@ -655,7 +667,9 @@ class TestBirthdays:
 
         reply = await bot.send(',niver')
 
-        assert texts(reply) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 22/02 @5527900000003']
+        assert texts(reply) == [
+            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 22/02 @5527900000003\n\n{EVERYONE_HAS_A_DATE}'
+        ]
 
     @pytest.mark.anyio
     async def test_a_birthday_stays_in_its_own_chat(self, bot):
@@ -673,7 +687,9 @@ class TestBirthdays:
 
         emptied = await bot.send(',niver')
 
-        assert texts(listed) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 01/12 @5527900000004']
+        assert texts(listed) == [
+            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 01/12 @5527900000004\n\n{EVERYONE_HAS_A_DATE}'
+        ]
         assert texts(emptied) == ['Ninguém cadastrou aniversário ainda 🎈']
 
 
