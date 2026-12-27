@@ -79,15 +79,18 @@ class TestAnnounce:
         for channel in server.text_channels:
             channel.permissions_for.return_value = discord.Permissions.none()
 
+        announcements = DiscordAnnouncements(client)
+
         with pytest.raises(ExternalServiceError):
-            await DiscordAnnouncements(client).to_group(chat, OI)
+            await announcements.to_group(chat, OI)
 
     @pytest.mark.anyio
     async def test_a_broken_connection_may_have_delivered_it(self, client, server):
         server.system_channel.send.side_effect = aiohttp.ServerDisconnectedError
+        announcements = DiscordAnnouncements(client)
 
         with pytest.raises(TimeoutError):
-            await DiscordAnnouncements(client).to_group('11', OI)
+            await announcements.to_group('11', OI)
 
 
 class TestAnnounceToPerson:
@@ -104,9 +107,10 @@ class TestAnnounceToPerson:
         self, client, person, mocker, refusal
     ):
         person.send.side_effect = refusal(mocker.Mock(status=403), 'Cannot send messages')
+        announcements = DiscordAnnouncements(client)
 
         with pytest.raises(PersonRefusedError):
-            await DiscordAnnouncements(client).to_person('123', OI)
+            await announcements.to_person('123', OI)
 
 
 class TestRetract:

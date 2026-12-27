@@ -127,3 +127,30 @@ class TestRun:
 
         running.cancel()
         await asyncio.gather(running, return_exceptions=True)
+
+    @pytest.mark.anyio
+    async def test_a_platform_may_connect_while_another_is_read(
+        self, directory, store, lister, leaver, mocker
+    ):
+        listed = lister.return_value
+        slept = asyncio.Event()
+
+        async def connect_another(_known):
+            directory.register(Platform.DISCORD, lister, leaver)
+            return listed
+
+        async def sleep_forever(_seconds):
+            slept.set()
+            await asyncio.Event().wait()
+
+        lister.side_effect = connect_another
+        mocker.patch('bot.application.chat_directory.asyncio.sleep', sleep_forever)
+
+        running = asyncio.create_task(directory.run())
+        await asyncio.wait(
+            [running, asyncio.create_task(slept.wait())], return_when='FIRST_COMPLETED'
+        )
+
+        assert not running.done()
+        running.cancel()
+        await asyncio.gather(running, return_exceptions=True)

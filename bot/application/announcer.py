@@ -110,8 +110,9 @@ class Announcer:
                 continue
             try:
                 await self._deliveries.recover(platform)
-                while await self._work(platform):
-                    pass
+                working = True
+                while working:
+                    working = await self._work(platform)
             except Exception:
                 logger.warning('announcements_interrupted', platform=platform, exc_info=True)
                 self._awake[platform].set()

@@ -74,7 +74,7 @@ class ChatDirectory:
 
     async def run(self) -> None:
         while True:
-            for platform, due_at in list(self._due_at.items()):
+            for platform, due_at in self._due_at.copy().items():
                 if monotonic() >= due_at:
                     await self.refresh(platform)
             await asyncio.sleep(self.CHECK_SECONDS)

@@ -124,9 +124,10 @@ class TestAttachment:
     @pytest.mark.anyio
     async def test_needs_links_the_gateway_can_open(self, mock_whatsapp):
         announcements = WhatsAppAnnouncements(mock_whatsapp, None, ME)
+        notice = with_file('image/png')
 
         with pytest.raises(MediaUnavailableError):
-            await announcements.to_group(GROUP, with_file('image/png'))
+            await announcements.to_group(GROUP, notice)
 
         mock_whatsapp.send_message.assert_not_awaited()
 
