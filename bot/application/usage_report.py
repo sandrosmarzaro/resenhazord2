@@ -5,6 +5,7 @@ from pydantic import TypeAdapter
 from redis.asyncio import Redis
 
 from bot.application.command_registry import CommandRegistry
+from bot.application.usage_copy import COPY_SECONDS
 from bot.application.usage_counter import UsageCounter
 from bot.domain.commands.base import CommandScope
 from bot.domain.models.chat_config import ChatKey
@@ -16,7 +17,7 @@ class UsageReport:
     PUBLIC_DAYS: ClassVar[int] = 30
     PUBLIC_SIZE: ClassVar[int] = 10
     # As often as the counts reach Postgres. Anyone can ask, so the answer is kept.
-    PUBLIC_TTL_SECONDS: ClassVar[int] = UsageCounter.COPY_SECONDS
+    PUBLIC_TTL_SECONDS: ClassVar[int] = COPY_SECONDS
     _PUBLIC_KEY: ClassVar[str] = 'usage_ranking'
     _TALLIES: ClassVar[TypeAdapter[list[Tally]]] = TypeAdapter(list[Tally])
 
