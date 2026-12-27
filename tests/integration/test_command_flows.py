@@ -49,7 +49,6 @@ RETRY_TTL_MS = 100
 ADMIN_ONLY = 'Só admin pode usar esse comando. 🙅'
 DEV_ONLY = 'Esse comando é apenas para desenvolvedores. 🛠️'
 CREATED = 'Grupo *futebol* criado com sucesso! 🎉'
-EVERYONE_HAS_A_DATE = '🎉 Todo mundo do grupo já tem data!'
 SKIPPED = frozenset({'command_redelivery_skipped', 'command_duplicate_skipped'})
 HANG_SECONDS = 5
 ADMIN_LID = '200000000000002@lid'
@@ -640,9 +639,7 @@ class TestBirthdays:
 
         emptied = await bot.send(',niver')
 
-        assert texts(listed) == [
-            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 21/02 @5527900000003\n\n{EVERYONE_HAS_A_DATE}'
-        ]
+        assert texts(listed) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 21/02 @5527900000003']
         assert texts(emptied) == ['Ninguém cadastrou aniversário ainda 🎈']
 
     @pytest.mark.anyio
@@ -667,9 +664,7 @@ class TestBirthdays:
 
         reply = await bot.send(',niver')
 
-        assert texts(reply) == [
-            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 22/02 @5527900000003\n\n{EVERYONE_HAS_A_DATE}'
-        ]
+        assert texts(reply) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 22/02 @5527900000003']
 
     @pytest.mark.anyio
     async def test_a_birthday_stays_in_its_own_chat(self, bot):
@@ -687,9 +682,7 @@ class TestBirthdays:
 
         emptied = await bot.send(',niver')
 
-        assert texts(listed) == [
-            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 01/12 @5527900000004\n\n{EVERYONE_HAS_A_DATE}'
-        ]
+        assert texts(listed) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 01/12 @5527900000004']
         assert texts(emptied) == ['Ninguém cadastrou aniversário ainda 🎈']
 
 
