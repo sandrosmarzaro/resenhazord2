@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Callable, Coroutine
+from functools import partial
 from typing import Any, ClassVar
 
 import aiohttp
@@ -8,12 +9,15 @@ import structlog
 from discord import app_commands
 
 from bot.adapters.discord.agent_router import DiscordAgentRouter
+from bot.adapters.discord.announcements import announce, announce_to_person, servers
 from bot.adapters.discord.channels import channels, leave_guild
 from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
 from bot.adapters.discord.handler import DiscordInteractionHandler
 from bot.adapters.discord.member_standing import group_name, standing
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
+from bot.application.announcement_pace import SteadyPace
+from bot.application.announcer import AnnouncementRoute
 from bot.application.bot_core import BotCore
 from bot.application.chat_directory import ChatDirectory
 from bot.domain.commands.base import Platform
@@ -73,6 +77,14 @@ class DiscordBot:
 
     async def leave(self, chat: str) -> None:
         await leave_guild(self._client, chat)
+
+    async def servers(self, chats: list[str]) -> dict[str, str]:
+        return await servers(self._client, chats)
+
+    def announcement_route(self) -> AnnouncementRoute:
+        return AnnouncementRoute(
+            partial(announce, self._client), partial(announce_to_person, self._client), SteadyPace()
+        )
 
     async def _stay_connected(self) -> None:
         # connect() reconnects on its own once a session exists, but dies when the

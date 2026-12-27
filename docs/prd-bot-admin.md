@@ -122,8 +122,10 @@ The same list feeds the groups a member may open and the ones the owner may bloc
 ### 6.5 Announcements
 
 **Who gets them.** Every group, until an admin turns it off with `,config off avisos` or in
-the group's panel. In private, only who sent `,avisos on`. `,avisos off` deletes the
-contact. On Discord a server gets one, in the channel used by the welcome message.
+the group's panel. A group whose policy is `curated` has it off like any other command, so it
+gets none until an admin turns it on. In private, only who sent `,avisos on`. `,avisos off` deletes the
+contact. On Discord a server gets one, in the channel used by the welcome message,
+and none if any of its channels turned it off.
 
 **What it holds.** A text, with one optional attachment: image, video, audio or
 document. These are the types all three platforms accept from a bot. Stickers, polls,
@@ -137,7 +139,13 @@ from 9:00 to 21:00 in São Paulo. What is left continues the next day. Discord a
 follow their own rate limits.
 
 **While it runs.** The screen shows sent, failed and waiting, with a stop button. It
-stops by itself when the WhatsApp session is lost or five sends in a row fail.
+stops by itself when the WhatsApp session is lost or five sends in a row fail. Going on with a
+stopped one tries the failed chats again. A send whose answer never came counts as unknown
+and isn't repeated.
+
+The gateway confirms no send, so on WhatsApp the core first asks it for the group's data,
+which only comes back while it is connected. Without that, messages would pile up in the
+queue and leave all at once.
 
 **After.** **Apagar para todos** deletes it wherever the platform still allows.
 

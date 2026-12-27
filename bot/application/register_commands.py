@@ -21,6 +21,7 @@ from bot.application.togglable_commands import TogglableCommands
 from bot.domain.commands.add import AddCommand
 from bot.domain.commands.adm import AdmCommand
 from bot.domain.commands.animal import AnimalCommand
+from bot.domain.commands.announcements import AnnouncementsCommand
 from bot.domain.commands.audio import AudioCommand
 from bot.domain.commands.ban import BanCommand
 from bot.domain.commands.beer import BeerCommand
@@ -193,6 +194,7 @@ def _register_simple_commands(registry: CommandRegistry) -> None:
     registry.register(AdmCommand())
     registry.register(QuranCommand())
     registry.register(AnimalCommand())
+    registry.register(AnnouncementsCommand())
     registry.register(AudioCommand())
     registry.register(PlayingCardCommand())
     registry.register(LotteryCommand())

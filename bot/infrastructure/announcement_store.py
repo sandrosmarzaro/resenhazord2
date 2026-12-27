@@ -1,0 +1,159 @@
+from collections.abc import Sequence
+from typing import Any, ClassVar
+from uuid import UUID
+
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.domain.commands.base import Platform
+from bot.domain.models.announcement import (
+    Announcement,
+    AnnouncementStatus,
+    DeliveryStatus,
+    StopReason,
+    Target,
+)
+from bot.domain.models.audit_entry import Change
+from bot.infrastructure.announcement_tables import AnnouncementRow, DeliveryRow
+from bot.infrastructure.audit_store import SqlAuditStore
+from bot.infrastructure.database import Database
+from bot.infrastructure.delivery_store import SqlDeliveryStore
+
+
+class SqlAnnouncementStore:
+    """The announcements. Each change is saved together with its audit entry."""
+
+    MAX_LISTED: ClassVar[int] = 50
+
+    async def latest(self) -> list[Announcement]:
+        # The ids are UUIDv7, so they sort by time.
+        query = select(AnnouncementRow).order_by(AnnouncementRow.id.desc()).limit(self.MAX_LISTED)
+        async with Database.session() as session:
+            return await self._read(session, list(await session.scalars(query)))
+
+    async def find(self, announcement_id: UUID) -> Announcement | None:
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, announcement_id)
+            return (await self._read(session, [row]))[0] if row else None
+
+    async def write(self, actor: str, draft: Announcement) -> bool:
+        """Save a new draft or change it. False once it was sent."""
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, draft.id, with_for_update=True)
+            if row and row.status != AnnouncementStatus.DRAFT:
+                return False
+            before = self._described(row) if row else None
+            if row is None:
+                row = AnnouncementRow(id=draft.id, status=draft.status, created_by=actor)
+                session.add(row)
+            row.text = draft.text
+            row.audience = {'platforms': list(draft.platforms)}
+            action = 'announcement.edit' if before else 'announcement.create'
+            await self._audit(session, actor, action, before, self._described(row))
+            await session.commit()
+            return True
+
+    async def delete(self, actor: str, announcement_id: UUID) -> bool:
+        """False unless it is a draft. A sent one is kept, as its deliveries are."""
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
+            if row is None or row.status != AnnouncementStatus.DRAFT:
+                return False
+            await self._audit(session, actor, 'announcement.delete', self._described(row), None)
+            await session.delete(row)
+            await session.commit()
+            return True
+
+    async def send(self, actor: str, announcement: Announcement, targets: Sequence[Target]) -> bool:
+        """Start a draft with these chats. False if it already started."""
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, announcement.id, with_for_update=True)
+            # Edited since it was read, the chats may be the wrong ones.
+            if row is None or self._announcement(row, {}) != announcement:
+                return False
+            row.status = AnnouncementStatus.SENDING
+            session.add_all(
+                DeliveryRow(
+                    announcement_id=row.id,
+                    target=target.id,
+                    platform=target.platform,
+                    status=DeliveryStatus.WAITING,
+                )
+                for target in targets
+            )
+            after = {'chats': len(targets)}
+            await self._audit(session, actor, 'announcement.send', self._described(row), after)
+            await session.commit()
+            return True
+
+    async def resume(self, actor: str, announcement_id: UUID) -> bool:
+        """Go on with a stopped one, trying again the chats that surely didn't get it."""
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
+            if row is None or row.status != AnnouncementStatus.STOPPED:
+                return False
+            row.status, row.stop_reason = AnnouncementStatus.SENDING, None
+            await session.execute(
+                update(DeliveryRow)
+                .where(
+                    DeliveryRow.announcement_id == row.id,
+                    DeliveryRow.status == DeliveryStatus.FAILED,
+                )
+                .values(status=DeliveryStatus.WAITING, error=None)
+            )
+            # Stopped at its last chat, there may be nothing left.
+            await SqlDeliveryStore.complete(session, row.id)
+            await self._audit(session, actor, 'announcement.resume', self._described(row), None)
+            await session.commit()
+            return True
+
+    async def stop(self, actor: str, announcement_id: UUID, reason: StopReason) -> bool:
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
+            if row is None or row.status != AnnouncementStatus.SENDING:
+                return False
+            row.status, row.stop_reason = AnnouncementStatus.STOPPED, reason
+            after = {'stop_reason': reason}
+            await self._audit(session, actor, 'announcement.stop', self._described(row), after)
+            await session.commit()
+            return True
+
+    @classmethod
+    async def _read(
+        cls, session: AsyncSession, rows: Sequence[AnnouncementRow]
+    ) -> list[Announcement]:
+        counts: dict[UUID, dict[DeliveryStatus, int]] = {row.id: {} for row in rows}
+        query = (
+            select(DeliveryRow.announcement_id, DeliveryRow.status, func.count())
+            .where(DeliveryRow.announcement_id.in_(counts))
+            .group_by(DeliveryRow.announcement_id, DeliveryRow.status)
+        )
+        for announcement_id, status, count in await session.execute(query):
+            counts[announcement_id][DeliveryStatus(status)] = count
+        return [cls._announcement(row, counts[row.id]) for row in rows]
+
+    @staticmethod
+    def _announcement(row: AnnouncementRow, deliveries: dict[DeliveryStatus, int]) -> Announcement:
+        return Announcement(
+            id=row.id,
+            text=row.text,
+            platforms=tuple(map(Platform, row.audience['platforms'])),
+            status=AnnouncementStatus(row.status),
+            stop_reason=StopReason(row.stop_reason) if row.stop_reason else None,
+            created_at=row.created_at,
+            deliveries=deliveries,
+        )
+
+    @staticmethod
+    def _described(row: AnnouncementRow) -> dict[str, Any]:
+        return {'text': row.text, **row.audience}
+
+    @staticmethod
+    async def _audit(
+        session: AsyncSession,
+        actor: str,
+        action: str,
+        before: dict[str, Any] | None,
+        after: dict[str, Any] | None,
+    ) -> None:
+        await SqlAuditStore.record(session, Change(actor, action, 'announcement', before, after))
