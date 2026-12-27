@@ -1,8 +1,8 @@
 import pytest
 
-from bot.domain.models.mention_list import MentionList
-from bot.domain.models.removal_targets import RemovalTargets
-from bot.domain.services.group_mentions import GroupMentionsService
+from bot.domain.models.chats.mention_list import MentionList
+from bot.domain.models.chats.removal_targets import RemovalTargets
+from bot.domain.services.group.group_mentions import GroupMentionsService
 
 CHAT = '120363044041082732@g.us'
 ANA = '5511999990000@s.whatsapp.net'
