@@ -5,6 +5,7 @@ from bot.domain.commands.base import Command, EndListener
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig
 from bot.domain.parsers.command_parser_regex import CommandParserRegex
+from bot.domain.shared.text import strip_accents
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 
@@ -17,16 +18,17 @@ class CommandRegistry:
         self._commands: list[Command] = []
         self._by_name: dict[str, Command] = {}
         self._names: re.Pattern[str] | None = None
-        self._spellings: dict[str, Command] = {}
+        self._by_spelling: dict[str, Command] = {}
 
     def register(self, command: Command) -> None:
         names = dict.fromkeys(map(str.lower, command.config.names), command)
         if taken := names.keys() & self._by_name.keys():
             raise DuplicateNameError(', '.join(sorted(taken)))
         self._by_name |= names
+        for name in names:
+            self._by_spelling.setdefault(self._spelling(name), command)
         self._commands.append(command)
         self._names = None
-        self._spellings.clear()
 
     def set_whatsapp(self, whatsapp: WhatsAppPort) -> None:
         """Inject the WhatsApp port into all commands after WebSocket connects."""
@@ -60,12 +62,10 @@ class CommandRegistry:
         patterns = '|'.join(map(CommandParserRegex.name_pattern, names))
         return re.compile(rf'(?:\s*,\s*)?({patterns})', re.IGNORECASE)
 
+    def _spelled(self, name: str) -> Command | None:
+        return self._by_name.get(name) or self._by_spelling.get(self._spelling(name))
+
     # A name also answers without its accents or spaces: "audio", "rule34".
-    def _spelled(self, name: str) -> Command:
-        if name not in self._spellings:
-            self._spellings[name] = self._by_name.get(name) or next(
-                command
-                for known, command in self._by_name.items()
-                if re.fullmatch(CommandParserRegex.name_pattern(known), name, re.IGNORECASE)
-            )
-        return self._spellings[name]
+    @staticmethod
+    def _spelling(name: str) -> str:
+        return ''.join(strip_accents(name).split())
