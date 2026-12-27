@@ -15,6 +15,7 @@
 
 ### Fix
 
+- **commands**: send the link of a short that won't download (#696)
 - **chat**: keep what an error says out of the log
 - **commands**: stop at the last page TMDB has
 
