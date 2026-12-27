@@ -15,6 +15,10 @@ MENU_GRUPO = """\t\t\t📝 *COMANDOS DE GRUPO* 📝
 ✏️ _Editar_
 - *,grupo rename* valorant val
 > Renomeia o grupo valorant para val (admin)
+- *,grupo alias* val vava
+> *,grupo vava* também chama o grupo val
+- *,grupo delete* vava
+> Tira só o apelido
 
 🫂 _Adicionar_
 - *,grupo add* val

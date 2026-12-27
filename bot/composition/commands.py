@@ -33,7 +33,11 @@ from bot.infrastructure.database.switch_store import SqlSwitchStore
 from bot.infrastructure.mongo.birthday_store import BirthdayBook, BirthdayCalendar
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.infrastructure.mongo.idempotent_counter import IdempotentCounter
-from bot.infrastructure.mongo.mention_list_store import MentionListEditor, MentionListStore
+from bot.infrastructure.mongo.mention_list_store import (
+    MentionListEditor,
+    MentionListStore,
+    MentionNicknameStore,
+)
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.infrastructure.outside.child_process import run_process
 from bot.infrastructure.outside.http_client import HttpClient
@@ -46,7 +50,11 @@ from bot.ports.storage.bug_report_ports import ExecutionsPort, IssueFilingsPort
 from bot.ports.storage.config_store_port import ConfigStorePort
 from bot.ports.storage.dev_list_port import DevCheckPort, DevListPort
 from bot.ports.storage.login_links_port import LoginLinksPort
-from bot.ports.storage.mention_lists_port import MentionListEditsPort, MentionListsPort
+from bot.ports.storage.mention_lists_port import (
+    MentionListEditsPort,
+    MentionListsPort,
+    MentionNicknamesPort,
+)
 from bot.ports.storage.subscribers_port import SubscribersPort
 from bot.settings import Settings
 
@@ -133,6 +141,7 @@ def mongo_stores() -> dict[type, object]:
         DevListPort: devs,
         MentionListEditsPort: MentionListEditor(),
         MentionListsPort: MentionListStore(),
+        MentionNicknamesPort: MentionNicknameStore(),
     }
 
 
