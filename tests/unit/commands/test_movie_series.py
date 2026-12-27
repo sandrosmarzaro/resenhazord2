@@ -114,6 +114,22 @@ class TestRun:
         assert '1999' in caption
 
     @pytest.mark.anyio
+    async def test_a_title_that_tmdb_knows_little_of_has_a_short_caption(
+        self, command_no_omdb, respx_mock
+    ):
+        item = self._movie_item(vote_average=0, release_date='', overview='', genre_ids=[])
+        respx_mock.get(url__regex=r'.*themoviedb\.org/3/movie/popular.*').respond(
+            json={'results': [item]}
+        )
+        respx_mock.get(url__startswith='https://api.themoviedb.org/3/genre/').respond(
+            json={'genres': []}
+        )
+
+        [message] = await command_no_omdb.run(GroupCommandDataFactory.build(text=', filme'))
+
+        assert message.content.caption == '*The Matrix*'
+
+    @pytest.mark.anyio
     async def test_tv_returns_image(self, command, respx_mock):
         data = GroupCommandDataFactory.build(text=', série')
         respx_mock.get(url__regex=r'.*themoviedb\.org/3/tv/popular.*').mock(
