@@ -9,12 +9,13 @@ from bot.application.announcements.announcement_audience import (
     AnnouncementAudience,
     AudienceUnavailableError,
 )
+from bot.application.announcements.announcement_route import AnnouncementRoute
 from bot.application.announcements.announcements import (
     AnnouncementNotSentError,
     Announcements,
     NobodyToTellError,
 )
-from bot.application.announcements.announcer import AnnouncementRoute, Announcer
+from bot.application.announcements.announcer import Announcer
 from bot.domain.models.chats.announcement import Announcement, AnnouncementStatus, Target
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore

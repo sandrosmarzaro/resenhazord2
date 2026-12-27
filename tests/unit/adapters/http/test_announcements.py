@@ -6,11 +6,8 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
+from bot.adapters.http.attachment_upload import FORM_OVERHEAD_BYTES, MAX_ATTACHMENT_BYTES
 from bot.adapters.http.auth.owner_auth import OwnerAuth
-from bot.adapters.http.endpoints.v1.bot.announcements import (
-    FORM_OVERHEAD_BYTES,
-    MAX_ATTACHMENT_BYTES,
-)
 from bot.application.announcements.announcement_audience import (
     AnnouncementAudience,
     AudienceUnavailableError,

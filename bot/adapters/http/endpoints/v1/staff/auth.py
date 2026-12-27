@@ -17,7 +17,7 @@ from bot.adapters.http.auth.member_auth import (
     within_the_limit,
 )
 from bot.adapters.http.auth.staff_auth import staff_cookie
-from bot.adapters.http.schemas import ChatChoice, LoginToken, MeResponse
+from bot.adapters.http.schemas.staff import ChatChoice, LoginToken, MeResponse
 from bot.application.chats.live_roles import RoleUnavailableError
 from bot.application.chats.member_groups import MemberGroup
 from bot.domain.models.people.member_session import MemberSession

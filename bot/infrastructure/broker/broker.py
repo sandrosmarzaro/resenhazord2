@@ -22,8 +22,6 @@ class RabbitBroker:
     PREFETCH_COUNT = 4
     DRAIN_GRACE_SECONDS = 20.0
     RPC_CLEANUP_SECONDS = 5.0
-    # Raised by a consumer cancel once the broker is gone: a forced close, or an RPC
-    # timeout on a channel whose transport already died.
     BROKER_GONE_ERRORS: ClassVar[tuple[type[Exception], ...]] = (
         aio_pika.exceptions.AMQPError,
         aio_pika.exceptions.ChannelInvalidStateError,
@@ -40,21 +38,16 @@ class RabbitBroker:
 
     async def connect(self, url: str) -> None:
         try:
-            # Separate connections for publishing and consuming: a confirm-mode publish
-            # issued from inside a consume callback never receives its ack on a shared
-            # connection (consumer back-pressure stalls the publisher's reader loop).
+            # On a shared connection, a publish made while consuming never gets its confirm.
             self._publish_connection = await aio_pika.connect_robust(url)
             self._consume_connection = await aio_pika.connect_robust(url)
-            # initialize() is what awaiting the channel runs; the await's annotation drops
-            # the robust type, and rpc_call needs it for declare_queue(robust=False).
+            # initialize() and not an await, whose annotation drops the robust type.
             self._publish_channel = self._publish_connection.channel(publisher_confirms=True)
             await self._publish_channel.initialize()
             self._consume_channel = self._consume_connection.channel()
             await self._consume_channel.initialize()
             await self._consume_channel.set_qos(prefetch_count=self.PREFETCH_COUNT)
-            # Declare the topology once here, never on the publish hot path: a declare RPC
-            # issued from inside a consume callback wedges the channel's next
-            # publisher-confirm. Publishing assumes every target already exists.
+            # Only here: a declare made while consuming wedges the next publish.
             await self._topology.declare(self._publish_channel)
         except (OSError, aio_pika.exceptions.AMQPError) as error:
             raise BrokerConnectionError(str(error)) from error
@@ -74,9 +67,7 @@ class RabbitBroker:
     async def consume(
         self, queue: str, handler: MessageHandler, prefetch: int = PREFETCH_COUNT
     ) -> None:
-        # Up to four commands run at once, so a slow one no longer holds every chat's reply.
-        # A channel per consumer, as its prefetch is the channel's: the exclusive queue's
-        # single slot must not cap the commands consumer beside it (#595).
+        # A channel per consumer, because the prefetch belongs to the channel (#595).
         channel = self._active(self._consume_connection).channel()
         await channel.initialize()
         await channel.set_qos(prefetch_count=prefetch)
@@ -86,12 +77,9 @@ class RabbitBroker:
         self._consumers.append((declared, tag))
 
     async def rpc_call(self, exchange: str, routing_key: str, body: bytes) -> bytes:
-        # The caller owns the deadline via `asyncio.timeout(...)`; on cancellation the
-        # finally still cancels the consumer, and auto_delete then drops the callback queue.
-        # robust=False keeps the robust channel from redeclaring it after a reconnect, so
-        # finished calls don't pile up. A call caught by a reconnect loses its reply and
-        # ends at the caller's timeout, like any other lost reply (ADR 0003).
+        """Ask and wait for the answer. The caller owns the deadline (ADR 0003)."""
         channel = self._active(self._consume_channel)
+        # robust=False, or a reconnect would redeclare the queue of every finished call.
         callback_queue = await channel.declare_queue(exclusive=True, auto_delete=True, robust=False)
         correlation_id = str(uuid.uuid4())
         future: asyncio.Future[bytes] = asyncio.get_event_loop().create_future()
@@ -113,14 +101,12 @@ class RabbitBroker:
         await declared.consume(self._make_rpc_callback(handler))
 
     async def stop_consuming(self) -> None:
-        # Cancel consumers so no new message is delivered, then wait (bounded) for the
-        # in-flight one to finish and ack — best-effort graceful drain on redeploy (§7).
+        """Take no new message and wait a while for the ones being handled."""
         try:
             for queue, tag in self._consumers:
                 await queue.cancel(tag)
         except self.BROKER_GONE_ERRORS as error:
-            # The broker is already gone (the edge redeploys it in parallel with the core):
-            # nothing can be delivered, and an in-flight message can no longer be acked.
+            # The edge redeploys in parallel, and nothing can be acked without a broker.
             logger.warning('graceful_drain_skipped', error=str(error))
             self._consumers.clear()
             return
@@ -142,8 +128,7 @@ class RabbitBroker:
         self._consume_channel = None
 
     async def _publish(self, exchange: str, routing_key: str, message: aio_pika.Message) -> None:
-        # ensure=False builds the exchange locally: connect declared it, and a declare RPC
-        # here would wedge a publish made from inside a consume callback.
+        # ensure=False: a declare made while consuming wedges the publish.
         channel = self._active(self._publish_channel)
         target = await channel.get_exchange(exchange, ensure=False)
         await target.publish(message, routing_key=routing_key)

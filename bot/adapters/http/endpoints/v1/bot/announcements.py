@@ -2,17 +2,15 @@
 
 from datetime import UTC, datetime
 from http import HTTPStatus
-from pathlib import PurePath
 from typing import Annotated, Any
 from uuid import UUID, uuid7
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from starlette.datastructures import UploadFile
-from starlette.types import Message
 
+from bot.adapters.http.attachment_upload import FILE_FORM, read_attachment
 from bot.adapters.http.auth.owner_auth import owner_from_the_panel
 from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
-from bot.adapters.http.schemas import AnnouncementBody, NewAnnouncement, ScheduleBody
+from bot.adapters.http.schemas.announcements import AnnouncementBody, NewAnnouncement, ScheduleBody
 from bot.application.announcements.announcement_audience import AudienceUnavailableError
 from bot.application.announcements.announcements import (
     AnnouncementNotSentError,
@@ -20,7 +18,7 @@ from bot.application.announcements.announcements import (
     NobodyToTellError,
 )
 from bot.application.announcements.announcer import NotShownError
-from bot.domain.models.chats.announcement import Announcement, Attachment, StopReason
+from bot.domain.models.chats.announcement import Announcement, StopReason
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.dev import Dev
 from bot.domain.models.people.owner_scope import OwnerScope
@@ -39,23 +37,10 @@ def own_contact(request: Request, person: Annotated[Staff, Depends(staff)]) -> D
 Person = Annotated[Staff, Depends(staff)]
 Service = Annotated[Announcements, Depends(announcement_service)]
 FROM_THE_PANEL = [Depends(owner_from_the_panel)]
+# Every change comes from the panel and answers with nothing.
+CHANGE: dict[str, Any] = {'status_code': HTTPStatus.NO_CONTENT, 'dependencies': FROM_THE_PANEL}
 NOT_A_DRAFT: dict[int | str, dict[str, Any]] = {
     HTTPStatus.CONFLICT: {'description': 'It is gone or was already sent'}
-}
-
-# What Discord takes from a bot, the smallest limit of the three.
-MAX_ATTACHMENT_BYTES = 10_000_000
-MAX_NAME_LENGTH = 100
-# The boundaries and headers around the file.
-FORM_OVERHEAD_BYTES = 10_000
-FILE_FORM = {
-    'multipart/form-data': {
-        'schema': {
-            'type': 'object',
-            'required': ['file'],
-            'properties': {'file': {'type': 'string', 'format': 'binary'}},
-        }
-    }
 }
 
 router = APIRouter(
@@ -82,12 +67,7 @@ async def create(person: Person, body: AnnouncementBody, service: Service) -> Ne
     return NewAnnouncement(id=draft.id)
 
 
-@router.put(
-    '/{announcement_id}',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
-    responses=NOT_A_DRAFT,
-)
+@router.put('/{announcement_id}', **CHANGE, responses=NOT_A_DRAFT)
 async def edit(
     announcement_id: UUID, person: Person, body: AnnouncementBody, service: Service
 ) -> None:
@@ -98,12 +78,7 @@ async def edit(
         raise HTTPException(HTTPStatus.CONFLICT)
 
 
-@router.delete(
-    '/{announcement_id}',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
-    responses=NOT_A_DRAFT,
-)
+@router.delete('/{announcement_id}', **CHANGE, responses=NOT_A_DRAFT)
 async def delete(announcement_id: UUID, person: Person, service: Service) -> None:
     if not await service.store.delete(person.actor, announcement_id):
         raise HTTPException(HTTPStatus.CONFLICT)
@@ -111,8 +86,7 @@ async def delete(announcement_id: UUID, person: Person, service: Service) -> Non
 
 @router.post(
     '/{announcement_id}/test',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
+    **CHANGE,
     responses={
         HTTPStatus.NOT_FOUND: {'description': 'There is no such announcement'},
         HTTPStatus.CONFLICT: {'description': 'Nobody told the bot how to reach this person'},
@@ -138,8 +112,7 @@ async def send_test(
 
 @router.post(
     '/{announcement_id}/send',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
+    **CHANGE,
     responses={
         HTTPStatus.CONFLICT: {'description': 'It is gone, changed or already on its way'},
         HTTPStatus.UNPROCESSABLE_CONTENT: {'description': 'No chat takes announcements'},
@@ -160,8 +133,7 @@ async def send(announcement_id: UUID, person: Person, service: Service) -> None:
 
 @router.post(
     '/{announcement_id}/stop',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
+    **CHANGE,
     responses={HTTPStatus.CONFLICT: {'description': 'It is not being sent'}},
 )
 async def stop(announcement_id: UUID, person: Person, service: Service) -> None:
@@ -171,8 +143,7 @@ async def stop(announcement_id: UUID, person: Person, service: Service) -> None:
 
 @router.put(
     '/{announcement_id}/schedule',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
+    **CHANGE,
     responses=NOT_A_DRAFT | {HTTPStatus.BAD_REQUEST: {'description': 'That moment has passed'}},
 )
 async def schedule(
@@ -187,8 +158,7 @@ async def schedule(
 
 @router.delete(
     '/{announcement_id}/schedule',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
+    **CHANGE,
     responses={HTTPStatus.CONFLICT: {'description': 'It is not scheduled'}},
 )
 async def unschedule(announcement_id: UUID, person: Person, service: Service) -> None:
@@ -198,8 +168,7 @@ async def unschedule(announcement_id: UUID, person: Person, service: Service) ->
 
 @router.put(
     '/{announcement_id}/attachment',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
+    **CHANGE,
     responses=NOT_A_DRAFT
     | {
         HTTPStatus.CONTENT_TOO_LARGE: {'description': 'It is over what every platform takes'},
@@ -208,41 +177,12 @@ async def unschedule(announcement_id: UUID, person: Person, service: Service) ->
     openapi_extra={'requestBody': {'required': True, 'content': FILE_FORM}},
 )
 async def attach(announcement_id: UUID, person: Person, request: Request, service: Service) -> None:
-    # An UploadFile parameter would be read whole before anyone asks who is sending it.
-    async with _capped(request).form(max_files=1, max_fields=0) as form:
-        file = form.get('file')
-        if not isinstance(file, UploadFile):
-            raise HTTPException(HTTPStatus.UNPROCESSABLE_CONTENT)
-        name = PurePath(file.filename or 'arquivo').name[-MAX_NAME_LENGTH:]
-        mimetype = file.content_type or 'application/octet-stream'
-        attachment = Attachment.of(name, mimetype, await file.read())
-    if len(attachment.data) > MAX_ATTACHMENT_BYTES:
-        raise HTTPException(HTTPStatus.CONTENT_TOO_LARGE)
+    attachment = await read_attachment(request)
     if not await service.store.attach(person.actor, announcement_id, attachment):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 
-def _capped(request: Request) -> Request:
-    """The same request, refused as soon as it brings more than an attachment."""
-    left = MAX_ATTACHMENT_BYTES + FORM_OVERHEAD_BYTES
-
-    async def receive() -> Message:
-        nonlocal left
-        message = await request.receive()
-        left -= len(message.get('body', b''))
-        if left < 0:
-            raise HTTPException(HTTPStatus.CONTENT_TOO_LARGE)
-        return message
-
-    return Request(request.scope, receive)
-
-
-@router.delete(
-    '/{announcement_id}/attachment',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
-    responses=NOT_A_DRAFT,
-)
+@router.delete('/{announcement_id}/attachment', **CHANGE, responses=NOT_A_DRAFT)
 async def detach(announcement_id: UUID, person: Person, service: Service) -> None:
     if not await service.store.attach(person.actor, announcement_id, None):
         raise HTTPException(HTTPStatus.CONFLICT)
@@ -250,8 +190,7 @@ async def detach(announcement_id: UUID, person: Person, service: Service) -> Non
 
 @router.post(
     '/{announcement_id}/retract',
-    status_code=HTTPStatus.NO_CONTENT,
-    dependencies=FROM_THE_PANEL,
+    **CHANGE,
     responses={HTTPStatus.CONFLICT: {'description': 'It has to be sent and not on its way'}},
 )
 async def retract(announcement_id: UUID, person: Person, service: Service) -> None:

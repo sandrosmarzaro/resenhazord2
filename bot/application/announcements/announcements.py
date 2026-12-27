@@ -7,7 +7,8 @@ from uuid import UUID
 import structlog
 
 from bot.application.announcements.announcement_audience import AnnouncementAudience, ServerFinder
-from bot.application.announcements.announcer import AnnouncementRoute, Announcer
+from bot.application.announcements.announcement_route import AnnouncementRoute
+from bot.application.announcements.announcer import Announcer
 from bot.domain.models.chats.announcement import Announcement, AnnouncementStatus
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore

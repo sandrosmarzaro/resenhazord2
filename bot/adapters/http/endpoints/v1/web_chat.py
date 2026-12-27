@@ -16,7 +16,7 @@ from bot.adapters.http.auth.web_chat_access import (
     visitor_cookie,
     within_the_checks,
 )
-from bot.adapters.http.schemas import (
+from bot.adapters.http.schemas.web_chat import (
     ChatPart,
     VisitorCheck,
     WebChatAnswer,

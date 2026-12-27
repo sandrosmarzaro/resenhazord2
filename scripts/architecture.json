@@ -1,15 +1,7 @@
 {
-  "file_lines": {
-    "bot/adapters/broker/command_consumer.py": 208,
-    "bot/adapters/http/endpoints/v1/bot/announcements.py": 260,
-    "bot/adapters/http/schemas.py": 228,
-    "bot/application/announcements/announcer.py": 206,
-    "bot/infrastructure/announcements/announcement_store.py": 216
-  },
+  "file_lines": {},
   "class_lines": {
-    "bot/adapters/broker/command_consumer.py:CommandConsumer": 164,
     "bot/application/agent/llm_command_mapper.py:LLMCommandMapper": 155,
-    "bot/application/announcements/announcer.py:Announcer": 159,
     "bot/domain/commands/base.py:Command": 151,
     "bot/domain/commands/fun/lottery.py:LotteryCommand": 170,
     "bot/domain/commands/games/hearthstone.py:HearthstoneCommand": 166,
@@ -17,8 +9,6 @@
     "bot/domain/commands/group/group_mentions.py:GroupMentionsCommand": 158,
     "bot/domain/commands/info/movie_series.py:MovieSeriesCommand": 169,
     "bot/domain/services/media/ytdlp.py:YtDlpService": 182,
-    "bot/infrastructure/announcements/announcement_store.py:SqlAnnouncementStore": 187,
-    "bot/infrastructure/broker/broker.py:RabbitBroker": 157,
     "bot/settings.py:Settings": 161
   },
   "public_methods": {
@@ -105,7 +95,6 @@
     "TIMEZONE = ZoneInfo('America/Sao_Paulo')": 4
   },
   "comment_blocks": {
-    "bot/adapters/broker/command_consumer.py": 5,
     "bot/adapters/broker/command_envelope.py": 3,
     "bot/adapters/broker/delivery_guard.py": 6,
     "bot/adapters/broker/reply_ceiling.py": 3,
@@ -115,7 +104,7 @@
     "bot/adapters/discord/member_standing.py": 2,
     "bot/adapters/discord/renderer.py": 4,
     "bot/adapters/http/auth/visitor_address.py": 2,
-    "bot/adapters/http/schemas.py": 2,
+    "bot/adapters/http/schemas/web_chat.py": 2,
     "bot/adapters/telegram/adapter.py": 2,
     "bot/adapters/telegram/agent_router.py": 2,
     "bot/adapters/whatsapp/announcements.py": 2,
@@ -124,7 +113,7 @@
     "bot/adapters/whatsapp/voice_note.py": 2,
     "bot/application/agent/agent_routing.py": 2,
     "bot/application/agent/llm_command_mapper.py": 3,
-    "bot/application/announcements/announcer.py": 2,
+    "bot/application/announcements/announcement_route.py": 2,
     "bot/application/announcements/birthday_scheduler.py": 2,
     "bot/application/chats/member_groups.py": 2,
     "bot/application/commands/bot_switches.py": 2,
@@ -187,7 +176,6 @@
     "bot/domain/shared/transient_errors.py": 2,
     "bot/domain/shared/work.py": 2,
     "bot/infrastructure/agent/token_budget.py": 2,
-    "bot/infrastructure/broker/broker.py": 5,
     "bot/infrastructure/broker/dead_letters.py": 2,
     "bot/infrastructure/bug_report/command_trail.py": 2,
     "bot/infrastructure/bug_report/execution_store.py": 2,

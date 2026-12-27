@@ -1,6 +1,6 @@
 from bot.adapters.discord.bot import DiscordBot
 from bot.application.announcements.announcement_pace import SteadyPace
-from bot.application.announcements.announcer import AnnouncementRoute
+from bot.application.announcements.announcement_route import AnnouncementRoute
 from bot.composition.runtime import Runtime
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.platform.platform_supervisor import Shutdown

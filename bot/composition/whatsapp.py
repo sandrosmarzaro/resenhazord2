@@ -12,7 +12,7 @@ from bot.adapters.whatsapp.member_standing import other_id as whatsapp_other_id
 from bot.adapters.whatsapp.member_standing import standing as whatsapp_standing
 from bot.application.agent.throttled_agent import ThrottledAgent
 from bot.application.announcements.announcement_pace import WhatsAppPace
-from bot.application.announcements.announcer import AnnouncementRoute
+from bot.application.announcements.announcement_route import AnnouncementRoute
 from bot.application.announcements.birthday_scheduler import BirthdayScheduler
 from bot.application.commands.command_handler import CommandHandler
 from bot.composition.redis_client import redis_client

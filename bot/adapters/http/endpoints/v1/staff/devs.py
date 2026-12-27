@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from bot.adapters.http.auth.owner_auth import owner_from_the_panel
 from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
-from bot.adapters.http.schemas import PersonBody
+from bot.adapters.http.schemas.staff import PersonBody
 from bot.application.chats.dev_roster import DevRoster
 from bot.application.chats.people import People
 from bot.domain.exceptions import ExternalServiceError
