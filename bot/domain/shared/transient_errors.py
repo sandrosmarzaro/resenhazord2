@@ -4,8 +4,7 @@ from http import HTTPStatus
 import httpx
 
 
-# A failure worth the broker's delayed retry: the upstream is down or slow, not
-# telling us the request is wrong. 4xx and bad payloads stay with the command.
+# Worth a retry: the upstream is down or slow. A 4xx stays with the command.
 @singledispatch
 def is_transient(_error: BaseException) -> bool:
     return False

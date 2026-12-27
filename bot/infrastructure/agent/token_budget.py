@@ -45,8 +45,7 @@ class TokenBudget:
     a balance can dip below zero and then blocks until it refills."""
 
     _KEY_PREFIX: ClassVar[str] = 'agent_budget'
-    # Refills the bucket up to now, then debits the cost. The key expires when the
-    # bucket would be full again, since a missing bucket reads as full.
+    # A missing bucket reads as full, so the key expires when it would be full again.
     _SETTLE_SCRIPT: ClassVar[str] = """
 local capacity, rate = tonumber(ARGV[1]), tonumber(ARGV[2])
 local now, cost = tonumber(ARGV[3]), tonumber(ARGV[4])

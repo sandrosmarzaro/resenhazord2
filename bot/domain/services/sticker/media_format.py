@@ -34,9 +34,7 @@ class MediaFormat:
 
     @classmethod
     def frame_durations(cls, buffer: bytes, n_frames: int) -> list[int]:
-        # PIL's WEBP reader does not surface per-frame durations reliably
-        # (returns None/0 for many inputs), so read them straight from ANMF
-        # chunks in the RIFF container.
+        # Pillow doesn't tell each frame's duration, so it comes from the ANMF chunks.
         durations: list[int] = []
         header_size = 8
         pos = 12

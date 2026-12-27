@@ -37,8 +37,7 @@ class MemberBlocks:
     async def apply(
         self, data: CommandData, verb: str, whatsapp: WhatsAppPort | None
     ) -> BotMessage:
-        # Discord and Telegram mentions don't reach the core as user ids yet, so only a
-        # WhatsApp group can name whom to block.
+        # Discord and Telegram mentions don't reach the core as user ids yet.
         is_whatsapp = (data.platform or Platform.WHATSAPP) == Platform.WHATSAPP
         if whatsapp is None or not data.is_group or not is_whatsapp:
             return Reply.to(data).text(UNSUPPORTED)

@@ -1,6 +1,4 @@
-# ,porno <categoria> → RedGifs tag. Keys carry no accents, since the command folds the input.
-# Left out on purpose: tags that suggest minors (Teen, Petite, Cute, 18 Years Old), Celebrity
-# (deepfakes), Ai Generated, and drawn content, which ,hentai covers.
+# No accents in the keys. Tags that suggest minors, celebrities or AI are left out on purpose.
 PORN_CATEGORIES: frozendict[str, str] = frozendict(
     {
         'amadora': 'Amateur',

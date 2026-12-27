@@ -21,8 +21,7 @@ class _RedactingRepr(reprlib.Repr):
     def repr_bytes(self, value: bytes, _level: int) -> str:
         return f'<{len(value)} bytes>'
 
-    # reprlib keeps a long string's head and tail, which can split a name from its
-    # secret; each string is redacted whole before it is cut.
+    # reprlib's cut could split a name from its secret, so the string is redacted first.
     def repr_str(self, value: str, _level: int) -> str:
         redacted = TelemetryRedactor.text(value[: TelemetryRedactor.MAX_INPUT_CHARS])
         return repr(redacted)[: self.maxstring]
@@ -41,16 +40,13 @@ class TelemetryRedactor:
     """
 
     MAX_CHARS: ClassVar[int] = 300
-    # Redaction runs on this much of a value before the cut, so the cut never splits a
-    # secret the patterns would have caught.
+    # Redacted before the cut, so the cut never splits a secret.
     MAX_INPUT_CHARS: ClassVar[int] = 4096
     HASH_CHARS: ClassVar[int] = 10
     _KEY: ClassVar[bytes] = secrets.token_bytes(32)
-    # Each element is capped and the nesting is shallow, so the whole repr is bounded
-    # before it is cut to MAX_INPUT_CHARS.
+    # Bounded, so a huge value never becomes a huge text.
     _REPR: ClassVar[reprlib.Repr] = _RedactingRepr(maxstring=1024, maxother=1024, maxlevel=2)
-    # A WhatsApp JID or LID of any length, an old-style group id, or a run of digits
-    # and separators that reads as a phone number.
+    # A WhatsApp id, an old group id, or digits that read as a phone number.
     _IDENTITY: ClassVar[re.Pattern[str]] = re.compile(
         r'(?<!\d)(?:\d++-\d++@g\.us'
         r'|\d{6,}+(?::\d++)?@(?:s\.whatsapp\.net|lid|g\.us|c\.us)'
@@ -78,8 +74,7 @@ class TelemetryRedactor:
 
     @classmethod
     def _strip_url(cls, match: re.Match[str]) -> str:
-        # Userinfo is everything up to the authority's last @, so a password holding @,
-        # :, ? or # goes whole; then the query string and the fragment are dropped.
+        # Up to the last @, so a password that holds @, :, ? or # goes whole.
         scheme, rest = match.groups()
         authority, slash, path = rest.partition('/')
         if '@' in authority:
@@ -99,8 +94,7 @@ class TelemetryRedactor:
             return f'{name}{separator}{quote}{REDACTED}{quote}'
         if not quote:
             return match.group()
-        # Another name's quoted value can hold a secret pair of its own. Its text has no
-        # quote of the same kind, so the nested pass is shorter and ends.
+        # A quoted value can hold a secret pair of its own.
         return f'{name}{separator}{NAMED_VALUE.sub(cls._hide_named_value, value)}'
 
     @classmethod

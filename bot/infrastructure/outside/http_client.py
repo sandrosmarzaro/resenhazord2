@@ -12,8 +12,7 @@ from bot.domain.exceptions import ResponseTooLargeError
 class HttpClient:
     _client: httpx.AsyncClient | None = None
     _TIMEOUT = httpx.Timeout(30.0, connect=5.0)
-    # httpx-retries' default also retries read timeouts, so one hanging upstream would
-    # hold its command for four 30 s reads. A read timeout fails at once instead.
+    # No read timeout here: a hanging upstream would hold its command for four reads of 30 s.
     _RETRYABLE_ERRORS = (httpx.ConnectTimeout, httpx.NetworkError, httpx.RemoteProtocolError)
 
     @classmethod
@@ -61,16 +60,14 @@ class HttpClient:
         try:
             await cls._stream_to(file, url, max_bytes, **kwargs)
         except BaseException:
-            # A partial or over-cap file never stays behind, a cancelled one included.
-            # Shielded: an await in a cancelled scope would be cancelled again.
+            # Shielded, since an await in a cancelled scope is cancelled again.
             with anyio.CancelScope(shield=True):
                 await anyio.Path(file).unlink(missing_ok=True)
             raise
 
     @classmethod
     async def _stream_to(cls, file: Path, url: str, max_bytes: int, **kwargs) -> None:
-        # Counted as it streams, so the body never sits in memory and a missing or
-        # wrong Content-Length can't slip a larger file past the cap.
+        # Counted as it streams, so a wrong Content-Length can't slip a larger file.
         async with cls.client().stream('GET', url, **kwargs) as response:
             response.raise_for_status()
             written = 0

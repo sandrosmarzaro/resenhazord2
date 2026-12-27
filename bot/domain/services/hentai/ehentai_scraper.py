@@ -15,11 +15,9 @@ from bot.ports.outside.http_port import HttpPort
 class EHentaiScraper:
     SITE_URL = 'https://e-hentai.org'
     API_URL = 'https://api.e-hentai.org/api.php'
-    # A bitmask of the categories to hide. Leaves doujinshi, manga, artist CG and game CG,
-    # since the others hold real people and non-H.
+    # A bitmask that leaves doujinshi, manga, artist CG and game CG.
     HIDDEN_CATEGORIES = 993
-    # The listing has no random order, so a random gallery id is the page cursor. Both
-    # bounds sit inside the id range (past 4.29M in 2026), and it only ever grows.
+    # There is no random order, so a random id inside the known range is the page cursor.
     MIN_CURSOR = 100_000
     MAX_CURSOR = 4_000_000
     TAG_NAMESPACES: ClassVar[tuple[str, ...]] = ('female', 'male', 'mixed', 'other')

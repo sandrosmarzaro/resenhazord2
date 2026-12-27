@@ -40,8 +40,7 @@ class AgentGraphNodes:
     """LangGraph glue: each node loads the turn, delegates, and stores primitives back.
     The conversation rules live in Conversation; the edges in GraphAgentOrchestrator."""
 
-    # A reply that keeps waiting stores its text as the pending question, plus the
-    # decision's command when there is one (that makes it a yes/no confirmation).
+    # What waits for an answer stores its text, and the command when it is a yes or no.
     _REPLIES: ClassVar[frozendict[str, _ReplySpec]] = frozendict(
         {
             'ask': _ReplySpec(CLARIFY_PREFIX, keeps_waiting=True),
@@ -126,8 +125,7 @@ class AgentGraphNodes:
         result = self._run(config, command)
         return self._finish(AgentDecision(AgentOutcome.CONFIRMED), result, Conversation())
 
-    # Async with nothing to await: LangGraph runs a plain node in a thread, where the capture
-    # couldn't start its background save.
+    # Async, or LangGraph would run it in a thread, where the capture can't start its save.
     async def _confirm(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
         curation_id = self._feedback.proposed(data_of(config), decision_of(state))
         turn = self._propose(state, config)

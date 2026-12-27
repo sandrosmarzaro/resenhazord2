@@ -5,8 +5,7 @@ from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 
 class MongoDevList:
-    # One entry per dev: the first JID is the _id, the others are its aliases. One form
-    # is enough to recognize a dev, and also to revoke every other.
+    # One entry per dev: the first JID is the _id, and the others are its aliases.
     COLLECTION = 'dev_list'
     JID_SUFFIXES = ('@lid', '@s.whatsapp.net')
     NAMESPACED_PREFIXES = ('discord:', 'telegram:')

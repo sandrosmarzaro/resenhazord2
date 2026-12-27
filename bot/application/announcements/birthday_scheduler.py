@@ -37,8 +37,7 @@ class BirthdayScheduler:
         self._clock = clock or (lambda: datetime.now(BR_TIMEZONE))
 
     async def run(self) -> None:
-        # Celebrating on start covers a midnight the core was down for; the
-        # once-a-day claim keeps a later restart from greeting twice.
+        # Covers a midnight the core was down for. The daily claim avoids a second greeting.
         while True:
             today = self._clock().date()
             try:

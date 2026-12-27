@@ -7,8 +7,7 @@ from bot.ports.storage.config_store_port import ConfigStorePort
 
 
 class CachedConfigStore:
-    # Every write goes through this store and invalidates its entry, so the TTL only
-    # bounds staleness from edits made straight in the database.
+    # Only for edits made straight in the database, since every write clears its entry.
     _TTL_SECONDS = 3600.0
 
     def __init__(self, store: ConfigStorePort) -> None:

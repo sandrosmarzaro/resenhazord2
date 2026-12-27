@@ -68,8 +68,7 @@ class TelegramAgentRouter:
             if strategy is None:
                 await self._reply_text(port, chat.id, self.UNKNOWN_COMMAND_MESSAGE)
                 return
-            # The agent's pick passes the same checks as a typed command. An empty
-            # rejection is a blocked member, who gets no reply at all.
+            # An empty rejection is a blocked member, who gets no reply at all.
             rejection = await self._gate.rejection_text(strategy, result)
             if rejection:
                 await self._reply_text(port, chat.id, rejection)
@@ -84,8 +83,7 @@ class TelegramAgentRouter:
         chat_id: int,
         command_name: str,
     ) -> None:
-        # The trail spans the run and every reply, so the record is stored under the
-        # ids of the messages a dev can later answer with /bug.
+        # Open until the last reply, so /bug finds the record by any of the messages.
         async with CommandTrail.open(data, self._executions):
             try:
                 messages = await strategy.run(data)

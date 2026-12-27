@@ -55,8 +55,7 @@ class RedGifs:
         return RedGifsMedia(url=item['urls']['sd'], is_video=item['type'] == self.VIDEO_TYPE)
 
     async def download(self, video_url: str, target: DownloadTarget | None = None) -> bytes | Path:
-        # WhatsApp rejects RedGifs' mp4 as is, so it goes remuxed, not as a URL. Both
-        # files stay on disk: by reference, only the remuxed one's path comes back.
+        # WhatsApp rejects RedGifs' mp4 as it is, so it goes remuxed.
         target = target or DownloadTarget.for_reply()
         with target.file() as name:
             source = name.with_suffix('.download')

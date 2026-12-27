@@ -43,8 +43,6 @@ class LangChainProvider:
 
     @classmethod
     def from_credentials(cls, groq_key: str, google_key: str) -> 'LangChainProvider':
-        # Gemini rides its OpenAI-compatible endpoint through ChatOpenAI + a custom
-        # base_url. Keys are wrapped in SecretStr.
         models: list[_Model] = []
         if groq_key:
             groq_chat = ChatGroq(
@@ -82,8 +80,7 @@ class LangChainProvider:
         try:
             return await forced.ainvoke([SystemMessage(content=cls.TOOL_RULE), request])
         except groq.BadRequestError as error:
-            # Groq refuses a text answer to a forced call, but hands the text back. A second
-            # call would not fit its free tokens per minute.
+            # Groq hands back the text it refused, and a second call wouldn't fit the free tokens.
             text = cls._refused_text(error)
             if not text:
                 raise

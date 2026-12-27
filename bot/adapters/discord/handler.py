@@ -74,8 +74,7 @@ class DiscordInteractionHandler:
         await self._run_and_reply(port, strategy, data, command_name)
 
     async def _run_and_reply(self, port: DiscordPort, strategy, data, command_name: str) -> None:
-        # The trail spans the run and every followup, so the record is stored under the
-        # ids of the messages a dev can later point ,bug at.
+        # Open until the last followup, so ,bug finds the record by any of the messages.
         async with CommandTrail.open(data, self._executions):
             try:
                 messages = await strategy.run(data)

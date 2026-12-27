@@ -109,15 +109,12 @@ class CommandGate:
         return Rejection(reason, text if first else '')
 
     async def _is_blocked(self, data: CommandData) -> bool:
-        # Devs are exempt, so one can always fix a misconfigured group. The dev lookup
-        # only runs for a blocked sender.
+        # Devs are exempt, so one can always fix a misconfigured group.
         if not await self._config.is_blocked(data):
             return False
         return not await self._dev_list.is_dev(DevKey.of(data))
 
     async def _is_dev(self, command: Command, data: CommandData, repeat: int) -> bool:
-        # Only a dev command or a batch needs the lookup, so most commands skip a Mongo
-        # round trip.
         if command.config.scope != CommandScope.DEV and repeat == 1:
             return False
         return await self._dev_list.is_dev(DevKey.of(data))

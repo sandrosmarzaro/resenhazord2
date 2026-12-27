@@ -79,8 +79,7 @@ class DiscordBot:
         return DiscordAnnouncements(self._client)
 
     async def _stay_connected(self) -> None:
-        # connect() reconnects on its own once a session exists, but dies when the
-        # first handshake fails: discord.py then reads ws.sequence while ws is None.
+        # discord.py reconnects by itself, but dies when the first handshake fails.
         delay = self.RECONNECT_INITIAL_DELAY_SECS
         while True:
             try:
@@ -166,8 +165,7 @@ class DiscordBot:
 
     @staticmethod
     async def _clear_guild_commands(tree: app_commands.CommandTree, guild: discord.Guild) -> None:
-        # Commands were once synced per guild too. The tree holds no guild commands, so
-        # this overwrites those stale duplicates with nothing.
+        # Overwrites with nothing the commands once synced per guild.
         try:
             await tree.sync(guild=guild)
         except discord.Forbidden:

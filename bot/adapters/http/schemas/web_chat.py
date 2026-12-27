@@ -18,8 +18,7 @@ class WebChatMessage(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     text: str = Field(min_length=1, max_length=200)
-    # The browser's, as in America/Sao_Paulo. It may be an old name that the server's list
-    # no longer has, so only its shape is checked.
+    # Only the shape is checked: a browser may send an old name that the server's list lacks.
     timezone: str = Field(default='', max_length=64, pattern=r'^[\w+/-]*$')
 
 

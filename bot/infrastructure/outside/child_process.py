@@ -10,12 +10,9 @@ import anyio
 async def run_process(
     *args: str, timeout_seconds: float, error: Callable[[str], Exception]
 ) -> tuple[bytes, bytes]:
-    # A cancelled communicate() leaves the child running on files its caller then
-    # removes (#480): kill it on timeout and on cancel alike, and reap it. Its own
-    # session puts what it starts (yt-dlp's ffmpeg) in the group the kill reaches.
+    # Its own session, so a kill on timeout or cancel reaches yt-dlp's ffmpeg (#480).
     program = args[0]
-    # Shielded: the child can start its own before the spawn returns, and CPython's
-    # cleanup of an interrupted spawn kills the child alone.
+    # Shielded: an interrupted spawn would kill the child and leave what it started.
     with anyio.CancelScope(shield=True):
         process = await asyncio.create_subprocess_exec(
             *args,
@@ -40,8 +37,7 @@ async def run_process(
 
 
 async def _kill_group(process: asyncio.subprocess.Process) -> None:
-    # The child may have exited already while what it started holds the pipes open,
-    # and the group is gone once all of them have.
+    # The group is gone once all that it started has exited.
     with contextlib.suppress(ProcessLookupError):
         os.killpg(process.pid, signal.SIGKILL)
     with anyio.CancelScope(shield=True):

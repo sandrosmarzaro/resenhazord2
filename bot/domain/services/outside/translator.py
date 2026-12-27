@@ -9,9 +9,7 @@ logger = structlog.get_logger()
 
 
 class Translator:
-    # Google blocks each client id per IP on its own. The gtx client gets the "unusual
-    # traffic" 429 for hours on datacenter IPs, while the Chrome dictionary extension's
-    # client still answers from the same IP, so it goes first.
+    # Google blocks each client by IP on its own, and this one still answers from a datacenter.
     DICTIONARY_URL = 'https://translate.googleapis.com/translate_a/t'
     TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single'
     _ERRORS: ClassVar[tuple[type[Exception], ...]] = (

@@ -24,8 +24,7 @@ class FipeClient:
         return response.json()
 
     async def details(self, brand_code: str, model_code: int, year_code: str) -> dict[str, Any]:
-        # A year FIPE has no price for answers 404 with an {"error": ...} body, which the
-        # caller reads as "try the next year".
+        # A year with no price answers 404 with an error body, and the caller tries the next year.
         response = await self._get(f'{brand_code}/modelos/{model_code}/anos/{year_code}')
         if response.status_code != HTTPStatus.NOT_FOUND:
             response.raise_for_status()

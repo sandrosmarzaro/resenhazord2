@@ -88,8 +88,7 @@ class DevCommand(Command):
         return [Reply.to(data).text('🛠️ *Devs* 🛠️\n\n' + '\n'.join(lines))]
 
     async def _member_jids(self, data: CommandData, jid: str) -> list[str]:
-        # A mention can name a LID while the group sends the phone number as sender, and a
-        # DM the other way around, so a dev is stored under both.
+        # A group and a DM may name a person by different ids, so a dev is stored under both.
         if not self._in_whatsapp_group(data):
             return [jid]
         metadata = await self.whatsapp.group_metadata(data.jid)

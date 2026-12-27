@@ -29,9 +29,7 @@ class Animation:
         seconds = sum(self.durations) / 1000
         return VideoClip(fps=len(self.frames) / seconds, seconds=seconds)
 
-    # The first frame centred in each 1/fps slot stands for it, holding until the next
-    # one: a frame held longer than a slot keeps its whole time. Centres, not starts:
-    # durations rounded to whole milliseconds would put starts on the slot edges.
+    # Centres, not starts: durations rounded to milliseconds would put starts on the slot edges.
     def at(self, fps: float) -> Frames:
         frames: list[Image.Image] = []
         durations: list[int] = []

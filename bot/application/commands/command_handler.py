@@ -85,8 +85,7 @@ class CommandHandler:
         if rejection is not None:
             return rejection
 
-        # Only a command that will run reaches the hook, so a rejected ,dl is answered
-        # here and never moves to the consumer's exclusive queue.
+        # After every check, so a rejected ,dl never moves to the exclusive queue.
         if on_match:
             await on_match(command, data)
 
@@ -99,8 +98,7 @@ class CommandHandler:
         data: CommandData,
         repeat: int,
     ) -> list[BotMessage]:
-        # An unexpected failure propagates unlogged: the consumer logs it once, with the
-        # correlation id, and answers the user.
+        # An unexpected failure goes up unlogged: the consumer logs it once.
         messages: list[BotMessage] = []
         for done in range(repeat):
             try:
@@ -108,8 +106,7 @@ class CommandHandler:
             except ExternalServiceError as error:
                 if not done:
                     raise
-                # A retry replays the whole batch, so the iterations already done would
-                # run again (a third removal for ,ban 2x). The batch ends here instead.
+                # A retry would replay the whole batch, with a third removal for ,ban 2x.
                 logger.warning('batch_retry_skipped', done=done, error=str(error))
                 return [*messages, Reply.to(data).text(error.user_message)]
         return messages

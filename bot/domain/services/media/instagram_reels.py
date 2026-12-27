@@ -6,12 +6,9 @@ from bot.ports.outside.http_port import HttpPort
 
 
 class InstagramReels:
-    # A logged-out visit to the Reels tab ships its first page of reels inside the HTML,
-    # as the relay preload of PolarisLoggedOutDesktopWWWClipsContainerQuery. Reading it
-    # needs no account, no lsd token and no doc_id, and each visit draws a fresh batch.
+    # A logged-out visit brings its first reels inside the HTML, with no account or token.
     FEED_URL: ClassVar[str] = 'https://www.instagram.com/reels/'
-    # Without a navigation request the page comes back as an error shell or without
-    # the preload.
+    # Without a navigation request the page comes with no reels.
     PAGE_HEADERS: ClassVar[dict[str, str]] = {**BROWSER_HEADERS, 'Sec-Fetch-Mode': 'navigate'}
     FEED_MARKER: ClassVar[str] = '"xig_logged_out_reels_feed":'
     REEL_URL: ClassVar[str] = 'https://www.instagram.com/reel/{code}/'

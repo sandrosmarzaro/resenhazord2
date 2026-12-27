@@ -8,8 +8,7 @@ from sqlalchemy.ext.asyncio import (
 
 class Database:
     _POOL_SIZE = 5
-    # Neon scales to zero and closes idle connections; pre-ping discards a dead
-    # pooled connection and reconnects, recycle drops connections past the cutoff.
+    # Neon closes idle connections when it scales to zero.
     _POOL_RECYCLE_SECONDS = 300
 
     _engine: AsyncEngine | None = None

@@ -31,8 +31,7 @@ class ShortCommand(Command):
     NO_RESULTS: ClassVar[str] = 'Não achei nenhum short sobre *{term}* 😕'
     DOWNLOAD_FAILED: ClassVar[str] = 'Não consegui baixar um short agora, tenta de novo! 😅'
     LINK: ClassVar[str] = 'Não consegui baixar esse short, mas dá pra ver por aqui 👇\n{url}'
-    # YouTube refuses some shorts to a datacenter IP that plays the rest (#490), so a
-    # failed one gives way to the next. When it refuses them all, the link goes instead (#525).
+    # YouTube refuses some shorts to a datacenter IP that plays the rest (#490).
     MAX_DOWNLOAD_ATTEMPTS: ClassVar[int] = 3
     # All the attempts together hold the exclusive lane no longer than one ,dl download.
     DOWNLOAD_DEADLINE_SECONDS: ClassVar[float] = YtDlpService.DOWNLOAD_TIMEOUT_SECONDS

@@ -7,8 +7,7 @@ from bot.data.media.sticker import STICKER_FPS_LADDER
 
 @dataclass(frozen=True)
 class VideoClip:
-    # ffprobe leaves out what it can't tell. Assuming the most keeps the ladder honest:
-    # the fps filter only repeats frames, and a sticker is never longer than its cap.
+    # What ffprobe can't tell is assumed to be the most, so the ladder never overshoots.
     UNKNOWN_FPS: ClassVar[float] = STICKER_FPS_LADDER[0][0]
 
     fps: float

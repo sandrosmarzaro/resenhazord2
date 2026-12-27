@@ -21,8 +21,7 @@ class TelemetryFieldPolicy:
     """
 
     _IDENTITY_SUFFIXES: ClassVar[tuple[str, ...]] = ('_id', 'jid')
-    # An allowed name shows its value only when the value is plain: an object's repr
-    # can hold anything, a JID or a token among them.
+    # An object's repr can hold anything, a token among them.
     _PLAIN_TYPES: ClassVar[tuple[type, ...]] = (str, int, float, bool, type(None))
 
     @classmethod
@@ -30,8 +29,7 @@ class TelemetryFieldPolicy:
         lowered = name.lower()
         if any(part in lowered for part in SECRET_NAME_PARTS):
             return REDACTED
-        # An id is hashed whole by its name: a Telegram or Discord id is too short for
-        # the text patterns to tell it from any other number.
+        # A Telegram or Discord id is too short for the text patterns.
         if lowered in IDENTITY_FIELDS or lowered.endswith(cls._IDENTITY_SUFFIXES):
             return TelemetryRedactor.identity(str(value))
         if lowered in URL_FIELDS:

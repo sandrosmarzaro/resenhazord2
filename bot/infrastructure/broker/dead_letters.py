@@ -48,8 +48,7 @@ class DeadLetter:
 
     @staticmethod
     def _failed_at(message: AbstractIncomingMessage) -> datetime | None:
-        # RetryRouter parks a command with a new message, dated on publish. A poison one is
-        # dead-lettered by the broker, which dates each queue it died in.
+        # RetryRouter dates its message on publish, and the broker dates each queue of a poison one.
         deaths: Any = message.headers.get('x-death') or []
         times = [message.timestamp, *(death['time'] for death in deaths)]
         return max(filter(None, times), default=None)

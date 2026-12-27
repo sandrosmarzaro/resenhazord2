@@ -28,8 +28,7 @@ class HealthLog:
 
     def record(self, command: str, failure: BaseException | None) -> None:
         """Count in the background, so the reply never waits for a statistic."""
-        # What a library raised says more than the error the bot wraps it in. Only the type:
-        # a message may carry a URL, and the error itself holds the command's media.
+        # Only the type: a message may carry a URL, and the error holds the command's media.
         error = type(failure.__cause__ or failure).__name__ if failure else ''
         task = asyncio.create_task(self._count(command, error))
         self._writing.add(task)

@@ -10,13 +10,11 @@ from bot.infrastructure.outside.http_client import HttpClient
 
 
 class VoiceNote:
-    # A group status carries audio only as a voice note, and WhatsApp plays a voice
-    # note only as ogg/opus: any other format shows "something is wrong with the file".
+    # WhatsApp plays a voice note only as ogg/opus.
     MIMETYPE: ClassVar[str] = 'audio/ogg; codecs=opus'
     # Any member can hand ffmpeg a file: cap how much of it is read and how long it runs.
     _MAX_SECONDS: ClassVar[int] = 600
-    # A crafted "audio" can be an hls or concat playlist that makes ffmpeg fetch URLs
-    # or read local files: open only the input file, as one of the audio containers.
+    # Only the input file: a crafted audio can be a playlist that fetches URLs or reads local files.
     _INPUT_ARGS: ClassVar[tuple[str, ...]] = (
         '-protocol_whitelist',
         'file',

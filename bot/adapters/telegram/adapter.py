@@ -84,8 +84,7 @@ class TelegramBotAdapter:
         if outbound.path is None:
             yield cls._resolve_media(outbound)
             return
-        # httpx streams the open handle, so the core never holds the video (#462). The
-        # spool entry goes at once: the handle keeps it readable until the upload ends.
+        # The open handle keeps the file readable until the upload ends (#462).
         with outbound.path.open('rb') as file:
             outbound.path.unlink()
             yield InputFile(file, filename=outbound.filename, read_file_handle=False)

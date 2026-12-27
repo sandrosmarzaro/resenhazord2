@@ -9,8 +9,6 @@ from bot.ports.outside.process_port import ProcessPort
 
 
 class StickerAudio:
-    # A video's soundtrack, cut like its sticker, as the ogg/opus WhatsApp's own audio
-    # stickers carry.
     _PROBE_ARGS: ClassVar[tuple[str, ...]] = (
         '-select_streams',
         'a:0',
@@ -30,8 +28,7 @@ class StickerAudio:
         'libopus',
         '-b:a',
         '64k',
-        # A phone's AAC track starts with priming samples that ffmpeg carries into the
-        # ogg as negative timestamps, and Android won't play the sticker's sound then.
+        # Android won't play a sticker's sound that starts at a negative timestamp.
         '-avoid_negative_ts',
         'make_zero',
         '-f',

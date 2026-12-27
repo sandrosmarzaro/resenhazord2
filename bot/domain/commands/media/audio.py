@@ -76,8 +76,6 @@ class AudioCommand(Command):
         result: list[str] = []
         start = 0
 
-        # Past the first check more than MAX_CHUNK_LENGTH letters remain, so end + 1 is
-        # always inside the text and the loop only leaves through that check.
         while True:
             if len(text) - start <= self.MAX_CHUNK_LENGTH:
                 result.append(text[start:])

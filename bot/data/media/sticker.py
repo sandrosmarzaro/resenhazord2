@@ -2,10 +2,7 @@ STICKER_SIZE: tuple[int, int] = (512, 512)
 MAX_ANIMATED_STICKER_BYTES = 500_000
 MAX_STICKER_QUALITY = 95
 
-# (fps, lowest quality) steps an animated sticker walks down until it fits the limit.
-# People complain about choppy stickers more than blurry ones, so each step gives up a
-# little quality before the next one drops frames, down to q10. libwebp encodes every
-# frame whole, so 10 s of camera footage only fits at around 10-15 fps.
+# (fps, lowest quality). Choppy stickers bother people more than blurry ones.
 STICKER_FPS_LADDER: tuple[tuple[int, int], ...] = (
     (30, 50),
     (24, 35),
@@ -21,8 +18,7 @@ STICKER_FPS_LADDER: tuple[tuple[int, int], ...] = (
 # Sticker types that fill the frame (cropping the overflow) instead of letterboxing.
 COVER_STICKER_TYPES: frozenset[str] = frozenset({'crop', 'circle', 'rounded'})
 
-# ffmpeg geq alpha expressions with the same shapes FrameShaper masks images with:
-# a circle inscribed in the frame, and a rounded rectangle with a radius of 1/8.
+# ffmpeg geq expressions with the same shapes that FrameShaper gives to images.
 VIDEO_ALPHA_MASKS: frozendict[str, str] = frozendict(
     {
         'circle': '255*lte(hypot(X+0.5-W/2,Y+0.5-H/2),W/2)',

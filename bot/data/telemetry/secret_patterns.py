@@ -12,8 +12,7 @@ SECRET_PATTERNS = (
     (re.compile(r'bot\d++:[\w-]++'), f'bot{REDACTED}'),
     (re.compile(r'(?<!\d)\d{6,}+:[\w-]{30,}+'), REDACTED),
     (re.compile(r'(?i)\b(bearer|basic)\s++[\w.~+/=-]{8,}+'), rf'\1 {REDACTED}'),
-    # After "bot" or "token" the credential must hold a digit, so a plain word after
-    # either in a sentence stays readable.
+    # The credential must hold a digit, so a plain word after "bot" stays readable.
     (
         re.compile(r'(?i)\b(bot|token)\s++(?=[\w.~+/=-]*\d)[\w.~+/=-]{8,}+'),
         rf'\1 {REDACTED}',
@@ -26,9 +25,7 @@ SECRET_PATTERNS = (
     ),
     (re.compile(r'\bAKIA[0-9A-Z]{16}\b'), REDACTED),
 )
-# A name, its separator and its value; the name is checked in Python. A quoted
-# value runs to its closing quote (or the line's end), an unquoted one takes an
-# auth scheme word along with the credential after it.
+# A name, its separator and its value, which may be quoted or follow an auth scheme.
 NAMED_VALUE = re.compile(
     r'(?<![\w-])([\w-]++)(["\']?\s*+[:=]\s*+)'
     r'(?:"[^"\n]*+"?|\'[^\'\n]*+\'?'

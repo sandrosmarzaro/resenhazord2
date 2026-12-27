@@ -98,8 +98,7 @@ class Rule34Images:
 
     @classmethod
     def _is_sendable(cls, post: Tag) -> bool:
-        # Filtered here and not in the search: the API refuses a longer negative query,
-        # and a shorter one takes seconds on deep pages.
+        # Not in the search: the API refuses a long negative query, and a short one is slow.
         tags = str(post['tags']).lower().split()
         file_name = str(post['file_name']).lower()
         return (
