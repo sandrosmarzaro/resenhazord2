@@ -12,7 +12,7 @@ from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage, MessageContent
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 logger = structlog.get_logger()
 

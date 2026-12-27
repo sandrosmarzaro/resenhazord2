@@ -1,5 +1,5 @@
-from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.data.welcome_messages import WHATSAPP_WELCOME
+from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 
 class GroupWelcomeService:

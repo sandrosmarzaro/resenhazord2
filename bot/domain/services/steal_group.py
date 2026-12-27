@@ -1,9 +1,9 @@
 import structlog
 
-from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.data.roman_numerals import to_roman
 from bot.infrastructure.idempotent_counter import IdempotentCounter
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
+from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 logger = structlog.get_logger()
 

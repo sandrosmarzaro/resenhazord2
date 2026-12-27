@@ -16,7 +16,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.opgg_client import OpggClient, OpggMcpError
 from bot.domain.transient_errors import is_transient
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 

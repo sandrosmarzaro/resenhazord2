@@ -22,7 +22,7 @@ from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import SessionTokens
 from bot.infrastructure.write_limit import WriteLimit
-from bot.ports.config_store_port import ConfigStorePort
+from bot.ports.storage.config_store_port import ConfigStorePort
 from tests.wiring import wired
 
 ORIGIN = 'https://panel.test'

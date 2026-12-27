@@ -1,12 +1,11 @@
 """OP.GG MCP client for fetching League of Legends builds via JSON-RPC."""
 
-import ast
 import json
-import re
 
 import structlog
 
-from bot.ports.http_port import HttpPort
+from bot.domain.parsers.opgg_text import parse_opgg_text
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -20,10 +19,6 @@ class OpggMcpError(Exception):
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
-
-
-def _error(message: str) -> OpggMcpError:
-    return OpggMcpError(message)
 
 
 class OpggClient:
@@ -126,109 +121,7 @@ class OpggClient:
                     return json.loads(item['text'])
                 except json.JSONDecodeError:
                     pass
-                return self._parse_custom_format(item['text'])
+                return parse_opgg_text(item['text'])
 
         msg = _ERROR_NO_CONTENT
         raise OpggMcpError(msg)
-
-    def _parse_custom_format(self, text: str) -> dict:
-        """Parse OP.GG's custom class format into a dict."""
-        result = {}
-        lines = text.strip().split('\n')
-        field_mapping: dict[str, list[str]] = {}
-        for line in lines:
-            if line.startswith('class '):
-                match = re.prefixmatch(r'class (\w+): (.+)', line)
-                if match:
-                    class_name = match.group(1)
-                    fields = [f.strip() for f in match.group(2).split(',')]
-                    field_mapping[class_name.lower()] = fields
-
-        final_match = re.search(r'(\w+)\(([\s\S]*)\)$', text.strip())
-        if final_match:
-            root_class = final_match.group(1).lower()
-            data_str = final_match.group(2)
-            result[root_class] = self._parse_nested(data_str, field_mapping, root_class)
-
-        return result
-
-    def _parse_nested(
-        self, data_str: str, field_mapping: dict[str, list[str]], context: str
-    ) -> dict:
-        """Recursively parse nested class data."""
-        fields = field_mapping.get(context, [])
-        args = self._split_args(data_str)
-        result = {}
-
-        for idx, raw_arg in enumerate(args):
-            field_name = fields[idx] if idx < len(fields) else f'field_{idx}'
-            result[field_name] = self._parse_arg(raw_arg, field_mapping)
-
-        return result
-
-    def _split_args(self, data_str: str) -> list[str]:
-        """Split arguments handling nested parentheses and lists."""
-        args = []
-        depth = 0
-        start = 0
-        in_list = False
-        list_depth = 0
-
-        for i, char in enumerate(data_str):
-            if char == '[':
-                list_depth += 1
-                in_list = True
-            elif char == ']':
-                list_depth -= 1
-                if list_depth == 0:
-                    in_list = False
-            elif char == '(':
-                depth += 1
-            elif char == ')':
-                depth -= 1
-            elif char == ',' and depth == 0 and not in_list:
-                args.append(data_str[start:i].strip())
-                start = i + 1
-        args.append(data_str[start:].strip())
-        return args
-
-    def _parse_arg(
-        self, arg: str, field_mapping: dict[str, list[str]]
-    ) -> dict | list | str | int | float:
-        """Parse a single argument."""
-        arg = arg.strip()
-
-        if arg.startswith('[') and arg.endswith(']'):
-            return self._parse_list(arg)
-        if '(' in arg and arg.endswith(')'):
-            nested_match = re.fullmatch(r'(\w+)\((.*)\)', arg)
-            if nested_match:
-                nested_class = nested_match.group(1).lower()
-                nested_data = nested_match.group(2)
-                return self._parse_nested(nested_data, field_mapping, nested_class)
-        return self._parse_value(arg)
-
-    def _parse_list(self, text: str) -> list:
-        """Parse a list like [1, 2, 3] or ['a', 'b']."""
-        try:
-            return ast.literal_eval(text)
-        except Exception:  # noqa: BLE001
-            return [text]
-
-    def _parse_value(self, text: str) -> str | int | float:
-        """Parse a value that could be string, int, or float."""
-        text = text.strip()
-        try:
-            return int(text)
-        except ValueError:
-            pass
-        try:
-            return float(text)
-        except ValueError:
-            pass
-        is_quoted = (text.startswith('"') and text.endswith('"')) or (
-            text.startswith("'") and text.endswith("'")
-        )
-        if is_quoted:
-            return text[1:-1]
-        return text

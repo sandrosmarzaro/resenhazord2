@@ -22,7 +22,7 @@ from bot.domain.models.football import PlayerProfile, TmPlayer
 from bot.domain.models.message import BotMessage
 from bot.domain.services.fifa_ratings import FifaRatings
 from bot.domain.services.market_dataset import MarketDataset, format_euros
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 
 class FootballPlayerCommand(Command):

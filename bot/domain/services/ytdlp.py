@@ -6,8 +6,8 @@ import anyio
 
 from bot.data.youtube_domains import YOUTUBE_DOMAINS
 from bot.domain.models.download_target import DownloadTarget
-from bot.ports.http_port import HttpPort
-from bot.ports.process_port import ProcessPort
+from bot.ports.outside.http_port import HttpPort
+from bot.ports.outside.process_port import ProcessPort
 
 
 class YtDlpService:

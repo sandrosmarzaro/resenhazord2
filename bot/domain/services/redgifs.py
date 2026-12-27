@@ -16,7 +16,8 @@ from bot.domain.exceptions import (
 from bot.domain.models.download_target import DownloadTarget
 from bot.domain.services.minors_filter import MinorsFilter
 from bot.domain.services.mp4_remux import Mp4Remux
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.download_port import DownloadPort
+from bot.ports.outside.http_port import HttpPort
 
 
 class RedGifs:
@@ -37,8 +38,9 @@ class RedGifs:
     DOWNLOAD_SUFFIX = '.download'
     VIDEO_SUFFIX = '.mp4'
 
-    def __init__(self, http: HttpPort, mp4_remux: Mp4Remux) -> None:
+    def __init__(self, http: HttpPort, downloads: DownloadPort, mp4_remux: Mp4Remux) -> None:
         self._http = http
+        self._downloads = downloads
         self._mp4_remux = mp4_remux
         self._token: str | None = None
 
@@ -70,7 +72,7 @@ class RedGifs:
 
     async def _fetch(self, video_url: str, file: Path, max_bytes: int) -> None:
         try:
-            await self._http.download(
+            await self._downloads.download(
                 video_url, file, max_bytes, timeout=self.REQUEST_TIMEOUT_SECONDS
             )
         except ResponseTooLargeError as error:

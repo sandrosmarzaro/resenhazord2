@@ -13,7 +13,7 @@ from bot.data.broker_topology import COMMANDS_EXCHANGE, REPLIES_QUORUM_QUEUE, WH
 from bot.domain.commands.ban import BanCommand
 from bot.domain.models.command_data import CommandData
 from bot.infrastructure.broker import RabbitBroker
-from bot.ports.broker_port import Delivery
+from bot.ports.platform.broker_port import Delivery
 
 BOT_JID = '5500000000001@s.whatsapp.net'
 OWNER_JID = '5527900000001@s.whatsapp.net'

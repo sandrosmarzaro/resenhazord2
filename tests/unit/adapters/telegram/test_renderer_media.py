@@ -6,7 +6,7 @@ from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import Buffer, MediaUrl, SpooledFile
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 from tests.unit.adapters.telegram.conftest import render
 
 

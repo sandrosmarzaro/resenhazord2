@@ -35,8 +35,8 @@ from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.metrics import record_lane_wait, track_in_flight
 from bot.infrastructure.trace_propagation import extract_trace_context
-from bot.ports.broker_port import BrokerPort, Delivery
-from bot.ports.command_inbox_port import CommandInboxPort
+from bot.ports.platform.broker_port import BrokerPort, Delivery
+from bot.ports.platform.command_inbox_port import CommandInboxPort
 
 logger = structlog.get_logger()
 _tracer = trace.get_tracer(__name__)

@@ -13,7 +13,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from bot.domain.models.llm_response import LLMResponse
-from bot.ports.llm_provider_port import LLMProviderError
+from bot.ports.agent.llm_provider_port import LLMProviderError
 
 logger = structlog.get_logger()
 

@@ -28,7 +28,7 @@ from bot.domain.models.message import BotMessage
 from bot.domain.services.minors_filter import MinorsFilter
 from bot.domain.services.redgifs import RedGifs
 from bot.domain.text import strip_accents
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 

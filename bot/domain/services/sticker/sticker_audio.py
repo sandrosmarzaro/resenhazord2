@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from bot.domain.exceptions import StickerAudioError
 from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
-from bot.ports.process_port import ProcessPort
+from bot.ports.outside.process_port import ProcessPort
 
 
 class StickerAudio:

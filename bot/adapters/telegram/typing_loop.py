@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import anyio
 
-from bot.ports.telegram_port import TelegramPort
+from bot.ports.platform.telegram_port import TelegramPort
 
 
 class TypingLoop:

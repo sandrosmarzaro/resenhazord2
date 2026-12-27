@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 
 @dataclass(frozen=True)

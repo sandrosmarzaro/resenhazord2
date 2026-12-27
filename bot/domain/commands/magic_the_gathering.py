@@ -12,7 +12,7 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 

@@ -25,9 +25,9 @@ from bot.infrastructure.llm.tools import (
     build_tools_for_prompt,
     get_command_list,
 )
-from bot.ports.llm_provider_port import LLMProviderError, LLMProviderPort
-from bot.ports.prompt_registry_port import PromptRegistryError, PromptRegistryPort
-from bot.ports.token_budget_port import TokenBudgetPort
+from bot.ports.agent.llm_provider_port import LLMProviderError, LLMProviderPort
+from bot.ports.agent.prompt_registry_port import PromptRegistryError, PromptRegistryPort
+from bot.ports.agent.token_budget_port import TokenBudgetPort
 
 logger = structlog.get_logger()
 

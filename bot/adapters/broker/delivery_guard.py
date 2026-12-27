@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from bot.ports.command_inbox_port import CommandInboxPort
+from bot.ports.platform.command_inbox_port import CommandInboxPort
 
 
 class DeliveryGuard:

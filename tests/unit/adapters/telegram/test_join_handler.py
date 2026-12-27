@@ -18,7 +18,7 @@ from bot.adapters.telegram.join_handler import TelegramJoinHandler
 from bot.application.chat_directory import ChatDirectory
 from bot.data.welcome_messages import TELEGRAM_WELCOME
 from bot.domain.models.command.config import Platform
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 GROUP_ID = -100123
 BOT = User(id=42, first_name='Resenhazord', is_bot=True)

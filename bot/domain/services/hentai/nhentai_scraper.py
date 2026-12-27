@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from bot.data.hentai_gallery import HentaiGallery
 from bot.domain.exceptions import ExternalServiceError
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 
 class NhentaiScraper:

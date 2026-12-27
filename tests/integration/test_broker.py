@@ -27,7 +27,7 @@ from bot.data.broker_topology import (
 from bot.domain.exceptions import ExternalServiceError
 from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
-from bot.ports.broker_port import Delivery
+from bot.ports.platform.broker_port import Delivery
 from tests.fixtures.short_ladder import short_ladder
 
 # What the nodes declared before the exchanges existed (ADR 0004): the topology must

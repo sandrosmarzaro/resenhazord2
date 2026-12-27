@@ -34,9 +34,10 @@ from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.mongodb import MongoDBConnection
 from bot.infrastructure.subscriber_store import SqlSubscriberStore
 from bot.infrastructure.switch_store import SqlSwitchStore
-from bot.ports.config_store_port import ConfigStorePort
-from bot.ports.http_port import HttpPort
-from bot.ports.process_port import ProcessPort
+from bot.ports.outside.download_port import DownloadPort
+from bot.ports.outside.http_port import HttpPort
+from bot.ports.outside.process_port import ProcessPort
+from bot.ports.storage.config_store_port import ConfigStorePort
 from bot.settings import Settings
 
 
@@ -98,6 +99,7 @@ def _adapters(settings: Settings) -> dict[type, object]:
     token = settings.github_issues_token
     return {
         HttpPort: http,
+        DownloadPort: http,
         ProcessPort: run_process,
         DiscordService: DiscordService(
             http, settings.discord_token, settings.discord_drive_guild_id

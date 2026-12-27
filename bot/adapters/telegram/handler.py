@@ -13,7 +13,7 @@ from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 
 logger = structlog.get_logger()
 

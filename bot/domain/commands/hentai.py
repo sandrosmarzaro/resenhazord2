@@ -20,7 +20,7 @@ from bot.domain.models.message import BotMessage
 from bot.domain.services.hentai.ehentai_scraper import EHentaiScraper
 from bot.domain.services.hentai.hitomi_scraper import HitomiScraper
 from bot.domain.services.hentai.nhentai_scraper import NhentaiScraper
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 

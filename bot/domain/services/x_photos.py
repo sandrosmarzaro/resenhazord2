@@ -7,7 +7,7 @@ import structlog
 
 from bot.data.download_errors import NO_VIDEO_IN_TWEET
 from bot.domain.services.ytdlp import YtDlpService
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 

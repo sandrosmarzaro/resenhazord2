@@ -9,7 +9,7 @@ from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.execution_store import ExecutionStore
-from bot.ports.broker_port import Delivery
+from bot.ports.platform.broker_port import Delivery
 
 
 class TestCommandPathOverBroker:

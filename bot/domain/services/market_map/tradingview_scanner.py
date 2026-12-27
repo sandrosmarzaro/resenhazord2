@@ -15,7 +15,7 @@ from bot.data.market_map import (
 )
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import MarketScan, Quote
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 
 class TradingViewScanner:

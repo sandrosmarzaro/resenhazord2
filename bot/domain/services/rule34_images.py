@@ -11,7 +11,7 @@ lazy from bs4 import BeautifulSoup, Tag  # type: ignore[syntax]
 from bot.data.browser_headers import BROWSER_HEADERS
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.services.minors_filter import MinorsFilter
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 

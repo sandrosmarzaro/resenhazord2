@@ -9,7 +9,7 @@ from bot.domain.services.sticker.frame_shaper import FrameShaper
 from bot.domain.services.sticker.media_format import MediaFormat
 from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
 from bot.infrastructure.work import Work
-from bot.ports.process_port import ProcessPort
+from bot.ports.outside.process_port import ProcessPort
 
 
 class StickerCreator:

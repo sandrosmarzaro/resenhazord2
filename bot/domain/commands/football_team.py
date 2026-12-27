@@ -29,7 +29,7 @@ from bot.domain.services.market_dataset import MarketDataset
 from bot.domain.services.team_caption_builder import TeamCaptionBuilder
 from bot.domain.services.team_name_matcher import TeamNameMatcher
 from bot.domain.services.thesportsdb import TheSportsDBService
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 

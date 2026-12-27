@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from bot.domain.exceptions import StickerVideoError
-from bot.ports.process_port import ProcessPort
+from bot.ports.outside.process_port import ProcessPort
 
 
 class StickerVideo:

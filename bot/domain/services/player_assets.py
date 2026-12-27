@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 import anyio
 
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 
 class PlayerAssets:

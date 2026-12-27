@@ -3,7 +3,7 @@ from langchain_core.prompts import PromptTemplate
 from langsmith.utils import LangSmithError
 
 from bot.infrastructure.llm.langsmith_prompt_registry import LangSmithPromptRegistry
-from bot.ports.prompt_registry_port import PromptRegistryError
+from bot.ports.agent.prompt_registry_port import PromptRegistryError
 
 _CLIENT_PATH = 'bot.infrastructure.llm.langsmith_prompt_registry.Client'
 

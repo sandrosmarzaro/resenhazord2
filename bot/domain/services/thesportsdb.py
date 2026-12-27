@@ -3,7 +3,7 @@
 from typing import Any
 
 from bot.domain.models.football import SportsDBTeam
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 
 class TheSportsDBService:

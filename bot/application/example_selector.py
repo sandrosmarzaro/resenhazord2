@@ -9,7 +9,7 @@ from bot.data.anonymization import PLACEHOLDERS
 from bot.domain.constants import BOT_MENTION_TAG, MAX_USER_INPUT_LENGTH
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.retrieved_example import RetrievedExample
-from bot.ports.example_retriever_port import ExampleRetrieverPort
+from bot.ports.agent.example_retriever_port import ExampleRetrieverPort
 
 logger = structlog.get_logger()
 

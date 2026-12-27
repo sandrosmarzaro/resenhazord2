@@ -2,8 +2,8 @@ import json
 import re
 from typing import Any, ClassVar
 
-from bot.ports.http_port import HttpPort
-from bot.ports.process_port import ProcessPort
+from bot.ports.outside.http_port import HttpPort
+from bot.ports.outside.process_port import ProcessPort
 
 
 class YouTubeShorts:

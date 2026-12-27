@@ -4,7 +4,7 @@ from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig, ChatPolicy
 from bot.domain.models.command.config import CommandConfig
 from bot.domain.models.command_data import CommandData
-from bot.ports.config_store_port import ConfigStorePort
+from bot.ports.storage.config_store_port import ConfigStorePort
 
 
 def is_on(chat_config: ChatConfig, config: CommandConfig) -> bool:

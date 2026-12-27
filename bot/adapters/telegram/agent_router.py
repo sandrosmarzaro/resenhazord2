@@ -16,7 +16,7 @@ from bot.domain.exceptions import BotError
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.command_trail import CommandTrail
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 
 logger = structlog.get_logger()
 

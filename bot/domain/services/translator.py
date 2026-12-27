@@ -3,7 +3,7 @@ from typing import ClassVar
 import httpx
 import structlog
 
-from bot.ports.http_port import HttpPort
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 

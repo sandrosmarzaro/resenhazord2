@@ -12,8 +12,8 @@ from bot.domain.models.llm_response import LLMResponse
 from bot.domain.models.retrieved_example import RetrievedExample
 from bot.domain.models.system_prompt import SystemPrompt
 from bot.infrastructure.llm.langchain_provider import LangChainProvider
-from bot.ports.llm_provider_port import LLMProviderError
-from bot.ports.prompt_registry_port import PromptRegistryError
+from bot.ports.agent.llm_provider_port import LLMProviderError
+from bot.ports.agent.prompt_registry_port import PromptRegistryError
 from tests.wiring import wired
 
 _EXAMPLE = RetrievedExample(text='mostrar placar dos jogos', command=',score --now', score=0.9)

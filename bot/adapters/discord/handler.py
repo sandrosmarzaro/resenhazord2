@@ -15,7 +15,7 @@ from bot.domain.models.command.config import CommandConfig, OptionDef, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.command_trail import CommandTrail
-from bot.ports.discord_port import DiscordPort
+from bot.ports.platform.discord_port import DiscordPort
 
 logger = structlog.get_logger()
 

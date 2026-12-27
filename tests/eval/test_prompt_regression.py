@@ -6,7 +6,7 @@ from bot.composition.agent import build_agent_graph
 from bot.composition.commands import register_all_commands
 from bot.domain.models.command_data import CommandData
 from bot.infrastructure.llm.langsmith_prompt_registry import LangSmithPromptRegistry
-from bot.ports.prompt_registry_port import PromptRegistryError
+from bot.ports.agent.prompt_registry_port import PromptRegistryError
 from bot.settings import Settings
 from tests.eval.dataset import DENIED_CASES, PROMPT_REGRESSION_CASES
 

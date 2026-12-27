@@ -107,7 +107,7 @@ from bot.infrastructure.visitor_limit import VisitorLimit
 from bot.infrastructure.visitor_tokens import VisitorTokens
 from bot.infrastructure.whatsapp_link import WhatsAppLink
 from bot.infrastructure.write_limit import WriteLimit
-from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
+from bot.ports.agent.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 
 logger = structlog.get_logger()

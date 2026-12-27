@@ -8,7 +8,7 @@ from upstash_vector.errors import UpstashError
 from upstash_vector.types import Data
 
 from bot.domain.models.retrieved_example import RetrievedExample
-from bot.ports.example_index_port import ExampleIndexError
+from bot.ports.agent.example_index_port import ExampleIndexError
 
 logger = structlog.get_logger()
 

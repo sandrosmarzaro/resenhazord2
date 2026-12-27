@@ -7,7 +7,7 @@ from telegram import Bot, ChatMemberRestricted, InputFile, ReactionTypeEmoji
 from telegram.constants import ChatAction, ChatMemberStatus, ParseMode
 
 from bot.domain.models.member_session import MemberRole
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 
 class TelegramBotAdapter:
