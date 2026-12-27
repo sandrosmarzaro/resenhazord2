@@ -16,10 +16,14 @@ export async function trafficLoader({ request }: LoaderFunctionArgs) {
   throw response;
 }
 
-function Listing({ title, ...ranking }: { title: string } & Omit<RankingProps, 'label'>) {
+type ListingProps = { title: string; total?: number } & Omit<RankingProps, 'label'>;
+
+function Listing({ title, total = 0, ...ranking }: ListingProps) {
+  const listed = ranking.tallies.reduce((sum, { count }) => sum + count, 0);
   return (
     <GroupBox title={title}>
       <Ranking label={title} {...ranking} />
+      {total > listed && <p>E mais {(total - listed).toLocaleString('pt-BR')} em outros.</p>}
     </GroupBox>
   );
 }
@@ -47,12 +51,17 @@ export default function Traffic() {
 
       <h2>Iscas: {probes.total.toLocaleString('pt-BR')} tentativas</h2>
       <div className="rankings">
-        <Listing title="Arquivos procurados" tallies={probes.paths} />
-        <Listing title="Países das iscas" tallies={probes.countries} name={countryName} />
-        <Listing title="Regiões" tallies={probes.regions} name={withFlag} />
-        <Listing title="Redes das iscas" tallies={probes.networks} />
-        <Listing title="IPs" tallies={probes.addresses} name={withFlag} />
-        <Listing title="Programas" tallies={probes.user_agents} />
+        <Listing title="Arquivos procurados" total={probes.total} tallies={probes.paths} />
+        <Listing
+          title="Países das iscas"
+          total={probes.total}
+          tallies={probes.countries}
+          name={countryName}
+        />
+        <Listing title="Regiões" total={probes.total} tallies={probes.regions} name={withFlag} />
+        <Listing title="Redes das iscas" total={probes.total} tallies={probes.networks} />
+        <Listing title="IPs" total={probes.total} tallies={probes.addresses} name={withFlag} />
+        <Listing title="Programas" total={probes.total} tallies={probes.user_agents} />
       </div>
 
       <h2>
@@ -60,10 +69,15 @@ export default function Traffic() {
         {blocked.total.toLocaleString('pt-BR')}
       </h2>
       <div className="rankings">
-        <Listing title="Endereços barrados" tallies={blocked.paths} />
-        <Listing title="Países barrados" tallies={blocked.countries} name={countryName} />
-        <Listing title="Redes barradas" tallies={blocked.networks} />
-        <Listing title="Quem barrou" tallies={blocked.sources} />
+        <Listing title="Endereços barrados" total={blocked.total} tallies={blocked.paths} />
+        <Listing
+          title="Países barrados"
+          total={blocked.total}
+          tallies={blocked.countries}
+          name={countryName}
+        />
+        <Listing title="Redes barradas" total={blocked.total} tallies={blocked.networks} />
+        <Listing title="Quem barrou" total={blocked.total} tallies={blocked.sources} />
       </div>
 
       <h2>Visitas ao site</h2>
