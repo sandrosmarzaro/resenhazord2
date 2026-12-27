@@ -31,7 +31,8 @@ class _Lists:
     async def add(self, chat_jid: str, name: str, jids: list[str]) -> bool:
         if name not in self._lists:
             return False
-        self._lists[name].members.extend(jids)
+        members = self._lists[name].members
+        members.extend(jid for jid in jids if jid not in members)
         return True
 
     async def remove(self, chat_jid: str, name: str, jids: list[str]) -> bool:
@@ -121,13 +122,14 @@ class TestList:
 class TestAdd:
     @pytest.mark.anyio
     @pytest.mark.parametrize(
-        ('mentioned', 'added', 'self_only'), [([], ANA, True), ([BIA], BIA, False)]
+        ('mentioned', 'members', 'self_only'),
+        [([], [BIA, ANA], True), ([ANA], [BIA, ANA], False), ([BIA], [BIA], False)],
     )
-    async def test_adds_the_mentioned_or_the_sender(self, mentions, mentioned, added, self_only):
+    async def test_adds_the_mentioned_or_the_sender(self, mentions, mentioned, members, self_only):
         result = await mentions.add(CHAT, 'devs', ANA, mentioned)
 
         assert result == {'ok': True, 'group_name': 'devs', 'self_only': self_only}
-        assert (await mentions.list_one(CHAT, 'devs'))['participants'] == [BIA, added]
+        assert (await mentions.list_one(CHAT, 'devs'))['participants'] == members
 
 
 class TestExit:
