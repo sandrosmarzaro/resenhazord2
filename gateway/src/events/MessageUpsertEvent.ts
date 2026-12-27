@@ -3,7 +3,7 @@ import {
   type BaileysEventMap,
   type WAMessage,
 } from '@whiskeysockets/baileys';
-import { stickerAudioStore } from '../cache/index.js';
+import { personNames, stickerAudioStore } from '../cache/index.js';
 import CommandHandler from '../handlers/CommandHandler.js';
 import logger from '../infra/Logger.js';
 import { handleUnhandledRejection } from '../infra/handleUnhandledRejection.js';
@@ -20,6 +20,7 @@ export default class MessageUpsertEvent {
   ): Promise<void> {
     const messages = data.messages.filter((message) => !MessageUpsertEvent.isGroupStatus(message));
     MessageUpsertEvent.keepStickerAudio(messages);
+    MessageUpsertEvent.learnNames(messages);
     if (data.type === 'notify') {
       MessageUpsertEvent.markRead(messages, session.adapter!);
       MessageUpsertEvent.muteNewChats(messages, session.adapter!);
@@ -48,6 +49,14 @@ export default class MessageUpsertEvent {
       if (!audio) continue;
       stickerAudioStore.save(message.key, audio).catch((error: unknown) => {
         logger.warn({ event: 'sticker_audio_save_failed', error: String(error) });
+      });
+    }
+  }
+
+  private static learnNames(messages: WAMessage[]): void {
+    for (const message of messages) {
+      personNames.learn(message).catch((error: unknown) => {
+        logger.warn({ event: 'person_name_not_saved', error_type: (error as Error).name });
       });
     }
   }

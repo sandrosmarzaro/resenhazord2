@@ -1,5 +1,6 @@
 import type BrokerPort from '../ports/BrokerPort.js';
 import type WhatsAppPort from '../ports/WhatsAppPort.js';
+import { personNames } from '../cache/index.js';
 
 interface RpcRequest {
   method: string;
@@ -30,7 +31,7 @@ export default class WaRpcConsumer {
       return { results: await this.whatsapp.onWhatsApp(...(request.jids ?? [])) };
     }
     if (request.method === 'group_metadata') {
-      return this.whatsapp.groupMetadata(request.jid ?? '');
+      return personNames.fill(await this.whatsapp.groupMetadata(request.jid ?? ''));
     }
     if (request.method === 'group_list') {
       return { groups: await this.whatsapp.groupList() };

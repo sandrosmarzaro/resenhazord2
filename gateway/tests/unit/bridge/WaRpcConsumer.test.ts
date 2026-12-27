@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 import WaRpcConsumer from '../../../src/bridge/WaRpcConsumer.js';
+import { personNames } from '../../../src/cache/index.js';
 import type { RpcHandler } from '../../../src/ports/BrokerPort.js';
 import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
 import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPort.js';
@@ -46,17 +47,21 @@ describe('WaRpcConsumer', () => {
     expect(reply).toEqual({ results: [{ exists: true, jid: '5511@s.whatsapp.net' }] });
   });
 
-  it('resolves group_metadata through the WhatsApp port', async () => {
+  it('resolves group_metadata through the WhatsApp port, with the names it knows', async () => {
     const { broker, call } = rpcCapturingBroker();
     const whatsapp = createMockWhatsAppPort({
-      groupMetadata: vi.fn().mockResolvedValue({ id: 'g@g.us', subject: 'Resenha' }),
+      groupMetadata: vi.fn().mockResolvedValue({ id: 'g@g.us', participants: [{ id: '1@lid' }] }),
     });
+    vi.spyOn(personNames, 'fill').mockImplementation(async (group) => ({
+      ...group,
+      participants: group.participants.map((person) => ({ ...person, notify: 'Ana' })),
+    }));
     await new WaRpcConsumer(broker, whatsapp).start();
 
     const reply = await call({ method: 'group_metadata', jid: 'g@g.us' });
 
     expect(whatsapp.groupMetadata).toHaveBeenCalledWith('g@g.us');
-    expect(reply).toEqual({ id: 'g@g.us', subject: 'Resenha' });
+    expect(reply).toEqual({ id: 'g@g.us', participants: [{ id: '1@lid', notify: 'Ana' }] });
   });
 
   it('lists the groups through the WhatsApp port', async () => {
