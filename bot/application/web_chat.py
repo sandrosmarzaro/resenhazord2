@@ -86,7 +86,8 @@ class WebChat:
         try:
             async with asyncio.timeout(self.TIMEOUT_SECONDS):
                 messages = await command.run(data)
-                return tuple([await self._part(message) for message in messages])
+                parts = [await self._part(message) for message in messages]
+                return tuple(parts)
         except BotError as error:
             return (Part(error.user_message),)
         except TimeoutError:

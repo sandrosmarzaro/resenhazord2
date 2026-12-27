@@ -44,11 +44,10 @@ def visits(mocker):
 
 
 @pytest.fixture(autouse=True)
-def access(chat, turnstile, visits):
+def access(chat, turnstile, visits, monkeypatch):
     limit = VisitorLimit(FakeRedis())
-    app.state.web_chat = WebChatAccess(chat, turnstile, TOKENS, limit, visits, ORIGIN)
-    yield
-    del app.state.web_chat
+    access = WebChatAccess(chat, turnstile, TOKENS, limit, visits, ORIGIN)
+    monkeypatch.setattr(app.state, 'web_chat', access, raising=False)
 
 
 @pytest.fixture
@@ -75,8 +74,8 @@ class TestClosed:
         assert (await visitor.get('/v1/public/chat')).status_code == HTTPStatus.NOT_FOUND
 
     @pytest.mark.anyio
-    async def test_is_not_there_without_its_settings(self, visitor):
-        app.state.web_chat = None
+    async def test_is_not_there_without_its_settings(self, visitor, monkeypatch):
+        monkeypatch.setattr(app.state, 'web_chat', None)
 
         assert (await visitor.get('/v1/public/chat')).status_code == HTTPStatus.NOT_FOUND
 
