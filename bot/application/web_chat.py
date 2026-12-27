@@ -89,8 +89,10 @@ class WebChat:
             return (Part(error.user_message),)
         except TimeoutError:
             return (Part(self._SLOW_TEXT),)
-        except Exception:
-            logger.exception('web_chat_failed', command=command.config.name)
+        except Exception as error:  # noqa: BLE001
+            # Only the type: an httpx message carries the URL, query secrets and all.
+            error_type = type(error).__name__
+            logger.warning('web_chat_failed', command=command.config.name, error_type=error_type)
             return (Part(self._BROKEN_TEXT),)
 
     async def _part(self, message: BotMessage) -> Part:

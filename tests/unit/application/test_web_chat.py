@@ -106,7 +106,9 @@ class TestAnswer:
         assert await chat.answer(text) == WebAnswer(AnswerKind.GROUP_ONLY)
 
     @pytest.mark.anyio
-    @pytest.mark.parametrize('text', ['bom dia', ',nada', ',hentai', ',porno', ',dev list', '@bot oi'])
+    @pytest.mark.parametrize(
+        'text', ['bom dia', ',nada', ',hentai', ',porno', ',dev list', '@bot oi']
+    )
     async def test_gives_nothing_away(self, chat, text):
         assert await chat.answer(text) == WebAnswer(AnswerKind.UNKNOWN)
 

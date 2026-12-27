@@ -70,6 +70,8 @@ count, group or alert on. The other events explain one.
 | `usage_not_counted` | warning | `error` | Redis failed, so one command is missing from the usage stats. The reply isn't affected |
 | `health_not_counted` | warning | `error` | Redis failed, so one run is missing from the health screen. The reply isn't affected |
 | `usage_copy_failed` | warning | `error` | the hourly copy of the usage counts to Postgres failed. The counts stay in Redis and the next run copies them |
+| `web_chat_failed` | warning | `command`, `error_type` | a command broke in the chat of the home. The visitor is told to try another |
+| `web_chat_image_failed` | warning | `error_type` | a command answered in the chat without its picture, which didn't download |
 | `whatsapp_session_lost` | warning | none | the gateway told the core that WhatsApp dropped the pairing. The WhatsApp session lost alert looks for it |
 | `session_event_error` | error | traceback | the core couldn't handle a session event from the gateway, so `/ops` may show an old state |
 | `birthday_celebration_error` | error | traceback | the midnight birthday job failed. It retries next midnight |
