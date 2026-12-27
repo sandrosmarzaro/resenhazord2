@@ -1,11 +1,9 @@
-import re
 from datetime import UTC, datetime, timedelta
 
 import httpx
 import structlog
-lazy from bs4 import BeautifulSoup  # type: ignore[syntax]
 
-from bot.data.fun.bicho import ANIMAL_EMOJIS, ARG_TO_DRAW_ID, DRAWS, PRIZE_EMOJIS, REGION_PAGES
+from bot.data.fun.bicho import ARG_TO_DRAW_ID, PRIZE_EMOJIS, REGION_PAGES
 from bot.data.media.browser_headers import BROWSER_HEADERS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
@@ -19,6 +17,7 @@ from bot.domain.models.command.config import (
     Platform,
 )
 from bot.domain.models.contents.message import BotMessage
+from bot.domain.parsers.bicho_page import parse_draws, parse_latest
 from bot.domain.shared.transient_errors import is_transient
 from bot.ports.outside.http_port import HttpPort
 
@@ -31,9 +30,7 @@ class LotteryCommand(Command):
         'https://www.eojogodobicho.com/resultados/{region}/resultados-do-bicho-{date}.html'
     )
     REGION_URL = 'https://www.eojogodobicho.com/resultado-jogo-bicho-{page}.html'
-    REGION_TITLE_RE = re.compile(r'Resultado (?:d[oa] )?(?P<label>.+?) de (?:hoje|ontem)')
     DEFAULT_REGION = 'rio'
-    MIN_COLUMNS = 3
     NO_DRAW_TODAY = 'Nenhum sorteio publicado ainda hoje. 🎲'
 
     def __init__(self, http: HttpPort) -> None:
@@ -74,7 +71,7 @@ class LotteryCommand(Command):
             ]
 
     async def _rio_draw(self, data: CommandData, arg: str) -> list[BotMessage]:
-        draws = await self._fetch_draws(self.BICHO_URL)
+        draws = parse_draws(await self._page(self.BICHO_URL))
         if arg:
             # The registry still runs ,bicho for an argument its pattern rejects.
             draw = next((d for d in draws if d['id'] == ARG_TO_DRAW_ID.get(arg)), None)
@@ -88,31 +85,21 @@ class LotteryCommand(Command):
             return [self._format_draw(data, published[-1])]
         return await self._fallback_yesterday(data)
 
-    # Each state page lists its own draws, latest first, today's before yesterday's.
     async def _region_draw(self, data: CommandData, region: str, arg: str) -> BotMessage:
         if arg:
             return Reply.to(data).text('Esses horários são só do Rio. Manda sem o horário! 🎲')
         url = self.REGION_URL.format(page=REGION_PAGES[region])
-        response = await self._http.get(url, headers=BROWSER_HEADERS)
-        response.raise_for_status()
-        soup = BeautifulSoup(response.text, 'html.parser')
-        cards = soup.find_all(class_='dnp-result-card')
-        card = next((c for c in cards if c.find(class_='status-publicado')), None)
-        if not card:
+        draw = parse_latest(await self._page(url))
+        if not draw:
             return Reply.to(data).text(self.NO_DRAW_TODAY)
-        title = card.find('h3').get_text(strip=True)  # type: ignore[union-attr]
-        draw = {
-            'label': self.REGION_TITLE_RE.sub(r'\g<label>', title),
-            'prizes': self._parse_prizes(card),
-        }
-        return self._format_draw(data, draw, yesterday=str(card['id']).startswith('anterior-'))
+        return self._format_draw(data, draw, yesterday=draw['yesterday'])
 
     async def _fallback_yesterday(self, data: CommandData) -> list[BotMessage]:
         yesterday = datetime.now(tz=UTC) - timedelta(days=1)
         date_str = yesterday.strftime('%d-%m-%Y')
         url = self.YESTERDAY_URL.format(region=self.DEFAULT_REGION, date=date_str)
         try:
-            draws = await self._fetch_draws(url)
+            draws = parse_draws(await self._page(url))
             published = [d for d in draws if d['published']]
             if published:
                 return [self._format_draw(data, published[-1], yesterday=True)]
@@ -143,55 +130,7 @@ class LotteryCommand(Command):
             )
         return Reply.to(data).text('\n'.join(lines))
 
-    @staticmethod
-    def _parse_prize_row(row) -> dict | None:  # type: ignore[no-untyped-def]
-        cols = row.find_all('td')
-        milhar_td = row.find('td', class_='dnp-milhar')
-        milhar = milhar_td.get_text(strip=True) if milhar_td else ''
-        group_a = cols[2].find('a') if len(cols) >= LotteryCommand.MIN_COLUMNS else None
-        group_text = group_a.get_text(strip=True) if group_a else ''
-        animal_a = cols[-1].find('a') if cols else None
-        animal = animal_a.get_text(strip=True) if animal_a else ''
-
-        if not (milhar and animal and group_text.isdigit()):
-            return None
-
-        return {
-            'milhar': milhar,
-            'animal': animal,
-            'group': int(group_text),
-            'emoji': ANIMAL_EMOJIS.get(animal, '🐾'),
-        }
-
-    @staticmethod
-    def _parse_prizes(block) -> list[dict]:  # type: ignore[no-untyped-def]
-        table = block.find('table', class_='dnp-table')
-        if not table:
-            return []
-        prizes = []
-        for row in table.find('tbody').find_all('tr'):  # type: ignore[union-attr]
-            prize = LotteryCommand._parse_prize_row(row)
-            if prize:
-                prizes.append(prize)
-        return prizes
-
-    async def _fetch_draws(self, url: str) -> list[dict]:
+    async def _page(self, url: str) -> str:
         response = await self._http.get(url, headers=BROWSER_HEADERS)
         response.raise_for_status()
-        soup = BeautifulSoup(response.text, 'html.parser')
-
-        results: list[dict] = []
-        for draw_info in DRAWS:
-            block = soup.find(id=f'bloco-{draw_info["id"]}')
-            published = bool(block and block.find(class_='status-publicado'))
-            prizes = self._parse_prizes(block) if published and block else []
-            results.append(
-                {
-                    'id': draw_info['id'],
-                    'label': draw_info['label'],
-                    'published': published,
-                    'prizes': prizes,
-                }
-            )
-
-        return results
+        return response.text

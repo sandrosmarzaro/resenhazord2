@@ -13,13 +13,11 @@ from bot.domain.shared.jid import strip_jid
 SubHandler = Callable[[CommandData, str], Awaitable[list[BotMessage]]]
 
 _MISSING_NAME = 'Cadê o nome do grupo? 🤔'
+_RESERVED = ('add', 'exit', 'create', 'delete', 'rename', 'list')
+_MAX_NAME_LENGTH = 15
 
 
 class GroupMentionsCommand(Command):
-    RESERVED_KEYWORDS: frozenset[str] = frozenset(
-        {'add', 'exit', 'create', 'delete', 'rename', 'list'}
-    )
-    MAX_GROUP_NAME_LEN = 15
     MENTION_PATTERN = re.compile(r'\s*@\d+\s*')
 
     def __init__(self, service: GroupMentionsService) -> None:
@@ -57,22 +55,12 @@ class GroupMentionsCommand(Command):
             return await handler(data, sub_rest.strip())
         return await self._handle_mention(data, rest)
 
-    def _validate_group_name(self, data: CommandData, name: str) -> BotMessage | None:
-        if len(name) > self.MAX_GROUP_NAME_LEN:
-            return Reply.to(data).text('O nome do grupo é desse tamanho! ✋    🤚')
-        if any(re.search(kw, name, re.IGNORECASE) for kw in self.RESERVED_KEYWORDS):
-            return Reply.to(data).text('O nome do grupo não pode ser um comando!')
-        if re.search(r'\s', name):
-            return Reply.to(data).text('O nome do grupo não pode ter espaço!')
-        return None
-
     async def _handle_create(self, data: CommandData, rest: str) -> list[BotMessage]:
         group_name = self.MENTION_PATTERN.sub('', rest).lower()
         if not group_name:
             return [Reply.to(data).text(_MISSING_NAME)]
-        error = self._validate_group_name(data, group_name)
-        if error:
-            return [error]
+        if refusal := _refusal(group_name):
+            return [Reply.to(data).text(refusal)]
 
         result = await self._service.create(
             data.jid, data.sender_jid, group_name, data.mentioned_jids
@@ -86,9 +74,8 @@ class GroupMentionsCommand(Command):
             return [Reply.to(data).text('Cadê os nomes dos grupos? 🤔')]
         parts = rest.split()
         old_name, new_name = parts[0].lower(), parts[1].lower()
-        error = self._validate_group_name(data, new_name)
-        if error:
-            return [error]
+        if refusal := _refusal(new_name):
+            return [Reply.to(data).text(refusal)]
 
         result = await self._service.rename(data.jid, old_name, new_name)
         if not result['ok']:
@@ -173,3 +160,13 @@ class GroupMentionsCommand(Command):
         mentions = [f'@{strip_jid(p)}' for p in participants]
         prefix = f'{text}\n\n' if text else ''
         return [Reply.to(data).text_with(f'{prefix}{" ".join(mentions)}', participants)]
+
+
+def _refusal(name: str) -> str | None:
+    if len(name) > _MAX_NAME_LENGTH:
+        return 'O nome do grupo é desse tamanho! ✋    🤚'
+    if any(keyword in name.lower() for keyword in _RESERVED):
+        return 'O nome do grupo não pode ser um comando!'
+    if re.search(r'\s', name):
+        return 'O nome do grupo não pode ter espaço!'
+    return None

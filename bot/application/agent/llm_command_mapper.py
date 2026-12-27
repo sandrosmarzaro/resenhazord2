@@ -5,6 +5,7 @@ from typing import ClassVar
 import sentry_sdk
 import structlog
 
+from bot.application.agent.agent_prompt import build_prompt
 from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.text_tool_call import read_tool_call
 from bot.data.agent.agent_examples import SYSTEM_PROMPT_TEMPLATE
@@ -14,7 +15,7 @@ from bot.data.agent.agent_meta_tools import (
     CONFIDENCE_PROPERTY,
     META_TOOL_TEXT,
 )
-from bot.domain.constants import AGENT_MENU_HINT, BOT_MENTION_TAG, MAX_USER_INPUT_LENGTH
+from bot.domain.constants import AGENT_MENU_HINT
 from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
 from bot.domain.models.agent.llm_response import LLMResponse
 from bot.domain.models.agent.retrieved_example import RetrievedExample
@@ -36,7 +37,6 @@ class LLMCommandMapper:
     """Asks the LLM which command a request means and returns that as a decision."""
 
     CONFIDENCE_THRESHOLD: ClassVar[float] = 0.7
-    MAX_CONTEXT_LENGTH: ClassVar[int] = 2000
     UNAVAILABLE_MSG: ClassVar[str] = f'🤖 IA indisponível no momento. {AGENT_MENU_HINT}'
     UNRESOLVABLE_MSG: ClassVar[str] = f'🤖 Não consegui entender. {AGENT_MENU_HINT}'
     OVER_BUDGET_MSG: ClassVar[str] = (
@@ -54,8 +54,7 @@ class LLMCommandMapper:
         self._provider = provider
         self._prompt_registry = prompt_registry
         self._budget = budget
-        # A forced tool call can only name an offered tool, so NSFW ones are offered too.
-        # The command gate decides which run in the chat.
+        # NSFW ones too: the command gate decides which run in the chat.
         commands = build_tools_for_prompt(registry, exclude_scopes=frozenset())
         self._tools = self._with_confidence(commands) + AGENT_META_TOOLS
         self._tool_names = frozenset(tool['function']['name'] for tool in self._tools)
@@ -72,13 +71,11 @@ class LLMCommandMapper:
         try:
             system_prompt = self._system_prompt()
             version = system_prompt.version
-            prompt = self._build_prompt(system_prompt.template, data, examples)
+            prompt = build_prompt(system_prompt.template, self._command_list, data, examples)
             response = await self._provider.complete(prompt, self._tools)
         except (LLMProviderError, PromptRegistryError) as error:
             logger.warning('agent_provider_failed', error=str(error))
-            # Per-provider 429s are filtered as noise, so this is the only Sentry signal
-            # that the user got no answer. A plain message keeps the log's bound jid/sender
-            # out of the issue title and groups the whole outage into one issue.
+            # A plain message keeps the sender out of the title and groups the outage.
             sentry_sdk.capture_message(self._UNAVAILABLE_EVENT, level='error')
             return AgentDecision(
                 AgentOutcome.UNAVAILABLE, text=self.UNAVAILABLE_MSG, prompt_version=version
@@ -165,25 +162,3 @@ class LLMCommandMapper:
             return str(json.loads(arguments).get(key, '')).strip()
         except json.JSONDecodeError:
             return ''
-
-    def _build_prompt(
-        self, template: str, data: CommandData, examples: list[RetrievedExample]
-    ) -> str:
-        user_input = data.text.replace(BOT_MENTION_TAG, '').strip()[:MAX_USER_INPUT_LENGTH]
-        examples_text = '\n'.join(
-            f'Usuário: "{example.text}" -> Comando: {example.command}' for example in examples
-        )
-        context = (data.quoted_text or '')[: self.MAX_CONTEXT_LENGTH]
-        if context:
-            context_block = f'\nContexto da mensagem anterior: "{context}"'
-            user_block = f'\nPedido do usuário (respondendo acima): {user_input}'
-        else:
-            context_block = ''
-            user_block = f'\nPedido do usuário: {user_input}'
-        return template.format(
-            command_list=self._command_list,
-            examples=examples_text,
-            user_input=user_input,
-            context=context_block,
-            user_context=user_block,
-        )

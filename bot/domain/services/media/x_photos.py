@@ -6,7 +6,7 @@ import httpx
 import structlog
 
 from bot.data.media.download_errors import NO_VIDEO_IN_TWEET
-from bot.domain.services.media.ytdlp import YtDlpService
+from bot.domain.services.media.ytdlp_photo import YtDlpPhoto
 from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
@@ -62,7 +62,7 @@ class XPhotoService:
 
     async def _fetch(self, photo_url: str) -> bytes:
         photo = await self._http.get_buffer(photo_url)
-        if len(photo) > YtDlpService.MAX_BUFFER:
+        if len(photo) > YtDlpPhoto.MAX_BUFFER:
             msg = 'Image exceeds maximum buffer size'
             raise RuntimeError(msg)
         return photo

@@ -1,16 +1,6 @@
 {
   "file_lines": {},
-  "class_lines": {
-    "bot/application/agent/llm_command_mapper.py:LLMCommandMapper": 155,
-    "bot/domain/commands/base.py:Command": 151,
-    "bot/domain/commands/fun/lottery.py:LotteryCommand": 170,
-    "bot/domain/commands/games/hearthstone.py:HearthstoneCommand": 166,
-    "bot/domain/commands/games/league_of_legends.py:LeagueOfLegendsCommand": 153,
-    "bot/domain/commands/group/group_mentions.py:GroupMentionsCommand": 158,
-    "bot/domain/commands/info/movie_series.py:MovieSeriesCommand": 169,
-    "bot/domain/services/media/ytdlp.py:YtDlpService": 182,
-    "bot/settings.py:Settings": 161
-  },
+  "class_lines": {},
   "public_methods": {
     "bot/adapters/discord/adapter.py:DiscordInteractionAdapter": 5,
     "bot/adapters/discord/announcements.py:DiscordAnnouncements": 4,
@@ -65,7 +55,6 @@
     "bot/adapters/broker/command_consumer.py": 8,
     "bot/adapters/telegram/bot.py": 10,
     "bot/application/commands/web_chat.py": 12,
-    "bot/domain/commands/info/movie_series.py": 9,
     "bot/domain/commands/media/sticker.py": 8,
     "bot/domain/constants.py": 10,
     "bot/domain/services/adult/redgifs.py": 9,
@@ -112,7 +101,6 @@
     "bot/adapters/whatsapp/video_thumbnail.py": 3,
     "bot/adapters/whatsapp/voice_note.py": 2,
     "bot/application/agent/agent_routing.py": 2,
-    "bot/application/agent/llm_command_mapper.py": 3,
     "bot/application/announcements/announcement_route.py": 2,
     "bot/application/announcements/birthday_scheduler.py": 2,
     "bot/application/chats/member_groups.py": 2,
@@ -133,7 +121,6 @@
     "bot/data/telemetry/sentry_noise.py": 5,
     "bot/data/telemetry/telemetry_privacy.py": 4,
     "bot/domain/commands/adult/porno.py": 2,
-    "bot/domain/commands/base.py": 2,
     "bot/domain/commands/bot/dev.py": 2,
     "bot/domain/commands/faith/bible.py": 2,
     "bot/domain/commands/fun/oi.py": 2,
@@ -159,7 +146,6 @@
     "bot/domain/services/media/instagram_reels.py": 3,
     "bot/domain/services/media/mp4_remux.py": 3,
     "bot/domain/services/media/youtube_shorts.py": 2,
-    "bot/domain/services/media/ytdlp.py": 2,
     "bot/domain/services/outside/translator.py": 3,
     "bot/domain/services/sticker/animated_webp_encoder.py": 3,
     "bot/domain/services/sticker/animation.py": 3,
@@ -195,8 +181,7 @@
     "bot/infrastructure/outside/http_client.py": 2,
     "bot/infrastructure/outside/media_links.py": 2,
     "bot/infrastructure/outside/media_spool.py": 2,
-    "bot/ports/platform/broker_port.py": 2,
-    "bot/settings.py": 5
+    "bot/ports/platform/broker_port.py": 2
   },
   "folder_modules": {},
   "loose_modules": {},

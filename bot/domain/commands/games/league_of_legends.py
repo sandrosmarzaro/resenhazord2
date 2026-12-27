@@ -3,9 +3,7 @@ import random
 import structlog
 
 from bot.data.games.league_of_legends import (
-    LOL_ITEM_EMOJIS,
     LOL_ROLE_EMOJIS,
-    LOL_SPELL_BY_ID,
     LOL_SPELL_EMOJIS,
     LOL_VALID_SPELLS,
 )
@@ -14,7 +12,7 @@ from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.contents.message import BotMessage
-from bot.domain.services.game.opgg_client import OpggClient, OpggMcpError
+from bot.domain.services.game.opgg_build import OpggBuild
 from bot.domain.shared.transient_errors import is_transient
 from bot.ports.outside.http_port import HttpPort
 
@@ -27,10 +25,10 @@ class LeagueOfLegendsCommand(Command):
     SPELLS_URL = 'https://ddragon.leagueoflegends.com/cdn/{version}/data/pt_BR/summoner.json'
     SPLASH_URL = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/{champion_id}_0.jpg'
 
-    def __init__(self, http: HttpPort, opgg: OpggClient) -> None:
+    def __init__(self, http: HttpPort, build: OpggBuild) -> None:
         super().__init__()
         self._http = http
-        self._opgg = opgg
+        self._build = build
 
     @property
     def config(self) -> CommandConfig:
@@ -75,7 +73,7 @@ class LeagueOfLegendsCommand(Command):
 
             has_build = 'build' in parsed.flags
             if has_build:
-                build_info = await self._fetch_opgg_build(champion['name'])
+                build_info = await self._build.lines(champion['name'])
                 if build_info:
                     lines.extend(build_info)
                     lines.append('')
@@ -106,71 +104,3 @@ class LeagueOfLegendsCommand(Command):
                 raise
             logger.exception('upstream_failed', upstream='ddragon')
             return [Reply.to(data).text('Ops, não achei esse campeão agora! 🎮')]
-
-    async def _fetch_opgg_build(self, champion_name: str) -> list[str] | None:
-        try:
-            analysis = await self._opgg.get_champion_analysis(champion_name=champion_name)
-            data = analysis.get('lolgetchampionanalysis', {}).get('data', {})
-        except OpggMcpError:
-            logger.warning('upstream_failed', upstream='op.gg', champion=champion_name)
-            return None
-        except Exception:
-            logger.exception('upstream_failed', upstream='op.gg', champion=champion_name)
-            return None
-        else:
-            if not data:
-                return None
-
-            lines: list[str] = []
-            self._add_items_to_lines(data, lines)
-            self._add_boots_to_lines(data, lines)
-            self._add_runes_to_lines(data, lines)
-            self._add_spells_to_lines(data, lines)
-
-            if lines:
-                return lines
-            return None
-
-    def _add_items_to_lines(self, data: dict, lines: list[str]) -> None:
-        core_items = data.get('core_items', {})
-        item_names = core_items.get('ids_names', [])
-        if item_names:
-            win_rate = core_items.get('win', 0)
-            item_icons = '  '.join(
-                f'{LOL_ITEM_EMOJIS.get(name, "📦")} {name}' for name in item_names[:4]
-            )
-            lines.append(f'🛡️ Build ({win_rate} jogos):')
-            lines.append(item_icons)
-
-    def _add_boots_to_lines(self, data: dict, lines: list[str]) -> None:
-        boots = data.get('boots', {})
-        boot_names = boots.get('ids_names', [])
-        if boot_names:
-            lines.append(f'👟 {boot_names[0]}')
-
-    def _add_runes_to_lines(self, data: dict, lines: list[str]) -> None:
-        runes = data.get('runes', {})
-        primary = runes.get('primary_page_name', '')
-        primary_runes = runes.get('primary_rune_names', [])
-        secondary = runes.get('secondary_page_name', '')
-        secondary_runes = runes.get('secondary_rune_names', [])
-
-        if not primary or not primary_runes:
-            return
-
-        rune_line = f'{primary}: {", ".join(primary_runes[:2])}'
-        if secondary and secondary_runes:
-            rune_line += f'  •  {secondary}: {", ".join(secondary_runes[:2])}'
-        lines.append(f'🏆 Runes: {rune_line}')
-
-    def _add_spells_to_lines(self, data: dict, lines: list[str]) -> None:
-        spells = data.get('summoner_spells', {})
-        spell_ids = spells.get('ids', [])
-        if not spell_ids:
-            return
-
-        spell_names = [LOL_SPELL_BY_ID.get(sid, f'Spell {sid}') for sid in spell_ids[:2]]
-        filtered = [s for s in spell_names if s in LOL_VALID_SPELLS]
-        if filtered:
-            spell_line = '  '.join(f'{LOL_SPELL_EMOJIS.get(s, "❓")} {s}' for s in filtered)
-            lines.append(f'🧙‍♂️ {spell_line}')
