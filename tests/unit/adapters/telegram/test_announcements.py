@@ -38,23 +38,26 @@ class TestAnnounce:
     @pytest.mark.anyio
     async def test_a_broken_connection_may_have_delivered_it(self, bot):
         bot.send_message.side_effect = TimedOut
+        announcements = TelegramAnnouncements(bot)
 
         with pytest.raises(TimeoutError):
-            await TelegramAnnouncements(bot).send('-1', OI)
+            await announcements.send('-1', OI)
 
     @pytest.mark.anyio
     async def test_tells_who_blocked_the_bot_from_a_failure(self, bot):
         bot.send_message.side_effect = Forbidden('bot was blocked by the user')
+        announcements = TelegramAnnouncements(bot)
 
         with pytest.raises(PersonRefusedError):
-            await TelegramAnnouncements(bot).send('42', OI)
+            await announcements.send('42', OI)
 
     @pytest.mark.anyio
     async def test_a_refusal_did_not(self, bot):
         bot.send_message.side_effect = BadRequest('chat not found')
+        announcements = TelegramAnnouncements(bot)
 
         with pytest.raises(BadRequest):
-            await TelegramAnnouncements(bot).send('-1', OI)
+            await announcements.send('-1', OI)
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
