@@ -6,7 +6,9 @@ from pathlib import PurePath
 from typing import Annotated, Any
 from uuid import UUID, uuid7
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request
+from starlette.datastructures import UploadFile
+from starlette.types import Message
 
 from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.schemas import AnnouncementBody, NewAnnouncement, ScheduleBody
@@ -44,6 +46,17 @@ NOT_A_DRAFT: dict[int | str, dict[str, Any]] = {
 # What Discord takes from a bot, the smallest limit of the three.
 MAX_ATTACHMENT_BYTES = 10_000_000
 MAX_NAME_LENGTH = 100
+# The boundaries and headers around the file.
+FORM_OVERHEAD_BYTES = 10_000
+FILE_FORM = {
+    'multipart/form-data': {
+        'schema': {
+            'type': 'object',
+            'required': ['file'],
+            'properties': {'file': {'type': 'string', 'format': 'binary'}},
+        }
+    }
+}
 
 router = APIRouter(
     prefix='/v1/announcements', dependencies=[Depends(staff_with(OwnerScope.ANNOUNCEMENTS))]
@@ -188,16 +201,40 @@ async def unschedule(announcement_id: UUID, person: Person, service: Service) ->
     status_code=HTTPStatus.NO_CONTENT,
     dependencies=FROM_THE_PANEL,
     responses=NOT_A_DRAFT
-    | {HTTPStatus.CONTENT_TOO_LARGE: {'description': 'It is over what every platform takes'}},
+    | {
+        HTTPStatus.CONTENT_TOO_LARGE: {'description': 'It is over what every platform takes'},
+        HTTPStatus.UNPROCESSABLE_CONTENT: {'description': 'There is no file'},
+    },
+    openapi_extra={'requestBody': {'required': True, 'content': FILE_FORM}},
 )
-async def attach(announcement_id: UUID, person: Person, file: UploadFile, service: Service) -> None:
-    if (file.size or 0) > MAX_ATTACHMENT_BYTES:
+async def attach(announcement_id: UUID, person: Person, request: Request, service: Service) -> None:
+    # An UploadFile parameter would be read whole before anyone asks who is sending it.
+    async with _capped(request).form(max_files=1, max_fields=0) as form:
+        file = form.get('file')
+        if not isinstance(file, UploadFile):
+            raise HTTPException(HTTPStatus.UNPROCESSABLE_CONTENT)
+        name = PurePath(file.filename or 'arquivo').name[-MAX_NAME_LENGTH:]
+        mimetype = file.content_type or 'application/octet-stream'
+        attachment = Attachment.of(name, mimetype, await file.read())
+    if len(attachment.data) > MAX_ATTACHMENT_BYTES:
         raise HTTPException(HTTPStatus.CONTENT_TOO_LARGE)
-    name = PurePath(file.filename or 'arquivo').name[-MAX_NAME_LENGTH:]
-    mimetype = file.content_type or 'application/octet-stream'
-    attachment = Attachment.of(name, mimetype, await file.read())
     if not await service.store.attach(person.actor, announcement_id, attachment):
         raise HTTPException(HTTPStatus.CONFLICT)
+
+
+def _capped(request: Request) -> Request:
+    """The same request, refused as soon as it brings more than an attachment."""
+    left = MAX_ATTACHMENT_BYTES + FORM_OVERHEAD_BYTES
+
+    async def receive() -> Message:
+        nonlocal left
+        message = await request.receive()
+        left -= len(message.get('body', b''))
+        if left < 0:
+            raise HTTPException(HTTPStatus.CONTENT_TOO_LARGE)
+        return message
+
+    return Request(request.scope, receive)
 
 
 @router.delete(

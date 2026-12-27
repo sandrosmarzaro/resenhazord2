@@ -2746,16 +2746,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_attach_v1_announcements__announcement_id__attachment_put"
-              }
-            }
-          }
-        },
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -2767,11 +2757,23 @@
             "description": "It is over what every platform takes"
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+            "description": "There is no file"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
                 }
               }
             }
@@ -3146,20 +3148,6 @@
         ],
         "title": "Blocked",
         "description": "What the firewall stopped before it reached anything."
-      },
-      "Body_attach_v1_announcements__announcement_id__attachment_put": {
-        "properties": {
-          "file": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
-            "title": "File"
-          }
-        },
-        "type": "object",
-        "required": [
-          "file"
-        ],
-        "title": "Body_attach_v1_announcements__announcement_id__attachment_put"
       },
       "Category": {
         "type": "string",

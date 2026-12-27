@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.endpoints.v1.announcements import MAX_ATTACHMENT_BYTES
+from bot.adapters.http.endpoints.v1.announcements import FORM_OVERHEAD_BYTES, MAX_ATTACHMENT_BYTES
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.application.announcement_audience import AnnouncementAudience, AudienceUnavailableError
 from bot.application.announcements import (
@@ -312,13 +312,37 @@ class TestAttachment:
         service.store.attach.assert_awaited_once_with('owner', ID, expected)
 
     @pytest.mark.anyio
-    async def test_can_not_be_over_what_every_platform_takes(self, owner, service):
-        file = ('video.mp4', bytes(MAX_ATTACHMENT_BYTES + 1), 'video/mp4')
+    @pytest.mark.parametrize('extra', [1, FORM_OVERHEAD_BYTES + 1])
+    async def test_can_not_be_over_what_every_platform_takes(self, owner, service, extra):
+        file = ('video.mp4', bytes(MAX_ATTACHMENT_BYTES + extra), 'video/mp4')
 
         response = await owner.put(f'{ADDRESS}/attachment', files={'file': file})
 
         assert response.status_code == HTTPStatus.CONTENT_TOO_LARGE
         service.store.attach.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_needs_the_file(self, owner, service):
+        files = {'other': ('a.png', b'a', 'image/png')}
+
+        response = await owner.put(f'{ADDRESS}/attachment', files=files)
+
+        assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+        service.store.attach.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_nobody_else_gets_the_file_read(self, anyone):
+        read = []
+
+        async def body():
+            read.append(True)
+            yield b'x'
+
+        headers = {'Content-Type': 'multipart/form-data; boundary=x'}
+        response = await anyone.put(f'{ADDRESS}/attachment', content=body(), headers=headers)
+
+        assert response.status_code == HTTPStatus.UNAUTHORIZED
+        assert read == []
 
     @pytest.mark.anyio
     async def test_is_taken_off(self, owner, service):

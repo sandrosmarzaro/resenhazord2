@@ -1005,11 +1005,6 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["Tally"][];
         };
-        /** Body_attach_v1_announcements__announcement_id__attachment_put */
-        Body_attach_v1_announcements__announcement_id__attachment_put: {
-            /** File */
-            file: string;
-        };
         /**
          * Category
          * @enum {string}
@@ -3224,7 +3219,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_attach_v1_announcements__announcement_id__attachment_put"];
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
             };
         };
         responses: {
@@ -3249,14 +3247,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description There is no file */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
