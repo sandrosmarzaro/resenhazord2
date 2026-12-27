@@ -550,6 +550,32 @@ class TestLifespan:
         ('missing', 'is_open'),
         [
             ({}, True),
+            ({'redis_url': ''}, False),
+            ({'turnstile_site_key': ''}, False),
+            ({'turnstile_secret': ''}, False),
+            ({'jwt_secret': 'short'}, False),
+        ],
+    )
+    async def test_opens_the_chat_once_turnstile_is_configured(self, mocker, missing, is_open):
+        configured = {
+            'redis_url': 'redis://localhost:6379',
+            'jwt_secret': 's' * 32,
+            'web_origin': 'https://panel.test',
+            'turnstile_site_key': 'site',
+            'turnstile_secret': 'secret',
+        }
+        for name, value in {**configured, **missing}.items():
+            mocker.patch.object(app.settings, name, value)
+        fastapi_app = FastAPI()
+
+        async with app.lifespan(fastapi_app):
+            assert (fastapi_app.state.web_chat is not None) is is_open
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('missing', 'is_open'),
+        [
+            ({}, True),
             ({'redis_url': None}, True),
             ({'web_origin': ''}, False),
             ({'jwt_secret': 'short'}, False),
