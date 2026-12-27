@@ -2,8 +2,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.blocked_member import BlockedMember
+from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 
 

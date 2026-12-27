@@ -3,7 +3,8 @@ from collections import Counter
 
 from bot.data.jackpot import JACKPOT_MESSAGE, LOSS_MESSAGE, PARTIAL_WIN_MESSAGE, SLOT_SYMBOLS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, Command, CommandConfig, ParsedCommand, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import Category, CommandConfig, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 

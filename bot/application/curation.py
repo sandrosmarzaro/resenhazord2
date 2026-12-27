@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from bot.application.chat_settings import UnknownCommandError
 from bot.application.command_registry import CommandRegistry
 from bot.application.togglable_commands import TogglableCommands
-from bot.domain.commands.base import CommandScope
+from bot.domain.models.command.config import CommandScope
 from bot.domain.models.curation_item import CurationItem, CurationSource
 from bot.domain.models.retrieved_example import RetrievedExample
 from bot.infrastructure.curation_store import SqlCurationStore

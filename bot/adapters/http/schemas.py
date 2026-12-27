@@ -6,8 +6,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from bot.application.chat_settings import CommandState
 from bot.application.switchable_commands import Switchable
-from bot.domain.commands.base import Platform
 from bot.domain.models.chat_config import ChatPolicy
+from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.member_session import MemberRole
 from bot.domain.models.owner_scope import OwnerScope

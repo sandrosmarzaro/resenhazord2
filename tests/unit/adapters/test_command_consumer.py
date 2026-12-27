@@ -15,8 +15,9 @@ from structlog.testing import capture_logs
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.base import Command, CommandConfig, Platform
+from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError, ValidationError
+from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage, Buffer, ImageContent, VideoContent

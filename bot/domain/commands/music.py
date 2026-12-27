@@ -9,10 +9,10 @@ import structlog
 from bot.data.deezer_genres import DEEZER_GENRES
 from bot.data.music_genres import MUSIC_GENRES
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     Flag,
     ParsedCommand,

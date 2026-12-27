@@ -1,10 +1,9 @@
 """Compiles a CommandConfig into the regex used for matching command text."""
 
 import re
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
-if TYPE_CHECKING:
-    from bot.domain.commands.base import CommandConfig
+from bot.domain.models.command.config import ArgType, CommandConfig
 
 
 class CommandParserRegex:
@@ -13,7 +12,7 @@ class CommandParserRegex:
     INTERNAL_WHITESPACE: ClassVar[re.Pattern[str]] = re.compile(r'\s+')
 
     @classmethod
-    def build(cls, config: 'CommandConfig') -> re.Pattern[str]:
+    def build(cls, config: CommandConfig) -> re.Pattern[str]:
         parts: list[str] = [r'^\s*,\s*', cls.name_alternation(config)]
         token_alt = cls._token_alternation(config)
         if token_alt:
@@ -22,15 +21,15 @@ class CommandParserRegex:
         return re.compile(''.join(parts), re.IGNORECASE)
 
     @classmethod
-    def name_alternation(cls, config: 'CommandConfig') -> str:
+    def name_alternation(cls, config: CommandConfig) -> str:
         patterns = [cls.name_pattern(name) for name in cls.sorted_names(config)]
         if len(patterns) == 1:
             return patterns[0]
         return f'(?:{"|".join(patterns)})'
 
     @staticmethod
-    def sorted_names(config: 'CommandConfig') -> list[str]:
-        return sorted([config.name, *config.aliases], key=len, reverse=True)
+    def sorted_names(config: CommandConfig) -> list[str]:
+        return sorted(config.names, key=len, reverse=True)
 
     @classmethod
     def name_pattern(cls, name: str) -> str:
@@ -42,7 +41,7 @@ class CommandParserRegex:
         return cls.NON_ASCII.sub('.', escaped)
 
     @classmethod
-    def _token_alternation(cls, config: 'CommandConfig') -> str:
+    def _token_alternation(cls, config: CommandConfig) -> str:
         alternatives: list[str] = []
         for opt in config.options:
             if opt.values:
@@ -54,9 +53,7 @@ class CommandParserRegex:
         return '|'.join(alternatives)
 
     @classmethod
-    def _args_segment(cls, config: 'CommandConfig') -> str:
-        from bot.domain.commands.base import ArgType
-
+    def _args_segment(cls, config: CommandConfig) -> str:
         if config.args == ArgType.NONE:
             return r'\s*$'
         if config.args_pattern:

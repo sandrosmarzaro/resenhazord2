@@ -4,7 +4,7 @@ from enum import StrEnum
 from typing import Self
 from uuid import UUID
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 
 
 class PersonRefusedError(Exception):

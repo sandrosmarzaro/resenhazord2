@@ -17,7 +17,7 @@ from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
 from bot.adapters.telegram.join_handler import TelegramJoinHandler
 from bot.application.chat_directory import ChatDirectory
 from bot.data.welcome_messages import TELEGRAM_WELCOME
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 
 GROUP_ID = -100123

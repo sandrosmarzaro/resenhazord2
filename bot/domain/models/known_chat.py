@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 
 
 @dataclass(frozen=True)

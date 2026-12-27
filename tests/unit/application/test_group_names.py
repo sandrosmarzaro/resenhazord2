@@ -2,7 +2,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.application.group_names import GroupNames
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 
 
 @pytest.fixture

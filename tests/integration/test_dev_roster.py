@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import text
 
 from bot.application.dev_roster import DevRoster
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.dev import Dev
 from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.database import Database

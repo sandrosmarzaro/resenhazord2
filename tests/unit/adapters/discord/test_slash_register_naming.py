@@ -1,7 +1,7 @@
 import inspect
 
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
-from bot.domain.commands.base import ArgType, CommandConfig, OptionDef
+from bot.domain.models.command.config import ArgType, CommandConfig, OptionDef
 
 
 class TestNormalizeName:

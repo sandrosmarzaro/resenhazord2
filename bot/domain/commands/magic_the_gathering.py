@@ -6,9 +6,10 @@ import structlog
 
 from bot.data.mtg_symbols import replace_mana_symbols
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
+from bot.domain.commands.base import Command
 from bot.domain.commands.card_booster import BoosterConfig, CardItem, booster_reply
 from bot.domain.exceptions import ExternalServiceError
+from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.http_client import HttpClient

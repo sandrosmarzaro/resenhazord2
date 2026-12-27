@@ -5,7 +5,8 @@ import structlog
 from PIL import Image, ImageSequence
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.sticker.media_format import MediaFormat

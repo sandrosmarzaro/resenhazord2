@@ -8,7 +8,7 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.application.chat_directory import ChatDirectory, ChatUnavailableError
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.known_chat import ChatUse, KnownChat
 from bot.infrastructure.chat_store import SqlChatStore
 from bot.infrastructure.owner_tokens import OwnerTokens

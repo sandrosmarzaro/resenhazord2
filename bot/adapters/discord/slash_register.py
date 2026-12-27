@@ -10,7 +10,8 @@ from discord import app_commands
 from bot.adapters.discord.adapter import DiscordInteractionAdapter
 from bot.adapters.discord.handler import DiscordInteractionHandler
 from bot.application.command_registry import CommandRegistry
-from bot.domain.commands.base import ArgType, Command, CommandConfig, Flag, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import ArgType, CommandConfig, Flag, Platform
 
 logger = structlog.get_logger()
 

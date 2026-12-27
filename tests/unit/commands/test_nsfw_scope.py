@@ -1,8 +1,8 @@
-from bot.domain.commands.base import CommandScope
 from bot.domain.commands.fuck import FuckCommand
 from bot.domain.commands.hentai import HentaiCommand
 from bot.domain.commands.porno import PornoCommand
 from bot.domain.commands.rule34 import Rule34Command
+from bot.domain.models.command.config import CommandScope
 
 
 def nsfw_commands():

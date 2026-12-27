@@ -10,9 +10,10 @@ from bot.application.bot_switches import BotSwitches
 from bot.application.command_registry import CommandRegistry
 from bot.application.command_text import CommandText
 from bot.data.web_chat import WEB, WEB_COMMANDS
-from bot.domain.commands.base import Command, CommandScope
+from bot.domain.commands.base import Command
 from bot.domain.constants import WEB_CHAT_FLAG
 from bot.domain.exceptions import BotError
+from bot.domain.models.command.config import CommandScope
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.media_source import Buffer, MediaUrl

@@ -1,16 +1,16 @@
 from typing import ClassVar
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.dev_key import DevKey
+from bot.domain.jid import normalize_jid, normalize_jids
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     ParsedCommand,
     Platform,
 )
-from bot.domain.dev_key import DevKey
-from bot.domain.jid import normalize_jid, normalize_jids
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.subscriber_store import SqlSubscriberStore

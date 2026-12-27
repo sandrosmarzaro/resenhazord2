@@ -4,7 +4,8 @@ import structlog
 
 from bot.data.car_brands import FIPE_BRANDS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, Command, CommandConfig, ParsedCommand, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import Category, CommandConfig, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.transient_errors import is_transient

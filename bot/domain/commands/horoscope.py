@@ -1,9 +1,9 @@
 from bot.data.horoscope import SIGN_LIST_TEXT, SIGN_LOOKUP, SIGNS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     Flag,
     ParsedCommand,

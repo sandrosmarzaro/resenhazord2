@@ -8,7 +8,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.switches import Switches
 from bot.infrastructure.switch_store import SqlSwitchStore

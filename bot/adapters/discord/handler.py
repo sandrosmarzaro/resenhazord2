@@ -9,8 +9,9 @@ from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
 from bot.application.bot_core import BotCore
 from bot.application.command_gate import CommandGate
 from bot.application.message_preprocess import preprocess_messages
-from bot.domain.commands.base import Command, CommandConfig, OptionDef, Platform
+from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError
+from bot.domain.models.command.config import CommandConfig, OptionDef, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.command_trail import CommandTrail

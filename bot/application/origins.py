@@ -3,7 +3,7 @@ from typing import ClassVar
 import structlog
 
 from bot.application.people import People
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.moment import Origin
 from bot.domain.services.phone_origin import phone_origin

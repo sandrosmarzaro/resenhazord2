@@ -2,7 +2,8 @@ from typing import Any
 
 import discord
 
-from bot.domain.commands.base import Command, CommandScope
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import CommandScope
 from bot.infrastructure.metrics import record_rejection
 
 

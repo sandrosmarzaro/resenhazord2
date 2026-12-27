@@ -12,7 +12,7 @@ from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.schemas import BlockBody, ListedBlock, NamedGroup
 from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.people import People
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.owner_scope import OwnerScope
 from bot.infrastructure.block_store import SqlBlockStore

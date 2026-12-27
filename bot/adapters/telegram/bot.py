@@ -26,7 +26,8 @@ from bot.adapters.telegram.join_handler import TelegramJoinHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.application.bot_core import BotCore
 from bot.application.chat_directory import ChatDirectory
-from bot.domain.commands.base import Command, CommandScope, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 from bot.ports.telegram_port import TelegramPort

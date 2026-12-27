@@ -1,12 +1,15 @@
+from pathlib import Path
+
 import pytest
 
-from bot.application import register_commands
 from bot.application.command_registry import CommandRegistry
-from bot.application.register_commands import build_agent_graph, register_all_commands
+from bot.composition import agent, commands
+from bot.composition.agent import build_agent_graph
+from bot.composition.commands import register_all_commands
 from bot.data.redgifs_media import RedGifsMedia
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.base import Platform
 from bot.domain.commands.bug_report import BugReportCommand
+from bot.domain.models.command.config import Platform
 from bot.domain.models.download_target import DownloadTarget
 from bot.domain.services.redgifs import RedGifs
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
@@ -18,7 +21,7 @@ from tests.factories.command_data import GroupCommandDataFactory
 @pytest.fixture
 def factories(mocker):
     return {
-        name: mocker.patch.object(getattr(register_commands, name), 'from_credentials')
+        name: mocker.patch.object(getattr(agent, name), 'from_credentials')
         for name in ('LangChainProvider', 'UpstashExampleRetriever', 'LangSmithPromptRegistry')
     }
 
@@ -73,8 +76,8 @@ class TestTokenBudgetWiring:
     def test_redis_builds_the_budget_from_the_settings(
         self, monkeypatch: pytest.MonkeyPatch, factories, mocker
     ):
-        mocker.patch.object(register_commands, 'GraphAgentOrchestrator')
-        from_url = mocker.patch.object(register_commands.TokenBudget, 'from_url')
+        mocker.patch.object(agent, 'GraphAgentOrchestrator')
+        from_url = mocker.patch.object(agent.TokenBudget, 'from_url')
         monkeypatch.setenv('AGENT_TOKENS_PER_DAY_USER', '1000')
         monkeypatch.setenv('AGENT_TOKENS_PER_DAY_GROUP', '5000')
         monkeypatch.setenv('AGENT_BUDGET_ENFORCE', 'true')
@@ -88,8 +91,8 @@ class TestTokenBudgetWiring:
         from_url.assert_called_once_with('redis://localhost', policy)
 
     def test_no_redis_means_no_budget(self, factories, mocker):
-        mocker.patch.object(register_commands, 'GraphAgentOrchestrator')
-        from_url = mocker.patch.object(register_commands.TokenBudget, 'from_url')
+        mocker.patch.object(agent, 'GraphAgentOrchestrator')
+        from_url = mocker.patch.object(agent.TokenBudget, 'from_url')
 
         build_agent_graph(CommandRegistry(), Settings(), None)
 
@@ -163,6 +166,19 @@ class TestMediaSpoolWiring:
         download.assert_called_once_with(media.url, target)
 
 
+class TestDiscovery:
+    def test_every_command_file_is_registered(self, factories):
+        settings = Settings(
+            redis_url='redis://127.0.0.1:1', web_origin='https://panel.test', jwt_secret='s' * 32
+        )
+
+        registry = register_all_commands(settings).registry
+
+        files = {path.stem for path in Path('bot/domain/commands').rglob('*.py')}
+        modules = {type(command).__module__.rpartition('.')[2] for command in registry.get_all()}
+        assert files - modules == {'base', 'card_booster'}
+
+
 class TestLoginWiring:
     @pytest.fixture
     def login(self, factories):
@@ -190,7 +206,7 @@ class TestLoginWiring:
 class TestCurationWiring:
     @pytest.mark.parametrize(('emails', 'captures'), [('owner@panel.test', True), ('', False)])
     def test_captures_only_when_an_owner_can_read_it(self, factories, mocker, emails, captures):
-        build = mocker.patch.object(register_commands, 'build_agent_graph')
+        build = mocker.patch.object(commands, 'build_agent_graph')
         settings = Settings(
             redis_url='',
             jwt_secret='s' * 32,

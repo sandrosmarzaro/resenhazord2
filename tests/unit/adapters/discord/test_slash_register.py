@@ -6,7 +6,7 @@ if TYPE_CHECKING:
     from discord import app_commands
 
 from bot.adapters.discord.bot import DiscordBot
-from bot.domain.commands.base import ArgType, CommandConfig, OptionDef, Platform
+from bot.domain.models.command.config import ArgType, CommandConfig, OptionDef, Platform
 from tests.unit.adapters.discord.conftest import core_with
 
 

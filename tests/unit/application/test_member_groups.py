@@ -8,9 +8,9 @@ from bot.application.config_service import ConfigService
 from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
 from bot.application.member_groups import MemberGroup, MemberGroups
-from bot.domain.commands.base import Platform
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig
+from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.models.switches import Switches

@@ -11,10 +11,10 @@ from bot.data.menu_messages import (
 from bot.data.site import SITE_URL
 from bot.data.web_chat import WEB, WEB_COMMANDS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     Flag,
     OptionDef,

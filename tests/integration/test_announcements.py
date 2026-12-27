@@ -5,7 +5,6 @@ import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import text
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import (
     Announcement,
     AnnouncementStatus,
@@ -14,6 +13,7 @@ from bot.domain.models.announcement import (
     StopReason,
 )
 from bot.domain.models.chat_config import ChatKey, ChatPolicy, ChatType
+from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.audience_store import SqlAudienceStore

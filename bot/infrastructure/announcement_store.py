@@ -7,7 +7,6 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import (
     Announcement,
     AnnouncementStatus,
@@ -17,6 +16,7 @@ from bot.domain.models.announcement import (
     Target,
 )
 from bot.domain.models.audit_entry import Change
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcement_tables import AnnouncementRow, AttachmentRow, DeliveryRow
 from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.database import Database

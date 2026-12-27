@@ -3,7 +3,7 @@ import structlog
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.trace import StatusCode
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.command_trail import CommandTrail
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.telemetry_redactor import TelemetryRedactor

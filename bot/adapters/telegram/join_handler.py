@@ -6,7 +6,7 @@ from telegram.constants import ChatMemberStatus, ChatType
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
 from bot.application.chat_directory import ChatDirectory
 from bot.data.welcome_messages import TELEGRAM_WELCOME
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 
 

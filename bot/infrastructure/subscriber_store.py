@@ -5,8 +5,8 @@ from sqlalchemy import Select, delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import Target
+from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind
 from bot.infrastructure.announcement_tables import SubscriberRow
 from bot.infrastructure.contact_cipher import ContactCipher

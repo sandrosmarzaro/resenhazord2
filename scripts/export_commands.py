@@ -2,9 +2,10 @@
 
 import json
 
-from bot.application.register_commands import register_all_commands
+from bot.composition.commands import register_all_commands
 from bot.data.web_chat import WEB_COMMANDS
-from bot.domain.commands.base import Command, CommandScope
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import CommandScope
 from bot.settings import Settings
 
 

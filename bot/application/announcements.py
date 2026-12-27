@@ -8,8 +8,8 @@ import structlog
 
 from bot.application.announcement_audience import AnnouncementAudience, ServerFinder
 from bot.application.announcer import AnnouncementRoute, Announcer
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import Announcement, AnnouncementStatus
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 
 logger = structlog.get_logger()

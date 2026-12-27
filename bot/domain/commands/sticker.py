@@ -4,15 +4,15 @@ from typing import ClassVar
 import structlog
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.exceptions import StickerAudioError
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     OptionDef,
     ParsedCommand,
 )
-from bot.domain.exceptions import StickerAudioError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.media_downloader import MediaDownloader

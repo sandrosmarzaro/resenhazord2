@@ -2,15 +2,15 @@ import re
 from typing import ClassVar
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.exceptions import ExternalServiceError
+from bot.domain.models.command.config import (
     ArgType,
-    Command,
     CommandConfig,
     CommandScope,
     ParsedCommand,
     Platform,
 )
-from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.bug_report.bug_report_issue import BugReportIssue

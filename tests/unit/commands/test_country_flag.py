@@ -11,7 +11,7 @@ V5_LIST_URL = 'https://api.restcountries.com/countries/v5'
 
 @pytest.fixture
 def command():
-    return CountryFlagCommand(api_key='rc_live_test')
+    return CountryFlagCommand(restcountries_api_key='rc_live_test')
 
 
 @pytest.fixture(autouse=True)

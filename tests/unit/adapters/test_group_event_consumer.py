@@ -4,7 +4,7 @@ import pytest
 
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.application.chat_directory import ChatDirectory
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from tests.fixtures.mock_broker import MockBrokerPort
 
 

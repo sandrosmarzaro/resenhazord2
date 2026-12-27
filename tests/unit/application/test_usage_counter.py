@@ -7,8 +7,8 @@ from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
 from bot.application.usage_counter import UsageCounter
-from bot.domain.commands.base import CommandConfig, CommandScope
 from bot.domain.models.chat_config import ChatKey, ChatType
+from bot.domain.models.command.config import CommandConfig, CommandScope
 from bot.domain.models.usage import Usage
 from bot.infrastructure.usage_store import SqlUsageStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory

@@ -11,8 +11,8 @@ from testcontainers.rabbitmq import RabbitMqContainer
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.application.bot_core import BotCore
 from bot.application.command_handler import CommandHandler
-from bot.application.register_commands import register_all_commands
 from bot.application.throttled_agent import ThrottledAgent
+from bot.composition.commands import register_all_commands
 from bot.data.fifa_ratings import FIFA_RATINGS_URL
 from bot.domain.commands.add import AddCommand
 from bot.domain.commands.ban import BanCommand
@@ -104,7 +104,7 @@ async def stores(settings, mongo_uri, postgres_url, redis_url):
 @pytest.fixture
 def core(settings, mock_whatsapp, mocker) -> BotCore:
     # The agent graph is the LLM, an external service; nothing here routes to it.
-    mocker.patch('bot.application.register_commands.build_agent_graph')
+    mocker.patch('bot.composition.commands.build_agent_graph')
     core = register_all_commands(settings)
     core.registry.set_whatsapp(mock_whatsapp)
     return core

@@ -1,8 +1,8 @@
 from sqlalchemy import ColumnElement, and_, exists, func, select
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import Target
 from bot.domain.models.chat_config import ChatPolicy, ChatType
+from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind
 from bot.infrastructure.config_tables import ChatRow, CommandOverrideRow
 from bot.infrastructure.database import Database

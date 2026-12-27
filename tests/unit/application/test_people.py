@@ -1,8 +1,8 @@
 import pytest
 
 from bot.application.people import People
-from bot.domain.commands.base import Platform
 from bot.domain.exceptions import GatewayTimeoutError
+from bot.domain.models.command.config import Platform
 
 PHONE = '551199990000@s.whatsapp.net'
 

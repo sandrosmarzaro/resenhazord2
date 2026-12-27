@@ -4,8 +4,9 @@ import structlog
 
 from bot.data.swearings import SWEARINGS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, Command, CommandConfig, ParsedCommand
+from bot.domain.commands.base import Command
 from bot.domain.jid import strip_jid
+from bot.domain.models.command.config import Category, CommandConfig, ParsedCommand
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 

@@ -10,7 +10,6 @@ from uuid import UUID
 import structlog
 
 from bot.application.announcement_pace import Pace, SessionLostError
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import (
     Announcement,
     Attachment,
@@ -20,6 +19,7 @@ from bot.domain.models.announcement import (
     PersonRefusedError,
     StopReason,
 )
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.delivery_store import SqlDeliveryStore
 

@@ -4,7 +4,8 @@ import structlog
 
 from bot.data.country_flag import DRIVING_SIDE_PT, LANGUAGE_PT, REGION_MAP, SUBREGION_PT
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, Command, CommandConfig, Flag, ParsedCommand, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.restcountries_client import RestCountriesClient
@@ -15,9 +16,9 @@ logger = structlog.get_logger()
 class CountryFlagCommand(Command):
     MAX_CALLING_CODES = 3
 
-    def __init__(self, api_key: str = '') -> None:
+    def __init__(self, restcountries_api_key: str = '') -> None:
         super().__init__()
-        self._catalog = RestCountriesClient(api_key)
+        self._catalog = RestCountriesClient(restcountries_api_key)
 
     @property
     def config(self) -> CommandConfig:

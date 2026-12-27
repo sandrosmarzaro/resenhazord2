@@ -20,8 +20,8 @@ from bot.application.announcements import (
     NobodyToTellError,
 )
 from bot.application.announcer import NotShownError
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import Announcement, Attachment, StopReason
+from bot.domain.models.command.config import Platform
 from bot.domain.models.dev import Dev
 from bot.domain.models.owner_scope import OwnerScope
 

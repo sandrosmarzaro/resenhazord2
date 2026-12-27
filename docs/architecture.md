@@ -14,8 +14,8 @@ resenhazord2/
       whatsapp/broker_client.py  WhatsAppPort over the broker (wa_actions/wa_rpc)
     application/
       command_handler.py         Dispatches a parsed command
-      command_registry.py        Singleton list of registered Command instances
-      register_commands.py       Wires every command into the registry at startup
+      command_registry.py        Finds the command whose name starts the text
+    composition/                 Builds the objects: the commands, their dependencies and the agent
     data/                        Lookup tables, emoji maps, static datasets, broker topology
     domain/
       builders/reply.py          Fluent Reply.to(data).text(...) API
@@ -400,7 +400,10 @@ interfaces automatically.
 4. Build responses via `Reply.to(data)` (media defaults to `view_once=True`).
 5. If the command needs WhatsApp operations, read `self.whatsapp` — it's injected
    by `CommandRegistry.set_whatsapp` at startup.
-6. Register in `bot/application/register_commands.py`.
+6. There is nothing to register: `bot/composition/commands.py` finds every `Command` under
+   `bot/domain/commands/` and gives its constructor what it asks for, by type or by the name
+   of a setting. A new outside service gets one line in `_adapters`, and `None` there turns
+   off the commands that need it.
 7. Write `tests/unit/commands/test_foo.py` using `GroupCommandDataFactory` /
    `PrivateCommandDataFactory` and the shared `mocker`-based fixtures. See
    [.claude/rules/testing.md](../.claude/rules/testing.md).

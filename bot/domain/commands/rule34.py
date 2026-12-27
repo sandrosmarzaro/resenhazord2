@@ -1,7 +1,7 @@
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     Category,
-    Command,
     CommandConfig,
     CommandScope,
     Flag,

@@ -15,7 +15,6 @@ from bot.application.announcements import (
     NobodyToTellError,
 )
 from bot.application.announcer import Announcer, NotShownError
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import (
     Announcement,
     Attachment,
@@ -23,6 +22,7 @@ from bot.domain.models.announcement import (
     DeliveryStatus,
     StopReason,
 )
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.owner_tokens import OwnerTokens
 

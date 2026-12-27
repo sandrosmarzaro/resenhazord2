@@ -8,7 +8,7 @@ owner approved in the panel:
 
 import asyncio
 
-from bot.application.register_commands import register_all_commands
+from bot.composition.commands import register_all_commands
 from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.llm.example_bank import build_example_bank
