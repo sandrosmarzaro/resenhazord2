@@ -39,6 +39,6 @@ def health_log(settings: Settings, registry: CommandRegistry) -> HealthLog | Non
 
 def usage_report(settings: Settings, registry: CommandRegistry) -> UsageReport | None:
     redis = redis_client(settings)
-    return (
-        UsageReport(SqlUsageStore(), SqlMomentStore().ranking, registry, redis) if redis else None
-    )
+    if redis is None:
+        return None
+    return UsageReport(SqlUsageStore(), SqlMomentStore().ranking, registry, redis)

@@ -215,7 +215,7 @@ Only groups are counted here, since a private chat's id is a phone number. Usage
 forever: they hold no person, and even 50 chats running 20 different commands every day add
 about 365,000 small rows a year.
 
-The public ranking sums the last 30 days of `command_moment` ([ADR 0020](adr/0020-public-chat-on-the-home.md)),
+The public ranking sums the last 30 days of `command_moment` ([ADR 0020](adr/0020-public-chat-in-the-browser.md)),
 which counts groups, private chats and the site without naming anyone. It returns the ten
 most used command names and their totals, without the failed runs and the adult commands. The answer is kept in Redis for an hour.
 

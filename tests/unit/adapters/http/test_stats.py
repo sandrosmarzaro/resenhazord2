@@ -132,6 +132,7 @@ class TestPublic:
     async def test_reads_the_database_once_an_hour(self, moments, mocker):
         clock = mocker.patch('bot.application.usage.usage_report.datetime')
         clock.now.side_effect = datetime(2026, 12, 30, 12, tzinfo=UTC).astimezone
+        clock.combine = datetime.combine
 
         first = await _get('/v1/public/ranking')
         second = await _get('/v1/public/ranking')
