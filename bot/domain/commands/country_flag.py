@@ -8,7 +8,7 @@ from bot.domain.commands.base import Command
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.restcountries_client import RestCountriesClient
+from bot.domain.services.restcountries_client import RestCountriesClient
 
 logger = structlog.get_logger()
 
@@ -16,9 +16,9 @@ logger = structlog.get_logger()
 class CountryFlagCommand(Command):
     MAX_CALLING_CODES = 3
 
-    def __init__(self, restcountries_api_key: str = '') -> None:
+    def __init__(self, catalog: RestCountriesClient) -> None:
         super().__init__()
-        self._catalog = RestCountriesClient(restcountries_api_key)
+        self._catalog = catalog
 
     @property
     def config(self) -> CommandConfig:

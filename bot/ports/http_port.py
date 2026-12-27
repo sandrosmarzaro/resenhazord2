@@ -1,0 +1,16 @@
+from pathlib import Path
+from typing import Any, Protocol
+
+import httpx
+
+
+class HttpPort(Protocol):
+    async def get(self, url: str, **kwargs: Any) -> httpx.Response: ...
+
+    async def post(self, url: str, **kwargs: Any) -> httpx.Response: ...
+
+    async def get_buffer(self, url: str, **kwargs: Any) -> bytes: ...
+
+    async def get_capped(self, url: str, max_bytes: int) -> bytes: ...
+
+    async def download(self, url: str, file: Path, max_bytes: int, **kwargs: Any) -> None: ...

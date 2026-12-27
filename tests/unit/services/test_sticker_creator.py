@@ -14,6 +14,7 @@ from bot.domain.services.sticker.frame_shaper import FrameShaper
 from bot.domain.services.sticker.media_format import MediaFormat
 from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
 from bot.domain.services.sticker_creator import StickerCreator
+from tests.wiring import wired
 
 VIDEO_BUFFER = b'\x00\x00\x00\x1c' + b'ftyp' + b'isom' + b'\x00' * 100
 
@@ -125,25 +126,25 @@ class TestStickerCreatorImage:
 
     @pytest.mark.anyio
     async def test_full_creates_512x512_webp(self) -> None:
-        result = await StickerCreator.create(_create_test_image(), 'full')
+        result = await wired(StickerCreator).create(_create_test_image(), 'full')
         img = self._webp_to_image(result)
         assert img.size == (512, 512)
 
     @pytest.mark.anyio
     async def test_crop_creates_512x512_webp(self) -> None:
-        result = await StickerCreator.create(_create_test_image(), 'crop')
+        result = await wired(StickerCreator).create(_create_test_image(), 'crop')
         img = self._webp_to_image(result)
         assert img.size == (512, 512)
 
     @pytest.mark.anyio
     async def test_circle_creates_512x512_webp(self) -> None:
-        result = await StickerCreator.create(_create_test_image(), 'circle')
+        result = await wired(StickerCreator).create(_create_test_image(), 'circle')
         img = self._webp_to_image(result)
         assert img.size == (512, 512)
 
     @pytest.mark.anyio
     async def test_circle_has_transparent_corners(self) -> None:
-        result = await StickerCreator.create(_create_test_image(color='blue'), 'circle')
+        result = await wired(StickerCreator).create(_create_test_image(color='blue'), 'circle')
         img = self._webp_to_image(result).convert('RGBA')
         pixel = img.getpixel((0, 0))
         assert isinstance(pixel, tuple)
@@ -151,13 +152,13 @@ class TestStickerCreatorImage:
 
     @pytest.mark.anyio
     async def test_rounded_creates_512x512_webp(self) -> None:
-        result = await StickerCreator.create(_create_test_image(), 'rounded')
+        result = await wired(StickerCreator).create(_create_test_image(), 'rounded')
         img = self._webp_to_image(result)
         assert img.size == (512, 512)
 
     @pytest.mark.anyio
     async def test_rounded_has_transparent_corners(self) -> None:
-        result = await StickerCreator.create(_create_test_image(color='green'), 'rounded')
+        result = await wired(StickerCreator).create(_create_test_image(color='green'), 'rounded')
         img = self._webp_to_image(result).convert('RGBA')
         pixel = img.getpixel((0, 0))
         assert isinstance(pixel, tuple)
@@ -165,7 +166,7 @@ class TestStickerCreatorImage:
 
     @pytest.mark.anyio
     async def test_full_preserves_aspect_ratio(self) -> None:
-        result = await StickerCreator.create(_create_test_image(200, 100), 'full')
+        result = await wired(StickerCreator).create(_create_test_image(200, 100), 'full')
         img = self._webp_to_image(result).convert('RGBA')
         assert img.size == (512, 512)
         center_pixel = img.getpixel((256, 256))
@@ -174,8 +175,8 @@ class TestStickerCreatorImage:
 
     @pytest.mark.anyio
     async def test_default_type_is_full(self) -> None:
-        default_result = await StickerCreator.create(_create_test_image())
-        full_result = await StickerCreator.create(_create_test_image(), 'full')
+        default_result = await wired(StickerCreator).create(_create_test_image())
+        full_result = await wired(StickerCreator).create(_create_test_image(), 'full')
         assert self._webp_to_image(default_result).size == self._webp_to_image(full_result).size
 
     def test_full_keeps_semi_transparent_pixels_unchanged(self) -> None:
@@ -202,7 +203,7 @@ class TestStickerCreatorImage:
     async def test_quality_reduction_passed_to_pil(self, mocker) -> None:
         save_spy = mocker.spy(Image.Image, 'save')
 
-        await StickerCreator.create(_create_test_image(), 'full', quality_reduction=50)
+        await wired(StickerCreator).create(_create_test_image(), 'full', quality_reduction=50)
 
         assert save_spy.call_args.kwargs['quality'] == 25
 
@@ -210,7 +211,7 @@ class TestStickerCreatorImage:
     async def test_quality_reduction_floors_at_min(self, mocker) -> None:
         save_spy = mocker.spy(Image.Image, 'save')
 
-        await StickerCreator.create(_create_test_image(), 'full', quality_reduction=99)
+        await wired(StickerCreator).create(_create_test_image(), 'full', quality_reduction=99)
 
         assert save_spy.call_args.kwargs['quality'] >= StickerCreator.MIN_WEBP_QUALITY
 
@@ -238,7 +239,7 @@ class TestStickerCreatorVideo:
     async def test_quality_reduction_caps_the_video_quality(self, fake_ffmpeg) -> None:
         calls = fake_ffmpeg()
 
-        await StickerCreator.create(VIDEO_BUFFER, 'full', quality_reduction=80)
+        await wired(StickerCreator).create(VIDEO_BUFFER, 'full', quality_reduction=80)
 
         assert _arg(_encodes(calls)[0], '-quality') == '19'
 
@@ -247,7 +248,7 @@ class TestStickerCreatorVideo:
         mock_subprocess('asyncio.create_subprocess_exec', calls=[(b'', b'invalid data', 1)])
 
         with pytest.raises(RuntimeError, match='ffprobe failed: invalid data'):
-            await StickerCreator.create(VIDEO_BUFFER, 'full')
+            await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
     @pytest.mark.anyio
     async def test_ffmpeg_error_propagates(self, mock_subprocess) -> None:
@@ -257,7 +258,7 @@ class TestStickerCreatorVideo:
         )
 
         with pytest.raises(RuntimeError, match='ffmpeg failed: conversion failed'):
-            await StickerCreator.create(VIDEO_BUFFER, 'full')
+            await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
 
 @pytest.fixture(scope='module')
@@ -299,21 +300,21 @@ class TestVideoShapesOnFfmpeg:
 
     @pytest.mark.anyio
     async def test_full_pads_a_landscape_video_with_transparency(self, landscape_video) -> None:
-        result = await StickerCreator.create(landscape_video, 'full')
+        result = await wired(StickerCreator).create(landscape_video, 'full')
 
         assert self._alpha(result, (256, 5)) == 0
         assert self._alpha(result, (256, 256)) == 255
 
     @pytest.mark.anyio
     async def test_crop_fills_the_whole_sticker(self, landscape_video) -> None:
-        result = await StickerCreator.create(landscape_video, 'crop')
+        result = await wired(StickerCreator).create(landscape_video, 'crop')
 
         assert self._alpha(result, (0, 0)) == 255
         assert self._alpha(result, (256, 5)) == 255
 
     @pytest.mark.anyio
     async def test_circle_clears_everything_outside_the_circle(self, landscape_video) -> None:
-        result = await StickerCreator.create(landscape_video, 'circle')
+        result = await wired(StickerCreator).create(landscape_video, 'circle')
 
         assert self._alpha(result, (0, 0)) == 0
         assert self._alpha(result, (20, 20)) == 0
@@ -321,7 +322,7 @@ class TestVideoShapesOnFfmpeg:
 
     @pytest.mark.anyio
     async def test_rounded_clears_only_the_corners(self, landscape_video) -> None:
-        result = await StickerCreator.create(landscape_video, 'rounded')
+        result = await wired(StickerCreator).create(landscape_video, 'rounded')
 
         assert self._alpha(result, (0, 0)) == 0
         assert self._alpha(result, (20, 20)) == 255
@@ -329,7 +330,7 @@ class TestVideoShapesOnFfmpeg:
 
     @pytest.mark.anyio
     async def test_keeps_every_frame_of_a_short_clip(self, landscape_video) -> None:
-        result = await StickerCreator.create(landscape_video, 'full')
+        result = await wired(StickerCreator).create(landscape_video, 'full')
 
         assert Image.open(io.BytesIO(result)).n_frames == 15
 
@@ -347,7 +348,7 @@ class TestVideoFfmpegCommand:
     async def test_opens_the_video_only_as_a_local_file(self, fake_ffmpeg) -> None:
         calls = fake_ffmpeg()
 
-        await StickerCreator.create(VIDEO_BUFFER, 'full')
+        await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
         readers = [argv for argv in calls if _arg(argv, '-i').endswith('/input')]
         assert [argv[0] for argv in readers] == ['ffprobe', 'ffmpeg', 'ffmpeg']
@@ -361,7 +362,7 @@ class TestVideoFfmpegCommand:
     async def test_ffmpeg_never_asks_on_stdin(self, fake_ffmpeg) -> None:
         calls = fake_ffmpeg(b'x' * 300_000, b'fits', seconds=10, frame_bytes=2_000)
 
-        await StickerCreator.create(VIDEO_BUFFER, 'full')
+        await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
         ffmpeg_calls = [argv for argv in calls if argv[0] == 'ffmpeg']
         assert {argv[1:3] for argv in ffmpeg_calls} == {('-nostdin', '-y')}
@@ -370,7 +371,7 @@ class TestVideoFfmpegCommand:
     async def test_full_video_runs_the_expected_ffmpeg_command(self, fake_ffmpeg) -> None:
         calls = fake_ffmpeg()
 
-        await StickerCreator.create(VIDEO_BUFFER, 'full')
+        await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
         argv = _encodes(calls)[0]
         assert argv[argv.index('-i') + 2 : -1] == (
@@ -415,7 +416,7 @@ class TestVideoFfmpegCommand:
     ) -> None:
         calls = fake_ffmpeg()
 
-        await StickerCreator.create(VIDEO_BUFFER, sticker_type)
+        await wired(StickerCreator).create(VIDEO_BUFFER, sticker_type)
 
         assert _arg(_encodes(calls)[0], '-vf') == (
             'fps=30,format=rgba,scale=512:512:force_original_aspect_ratio=increase:flags=bilinear,'
@@ -426,7 +427,7 @@ class TestVideoFfmpegCommand:
     async def test_measures_frames_spread_over_the_whole_clip(self, fake_ffmpeg) -> None:
         calls = fake_ffmpeg(seconds=10)
 
-        await StickerCreator.create(VIDEO_BUFFER, 'full')
+        await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
         sample = next(argv for argv in calls if '-frames:v' in argv)
         assert (_fps(sample), _arg(sample, '-frames:v')) == ('fps=2', '20')
@@ -435,7 +436,7 @@ class TestVideoFfmpegCommand:
     async def test_cuts_the_sticker_to_a_shorter_length(self, fake_ffmpeg) -> None:
         calls = fake_ffmpeg(seconds=10)
 
-        await StickerCreator.create(VIDEO_BUFFER, 'full', 0, 4)
+        await wired(StickerCreator).create(VIDEO_BUFFER, 'full', 0, 4)
 
         sample = next(argv for argv in calls if '-frames:v' in argv)
         assert (_fps(sample), _arg(_encodes(calls)[0], '-t')) == ('fps=5', '4')
@@ -444,7 +445,7 @@ class TestVideoFfmpegCommand:
     async def test_keeps_the_frame_rate_of_a_slow_source(self, fake_ffmpeg) -> None:
         calls = fake_ffmpeg(fps='15/1')
 
-        await StickerCreator.create(VIDEO_BUFFER, 'full')
+        await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
         assert _fps(_encodes(calls)[0]) == 'fps=15'
 
@@ -455,7 +456,7 @@ class TestVideoFfmpegCommand:
         # 300 frames of 2 kB are 600 kB; 240 of them fit.
         calls = fake_ffmpeg(seconds=10, frame_bytes=2_000)
 
-        await StickerCreator.create(VIDEO_BUFFER, 'full')
+        await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
         argv = _encodes(calls)[0]
         assert (_fps(argv), _arg(argv, '-quality')) == ('fps=24', '95')
@@ -465,7 +466,7 @@ class TestVideoFfmpegCommand:
         # The sample says 300 frames x 1.6 kB = 480 kB, but the encode weighs 600 kB.
         calls = fake_ffmpeg(b'x' * 600_000, b'fits', seconds=10, frame_bytes=1_600)
 
-        result = await StickerCreator.create(VIDEO_BUFFER, 'full')
+        result = await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
         assert result == b'fits'
         assert [_fps(argv) for argv in _encodes(calls)] == ['fps=30', 'fps=24']
@@ -477,7 +478,7 @@ class TestVideoFfmpegCommand:
         fake_ffmpeg(b'x' * MAX_ANIMATED_STICKER_BYTES * 2, seconds=10, frame_bytes=1_600)
 
         with pytest.raises(StickerTooLargeError):
-            await StickerCreator.create(VIDEO_BUFFER, 'full')
+            await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
     @pytest.mark.anyio
     async def test_video_that_fits_no_step_is_refused_before_a_full_encode(
@@ -486,7 +487,7 @@ class TestVideoFfmpegCommand:
         calls = fake_ffmpeg(frame_bytes=MAX_ANIMATED_STICKER_BYTES)
 
         with pytest.raises(StickerTooLargeError):
-            await StickerCreator.create(VIDEO_BUFFER, 'full')
+            await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
 
         assert _encodes(calls) == []
 
@@ -534,7 +535,7 @@ class TestStickerCreatorAnimatedWebp:
     async def test_animated_webp_preserves_animation(self) -> None:
         animated = _create_animated_webp(colors=('red', 'blue', 'green'))
 
-        result = await StickerCreator.create(animated, 'full')
+        result = await wired(StickerCreator).create(animated, 'full')
 
         img = self._open_webp(result)
         assert getattr(img, 'is_animated', False)
@@ -544,7 +545,7 @@ class TestStickerCreatorAnimatedWebp:
     async def test_animated_webp_resized_to_sticker_size(self) -> None:
         animated = _create_animated_webp(width=200, height=150)
 
-        result = await StickerCreator.create(animated, 'full')
+        result = await wired(StickerCreator).create(animated, 'full')
 
         img = self._open_webp(result)
         assert img.size == (512, 512)
@@ -555,7 +556,7 @@ class TestStickerCreatorAnimatedWebp:
             'asyncio.create_subprocess_exec',
         )
 
-        await StickerCreator.create(_create_animated_webp(), 'full')
+        await wired(StickerCreator).create(_create_animated_webp(), 'full')
 
         mock_exec.assert_not_called()
 
@@ -565,7 +566,7 @@ class TestStickerCreatorAnimatedWebp:
             'asyncio.create_subprocess_exec',
         )
 
-        result = await StickerCreator.create(_create_static_webp(), 'full')
+        result = await wired(StickerCreator).create(_create_static_webp(), 'full')
 
         mock_exec.assert_not_called()
         img = self._open_webp(result)
@@ -575,7 +576,7 @@ class TestStickerCreatorAnimatedWebp:
     async def test_animated_webp_quality_reduction_passed_to_pil(self, mocker) -> None:
         save_spy = mocker.spy(Image.Image, 'save')
 
-        await StickerCreator.create(_create_animated_webp(), 'full', quality_reduction=50)
+        await wired(StickerCreator).create(_create_animated_webp(), 'full', quality_reduction=50)
 
         assert save_spy.call_args.kwargs['quality'] == 48
 
@@ -586,7 +587,7 @@ class TestStickerCreatorAnimatedWebp:
         animated = _create_animated_webp()
         save_spy = mocker.spy(Image.Image, 'save')
 
-        await StickerCreator.create(animated, 'full')
+        await wired(StickerCreator).create(animated, 'full')
 
         assert {call.kwargs['method'] for call in save_spy.call_args_list} == {4}
 
@@ -594,7 +595,7 @@ class TestStickerCreatorAnimatedWebp:
     async def test_short_animation_keeps_the_highest_quality(self, mocker) -> None:
         save_spy = mocker.spy(Image.Image, 'save')
 
-        await StickerCreator.create(_create_animated_webp(), 'full')
+        await wired(StickerCreator).create(_create_animated_webp(), 'full')
 
         assert save_spy.call_args.kwargs['quality'] == MAX_STICKER_QUALITY
 
@@ -602,7 +603,7 @@ class TestStickerCreatorAnimatedWebp:
     async def test_animated_webp_quality_reduction_pixelates_frames(self) -> None:
         animated = _create_animated_webp(width=256, height=256)
 
-        result = await StickerCreator.create(animated, 'full', quality_reduction=90)
+        result = await wired(StickerCreator).create(animated, 'full', quality_reduction=90)
 
         img = self._open_webp(result)
         assert img.size == STICKER_SIZE
@@ -613,7 +614,7 @@ class TestStickerCreatorAnimatedWebp:
         eight_colors = ('red', 'blue', 'green', 'yellow', 'cyan', 'magenta', 'white', 'black')
         animated = _create_animated_webp(colors=eight_colors)
 
-        result = await StickerCreator.create(animated, 'full', quality_reduction=50)
+        result = await wired(StickerCreator).create(animated, 'full', quality_reduction=50)
 
         img = self._open_webp(result)
         assert getattr(img, 'is_animated', False)
@@ -624,8 +625,8 @@ class TestStickerCreatorAnimatedWebp:
         sixteen_colors = tuple(f'#{i * 16:02x}{255 - i * 16:02x}80' for i in range(16))
         animated = _create_animated_webp(width=512, height=512, colors=sixteen_colors)
 
-        baseline = await StickerCreator.create(animated, 'full', quality_reduction=0)
-        heavy = await StickerCreator.create(animated, 'full', quality_reduction=95)
+        baseline = await wired(StickerCreator).create(animated, 'full', quality_reduction=0)
+        heavy = await wired(StickerCreator).create(animated, 'full', quality_reduction=95)
 
         assert len(heavy) < len(baseline)
 
@@ -652,7 +653,7 @@ class TestStickerCreatorAnimatedWebp:
             quality=80,
         )
 
-        heavy = await StickerCreator.create(buf.getvalue(), 'full', quality_reduction=99)
+        heavy = await wired(StickerCreator).create(buf.getvalue(), 'full', quality_reduction=99)
 
         assert len(heavy) <= MAX_ANIMATED_STICKER_BYTES
 
@@ -667,7 +668,7 @@ class TestStickerCreatorAnimatedWebp:
             buf, format='WEBP', save_all=True, append_images=frames[1:], duration=50, quality=90
         )
 
-        result = await StickerCreator.create(buf.getvalue(), 'full')
+        result = await wired(StickerCreator).create(buf.getvalue(), 'full')
 
         n_frames = Image.open(io.BytesIO(result)).n_frames
         assert len(result) <= MAX_ANIMATED_STICKER_BYTES
@@ -679,7 +680,7 @@ class TestStickerCreatorAnimatedWebp:
         noisy = _create_noise_webp(n_frames=4)
 
         with pytest.raises(StickerTooLargeError, match='500 KB'):
-            await StickerCreator.create(noisy, 'full')
+            await wired(StickerCreator).create(noisy, 'full')
 
     def test_parse_webp_durations_pads_a_truncated_anmf_chunk(self) -> None:
         truncated = (
@@ -731,7 +732,7 @@ class TestWholeStickerReuse:
         ids=['animated', 'static'],
     )
     async def test_full_keeps_the_bytes_of_a_whole_sticker(self, sticker) -> None:
-        result = await StickerCreator.create(sticker, 'full')
+        result = await wired(StickerCreator).create(sticker, 'full')
 
         assert result == sticker
 
@@ -739,7 +740,7 @@ class TestWholeStickerReuse:
     async def test_a_shape_encodes_the_sticker_again(self) -> None:
         sticker = _create_animated_webp(512, 512)
 
-        result = await StickerCreator.create(sticker, 'circle')
+        result = await wired(StickerCreator).create(sticker, 'circle')
 
         assert result != sticker
 
@@ -747,7 +748,7 @@ class TestWholeStickerReuse:
     async def test_a_quality_reduction_encodes_the_sticker_again(self) -> None:
         sticker = _create_animated_webp(512, 512)
 
-        result = await StickerCreator.create(sticker, 'full', quality_reduction=50)
+        result = await wired(StickerCreator).create(sticker, 'full', quality_reduction=50)
 
         assert result != sticker
 
@@ -758,7 +759,7 @@ class TestWholeStickerReuse:
         noise.save(buf, format='WEBP', lossless=True)
         sticker = buf.getvalue()
 
-        result = await StickerCreator.create(sticker, 'full')
+        result = await wired(StickerCreator).create(sticker, 'full')
 
         assert len(sticker) > MAX_ANIMATED_STICKER_BYTES
         assert result != sticker
@@ -767,7 +768,7 @@ class TestWholeStickerReuse:
     async def test_a_whole_sized_image_that_is_not_webp_is_encoded(self) -> None:
         image = _create_test_image(512, 512)
 
-        result = await StickerCreator.create(image, 'full')
+        result = await wired(StickerCreator).create(image, 'full')
 
         assert Image.open(io.BytesIO(result)).format == 'WEBP'
 
@@ -775,14 +776,14 @@ class TestWholeStickerReuse:
 class TestOffTheEventLoop:
     @pytest.mark.anyio
     async def test_image_sticker_is_encoded_in_a_worker_thread(self, pillow_threads):
-        await StickerCreator.create(_create_test_image())
+        await wired(StickerCreator).create(_create_test_image())
 
         assert pillow_threads
         assert not any(pillow_threads)
 
     @pytest.mark.anyio
     async def test_animated_sticker_is_encoded_in_a_worker_thread(self, pillow_threads):
-        await StickerCreator.create(_create_animated_webp())
+        await wired(StickerCreator).create(_create_animated_webp())
 
         assert pillow_threads
         assert not any(pillow_threads)

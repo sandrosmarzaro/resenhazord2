@@ -14,13 +14,14 @@ from structlog.testing import capture_logs
 
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
+from bot.adapters.whatsapp.voice_note import VoiceNote
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError, ValidationError
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage, Buffer, ImageContent, VideoContent
+from bot.domain.models.message import AudioContent, BotMessage, Buffer, ImageContent, VideoContent
 from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.media_links import MediaLinks
@@ -113,6 +114,23 @@ class TestDispatch:
         reply['messages'][0].pop('message_id')
         assert (exchange, routing_key) == ('resenhazord.events', 'reply.whatsapp')
         assert reply == {'id': 'corr-1', 'messages': [message.to_dict()]}
+
+    @pytest.mark.anyio
+    async def test_a_status_audio_goes_out_as_a_voice_note(self, mocker, mock_subprocess):
+        mock_subprocess(
+            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
+            calls=[(b'ogg', b'', 0)],
+        )
+        broker = MockBrokerPort()
+        audio = AudioContent(Buffer(b'mp3'))
+        handler = mocker.AsyncMock()
+        handler.handle.return_value = [BotMessage(jid='g@g.us', content=audio, group_status=True)]
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+
+        await broker.deliver(COMMANDS, _envelope('status'))
+
+        [reply] = json.loads(broker.published[0][2])['messages']
+        assert reply['content']['mimetype'] == VoiceNote.MIMETYPE
 
     @pytest.mark.anyio
     async def test_tags_the_reply_with_the_command_correlation_id(self, mocker):

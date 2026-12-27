@@ -11,7 +11,7 @@ lazy from bs4 import BeautifulSoup, Tag  # type: ignore[syntax]
 from bot.data.browser_headers import BROWSER_HEADERS
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.services.minors_filter import MinorsFilter
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -41,16 +41,17 @@ class Rule34Images:
     PLACEHOLDER_TAG = 'tagme'
     MIN_TAGS = 3
 
-    @classmethod
-    async def fetch(cls) -> str:
-        return await cls._from_rule34() or await cls._from_paheal()
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
 
-    @classmethod
-    async def _from_rule34(cls) -> str | None:
+    async def fetch(self) -> str:
+        return await self._from_rule34() or await self._from_paheal()
+
+    async def _from_rule34(self) -> str | None:
         try:
-            response = await HttpClient.get(
-                cls.RANDOM_PAGE_URL,
-                timeout=cls.REQUEST_TIMEOUT_SECONDS,
+            response = await self._http.get(
+                self.RANDOM_PAGE_URL,
+                timeout=self.REQUEST_TIMEOUT_SECONDS,
                 headers=BROWSER_HEADERS,
             )
             if response.status_code == HTTPStatus.FORBIDDEN:
@@ -60,7 +61,7 @@ class Rule34Images:
         except httpx.HTTPError as error:
             logger.warning('upstream_failed', upstream='rule34', error=str(error))
             return None
-        return cls._image_of(BeautifulSoup(response.text, 'html.parser'))
+        return self._image_of(BeautifulSoup(response.text, 'html.parser'))
 
     @classmethod
     def _image_of(cls, page: BeautifulSoup) -> str | None:
@@ -82,18 +83,17 @@ class Rule34Images:
             logger.info('rule34_sent_without_tags')
         return str(images[0]['src'])
 
-    @classmethod
-    async def _from_paheal(cls) -> str:
-        response = await HttpClient.get(
-            cls.POSTS_URL,
-            params={'limit': cls.PAGE_SIZE, 'page': random.randint(1, cls.MAX_PAGE)},
-            timeout=cls.REQUEST_TIMEOUT_SECONDS,
+    async def _from_paheal(self) -> str:
+        response = await self._http.get(
+            self.POSTS_URL,
+            params={'limit': self.PAGE_SIZE, 'page': random.randint(1, self.MAX_PAGE)},
+            timeout=self.REQUEST_TIMEOUT_SECONDS,
             headers=BROWSER_HEADERS,
         )
         response.raise_for_status()
 
         posts = BeautifulSoup(response.text, 'html.parser').select('post')
-        images = [str(post['file_url']) for post in posts if cls._is_sendable(post)]
+        images = [str(post['file_url']) for post in posts if self._is_sendable(post)]
         if not images:
             msg = 'Nenhuma imagem encontrada'
             raise ExternalServiceError(msg)

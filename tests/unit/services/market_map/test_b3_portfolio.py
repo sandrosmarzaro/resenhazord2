@@ -7,6 +7,7 @@ import pytest
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import B3Paper
 from bot.domain.services.market_map.b3_portfolio import B3Portfolio
+from tests.wiring import wired
 
 PORTFOLIO_URL = 'https://sistemaswebb3-listados.b3.com.br/indexProxy/indexCall/GetPortfolioDay/'
 
@@ -40,7 +41,7 @@ class TestPapers:
             )
         )
 
-        papers = await B3Portfolio.papers('IBOV')
+        papers = await wired(B3Portfolio).papers('IBOV')
 
         assert papers == (B3Paper('PETR4', 'PETROBRAS', 'Petróleo e Gás', 7.651),)
 
@@ -52,7 +53,7 @@ class TestPapers:
             )
         )
 
-        papers = await B3Portfolio.papers('IBOV')
+        papers = await wired(B3Portfolio).papers('IBOV')
 
         assert papers[0].sector == 'Consumo Não Cíclico'
 
@@ -62,7 +63,7 @@ class TestPapers:
             return_value=_portfolio(_paper('NEW3', 'NOVA', 'Espacial  / Foguetes', '0,1'))
         )
 
-        papers = await B3Portfolio.papers('IBOV')
+        papers = await wired(B3Portfolio).papers('IBOV')
 
         assert papers[0].sector == 'Espacial'
 
@@ -70,7 +71,7 @@ class TestPapers:
     async def test_asks_for_the_index_by_sector(self, portfolio):
         portfolio.mock(return_value=_portfolio())
 
-        await B3Portfolio.papers('IBOV')
+        await wired(B3Portfolio).papers('IBOV')
 
         encoded = portfolio.calls.last.request.url.path.rsplit('/', 1)[1]
         query = json.loads(base64.b64decode(encoded))
@@ -83,4 +84,4 @@ class TestErrors:
         portfolio.mock(return_value=httpx.Response(403))
 
         with pytest.raises(ExternalServiceError):
-            await B3Portfolio.papers('IBOV')
+            await wired(B3Portfolio).papers('IBOV')

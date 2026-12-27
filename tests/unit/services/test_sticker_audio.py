@@ -6,6 +6,7 @@ import pytest
 
 from bot.domain.exceptions import StickerAudioError
 from bot.domain.services.sticker.sticker_audio import StickerAudio
+from tests.wiring import wired
 
 SUBPROCESS = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 
@@ -35,13 +36,13 @@ class TestFromVideo:
     async def test_returns_the_encoded_audio(self, fake_tools):
         fake_tools(encoded=b'opus')
 
-        assert await StickerAudio.from_video(b'mp4') == b'opus'
+        assert await wired(StickerAudio).from_video(b'mp4') == b'opus'
 
     @pytest.mark.anyio
     async def test_returns_nothing_for_a_video_without_audio(self, fake_tools):
         tools = fake_tools(probed=b'')
 
-        audio = await StickerAudio.from_video(b'mp4')
+        audio = await wired(StickerAudio).from_video(b'mp4')
 
         assert (audio, tools.call_count) == (None, 1)
 
@@ -49,7 +50,7 @@ class TestFromVideo:
     async def test_probes_for_the_first_audio_stream(self, fake_tools):
         tools = fake_tools()
 
-        await StickerAudio.from_video(b'mp4')
+        await wired(StickerAudio).from_video(b'mp4')
 
         probe = _call(tools, 0)
         assert (probe[0], probe[probe.index('-select_streams') + 1]) == ('ffprobe', 'a:0')
@@ -58,7 +59,7 @@ class TestFromVideo:
     async def test_encodes_opus_ogg_as_long_as_a_video_sticker(self, fake_tools):
         tools = fake_tools()
 
-        await StickerAudio.from_video(b'mp4')
+        await wired(StickerAudio).from_video(b'mp4')
 
         encode = _call(tools, 1)
         assert encode[0] == 'ffmpeg'
@@ -70,7 +71,7 @@ class TestFromVideo:
     async def test_cuts_the_audio_as_long_as_a_shorter_sticker(self, fake_tools):
         tools = fake_tools()
 
-        await StickerAudio.from_video(b'mp4', 3)
+        await wired(StickerAudio).from_video(b'mp4', 3)
 
         encode = _call(tools, 1)
         assert encode[encode.index('-t') + 1] == '3'
@@ -80,7 +81,7 @@ class TestFromVideo:
     async def test_opens_only_a_local_video_file(self, fake_tools, index):
         tools = fake_tools()
 
-        await StickerAudio.from_video(b'mp4')
+        await wired(StickerAudio).from_video(b'mp4')
 
         args = _call(tools, index)
         whitelist = args.index('-protocol_whitelist')
@@ -98,7 +99,7 @@ class TestFromVideo:
     async def test_starts_the_audio_at_zero(self, fake_tools):
         tools = fake_tools()
 
-        await StickerAudio.from_video(b'mp4')
+        await wired(StickerAudio).from_video(b'mp4')
 
         encode = _call(tools, 1)
         assert encode[encode.index('-avoid_negative_ts') + 1] == 'make_zero'
@@ -110,14 +111,14 @@ class TestErrors:
         fake_tools(returncodes=(1, 0))
 
         with pytest.raises(StickerAudioError):
-            await StickerAudio.from_video(b'not a video')
+            await wired(StickerAudio).from_video(b'not a video')
 
     @pytest.mark.anyio
     async def test_raises_when_the_encode_fails(self, fake_tools):
         fake_tools(returncodes=(0, 1))
 
         with pytest.raises(StickerAudioError):
-            await StickerAudio.from_video(b'mp4')
+            await wired(StickerAudio).from_video(b'mp4')
 
 
 def _video(path: Path, *, with_audio: bool) -> bytes:
@@ -187,7 +188,7 @@ class TestOnFfmpeg:
     async def test_keeps_ten_seconds_of_a_video_soundtrack(self, tmp_path):
         video = _video(tmp_path / 'sound.mp4', with_audio=True)
 
-        audio = await StickerAudio.from_video(video)
+        audio = await wired(StickerAudio).from_video(video)
 
         assert audio is not None
         assert _duration(audio, tmp_path / 'audio.ogg') == pytest.approx(10, abs=0.2)
@@ -196,7 +197,7 @@ class TestOnFfmpeg:
     async def test_drops_the_aac_priming_before_zero(self, tmp_path):
         video = _video(tmp_path / 'sound.mp4', with_audio=True)
 
-        audio = await StickerAudio.from_video(video)
+        audio = await wired(StickerAudio).from_video(video)
 
         assert audio is not None
         assert _first_pts(audio, tmp_path / 'audio.ogg') == 0
@@ -205,4 +206,4 @@ class TestOnFfmpeg:
     async def test_finds_no_audio_in_a_silent_video(self, tmp_path):
         video = _video(tmp_path / 'silent.mp4', with_audio=False)
 
-        assert await StickerAudio.from_video(video) is None
+        assert await wired(StickerAudio).from_video(video) is None

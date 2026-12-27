@@ -7,11 +7,16 @@ import httpx
 
 from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
 from bot.data.redgifs_media import RedGifsMedia
-from bot.domain.exceptions import DownloadError, ExternalServiceError, MediaNotFoundError
+from bot.domain.exceptions import (
+    DownloadError,
+    ExternalServiceError,
+    MediaNotFoundError,
+    ResponseTooLargeError,
+)
 from bot.domain.models.download_target import DownloadTarget
 from bot.domain.services.minors_filter import MinorsFilter
 from bot.domain.services.mp4_remux import Mp4Remux
-from bot.infrastructure.http_client import HttpClient, ResponseTooLargeError
+from bot.ports.http_port import HttpPort
 
 
 class RedGifs:
@@ -32,7 +37,9 @@ class RedGifs:
     DOWNLOAD_SUFFIX = '.download'
     VIDEO_SUFFIX = '.mp4'
 
-    def __init__(self) -> None:
+    def __init__(self, http: HttpPort, mp4_remux: Mp4Remux) -> None:
+        self._http = http
+        self._mp4_remux = mp4_remux
         self._token: str | None = None
 
     async def random_media(self, tag: str, *, video_only: bool = False) -> RedGifsMedia:
@@ -47,26 +54,24 @@ class RedGifs:
         item = random.choice(safe)
         return RedGifsMedia(url=item['urls']['sd'], is_video=item['type'] == self.VIDEO_TYPE)
 
-    @classmethod
-    async def download(cls, video_url: str, target: DownloadTarget | None = None) -> bytes | Path:
+    async def download(self, video_url: str, target: DownloadTarget | None = None) -> bytes | Path:
         # WhatsApp rejects RedGifs' mp4 as is, so it goes remuxed, not as a URL. Both
         # files stay on disk: by reference, only the remuxed one's path comes back.
         target = target or DownloadTarget.for_reply()
         with target.file() as name:
-            source = name.with_suffix(cls.DOWNLOAD_SUFFIX)
-            video = name.with_suffix(cls.VIDEO_SUFFIX)
-            await cls._fetch(video_url, source, target.max_bytes)
+            source = name.with_suffix(self.DOWNLOAD_SUFFIX)
+            video = name.with_suffix(self.VIDEO_SUFFIX)
+            await self._fetch(video_url, source, target.max_bytes)
             try:
-                await Mp4Remux.remux(source, video)
+                await self._mp4_remux.remux(source, video)
             finally:
                 source.unlink()
             return target.keep(video)
 
-    @classmethod
-    async def _fetch(cls, video_url: str, file: Path, max_bytes: int) -> None:
+    async def _fetch(self, video_url: str, file: Path, max_bytes: int) -> None:
         try:
-            await HttpClient.download(
-                video_url, file, max_bytes, timeout=cls.REQUEST_TIMEOUT_SECONDS
+            await self._http.download(
+                video_url, file, max_bytes, timeout=self.REQUEST_TIMEOUT_SECONDS
             )
         except ResponseTooLargeError as error:
             raise DownloadError(FILE_TOO_LARGE_MESSAGE, detail=str(error)) from error
@@ -113,7 +118,7 @@ class RedGifs:
 
     async def _get_search(self, params: dict[str, Any]) -> httpx.Response:
         token = self._token or await self._fetch_token()
-        return await HttpClient.get(
+        return await self._http.get(
             f'{self.API_URL}/gifs/search',
             params=params,
             headers={'Authorization': f'Bearer {token}'},
@@ -121,7 +126,7 @@ class RedGifs:
         )
 
     async def _fetch_token(self) -> str:
-        response = await HttpClient.get(
+        response = await self._http.get(
             f'{self.API_URL}/auth/temporary', timeout=self.REQUEST_TIMEOUT_SECONDS
         )
         response.raise_for_status()

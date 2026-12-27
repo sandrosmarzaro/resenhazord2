@@ -11,6 +11,7 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.message import Buffer, ImageContent
 from bot.domain.services.hentai.hitomi_scraper import HitomiScraper
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MOCK_HITOMI_GALLERY_JS = (
     'var galleryinfo = '
@@ -85,7 +86,7 @@ def _build_nozomi_data(*ids: int) -> bytes:
 
 @pytest.fixture
 def command():
-    return HentaiCommand()
+    return wired(HentaiCommand)
 
 
 @pytest.fixture
@@ -197,7 +198,7 @@ class TestHitomi:
         nozomi_route.mock(return_value=httpx.Response(206, content=_build_nozomi_data(1234567)))
         gallery_js_route.mock(return_value=httpx.Response(200, text=MOCK_HITOMI_GALLERY_JS))
 
-        gallery = await HitomiScraper.fetch()
+        gallery = await wired(HitomiScraper).fetch()
         file_hash = 'abcdef1234567890abcdef1234567890abcdef12'
 
         assert gallery.cover_url == (
@@ -210,7 +211,7 @@ class TestHitomi:
         nozomi_route.mock(return_value=httpx.Response(206, content=_build_nozomi_data(1234567)))
         gallery_js_route.mock(return_value=httpx.Response(200, text=MOCK_HITOMI_GALLERY_JS))
 
-        gallery = await HitomiScraper.fetch()
+        gallery = await wired(HitomiScraper).fetch()
 
         assert gallery.cover_headers == {'Referer': 'https://hitomi.la/'}
 

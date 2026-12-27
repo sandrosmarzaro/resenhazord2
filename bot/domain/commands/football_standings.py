@@ -23,6 +23,10 @@ from bot.domain.services.espn import EspnService
 
 
 class FootballStandingsCommand(Command):
+    def __init__(self, espn_service: EspnService) -> None:
+        super().__init__()
+        self._espn_service = espn_service
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -56,13 +60,14 @@ class FootballStandingsCommand(Command):
         caption = self._format_table(standings, league, zones, stage)
         return [Reply.to(data).text(caption)]
 
-    @staticmethod
-    async def _fetch(league: LeagueInfo) -> tuple[list[TmStandingRow], str]:
-        standings = await EspnService.fetch_standings(league)
+    async def _fetch(self, league: LeagueInfo) -> tuple[list[TmStandingRow], str]:
+        standings = await self._espn_service.fetch_standings(league)
         if standings:
             return standings, ''
         # Multi-stage leagues (LigaPro) publish no table for the stage in progress.
-        return await EspnService.fetch_standings(league, EspnService.FIRST_STAGE), ' · 1ª fase'
+        return await self._espn_service.fetch_standings(
+            league, EspnService.FIRST_STAGE
+        ), ' · 1ª fase'
 
     @staticmethod
     def _format_table(

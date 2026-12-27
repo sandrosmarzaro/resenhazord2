@@ -20,7 +20,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.text import strip_accents
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -33,6 +33,10 @@ class BibleCommand(Command):
     SEPARATORS = ':-'
     # Codes getbible answers a reference it can't resolve with, unlike a missing translation.
     BAD_REFERENCE_CODES: ClassVar[frozenset[str]] = frozenset({'invalid_reference', 'not_found'})
+
+    def __init__(self, http: HttpPort) -> None:
+        super().__init__()
+        self._http = http
 
     @staticmethod
     def _book_key(name: str) -> str:
@@ -78,7 +82,7 @@ class BibleCommand(Command):
     async def _random(self, data: CommandData) -> BotMessage:
         book = random.choices(list(BIBLE_CHAPTERS), weights=list(BIBLE_CHAPTERS.values()))[0]
         chapter = random.randint(1, BIBLE_CHAPTERS[book])
-        response = await HttpClient.get(f'{self.CHAPTER_URL}/{book}/{chapter}.json')
+        response = await self._http.get(f'{self.CHAPTER_URL}/{book}/{chapter}.json')
         response.raise_for_status()
         verse = random.choice(response.json()['verses'])
         return Reply.to(data).text(f'*{verse["name"]}*\n\n> {verse["text"].strip()}')
@@ -94,7 +98,7 @@ class BibleCommand(Command):
 
         book = reference[: verses.start()].strip()
         name = self.BOOKS.get(self._book_key(book), book)
-        response = await HttpClient.get(f'{self.QUERY_URL}/{name} {reference[verses.start() :]}')
+        response = await self._http.get(f'{self.QUERY_URL}/{name} {reference[verses.start() :]}')
         if response.status_code == HTTPStatus.NOT_FOUND and self._is_bad_reference(response):
             return Reply.to(data).text(
                 'Não consegui encontrar essa passagem... 😔 Confere o livro e os versículos 🙏'

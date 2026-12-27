@@ -17,7 +17,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.translator import Translator
 from bot.domain.text import strip_accents
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class TorahCommand(Command):
@@ -30,6 +30,11 @@ class TorahCommand(Command):
         '- Números (במדבר) — 36 capítulos\n'
         '- Deuteronômio (דברים) — 34 capítulos'
     )
+
+    def __init__(self, http: HttpPort, translator: Translator) -> None:
+        super().__init__()
+        self._http = http
+        self._translator = translator
 
     @property
     def config(self) -> CommandConfig:
@@ -57,7 +62,7 @@ class TorahCommand(Command):
             return [Reply.to(data).text(self.NOT_FOUND_MESSAGE)]
 
         url = f'https://www.sefaria.org/api/texts/{ref}?context=0'
-        response = await HttpClient.get(url)
+        response = await self._http.get(url)
         response.raise_for_status()
         payload = response.json()
 
@@ -93,8 +98,8 @@ class TorahCommand(Command):
         verse = random.randint(1, int(book['chapters'][chapter_idx]))
         return f'{book["name"]}.{chapter_idx + 1}.{verse}'
 
-    @staticmethod
     async def _build_reply(
+        self,
         data: CommandData,
         payload: dict,
         lang: str | None,
@@ -109,9 +114,9 @@ class TorahCommand(Command):
         elif lang == 'en':
             body = f'> {en}'
         elif lang == 'pt':
-            pt = await Translator.to_pt(en)
+            pt = await self._translator.to_pt(en)
             body = f'> {pt}'
         else:
-            pt = await Translator.to_pt(en)
+            pt = await self._translator.to_pt(en)
             body = f'> {he}\n\n> {pt}'
         return Reply.to(data).text(f'{header}\n\n{body}')

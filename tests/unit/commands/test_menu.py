@@ -5,6 +5,7 @@ from bot.domain.commands.audio import AudioCommand
 from bot.domain.commands.menu import MenuCommand
 from bot.domain.commands.porno import PornoCommand
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
@@ -63,7 +64,7 @@ class TestSectionMenus:
 class TestOneCommand:
     @pytest.fixture(autouse=True)
     def commands(self, registry):
-        for command in (PornoCommand(), AudioCommand()):
+        for command in (wired(PornoCommand), AudioCommand()):
             registry.register(command)
 
     @pytest.mark.anyio
@@ -191,7 +192,7 @@ class TestFormatOptions:
     async def test_shows_command_aliases(self, command, registry):
         from bot.domain.commands.my_anime_list import MyAnimeListCommand
 
-        registry.register(MyAnimeListCommand())
+        registry.register(wired(MyAnimeListCommand))
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 
@@ -221,7 +222,7 @@ class TestFormatOptions:
     async def test_hides_the_flags_every_media_command_takes(self, command, registry):
         from bot.domain.commands.car import CarCommand
 
-        registry.register(CarCommand())
+        registry.register(wired(CarCommand))
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 
@@ -235,7 +236,7 @@ class TestFormatOptions:
     async def test_shows_flags(self, command, registry):
         from bot.domain.commands.fact import FactCommand
 
-        registry.register(FactCommand())
+        registry.register(wired(FactCommand))
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 
@@ -261,7 +262,7 @@ class TestFormatOptions:
     async def test_shows_optional_args(self, command, registry):
         from bot.domain.commands.bible import BibleCommand
 
-        registry.register(BibleCommand())
+        registry.register(wired(BibleCommand))
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 
@@ -274,7 +275,7 @@ class TestFormatOptions:
     async def test_shows_option_values(self, command, registry):
         from bot.domain.commands.torah import TorahCommand
 
-        registry.register(TorahCommand())
+        registry.register(wired(TorahCommand))
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 
@@ -342,7 +343,7 @@ class TestCategoryEnum:
         from bot.domain.commands.score import ScoreCommand
         from bot.domain.models.command.config import Category
 
-        assert ScoreCommand().config.category == Category.INFORMATION
-        assert FootballStandingsCommand().config.category == Category.INFORMATION
+        assert wired(ScoreCommand).config.category == Category.INFORMATION
+        assert wired(FootballStandingsCommand).config.category == Category.INFORMATION
         assert MoonCommand().config.category == Category.INFORMATION
-        assert LotteryCommand().config.category == Category.INFORMATION
+        assert wired(LotteryCommand).config.category == Category.INFORMATION

@@ -8,6 +8,7 @@ from bot.data.bible import BIBLE_CHAPTERS
 from bot.domain.commands.bible import BibleCommand
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 CHAPTER_URL = re.compile(r'https://api\.getbible\.net/v2/livre/(\d+)/(\d+)\.json')
 QUERY_URL = 'https://query.getbible.net/v2/livre'
@@ -15,7 +16,7 @@ QUERY_URL = 'https://query.getbible.net/v2/livre'
 
 @pytest.fixture
 def command():
-    return BibleCommand()
+    return wired(BibleCommand)
 
 
 def _verse(book, chapter, verse, text):

@@ -4,10 +4,15 @@ from bot.domain.models.command.config import Category, CommandConfig, ParsedComm
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.translator import Translator
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class FactCommand(Command):
+    def __init__(self, http: HttpPort, translator: Translator) -> None:
+        super().__init__()
+        self._http = http
+        self._translator = translator
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -25,8 +30,8 @@ class FactCommand(Command):
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         rest_link = 'today' if 'hoje' in parsed.flags else 'random'
         url = f'https://uselessfacts.jsph.pl/api/v2/facts/{rest_link}'
-        response = await HttpClient.get(url)
+        response = await self._http.get(url)
         response.raise_for_status()
         fact = response.json()
-        text_pt = await Translator.to_pt(fact['text'])
+        text_pt = await self._translator.to_pt(fact['text'])
         return [Reply.to(data).text(f'FATO 🤓☝️\n{text_pt}')]

@@ -21,7 +21,7 @@ from bot.domain.models.command.config import (
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -32,8 +32,9 @@ class MusicCommand(Command):
     TRACK_LIMIT = 200
     JAMENDO_IMAGE_SIZE = 500
 
-    def __init__(self, jamendo_client_id: str = '') -> None:
+    def __init__(self, http: HttpPort, jamendo_client_id: str = '') -> None:
         super().__init__()
+        self._http = http
         self._jamendo_client_id = jamendo_client_id
 
     @property
@@ -78,7 +79,7 @@ class MusicCommand(Command):
             return [self._unknown_genre_reply(data, DEEZER_GENRES)]
         tag, genre_id = genre
 
-        res = await HttpClient.get(
+        res = await self._http.get(
             f'{self.DEEZER_CHART_URL}/{genre_id}/tracks',
             params={'limit': self.TRACK_LIMIT},
         )
@@ -107,7 +108,7 @@ class MusicCommand(Command):
         if genre is None:
             return [self._unknown_genre_reply(data, MUSIC_GENRES)]
 
-        res = await HttpClient.get(
+        res = await self._http.get(
             self.JAMENDO_TRACKS_URL,
             params={
                 'client_id': self._jamendo_client_id,

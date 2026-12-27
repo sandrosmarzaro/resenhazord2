@@ -26,8 +26,17 @@ from bot.domain.services.ytdlp import YtDlpService
 class ReelsCommand(Command):
     DOWNLOAD_FAILED: ClassVar[str] = 'Não consegui baixar um reels agora, tenta de novo! 😅'
 
-    def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
+    def __init__(
+        self,
+        instagram_reels: InstagramReels,
+        yt_dlp_service: YtDlpService,
+        cookies_path: str = '',
+        *,
+        spool: Path | None = None,
+    ) -> None:
         super().__init__()
+        self._instagram_reels = instagram_reels
+        self._yt_dlp_service = yt_dlp_service
         # Where downloads land when the platform takes reply media from disk (#437, #462).
         self._spool = spool
         self._cookies_path = cookies_path
@@ -56,9 +65,9 @@ class ReelsCommand(Command):
             raise DownloadError(self.DOWNLOAD_FAILED, detail=str(error)) from error
 
     async def _send_random_reel(self, data: CommandData) -> list[BotMessage]:
-        reels = await InstagramReels.feed()
+        reels = await self._instagram_reels.feed()
         # Instagram serves reels as one mp4 with both streams, the same path ,dl takes.
-        video, title = await YtDlpService.download(
+        video, title = await self._yt_dlp_service.download(
             random.choice(reels),
             self._cookies_path,
             target=DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes),

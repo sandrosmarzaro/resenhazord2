@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from bot.domain.services.steal_group import StealGroupService
+from bot.infrastructure.http_client import HttpClient
 
 
 def _group_event(action='promote', participants=None):
@@ -30,7 +31,7 @@ def _metadata(*, participants=None, owner='someone_else@s.whatsapp.net'):
 
 @pytest.fixture
 def service(mock_whatsapp):
-    return StealGroupService(mock_whatsapp, 'bot@s.whatsapp.net', 'resenha@g.us')
+    return StealGroupService(HttpClient(), mock_whatsapp, 'bot@s.whatsapp.net', 'resenha@g.us')
 
 
 @pytest.fixture

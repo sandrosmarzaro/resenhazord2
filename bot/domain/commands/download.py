@@ -21,11 +21,11 @@ from bot.domain.services.mp4 import Mp4
 class DownloadCommand(Command):
     URL_REGEX = re.compile(r'https?://\S+')
 
-    def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
+    def __init__(self, downloader: MediaDownloader, *, spool: Path | None = None) -> None:
         super().__init__()
         # Where downloads land when the platform takes reply media from disk (#437, #462).
         self._spool = spool
-        self._downloader = MediaDownloader(cookies_path)
+        self._downloader = downloader
 
     @property
     def config(self) -> CommandConfig:

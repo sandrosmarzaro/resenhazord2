@@ -4,7 +4,7 @@ from typing import Any
 from bot.data.game_info import GameInfo
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.services.game.game_source import GameSource
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class RawgSource(GameSource):
@@ -12,12 +12,13 @@ class RawgSource(GameSource):
     MAX_PAGE = 200
     PAGE_SIZE = 40
 
-    def __init__(self, api_key: str) -> None:
-        self._api_key = api_key
+    def __init__(self, http: HttpPort, rawg_api_key: str) -> None:
+        self._http = http
+        self._api_key = rawg_api_key
 
     async def fetch(self) -> GameInfo:
         page = random.randint(1, self.MAX_PAGE)
-        res = await HttpClient.get(
+        res = await self._http.get(
             self.API_URL,
             params={
                 'key': self._api_key,

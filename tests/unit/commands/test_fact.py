@@ -4,11 +4,12 @@ import pytest
 from bot.domain.commands.fact import FactCommand
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return FactCommand()
+    return wired(FactCommand)
 
 
 class TestMatches:

@@ -14,30 +14,30 @@ from bot.data.fifa_ratings import (
 )
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import FifaPlayer
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class FifaRatings:
     _TTL: ClassVar = FIFA_RATINGS_TTL
-    _cache: ClassVar[dict[str | None, tuple[datetime, list[FifaPlayer]]]] = {}
 
-    @classmethod
-    async def role_pools(cls, roles: set[str]) -> dict[str, list[FifaPlayer]]:
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+        self._cache: dict[str | None, tuple[datetime, list[FifaPlayer]]] = {}
+
+    async def role_pools(self, roles: set[str]) -> dict[str, list[FifaPlayer]]:
         ordered = sorted(roles)
-        pools = await asyncio.gather(*(cls._players(role) for role in ordered))
+        pools = await asyncio.gather(*(self._players(role) for role in ordered))
         return dict(zip(ordered, pools, strict=True))
 
-    @classmethod
-    async def top(cls) -> list[FifaPlayer]:
-        return await cls._players(None)
+    async def top(self) -> list[FifaPlayer]:
+        return await self._players(None)
 
-    @classmethod
-    async def _players(cls, role: str | None) -> list[FifaPlayer]:
-        cached = cls._cache.get(role)
-        if cached and datetime.now(UTC) - cached[0] < cls._TTL:
+    async def _players(self, role: str | None) -> list[FifaPlayer]:
+        cached = self._cache.get(role)
+        if cached and datetime.now(UTC) - cached[0] < self._TTL:
             return cached[1]
         position = {'position': FIFA_POSITION_IDS[role]} if role else {}
-        response = await HttpClient.get(
+        response = await self._http.get(
             FIFA_RATINGS_URL,
             params={
                 'limit': FIFA_PAGE_SIZE,
@@ -48,11 +48,11 @@ class FifaRatings:
             },
         )
         response.raise_for_status()
-        players = [cls._player(item) for item in response.json()['items']]
+        players = [self._player(item) for item in response.json()['items']]
         if not players:
             msg = 'Os ratings do EA FC não responderam agora. Tenta mais tarde! ⚽'
             raise ExternalServiceError(msg)
-        cls._cache[role] = (datetime.now(UTC), players)
+        self._cache[role] = (datetime.now(UTC), players)
         return players
 
     @staticmethod

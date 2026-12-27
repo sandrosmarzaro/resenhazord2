@@ -14,7 +14,7 @@ from bot.domain.models.command.config import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class MovieSeriesCommand(Command):
@@ -35,8 +35,9 @@ class MovieSeriesCommand(Command):
         }
     )
 
-    def __init__(self, *, tmdb_api_key: str = '', omdb_api_key: str = '') -> None:
+    def __init__(self, http: HttpPort, *, tmdb_api_key: str = '', omdb_api_key: str = '') -> None:
         super().__init__()
+        self._http = http
         self._tmdb_api_key = tmdb_api_key
         self._omdb_api_key = omdb_api_key
 
@@ -64,7 +65,7 @@ class MovieSeriesCommand(Command):
 
         page = random.randint(1, max_page)
         url, ranking = self._listing(media_type, mode)
-        response = await HttpClient.get(
+        response = await self._http.get(
             url,
             params={'api_key': self._tmdb_api_key, 'language': 'pt-BR', 'page': page, **ranking},
         )
@@ -108,7 +109,7 @@ class MovieSeriesCommand(Command):
 
     async def _fetch_genres(self, media_type: str, genre_ids: list[int]) -> str:
         genres_url = f'https://api.themoviedb.org/3/genre/{media_type}/list'
-        genres_resp = await HttpClient.get(
+        genres_resp = await self._http.get(
             genres_url, params={'api_key': self._tmdb_api_key, 'language': 'pt-BR'}
         )
         genres_resp.raise_for_status()
@@ -134,13 +135,13 @@ class MovieSeriesCommand(Command):
 
     async def _fetch_omdb_ratings(self, media_type: str, tmdb_id: int) -> dict[str, str]:
         ext_url = f'https://api.themoviedb.org/3/{media_type}/{tmdb_id}/external_ids'
-        ext_resp = await HttpClient.get(ext_url, params={'api_key': self._tmdb_api_key})
+        ext_resp = await self._http.get(ext_url, params={'api_key': self._tmdb_api_key})
         ext_resp.raise_for_status()
         imdb_id = ext_resp.json().get('imdb_id')
         if not imdb_id:
             return {}
 
-        omdb_resp = await HttpClient.get(
+        omdb_resp = await self._http.get(
             self.OMDB_BASE_URL, params={'i': imdb_id, 'apikey': self._omdb_api_key}
         )
         omdb_resp.raise_for_status()

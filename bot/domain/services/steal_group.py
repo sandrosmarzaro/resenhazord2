@@ -2,8 +2,8 @@ import structlog
 
 from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.data.roman_numerals import to_roman
-from bot.infrastructure.http_client import HttpClient
 from bot.infrastructure.idempotent_counter import IdempotentCounter
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -15,7 +15,10 @@ class StealGroupService:
     LOREMFLICKR_URL = 'https://loremflickr.com/900/900/'
     COLONY_COUNTER = IdempotentCounter('colonias', 'number')
 
-    def __init__(self, whatsapp: WhatsAppPort, resenhazord2_jid: str, resenha_jid: str) -> None:
+    def __init__(
+        self, http: HttpPort, whatsapp: WhatsAppPort, resenhazord2_jid: str, resenha_jid: str
+    ) -> None:
+        self._http = http
         self._whatsapp = whatsapp
         self._resenhazord2_jid = resenhazord2_jid
         self._resenha_jid = resenha_jid
@@ -72,7 +75,7 @@ class StealGroupService:
         )
         await self._whatsapp.group_update_description(group_jid, self.COLONY_DESCRIPTION)
 
-        image_buffer = await HttpClient.get_buffer(self.LOREMFLICKR_URL)
+        image_buffer = await self._http.get_buffer(self.LOREMFLICKR_URL)
         await self._whatsapp.update_profile_picture(group_jid, image_buffer)
 
         logger.debug('group_stolen', group_jid=group_jid, colony=roman)

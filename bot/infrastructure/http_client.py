@@ -6,9 +6,7 @@ import anyio
 import httpx
 lazy from httpx_retries import Retry, RetryTransport  # type: ignore[syntax]
 
-
-class ResponseTooLargeError(Exception):
-    """Raised when a streamed download passes its size cap."""
+from bot.domain.exceptions import ResponseTooLargeError
 
 
 class HttpClient:

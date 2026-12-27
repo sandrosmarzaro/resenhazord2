@@ -1,5 +1,4 @@
 from collections.abc import Awaitable, Callable
-from typing import ClassVar
 
 import httpx
 import structlog
@@ -21,7 +20,7 @@ from bot.domain.models.message import BotMessage
 from bot.domain.services.hentai.ehentai_scraper import EHentaiScraper
 from bot.domain.services.hentai.hitomi_scraper import HitomiScraper
 from bot.domain.services.hentai.nhentai_scraper import NhentaiScraper
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -29,20 +28,24 @@ logger = structlog.get_logger()
 class HentaiCommand(Command):
     MAX_TAGS_SHOWN = 10
     COVER_RETRIES = 3
-    # In the order the default tries them.
-    SOURCES: ClassVar[frozendict[str, Callable[[], Awaitable[HentaiGallery]]]] = frozendict(
-        {
-            'ehentai': EHentaiScraper.fetch,
-            'hitomi': HitomiScraper.fetch,
-            'nhentai': NhentaiScraper.fetch,
-        }
-    )
+
+    def __init__(
+        self,
+        http: HttpPort,
+        ehentai: EHentaiScraper,
+        hitomi: HitomiScraper,
+        nhentai: NhentaiScraper,
+    ) -> None:
+        super().__init__()
+        self._http = http
+        # In the order the default tries them.
+        self._sources = {'ehentai': ehentai, 'hitomi': hitomi, 'nhentai': nhentai}
 
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
             name='hentai',
-            flags=[Flag.DM, Flag.SHOW, *self.SOURCES],
+            flags=[Flag.DM, Flag.SHOW, *self._sources],
             category=Category.RANDOM,
             scope=CommandScope.NSFW,
             platforms=[Platform.ALL],
@@ -61,7 +64,7 @@ class HentaiCommand(Command):
                 gallery = await fetch_fn()
                 if gallery.may_depict_minors:
                     continue
-                cover = await HttpClient.get_buffer(
+                cover = await self._http.get_buffer(
                     gallery.cover_url,
                     headers=gallery.cover_headers,
                 )
@@ -79,17 +82,17 @@ class HentaiCommand(Command):
         raise ExternalServiceError(msg)
 
     def _select_source(self, parsed: ParsedCommand) -> Callable[[], Awaitable[HentaiGallery]]:
-        chosen = (fetch for flag, fetch in self.SOURCES.items() if flag in parsed.flags)
+        chosen = (source.fetch for flag, source in self._sources.items() if flag in parsed.flags)
         return next(chosen, self._fetch_default)
 
     async def _fetch_default(self) -> HentaiGallery:
-        *fallbacks, (_, last) = self.SOURCES.items()
-        for name, fetch in fallbacks:
+        *fallbacks, (_, last) = self._sources.items()
+        for name, source in fallbacks:
             try:
-                return await fetch()
+                return await source.fetch()
             except httpx.HTTPError, ValueError, KeyError, IndexError, ExternalServiceError:
                 logger.warning('upstream_failed', upstream=name)
-        return await last()
+        return await last.fetch()
 
     @classmethod
     def _build_caption(cls, g: HentaiGallery) -> str:

@@ -19,16 +19,20 @@ type Listing = tuple[MarketTile, float]
 
 
 class MarketSnapshots:
-    @classmethod
-    async def take(cls, market: Market, period: Period) -> MarketSnapshot:
+    def __init__(self, b3_portfolio: B3Portfolio, trading_view_scanner: TradingViewScanner) -> None:
+        self._b3_portfolio = b3_portfolio
+        self._trading_view_scanner = trading_view_scanner
+
+    async def take(self, market: Market, period: Period) -> MarketSnapshot:
         if market.b3_index:
             scan, papers = await asyncio.gather(
-                TradingViewScanner.scan(market, period), B3Portfolio.papers(market.b3_index)
+                self._trading_view_scanner.scan(market, period),
+                self._b3_portfolio.papers(market.b3_index),
             )
-            tiles, missing = cls._b3_weighted(scan, papers)
+            tiles, missing = self._b3_weighted(scan, papers)
         else:
-            scan = await TradingViewScanner.scan(market, period)
-            tiles, missing = cls._cap_weighted(scan)
+            scan = await self._trading_view_scanner.scan(market, period)
+            tiles, missing = self._cap_weighted(scan)
         # The caption names them too, but the log is what the nightly contract run reads.
         if missing:
             logger.warning(

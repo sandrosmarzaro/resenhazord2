@@ -9,6 +9,7 @@ from PIL import Image
 
 from bot.domain.exceptions import StickerVideoError
 from bot.domain.services.sticker.sticker_video import StickerVideo
+from tests.wiring import wired
 
 FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 
@@ -39,7 +40,7 @@ class TestRender:
     async def test_returns_what_ffmpeg_wrote(self, fake_ffmpeg):
         fake_ffmpeg(b'mp4')
 
-        video = await StickerVideo.render(b'gif', b'ogg', animated=True)
+        video = await wired(StickerVideo).render(b'gif', b'ogg', animated=True)
 
         assert video == b'mp4'
 
@@ -47,7 +48,7 @@ class TestRender:
     async def test_loops_an_animation_under_the_audio(self, fake_ffmpeg):
         ffmpeg = fake_ffmpeg(b'mp4')
 
-        await StickerVideo.render(b'gif', b'ogg', animated=True)
+        await wired(StickerVideo).render(b'gif', b'ogg', animated=True)
 
         assert _frames_input(ffmpeg.call_args.args) == ('-stream_loop', '-1', '-f', 'gif')
 
@@ -55,7 +56,7 @@ class TestRender:
     async def test_holds_a_still_sticker_under_the_audio(self, fake_ffmpeg):
         ffmpeg = fake_ffmpeg(b'mp4')
 
-        await StickerVideo.render(b'png', b'ogg', animated=False)
+        await wired(StickerVideo).render(b'png', b'ogg', animated=False)
 
         assert _frames_input(ffmpeg.call_args.args) == ('-loop', '1', '-f', 'image2')
 
@@ -63,7 +64,7 @@ class TestRender:
     async def test_opens_the_frames_only_as_a_local_image(self, fake_ffmpeg):
         ffmpeg = fake_ffmpeg(b'mp4')
 
-        await StickerVideo.render(b'gif', b'ogg', animated=True)
+        await wired(StickerVideo).render(b'gif', b'ogg', animated=True)
 
         args = ffmpeg.call_args.args
         assert args[3 : args.index('-i') - 4] == (
@@ -79,7 +80,7 @@ class TestRender:
     async def test_opens_the_audio_only_as_a_local_ogg(self, fake_ffmpeg):
         ffmpeg = fake_ffmpeg(b'mp4')
 
-        await StickerVideo.render(b'gif', b'ogg', animated=True)
+        await wired(StickerVideo).render(b'gif', b'ogg', animated=True)
 
         args = ffmpeg.call_args.args
         frames_input = args.index('-i')
@@ -97,7 +98,7 @@ class TestRender:
     async def test_ends_with_the_audio_within_65_seconds(self, fake_ffmpeg):
         ffmpeg = fake_ffmpeg(b'mp4')
 
-        await StickerVideo.render(b'gif', b'ogg', animated=True)
+        await wired(StickerVideo).render(b'gif', b'ogg', animated=True)
 
         args = ffmpeg.call_args.args
         assert '-shortest' in args
@@ -109,13 +110,13 @@ class TestSilent:
     async def test_returns_what_ffmpeg_wrote(self, fake_ffmpeg):
         fake_ffmpeg(b'mp4')
 
-        assert await StickerVideo.silent(b'gif') == b'mp4'
+        assert await wired(StickerVideo).silent(b'gif') == b'mp4'
 
     @pytest.mark.anyio
     async def test_reads_the_gif_once_without_audio(self, fake_ffmpeg):
         ffmpeg = fake_ffmpeg(b'mp4')
 
-        await StickerVideo.silent(b'gif')
+        await wired(StickerVideo).silent(b'gif')
 
         args = ffmpeg.call_args.args
         assert (args.count('-i'), '-stream_loop' in args, '-an' in args) == (1, False, True)
@@ -124,7 +125,7 @@ class TestSilent:
     async def test_opens_only_a_local_gif(self, fake_ffmpeg):
         ffmpeg = fake_ffmpeg(b'mp4')
 
-        await StickerVideo.silent(b'gif')
+        await wired(StickerVideo).silent(b'gif')
 
         args = ffmpeg.call_args.args
         assert args[3 : args.index('-i')] == (
@@ -143,7 +144,7 @@ class TestErrors:
         fake_ffmpeg(b'', returncode=1)
 
         with pytest.raises(StickerVideoError):
-            await StickerVideo.render(b'gif', b'not audio', animated=True)
+            await wired(StickerVideo).render(b'gif', b'not audio', animated=True)
 
 
 def _tone(seconds: int) -> bytes:
@@ -204,14 +205,14 @@ class TestOnFfmpeg:
 
     @pytest.mark.anyio
     async def test_turns_a_gif_into_a_silent_mp4(self, tmp_path):
-        video = await StickerVideo.silent(_gif())
+        video = await wired(StickerVideo).silent(_gif())
 
         probed = _probe(video, tmp_path)
         assert [stream['codec_name'] for stream in probed['streams']] == ['h264']
 
     @pytest.mark.anyio
     async def test_loops_a_short_animation_for_the_whole_audio(self, tmp_path):
-        video = await StickerVideo.render(_gif(), _tone(2), animated=True)
+        video = await wired(StickerVideo).render(_gif(), _tone(2), animated=True)
 
         probed = _probe(video, tmp_path)
         assert {stream['codec_name'] for stream in probed['streams']} == {'h264', 'aac'}

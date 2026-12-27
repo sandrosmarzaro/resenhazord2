@@ -15,15 +15,17 @@ from bot.data.market_map import (
 )
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import MarketScan, Quote
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class TradingViewScanner:
     # "Alphabet Inc. Class A" and "Alphabet Inc. Class C" are one company.
     _SHARE_CLASS: ClassVar[re.Pattern[str]] = re.compile(r'\s+Class\s+\w+$')
 
-    @classmethod
-    async def scan(cls, market: Market, period: Period) -> MarketScan:
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+
+    async def scan(self, market: Market, period: Period) -> MarketScan:
         columns = [*TRADINGVIEW_COLUMNS, period.column]
         body = {
             'columns': columns,
@@ -31,7 +33,7 @@ class TradingViewScanner:
             'range': [0, TRADINGVIEW_SCAN_LIMIT],
         }
         try:
-            response = await HttpClient.post(
+            response = await self._http.post(
                 TRADINGVIEW_SCAN_URL.format(screener=market.screener), json=body
             )
             response.raise_for_status()
@@ -39,7 +41,7 @@ class TradingViewScanner:
                 row['s']: dict(zip(columns, row['d'], strict=True))
                 for row in response.json()['data']
             }
-            return cls._market_scan(rows, market.index_ticker, period)
+            return self._market_scan(rows, market.index_ticker, period)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
             raise ExternalServiceError(MARKET_MAP_UNAVAILABLE, detail=repr(error)) from error
 

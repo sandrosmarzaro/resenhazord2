@@ -6,11 +6,12 @@ import pytest
 from bot.domain.commands.animal import AnimalCommand
 from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return AnimalCommand()
+    return wired(AnimalCommand)
 
 
 class TestMatches:

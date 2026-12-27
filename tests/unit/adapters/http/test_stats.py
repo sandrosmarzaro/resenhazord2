@@ -21,6 +21,7 @@ from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import SessionTokens
 from bot.infrastructure.usage_store import SqlUsageStore
 from bot.infrastructure.write_limit import WriteLimit
+from tests.wiring import wired
 
 TOKENS = SessionTokens(b's' * 32)
 CHAT = ChatKey('whatsapp', '1@g.us', ChatType.GROUP)
@@ -42,7 +43,7 @@ def store(mocker):
 def panel(mocker, store):
     registry = CommandRegistry()
     registry.register(D20Command())
-    registry.register(HentaiCommand())
+    registry.register(wired(HentaiCommand))
     redis = FakeRedis()
     app.state.member_auth = MemberAuth(
         TOKENS,

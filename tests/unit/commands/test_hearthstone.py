@@ -6,6 +6,7 @@ import pytest
 from bot.domain.commands.hearthstone import HearthstoneCommand
 from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 OAUTH_URL = 'https://oauth.battle.net/token'
 
@@ -32,7 +33,7 @@ MOCK_MINION = {
 
 @pytest.fixture
 def command():
-    return HearthstoneCommand(bnet_id='test-id', bnet_secret='test-secret')
+    return wired(HearthstoneCommand, bnet_id='test-id', bnet_secret='test-secret')
 
 
 @pytest.fixture

@@ -14,6 +14,10 @@ from bot.domain.services.rule34_images import Rule34Images
 
 
 class Rule34Command(Command):
+    def __init__(self, rule34_images: Rule34Images) -> None:
+        super().__init__()
+        self._rule34_images = rule34_images
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -30,5 +34,5 @@ class Rule34Command(Command):
         return 'Recebe uma imagem aleatória da Rule 34 (18+).'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        image = await Rule34Images.fetch()
+        image = await self._rule34_images.fetch()
         return [Reply.to(data).image(image, 'Aqui está a imagem que você pediu 🤗')]

@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
+from bot.adapters.whatsapp.voice_note import VoiceNote
 from bot.domain.exceptions import VoiceNoteError
 from bot.domain.models.message import AudioContent, BotMessage, Buffer, ImageContent, MediaUrl
-from bot.domain.services.voice_note import VoiceNote
 
 FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 VOICE = AudioContent(Buffer(b'ogg'), mimetype=VoiceNote.MIMETYPE)

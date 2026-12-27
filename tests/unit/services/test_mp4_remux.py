@@ -6,10 +6,11 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from bot.adapters.whatsapp.video_thumbnail import VideoThumbnail
 from bot.domain.exceptions import VideoRemuxError
 from bot.domain.models.message import BotMessage, SpooledFile, VideoContent
 from bot.domain.services.mp4_remux import Mp4Remux
-from bot.domain.services.video_thumbnail import VideoThumbnail
+from tests.wiring import wired
 
 FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 
@@ -42,7 +43,7 @@ class TestRemux:
         ffmpeg = fake_ffmpeg(b'isom-mp4')
         target = source.with_suffix('.mp4')
 
-        await Mp4Remux.remux(source, target)
+        await wired(Mp4Remux).remux(source, target)
 
         args = ffmpeg.call_args.args
         assert (args[args.index('-i') + 1], args[-1]) == (str(source), str(target))
@@ -51,7 +52,7 @@ class TestRemux:
     async def test_copies_the_streams_into_a_faststart_mp4(self, fake_ffmpeg, source):
         ffmpeg = fake_ffmpeg(b'isom-mp4')
 
-        await Mp4Remux.remux(source, source.with_suffix('.mp4'))
+        await wired(Mp4Remux).remux(source, source.with_suffix('.mp4'))
 
         args = ffmpeg.call_args.args
         assert args[args.index('-i') + 2 : -1] == ('-c', 'copy', '-movflags', '+faststart')
@@ -60,7 +61,7 @@ class TestRemux:
     async def test_opens_only_a_local_mp4(self, fake_ffmpeg, source):
         ffmpeg = fake_ffmpeg(b'isom-mp4')
 
-        await Mp4Remux.remux(source, source.with_suffix('.mp4'))
+        await wired(Mp4Remux).remux(source, source.with_suffix('.mp4'))
 
         args = ffmpeg.call_args.args
         assert args[: args.index('-i')] == (
@@ -81,7 +82,7 @@ class TestErrors:
         target = source.with_suffix('.mp4')
 
         with pytest.raises(VideoRemuxError):
-            await Mp4Remux.remux(source, target)
+            await wired(Mp4Remux).remux(source, target)
 
 
 def _encode(path: Path) -> Path:
@@ -104,7 +105,7 @@ class TestOnFfmpeg:
     async def test_a_remuxed_file_gets_a_thumbnail(self, tmp_path):
         source = _encode(tmp_path / 'source.mp4')
         target = tmp_path / 'video.mp4'
-        await Mp4Remux.remux(source, target)
+        await wired(Mp4Remux).remux(source, target)
         message = BotMessage(jid='g@g.us', content=VideoContent(SpooledFile(target)))
 
         await VideoThumbnail.attach(message)

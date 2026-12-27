@@ -1,21 +1,15 @@
 import httpx
 import pytest
 
-from bot.infrastructure.restcountries_client import RestCountriesClient
+from bot.domain.services.restcountries_client import RestCountriesClient
+from tests.wiring import wired
 
 V5_URL = 'https://api.restcountries.com/countries/v5'
 
 
 @pytest.fixture
 def client():
-    return RestCountriesClient(api_key='rc_live_test')
-
-
-@pytest.fixture(autouse=True)
-def reset_cache():
-    RestCountriesClient.reset_cache()
-    yield
-    RestCountriesClient.reset_cache()
+    return wired(RestCountriesClient, restcountries_api_key='rc_live_test')
 
 
 def _page(count):
@@ -53,11 +47,11 @@ class TestFetch:
         assert route.call_count == 1
 
     @pytest.mark.anyio
-    async def test_reset_cache_forces_refetch(self, client, respx_mock):
+    async def test_an_expired_cache_is_fetched_again(self, client, respx_mock, mocker):
         route = respx_mock.get(url__startswith=V5_URL).mock(return_value=_page(2))
 
+        mocker.patch.object(RestCountriesClient, 'CACHE_TTL_SECONDS', 0)
         await client.fetch()
-        RestCountriesClient.reset_cache()
         await client.fetch()
 
         assert route.call_count == 2

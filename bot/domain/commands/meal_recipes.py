@@ -7,13 +7,18 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.translator import Translator
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
 
 class MealRecipesCommand(Command):
     MAX_INGREDIENTS = 20
+
+    def __init__(self, http: HttpPort, translator: Translator) -> None:
+        super().__init__()
+        self._http = http
+        self._translator = translator
 
     @property
     def config(self) -> CommandConfig:
@@ -40,12 +45,12 @@ class MealRecipesCommand(Command):
 
     async def _fetch_and_build(self, data: CommandData) -> list[BotMessage]:
         url = 'https://www.themealdb.com/api/json/v1/1/random.php'
-        response = await HttpClient.get(url)
+        response = await self._http.get(url)
         response.raise_for_status()
         meal = response.json()['meals'][0]
 
         caption_en = self._build_caption(meal)
-        caption_pt = await Translator.to_pt(caption_en)
+        caption_pt = await self._translator.to_pt(caption_en)
         return [Reply.to(data).image(meal['strMealThumb'], caption_pt)]
 
     @classmethod

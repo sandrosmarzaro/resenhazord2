@@ -16,12 +16,16 @@ from bot.domain.models.command.config import (
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
 
 class PuppyCommand(Command):
+    def __init__(self, http: HttpPort) -> None:
+        super().__init__()
+        self._http = http
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -44,18 +48,18 @@ class PuppyCommand(Command):
         return ' '.join(word.capitalize() for word in match.group(1).split('-'))
 
     async def _fetch_dog(self, data: CommandData) -> list[BotMessage]:
-        response = await HttpClient.get('https://dog.ceo/api/breeds/image/random')
+        response = await self._http.get('https://dog.ceo/api/breeds/image/random')
         response.raise_for_status()
         image_url = response.json()['message']
         breed = self._extract_breed(image_url)
-        buffer = await HttpClient.get_buffer(image_url)
+        buffer = await self._http.get_buffer(image_url)
         return [Reply.to(data).image_buffer(buffer, f'🐶 {breed}')]
 
     async def _fetch_cat(self, data: CommandData) -> list[BotMessage]:
-        response = await HttpClient.get('https://cataas.com/cat?json=true')
+        response = await self._http.get('https://cataas.com/cat?json=true')
         response.raise_for_status()
         image_url = response.json()['url']
-        buffer = await HttpClient.get_buffer(image_url, headers={'Accept': '*/*'})
+        buffer = await self._http.get_buffer(image_url, headers={'Accept': '*/*'})
         return [Reply.to(data).image_buffer(buffer, '🐱 Gato')]
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:

@@ -7,11 +7,12 @@ from structlog.testing import capture_logs
 from bot.domain.commands.music import MusicCommand
 from bot.domain.models.message import AudioContent, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return MusicCommand(jamendo_client_id='test-client-id')
+    return wired(MusicCommand, jamendo_client_id='test-client-id')
 
 
 @pytest.fixture

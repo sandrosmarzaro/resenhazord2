@@ -4,8 +4,9 @@ import ast
 import json
 import re
 
-import httpx
 import structlog
+
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -26,9 +27,10 @@ def _error(message: str) -> OpggMcpError:
 
 
 class OpggClient:
-    def __init__(self, mcp_url: str) -> None:
+    def __init__(self, http: HttpPort, opgg_mcp_url: str) -> None:
         self._session_id: str | None = None
-        self._mcp_url = mcp_url
+        self._http = http
+        self._mcp_url = opgg_mcp_url
 
     async def get_champion_analysis(self, champion_name: str) -> dict:
         """Fetch champion analysis including builds, runes, and spells."""
@@ -79,16 +81,15 @@ class OpggClient:
             'id': 1,
         }
 
-        async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.post(self._mcp_url, json=init_req)
-            resp.raise_for_status()
-            data = resp.json()
-            if 'error' in data:
-                err_msg = str(data['error'])
-                msg = f'Initialize failed: {err_msg}'
-                raise OpggMcpError(msg)
-            result = data.get('result', {})
-            self._session_id = result.get('protocolVersion', '1.0.0')
+        resp = await self._http.post(self._mcp_url, timeout=30, json=init_req)
+        resp.raise_for_status()
+        data = resp.json()
+        if 'error' in data:
+            err_msg = str(data['error'])
+            msg = f'Initialize failed: {err_msg}'
+            raise OpggMcpError(msg)
+        result = data.get('result', {})
+        self._session_id = result.get('protocolVersion', '1.0.0')
 
     async def _call_tool(self, tool_name: str, arguments: dict) -> dict:
         """Call a MCP tool."""
@@ -99,15 +100,14 @@ class OpggClient:
             'id': 2,
         }
 
-        async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.post(self._mcp_url, json=req)
-            resp.raise_for_status()
-            data = resp.json()
-            if 'error' in data:
-                err_msg = str(data['error'])
-                msg = f'Tool call failed: {err_msg}'
-                raise OpggMcpError(msg)
-            return data.get('result', {})
+        resp = await self._http.post(self._mcp_url, timeout=30, json=req)
+        resp.raise_for_status()
+        data = resp.json()
+        if 'error' in data:
+            err_msg = str(data['error'])
+            msg = f'Tool call failed: {err_msg}'
+            raise OpggMcpError(msg)
+        return data.get('result', {})
 
     def _parse_result(self, result: dict) -> dict:
         """Parse the tool call result."""

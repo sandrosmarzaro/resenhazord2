@@ -14,7 +14,7 @@ from bot.domain.models.command.config import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class MyAnimeListCommand(Command):
@@ -42,6 +42,10 @@ class MyAnimeListCommand(Command):
         }
     )
 
+    def __init__(self, http: HttpPort) -> None:
+        super().__init__()
+        self._http = http
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -66,7 +70,7 @@ class MyAnimeListCommand(Command):
         top_n, max_page = self._resolve_page_range(parsed)
 
         page = random.randint(1, max_page)
-        response = await HttpClient.post(
+        response = await self._http.post(
             self.ANILIST_URL,
             json={
                 'query': ANILIST_MEDIA_QUERY,

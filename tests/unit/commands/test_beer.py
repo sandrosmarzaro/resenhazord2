@@ -4,11 +4,12 @@ import pytest
 from bot.domain.commands.beer import BeerCommand
 from bot.domain.models.message import ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return BeerCommand()
+    return wired(BeerCommand)
 
 
 class TestMatches:
@@ -134,7 +135,7 @@ class TestCatalogueDepth:
             return_value=httpx.Response(200, json={'products': [self._PRODUCT]})
         )
 
-        command = BeerCommand(off_session='user&abc')
+        command = wired(BeerCommand, off_session='user&abc')
 
         await command.run(GroupCommandDataFactory.build(text=',cerveja'))
 
@@ -165,7 +166,7 @@ class TestCatalogueDepth:
             ]
         )
 
-        messages = await BeerCommand(off_session='expired').run(
+        messages = await wired(BeerCommand, off_session='expired').run(
             GroupCommandDataFactory.build(text=',cerveja')
         )
 

@@ -3,7 +3,8 @@ import json
 import httpx
 import pytest
 
-from bot.infrastructure.opgg_client import OpggClient
+from bot.domain.services.opgg_client import OpggClient
+from tests.wiring import wired
 
 MCP_URL = 'https://mcp-api.op.gg/mcp'
 
@@ -25,7 +26,7 @@ class TestCustomFormat:
     async def test_parses_nested_classes_into_named_fields(self, respx_mock):
         respx_mock.post(MCP_URL).mock(side_effect=_answer)
 
-        analysis = await OpggClient(MCP_URL).get_champion_analysis('Ahri')
+        analysis = await wired(OpggClient, opgg_mcp_url=MCP_URL).get_champion_analysis('Ahri')
 
         assert analysis == {
             'champion': {

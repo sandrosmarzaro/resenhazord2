@@ -8,7 +8,7 @@ from typing import ClassVar
 from bot.data.sticker import COVER_STICKER_TYPES, VIDEO_ALPHA_MASKS
 from bot.domain.services.sticker.frame_rate_ladder import EncodePlan, FrameRateLadder
 from bot.domain.services.sticker.video_clip import VideoClip
-from bot.infrastructure.child_process import run_process
+from bot.ports.process_port import ProcessPort
 
 
 class VideoStickerEncoder:
@@ -44,7 +44,8 @@ class VideoStickerEncoder:
     # One run, of the several a sticker takes, on the core's 1/8 OCPU.
     _TIMEOUT_SECONDS: ClassVar[float] = 120
 
-    def __init__(self, seconds: int = MAX_VIDEO_DURATION) -> None:
+    def __init__(self, run_process: ProcessPort, seconds: int = MAX_VIDEO_DURATION) -> None:
+        self._run_process = run_process
         self._seconds = seconds
 
     async def encode(
@@ -67,16 +68,15 @@ class VideoStickerEncoder:
 
     # Shaped once into a lossless file, so each quality the ladder tries encodes only
     # the sample instead of decoding the whole video again.
-    @classmethod
-    async def _sample(cls, source: Path, filter_graph: str) -> Path:
+    async def _sample(self, source: Path, filter_graph: str) -> Path:
         sample = source.with_name('sample.mkv')
-        await cls._run(
-            *cls._FFMPEG,
-            *cls._read(source),
+        await self._run(
+            *self._FFMPEG,
+            *self._read(source),
             '-vf',
             filter_graph,
             '-frames:v',
-            str(cls.SAMPLE_FRAMES),
+            str(self.SAMPLE_FRAMES),
             '-an',
             '-c:v',
             'ffv1',
@@ -84,21 +84,20 @@ class VideoStickerEncoder:
         )
         return sample
 
-    @classmethod
-    async def _frame_bytes(cls, sample: Path, quality: int) -> int:
+    async def _frame_bytes(self, sample: Path, quality: int) -> int:
         output = sample.with_name(f'sample-{quality}.webp')
-        await cls._run(
-            *cls._FFMPEG,
+        await self._run(
+            *self._FFMPEG,
             '-i',
             str(sample),
             '-vcodec',
             'libwebp',
             '-quality',
             str(quality),
-            *cls._WEBP_ARGS,
+            *self._WEBP_ARGS,
             str(output),
         )
-        return len(output.read_bytes()) // cls.SAMPLE_FRAMES
+        return len(output.read_bytes()) // self.SAMPLE_FRAMES
 
     async def _encode_clip(
         self, source: Path, filter_graph: Callable[[float], str], plan: EncodePlan
@@ -126,10 +125,9 @@ class VideoStickerEncoder:
     def _read(cls, source: Path) -> tuple[str, ...]:
         return (*cls.INPUT_ARGS, '-i', str(source))
 
-    @classmethod
-    async def _run(cls, *args: str) -> bytes:
-        output, _ = await run_process(
-            *args, timeout_seconds=cls._TIMEOUT_SECONDS, error=RuntimeError
+    async def _run(self, *args: str) -> bytes:
+        output, _ = await self._run_process(
+            *args, timeout_seconds=self._TIMEOUT_SECONDS, error=RuntimeError
         )
         return output
 

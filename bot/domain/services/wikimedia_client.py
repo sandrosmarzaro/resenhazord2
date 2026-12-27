@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 @dataclass(frozen=True)
@@ -19,34 +19,33 @@ class WikimediaClient:
     THUMBNAIL_SIZE = 640
     FILE_NAMESPACE = 6
 
-    @classmethod
-    async def search_wikipedia(cls, search: str) -> WikiPage:
-        return await cls._first_page(cls.WIKIPEDIA_API, {'gsrsearch': search})
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
 
-    @classmethod
-    async def search_commons_files(cls, search: str) -> WikiPage:
-        params = {'gsrsearch': search, 'gsrnamespace': str(cls.FILE_NAMESPACE)}
-        return await cls._first_page(cls.COMMONS_API, params)
+    async def search_wikipedia(self, search: str) -> WikiPage:
+        return await self._first_page(self.WIKIPEDIA_API, {'gsrsearch': search})
 
-    @classmethod
-    async def download(cls, url: str) -> bytes:
-        return await HttpClient.get_buffer(
-            url, timeout=cls.DOWNLOAD_TIMEOUT, headers={'User-Agent': cls.USER_AGENT}
+    async def search_commons_files(self, search: str) -> WikiPage:
+        params = {'gsrsearch': search, 'gsrnamespace': str(self.FILE_NAMESPACE)}
+        return await self._first_page(self.COMMONS_API, params)
+
+    async def download(self, url: str) -> bytes:
+        return await self._http.get_buffer(
+            url, timeout=self.DOWNLOAD_TIMEOUT, headers={'User-Agent': self.USER_AGENT}
         )
 
-    @classmethod
-    async def _first_page(cls, api: str, search_params: dict[str, str]) -> WikiPage:
+    async def _first_page(self, api: str, search_params: dict[str, str]) -> WikiPage:
         params = {
             'action': 'query',
             'generator': 'search',
             **search_params,
             'gsrlimit': '1',
             'prop': 'pageimages',
-            'pithumbsize': str(cls.THUMBNAIL_SIZE),
+            'pithumbsize': str(self.THUMBNAIL_SIZE),
             'format': 'json',
         }
-        response = await HttpClient.get(
-            api, params=params, timeout=cls.SEARCH_TIMEOUT, headers={'User-Agent': cls.USER_AGENT}
+        response = await self._http.get(
+            api, params=params, timeout=self.SEARCH_TIMEOUT, headers={'User-Agent': self.USER_AGENT}
         )
         data = response.json()
         pages: dict[str, Any] = (data.get('query') or {}).get('pages') or {}

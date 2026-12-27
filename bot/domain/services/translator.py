@@ -3,7 +3,7 @@ from typing import ClassVar
 import httpx
 import structlog
 
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -22,40 +22,39 @@ class Translator:
         ValueError,
     )
 
-    @classmethod
-    async def to_pt(cls, text: str) -> str:
-        return await cls.translate(text, source='en', target='pt')
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
 
-    @classmethod
-    async def translate(cls, text: str, *, source: str = 'en', target: str = 'pt') -> str:
+    async def to_pt(self, text: str) -> str:
+        return await self.translate(text, source='en', target='pt')
+
+    async def translate(self, text: str, *, source: str = 'en', target: str = 'pt') -> str:
         params = {'sl': source, 'tl': target, 'q': text}
         try:
-            return await cls._translate_dictionary(params)
-        except cls._ERRORS:
+            return await self._translate_dictionary(params)
+        except self._ERRORS:
             logger.warning(
                 'upstream_failed', upstream='google-dictionary', source=source, target=target
             )
         try:
-            return await cls._translate_web(params)
-        except cls._ERRORS:
+            return await self._translate_web(params)
+        except self._ERRORS:
             logger.warning(
                 'upstream_failed', upstream='google-translate', source=source, target=target
             )
             return text
 
-    @classmethod
-    async def _translate_web(cls, params: dict[str, str]) -> str:
-        response = await HttpClient.get(
-            cls.TRANSLATE_URL, params={'client': 'gtx', 'dt': 't', **params}
+    async def _translate_web(self, params: dict[str, str]) -> str:
+        response = await self._http.get(
+            self.TRANSLATE_URL, params={'client': 'gtx', 'dt': 't', **params}
         )
         response.raise_for_status()
         segments = response.json()[0]
         return ''.join(seg[0] for seg in segments if seg[0])
 
-    @classmethod
-    async def _translate_dictionary(cls, params: dict[str, str]) -> str:
-        response = await HttpClient.get(
-            cls.DICTIONARY_URL, params={'client': 'dict-chrome-ex', **params}
+    async def _translate_dictionary(self, params: dict[str, str]) -> str:
+        response = await self._http.get(
+            self.DICTIONARY_URL, params={'client': 'dict-chrome-ex', **params}
         )
         response.raise_for_status()
         return response.json()[0]

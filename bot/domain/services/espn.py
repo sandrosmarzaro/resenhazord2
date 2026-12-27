@@ -14,7 +14,7 @@ from bot.data.espn_leagues import SCOREBOARD_LEAGUES, ScoreboardLeague
 from bot.data.football import BR_TIMEZONE, LeagueInfo
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import MatchStatus, TmLiveMatch, TmStandingRow
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -42,10 +42,12 @@ class EspnService:
     _NON_JSON_ATTEMPTS: ClassVar[int] = 2
     _NON_JSON_RETRY_DELAY_SECONDS: ClassVar[float] = 1.0
 
-    @classmethod
-    async def fetch_scoreboard(cls) -> list[TmLiveMatch]:
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+
+    async def fetch_scoreboard(self) -> list[TmLiveMatch]:
         batches = await asyncio.gather(
-            *(cls._fetch_league_scoreboard(league) for league in SCOREBOARD_LEAGUES),
+            *(self._fetch_league_scoreboard(league) for league in SCOREBOARD_LEAGUES),
             return_exceptions=True,
         )
         matches: list[TmLiveMatch] = []
@@ -58,24 +60,22 @@ class EspnService:
             matches.extend(batch)
         # An empty list would tell the user that no match is on.
         if all(isinstance(batch, BaseException) for batch in batches):
-            raise ExternalServiceError(cls.UNAVAILABLE_MESSAGE, detail='every league failed')
+            raise ExternalServiceError(self.UNAVAILABLE_MESSAGE, detail='every league failed')
         return matches
 
-    @classmethod
-    async def _fetch_league_scoreboard(cls, league: ScoreboardLeague) -> list[TmLiveMatch]:
-        payload = await cls._scoreboard_payload(cls._SCOREBOARD_URL.format(slug=league.slug))
-        return [cls._parse_event(event, league) for event in payload.get('events', [])]
+    async def _fetch_league_scoreboard(self, league: ScoreboardLeague) -> list[TmLiveMatch]:
+        payload = await self._scoreboard_payload(self._SCOREBOARD_URL.format(slug=league.slug))
+        return [self._parse_event(event, league) for event in payload.get('events', [])]
 
-    @classmethod
-    async def _scoreboard_payload(cls, url: str) -> dict[str, Any]:
+    async def _scoreboard_payload(self, url: str) -> dict[str, Any]:
         # ESPN sometimes answers a success without JSON, for one league at a time.
-        for _ in range(cls._NON_JSON_ATTEMPTS):
-            response = await HttpClient.get(url)
+        for _ in range(self._NON_JSON_ATTEMPTS):
+            response = await self._http.get(url)
             response.raise_for_status()
             try:
                 return response.json()
             except ValueError:
-                await asyncio.sleep(cls._NON_JSON_RETRY_DELAY_SECONDS)
+                await asyncio.sleep(self._NON_JSON_RETRY_DELAY_SECONDS)
         content_type = response.headers.get('content-type')
         msg = (
             f'non-JSON scoreboard: status={response.status_code} '
@@ -120,19 +120,18 @@ class EspnService:
             return cls._HALFTIME_LABEL
         return status['displayClock']
 
-    @classmethod
     async def fetch_standings(
-        cls, league: LeagueInfo, season_type: int | None = None
+        self, league: LeagueInfo, season_type: int | None = None
     ) -> list[TmStandingRow]:
         params = {'seasontype': season_type} if season_type else None
-        url = cls._STANDINGS_URL.format(slug=league.espn_slug)
-        response = await HttpClient.get(url, params=params)
+        url = self._STANDINGS_URL.format(slug=league.espn_slug)
+        response = await self._http.get(url, params=params)
         response.raise_for_status()
         groups = [child['standings']['entries'] for child in response.json().get('children', [])]
-        rows = [cls._parse_row(entry) for entries in groups for entry in entries]
+        rows = [self._parse_row(entry) for entries in groups for entry in entries]
         # Ranks repeat across zones (Argentina) and inside LigaPro's mixed-stage table.
         if len({row.rank for row in rows}) < len(rows):
-            return cls._merge_groups(rows)
+            return self._merge_groups(rows)
         return sorted(rows, key=lambda row: row.rank)
 
     @staticmethod

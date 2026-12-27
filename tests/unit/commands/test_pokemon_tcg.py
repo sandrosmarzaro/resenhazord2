@@ -6,11 +6,12 @@ import pytest
 from bot.domain.commands.pokemon_tcg import PokemonTCGCommand
 from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return PokemonTCGCommand()
+    return wired(PokemonTCGCommand)
 
 
 @pytest.fixture

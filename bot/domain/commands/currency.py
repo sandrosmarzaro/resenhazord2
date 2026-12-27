@@ -31,6 +31,10 @@ class CurrencyCommand(Command):
         'Tenta um grupo (moedas, cripto, metais ou robux) ou um nome, tipo dólar, bitcoin ou ouro.'
     )
 
+    def __init__(self, asset_prices: AssetPrices) -> None:
+        super().__init__()
+        self._asset_prices = asset_prices
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -54,7 +58,7 @@ class CurrencyCommand(Command):
         if groups is None:
             return [Reply.to(data).text(self._UNKNOWN_ASSET)]
 
-        prices = await AssetPrices.in_reais()
+        prices = await self._asset_prices.in_reais()
         sections = ['💵 Cotação em Reais 💰']
         sections.extend(self._section(group, amount, prices) for group in groups)
         return [Reply.to(data).text('\n\n'.join(sections))]

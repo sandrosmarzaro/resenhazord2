@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from bot.data.hentai_gallery import HentaiGallery
 from bot.domain.exceptions import ExternalServiceError
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class NhentaiScraper:
@@ -20,29 +20,30 @@ class NhentaiScraper:
     )
     UNTRANSLATED_LANGUAGE_TAG = 'translated'
 
-    @classmethod
-    async def fetch(cls) -> HentaiGallery:
-        page = random.randint(1, cls.MAX_PAGE)
-        results = await cls._search(page)
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+
+    async def fetch(self) -> HentaiGallery:
+        page = random.randint(1, self.MAX_PAGE)
+        results = await self._search(page)
         if not results and page > 1:
-            results = await cls._search(1)
+            results = await self._search(1)
 
         if not results:
             msg = 'nhentai returned no galleries'
             raise ExternalServiceError(msg)
 
-        response = await HttpClient.get(
-            cls.GALLERY_URL.format(id=random.choice(results)['id']), headers=cls.HEADERS
+        response = await self._http.get(
+            self.GALLERY_URL.format(id=random.choice(results)['id']), headers=self.HEADERS
         )
         response.raise_for_status()
-        return cls._parse(response.json())
+        return self._parse(response.json())
 
-    @classmethod
-    async def _search(cls, page: int) -> list[dict]:
-        response = await HttpClient.get(
-            cls.SEARCH_URL,
-            params={'query': cls.SEARCH_QUERY, 'page': page},
-            headers=cls.HEADERS,
+    async def _search(self, page: int) -> list[dict]:
+        response = await self._http.get(
+            self.SEARCH_URL,
+            params={'query': self.SEARCH_QUERY, 'page': page},
+            headers=self.HEADERS,
         )
         response.raise_for_status()
         return response.json().get('result', [])

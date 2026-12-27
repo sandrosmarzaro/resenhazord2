@@ -22,18 +22,21 @@ from bot.domain.commands.base import Command
 from bot.domain.services.discord import DiscordService
 from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.cached_config_store import CachedConfigStore
+from bot.infrastructure.child_process import run_process
 from bot.infrastructure.config_store import SqlConfigStore
 from bot.infrastructure.contact_cipher import ContactCipher
 from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.github_issues import GitHubIssues
+from bot.infrastructure.http_client import HttpClient
 from bot.infrastructure.issue_filings import IssueFilings
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.mongodb import MongoDBConnection
-from bot.infrastructure.opgg_client import OpggClient
 from bot.infrastructure.subscriber_store import SqlSubscriberStore
 from bot.infrastructure.switch_store import SqlSwitchStore
 from bot.ports.config_store_port import ConfigStorePort
+from bot.ports.http_port import HttpPort
+from bot.ports.process_port import ProcessPort
 from bot.settings import Settings
 
 
@@ -90,17 +93,20 @@ def subscriber_store(settings: Settings) -> SqlSubscriberStore | None:
 
 # None turns off a command that needs it, or the part of the command that does.
 def _adapters(settings: Settings) -> dict[type, object]:
-    redis = _redis(settings)
+    redis, http = _redis(settings), HttpClient()
     drive = settings.discord_token and settings.discord_drive_guild_id
     token = settings.github_issues_token
     return {
-        DiscordService: DiscordService(settings.discord_token, settings.discord_drive_guild_id)
+        HttpPort: http,
+        ProcessPort: run_process,
+        DiscordService: DiscordService(
+            http, settings.discord_token, settings.discord_drive_guild_id
+        )
         if drive
         else None,
         GitHubIssues: GitHubIssues(token, settings.github_repository) if token else None,
         IssueFilings: IssueFilings(redis),
         LoginLinks: LoginLinks(redis) if redis and settings.panel_ready else None,
-        OpggClient: OpggClient(settings.opgg_mcp_url),
         SqlSubscriberStore: subscriber_store(settings),
     }
 

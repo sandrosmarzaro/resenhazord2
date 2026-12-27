@@ -28,8 +28,8 @@ from bot.data.market_dataset import (
 )
 from bot.data.nationality_flags import nationality_flag
 from bot.domain.models.football import PlayerProfile, TmPlayer, TmSquadStats
-from bot.infrastructure.http_client import HttpClient
 from bot.infrastructure.work import Work
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -45,45 +45,42 @@ class _Snapshot:
 class MarketDataset:
     _TTL: ClassVar = MARKET_DATASET_TTL
     _ALL: ClassVar[str] = ''
-    _snapshot: ClassVar[_Snapshot | None] = None
 
-    @classmethod
-    async def players(cls, league_id: str = _ALL) -> list[TmPlayer]:
-        snapshot = await cls._current()
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+        self._snapshot: _Snapshot | None = None
+
+    async def players(self, league_id: str = _ALL) -> list[TmPlayer]:
+        snapshot = await self._current()
         return snapshot.players.get(league_id, [])
 
-    @classmethod
-    async def clubs(cls, league_id: str = _ALL) -> list[TmSquadStats]:
-        snapshot = await cls._current()
+    async def clubs(self, league_id: str = _ALL) -> list[TmSquadStats]:
+        snapshot = await self._current()
         return snapshot.clubs.get(league_id, [])
 
-    @classmethod
-    async def season(cls) -> str:
-        start = (await cls._current()).season
+    async def season(self) -> str:
+        start = (await self._current()).season
         return f'{start}/{(start + 1) % 100:02d}'
 
-    @classmethod
-    async def _current(cls) -> _Snapshot:
-        snapshot = cls._snapshot
-        if snapshot is None or datetime.now(UTC) - snapshot.loaded_at >= cls._TTL:
-            snapshot = await cls._load()
-            cls._snapshot = snapshot
+    async def _current(self) -> _Snapshot:
+        snapshot = self._snapshot
+        if snapshot is None or datetime.now(UTC) - snapshot.loaded_at >= self._TTL:
+            snapshot = await self._load()
+            self._snapshot = snapshot
         return snapshot
 
-    @classmethod
-    async def _load(cls) -> _Snapshot:
-        players = await cls._download('players')
-        clubs = await cls._download('clubs')
-        snapshot = await Work.cpu(cls._parse, players, clubs)
+    async def _load(self) -> _Snapshot:
+        players = await self._download('players')
+        clubs = await self._download('clubs')
+        snapshot = await Work.cpu(self._parse, players, clubs)
         if snapshot.season < _current_season():
             # Upstream paused in July 2026 (transfermarkt-datasets discussion #383).
             logger.warning('market_dataset_stale', season=snapshot.season)
             sentry_sdk.capture_message('market_dataset_stale', level='warning')
         return snapshot
 
-    @staticmethod
-    async def _download(table: str) -> bytes:
-        response = await HttpClient.get(MARKET_DATASET_URL.format(table=table))
+    async def _download(self, table: str) -> bytes:
+        response = await self._http.get(MARKET_DATASET_URL.format(table=table))
         response.raise_for_status()
         return response.content
 

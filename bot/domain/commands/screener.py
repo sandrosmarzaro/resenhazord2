@@ -35,6 +35,10 @@ class ScreenerCommand(Command):
         '📅 dia (padrão), semana, mês ou ano'
     )
 
+    def __init__(self, market_heatmap: MarketHeatmap) -> None:
+        super().__init__()
+        self._market_heatmap = market_heatmap
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -55,7 +59,7 @@ class ScreenerCommand(Command):
         choice = self._choice(parsed.rest)
         if choice is None:
             return [Reply.to(data).text(self._OPTIONS)]
-        snapshot, image = await MarketHeatmap.draw(*choice)
+        snapshot, image = await self._market_heatmap.draw(*choice)
         return [Reply.to(data).image_buffer(image, self._caption(snapshot))]
 
     @staticmethod

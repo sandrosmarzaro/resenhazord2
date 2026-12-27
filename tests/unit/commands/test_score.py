@@ -13,11 +13,12 @@ from bot.domain.models.command.config import Platform
 from bot.domain.models.football import MatchStatus, TmLiveMatch
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return ScoreCommand()
+    return wired(ScoreCommand)
 
 
 def _make_match(  # noqa: PLR0913

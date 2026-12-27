@@ -4,6 +4,7 @@ import pytest
 from bot.domain.commands.magic_the_gathering import MagicTheGatheringCommand
 from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MOCK_CARD = {
     'name': 'Lightning Bolt',
@@ -28,7 +29,7 @@ MOCK_CREATURE = {
 
 @pytest.fixture
 def command():
-    return MagicTheGatheringCommand()
+    return wired(MagicTheGatheringCommand)
 
 
 @pytest.fixture

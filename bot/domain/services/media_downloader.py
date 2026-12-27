@@ -16,7 +16,11 @@ from bot.domain.services.ytdlp import YtDlpService
 class MediaDownloader:
     """A link's media through yt-dlp, photo posts included, failing with the user's reply."""
 
-    def __init__(self, cookies_path: str = '') -> None:
+    def __init__(
+        self, x_photo_service: XPhotoService, yt_dlp_service: YtDlpService, cookies_path: str = ''
+    ) -> None:
+        self._x_photo_service = x_photo_service
+        self._yt_dlp_service = yt_dlp_service
         self._cookies_path = cookies_path
 
     async def download(
@@ -36,7 +40,7 @@ class MediaDownloader:
         self, url: str, seconds: int | None, target: DownloadTarget | None
     ) -> DownloadedMedia:
         try:
-            video, title = await YtDlpService.download(
+            video, title = await self._yt_dlp_service.download(
                 url, self._cookies_path, seconds, target=target
             )
         except RuntimeError as error:
@@ -47,11 +51,11 @@ class MediaDownloader:
 
     async def _fetch_photos(self, url: str, error: RuntimeError) -> DownloadedMedia:
         if NO_VIDEO_IN_POST in str(error):
-            image, title = await YtDlpService.download_image(url, self._cookies_path)
+            image, title = await self._yt_dlp_service.download_image(url, self._cookies_path)
             return DownloadedMedia(title, photos=(image,))
         if NO_VIDEO_IN_TWEET not in str(error):
             raise error
-        photos, title = await XPhotoService.download(str(error))
+        photos, title = await self._x_photo_service.download(str(error))
         if not photos:
             raise error
         return DownloadedMedia(title, photos=tuple(photos))

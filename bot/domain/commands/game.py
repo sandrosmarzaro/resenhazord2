@@ -25,17 +25,9 @@ logger = structlog.get_logger()
 
 
 class GameCommand(Command):
-    def __init__(
-        self,
-        twitch_client_id: str = '',
-        twitch_client_secret: str = '',
-        rawg_api_key: str = '',
-    ) -> None:
+    def __init__(self, igdb: IgdbSource, rawg: RawgSource) -> None:
         super().__init__()
-        self._sources: list[GameSource] = [
-            IgdbSource(twitch_client_id, twitch_client_secret),
-            RawgSource(rawg_api_key),
-        ]
+        self._sources: list[GameSource] = [igdb, rawg]
 
     @property
     def config(self) -> CommandConfig:

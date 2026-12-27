@@ -14,6 +14,8 @@ from bot.adapters.broker.command_envelope import CommandEnvelope
 from bot.adapters.broker.delivery_guard import DeliveryGuard
 from bot.adapters.broker.reply_ceiling import ReplyCeiling
 from bot.adapters.broker.retry_router import RetryRouter
+from bot.adapters.whatsapp.video_thumbnail import VideoThumbnail
+from bot.adapters.whatsapp.voice_note import VoiceNote
 from bot.application.command_handler import CommandHandler
 from bot.data.broker_topology import (
     COMMANDS_QUEUE,
@@ -28,7 +30,6 @@ from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.domain.services.video_thumbnail import VideoThumbnail
 from bot.infrastructure.command_trail import CommandTrail
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.media_links import MediaLinks
@@ -161,7 +162,8 @@ class CommandConsumer:
                 set_status_on_exception=False,
             ) as span:
                 try:
-                    messages = await self._command_handler.handle(command_data, on_match=on_match)
+                    answers = await self._command_handler.handle(command_data, on_match=on_match)
+                    messages = [await VoiceNote.for_status(answer) for answer in answers or []]
                 except _HandedOffError:
                     outcome = 'handed_off'
                     await self._move_to_lane(envelope)
@@ -190,7 +192,7 @@ class CommandConsumer:
                         envelope, [Reply.to(command_data).text(self.UNEXPECTED_ERROR_MESSAGE)]
                     )
                 else:
-                    await self._publish_reply(envelope, messages or [])
+                    await self._publish_reply(envelope, messages)
                 finally:
                     span.set_attribute('command.outcome', outcome)
 

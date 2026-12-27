@@ -10,6 +10,7 @@ from bot.data.football import BR_TIMEZONE
 from bot.data.market_dataset import MARKET_DATASET_URL
 from bot.domain.models.football import PlayerProfile, TmPlayer, TmSquadStats
 from bot.domain.services.market_dataset import MarketDataset, format_euros
+from tests.wiring import wired
 
 _PLAYERS_URL = MARKET_DATASET_URL.format(table='players')
 _CLUBS_URL = MARKET_DATASET_URL.format(table='clubs')
@@ -79,9 +80,9 @@ def _gzip_csv(rows: list[dict[str, str]]) -> bytes:
     return gzip.compress(text.getvalue().encode())
 
 
-@pytest.fixture(autouse=True)
-def empty_cache(mocker):
-    mocker.patch.object(MarketDataset, '_snapshot', None)
+@pytest.fixture
+def dataset():
+    return wired(MarketDataset)
 
 
 @pytest.fixture
@@ -106,10 +107,10 @@ def dataset_routes(respx_mock):
 
 class TestPlayers:
     @pytest.mark.anyio
-    async def test_maps_current_priced_players_by_value(self, dataset_routes):
+    async def test_maps_current_priced_players_by_value(self, dataset, dataset_routes):
         dataset_routes()
 
-        players = await MarketDataset.players()
+        players = await dataset.players()
 
         assert players[0] == TmPlayer(
             name='Haaland',
@@ -129,31 +130,31 @@ class TestPlayers:
         assert [player.name for player in players] == ['Haaland', 'Foden', 'Vitor Roque', 'Kid']
 
     @pytest.mark.anyio
-    async def test_formats_values_under_a_million_in_thousands(self, dataset_routes):
+    async def test_formats_values_under_a_million_in_thousands(self, dataset, dataset_routes):
         dataset_routes()
 
-        players = await MarketDataset.players()
+        players = await dataset.players()
 
         assert format_euros(players[-1].market_value) == '€ 500 mil.'
 
     @pytest.mark.anyio
-    async def test_filters_by_league(self, dataset_routes):
+    async def test_filters_by_league(self, dataset, dataset_routes):
         dataset_routes()
 
-        players = await MarketDataset.players('BRA1')
+        players = await dataset.players('BRA1')
 
         assert [player.name for player in players] == ['Vitor Roque']
 
     @pytest.mark.anyio
-    async def test_unknown_birth_date_has_no_age(self, dataset_routes):
+    async def test_unknown_birth_date_has_no_age(self, dataset, dataset_routes):
         dataset_routes()
 
-        players = await MarketDataset.players()
+        players = await dataset.players()
 
         assert players[-1].age == 0
 
     @pytest.mark.anyio
-    async def test_drops_assets_outside_transfermarkt_cdn(self, respx_mock):
+    async def test_drops_assets_outside_transfermarkt_cdn(self, dataset, respx_mock):
         tampered = _player(
             'Tampered',
             '1000000',
@@ -165,17 +166,17 @@ class TestPlayers:
         )
         respx_mock.get(_CLUBS_URL).mock(return_value=httpx.Response(200, content=_gzip_csv(_CLUBS)))
 
-        players = await MarketDataset.players()
+        players = await dataset.players()
 
         assert (players[0].photo_url, players[0].badge_url) == ('', '')
 
 
 class TestClubs:
     @pytest.mark.anyio
-    async def test_sums_squad_value_and_keeps_current_clubs(self, dataset_routes):
+    async def test_sums_squad_value_and_keeps_current_clubs(self, dataset, dataset_routes):
         dataset_routes()
 
-        clubs = await MarketDataset.clubs()
+        clubs = await dataset.clubs()
 
         assert clubs == [
             TmSquadStats(
@@ -214,57 +215,57 @@ class TestClubs:
         ]
 
     @pytest.mark.anyio
-    async def test_filters_by_league(self, dataset_routes):
+    async def test_filters_by_league(self, dataset, dataset_routes):
         dataset_routes()
 
-        clubs = await MarketDataset.clubs('BRA1')
+        clubs = await dataset.clubs('BRA1')
 
         assert [club.name for club in clubs] == ['Palmeiras', 'Sem Valor Futebol Clube']
 
 
 class TestCache:
     @pytest.mark.anyio
-    async def test_reuses_snapshot_within_ttl(self, dataset_routes):
+    async def test_reuses_snapshot_within_ttl(self, dataset, dataset_routes):
         players_route, _ = dataset_routes()
 
-        await MarketDataset.players()
-        await MarketDataset.clubs()
+        await dataset.players()
+        await dataset.clubs()
 
         assert players_route.call_count == 1
 
     @pytest.mark.anyio
-    async def test_reloads_after_ttl(self, dataset_routes, mocker):
+    async def test_reloads_after_ttl(self, dataset, dataset_routes, mocker):
         players_route, _ = dataset_routes()
         mocker.patch.object(MarketDataset, '_TTL', timedelta(0))
 
-        await MarketDataset.players()
-        await MarketDataset.players()
+        await dataset.players()
+        await dataset.players()
 
         assert players_route.call_count == 2
 
 
 class TestSeason:
     @pytest.mark.anyio
-    async def test_labels_the_dump_season(self, dataset_routes):
+    async def test_labels_the_dump_season(self, dataset, dataset_routes):
         dataset_routes()
 
-        assert await MarketDataset.season() == '2025/26'
+        assert await dataset.season() == '2025/26'
 
     @pytest.mark.anyio
-    async def test_alerts_when_the_dump_is_seasons_behind(self, dataset_routes, mocker):
+    async def test_alerts_when_the_dump_is_seasons_behind(self, dataset, dataset_routes, mocker):
         dataset_routes(season='2020')
         alert = mocker.patch('bot.domain.services.market_dataset.sentry_sdk.capture_message')
 
-        await MarketDataset.players()
+        await dataset.players()
 
         alert.assert_called_once_with('market_dataset_stale', level='warning')
 
     @pytest.mark.anyio
-    async def test_current_season_raises_no_alert(self, dataset_routes, mocker):
+    async def test_current_season_raises_no_alert(self, dataset, dataset_routes, mocker):
         dataset_routes(season='2999')
         alert = mocker.patch('bot.domain.services.market_dataset.sentry_sdk.capture_message')
 
-        await MarketDataset.players()
+        await dataset.players()
 
         alert.assert_not_called()
 

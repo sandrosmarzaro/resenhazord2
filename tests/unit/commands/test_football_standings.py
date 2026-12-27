@@ -8,6 +8,7 @@ from bot.domain.models.football import TmStandingRow
 from bot.domain.models.message import TextContent
 from bot.domain.services.espn import EspnService
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 _LEAGUE = LEAGUES['br']
 _ZONES = LEAGUE_ZONES['br']
@@ -59,7 +60,7 @@ _MOCK_STANDINGS = [
 
 @pytest.fixture
 def command():
-    return FootballStandingsCommand()
+    return wired(FootballStandingsCommand)
 
 
 class TestConfig:

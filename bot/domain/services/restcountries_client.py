@@ -1,7 +1,6 @@
 import time
-from typing import ClassVar
 
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class RestCountriesClient:
@@ -13,25 +12,20 @@ class RestCountriesClient:
     PAGE_SIZE = 100
     CACHE_TTL_SECONDS = 86400
 
-    _cache: ClassVar[list[dict] | None] = None
-    _cache_expiry: ClassVar[float] = 0.0
-
-    def __init__(self, api_key: str) -> None:
-        self._api_key = api_key
+    def __init__(self, http: HttpPort, restcountries_api_key: str) -> None:
+        self._http = http
+        self._api_key = restcountries_api_key
+        self._cache: list[dict] | None = None
+        self._cache_expiry = 0.0
 
     async def fetch(self) -> list[dict]:
         now = time.monotonic()
-        if RestCountriesClient._cache is not None and now < RestCountriesClient._cache_expiry:
-            return RestCountriesClient._cache
+        if self._cache is not None and now < self._cache_expiry:
+            return self._cache
         countries = await self._fetch_all()
-        RestCountriesClient._cache = countries
-        RestCountriesClient._cache_expiry = now + self.CACHE_TTL_SECONDS
+        self._cache = countries
+        self._cache_expiry = now + self.CACHE_TTL_SECONDS
         return countries
-
-    @classmethod
-    def reset_cache(cls) -> None:
-        cls._cache = None
-        cls._cache_expiry = 0.0
 
     async def _fetch_all(self) -> list[dict]:
         countries: list[dict] = []
@@ -49,6 +43,6 @@ class RestCountriesClient:
             f'&limit={self.PAGE_SIZE}&offset={offset}'
         )
         headers = {'Authorization': f'Bearer {self._api_key}'}
-        response = await HttpClient.get(url, headers=headers)
+        response = await self._http.get(url, headers=headers)
         response.raise_for_status()
         return response.json()['data']['objects']

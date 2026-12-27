@@ -13,7 +13,7 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -27,8 +27,9 @@ class HearthstoneCommand(Command):
     # Renew a little early so a card request never carries a token about to expire.
     TOKEN_EXPIRY_MARGIN_SECONDS = 60
 
-    def __init__(self, *, bnet_id: str = '', bnet_secret: str = '') -> None:
+    def __init__(self, http: HttpPort, *, bnet_id: str = '', bnet_secret: str = '') -> None:
         super().__init__()
+        self._http = http
         self._bnet_id = bnet_id
         self._bnet_secret = bnet_secret
         self._token: str | None = None
@@ -52,6 +53,7 @@ class HearthstoneCommand(Command):
         if 'booster' in parsed.flags:
             return await booster_reply(
                 data,
+                self._http,
                 self._fetch_booster_items,
                 config=self.BOOSTER_CONFIG,
                 upstream=self.config.name,
@@ -152,7 +154,7 @@ class HearthstoneCommand(Command):
         return '\n'.join(lines)
 
     async def _get_cards(self, headers: dict[str, str], params: dict[str, int]) -> dict:
-        response = await HttpClient.get(self.API_URL, headers=headers, params=params)
+        response = await self._http.get(self.API_URL, headers=headers, params=params)
         if response.status_code == HTTPStatus.UNAUTHORIZED:
             self._token = None
         response.raise_for_status()
@@ -167,7 +169,7 @@ class HearthstoneCommand(Command):
 
         requested_at = monotonic()
         try:
-            response = await HttpClient.post(
+            response = await self._http.post(
                 self.TOKEN_URL,
                 content=b'grant_type=client_credentials',
                 headers={'Content-Type': 'application/x-www-form-urlencoded'},

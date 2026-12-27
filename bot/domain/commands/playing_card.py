@@ -3,10 +3,14 @@ from bot.domain.commands.base import Command
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.http_port import HttpPort
 
 
 class PlayingCardCommand(Command):
+    def __init__(self, http: HttpPort) -> None:
+        super().__init__()
+        self._http = http
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -23,7 +27,7 @@ class PlayingCardCommand(Command):
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         url = 'https://deckofcardsapi.com/api/deck/new/draw/?count=1'
-        response = await HttpClient.get(url)
+        response = await self._http.get(url)
         response.raise_for_status()
         card = response.json()['cards'][0]
         return [Reply.to(data).image(card['image'], 'Era essa sua carta? 😏')]

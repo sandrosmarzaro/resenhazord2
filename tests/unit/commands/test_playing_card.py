@@ -4,11 +4,12 @@ import pytest
 from bot.domain.commands.playing_card import PlayingCardCommand
 from bot.domain.models.message import ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return PlayingCardCommand()
+    return wired(PlayingCardCommand)
 
 
 class TestMatches:

@@ -9,6 +9,7 @@ from bot.domain.models.market_map import MarketSnapshot, MarketTile
 from bot.domain.models.message import Buffer, ImageContent, TextContent
 from bot.domain.services.market_map.market_heatmap import MarketHeatmap
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 IMAGE = b'\x89PNG map'
 SNAPSHOT = MarketSnapshot(
@@ -27,7 +28,7 @@ SNAPSHOT = MarketSnapshot(
 
 @pytest.fixture
 def command():
-    return ScreenerCommand()
+    return wired(ScreenerCommand)
 
 
 @pytest.fixture
