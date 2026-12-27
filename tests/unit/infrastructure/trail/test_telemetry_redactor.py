@@ -315,3 +315,19 @@ class TestEscapedQuotes:
         text = r'{"password": "abc\\", "status": "ok"}'
 
         assert TelemetryRedactor.text(text) == '{"password": "<redacted>", "status": "ok"}'
+
+    def test_a_loose_backslash_before_a_quote_hides_no_secret_after_it(self):
+        text = r"""path="C:\" password="private-tail" status=ok"""
+
+        shown = TelemetryRedactor.text(text)
+
+        assert 'private-tail' not in shown
+        assert shown.endswith('status=ok')
+
+    @pytest.mark.parametrize('nested', ['a=\\"', """a="b='""", 'password="'])
+    def test_thousands_of_nested_quotes_cost_one_pass(self, nested):
+        started = time.perf_counter()
+
+        TelemetryRedactor.text(nested * 20_000)
+
+        assert time.perf_counter() - started < LINEAR_BUDGET_SECONDS
