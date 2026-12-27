@@ -90,7 +90,7 @@ function Desktop() {
                 ))}
               </ul>
               <div className="group-panel">
-                <Icon name="gear" size={40} />
+                <Icon name="key" size={40} />
                 <div>
                   <strong>Já tem o bot no grupo?</strong>
                   <p>Liga e desliga comandos, ensina o bot e vê os mais usados.</p>
