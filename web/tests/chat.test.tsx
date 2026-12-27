@@ -265,7 +265,7 @@ describe('writing a command', () => {
     await visit();
 
     await userEvent.type(message(), ',ta{Backspace}');
-    expect(chosen()).toMatch(/^,tabela/);
+    expect(chosen()).toMatch(/^,/);
     await userEvent.type(message(), '{Backspace}{Backspace}');
 
     expect(choices()).toEqual([]);

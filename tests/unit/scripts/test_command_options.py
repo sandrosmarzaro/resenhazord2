@@ -6,6 +6,7 @@ import pytest
 from bot.application.register_commands import register_all_commands
 from bot.data.currency import ASSET_NAMES, ROBUX
 from bot.data.horoscope import SIGN_LOOKUP
+from bot.data.market_map import MARKET_NAMES, PERIOD_NAMES
 from bot.data.web_chat import WEB_COMMANDS
 from bot.domain.parsers.command_parser import CommandParser
 from bot.settings import Settings
@@ -16,7 +17,11 @@ COMMANDS = {
     for command in register_all_commands(Settings.model_construct()).registry.get_all()
 }
 # These take free text, and look the value up in a table of their own.
-LOOKED_UP = {'horóscopo': SIGN_LOOKUP, 'moeda': {*ASSET_NAMES, ROBUX.casefold()}}
+LOOKED_UP = {
+    'horóscopo': SIGN_LOOKUP,
+    'moeda': {*ASSET_NAMES, ROBUX.casefold()},
+    'screener': {*MARKET_NAMES, *PERIOD_NAMES},
+}
 
 OFFERED = [
     (name, option.get('before', '') + value['value'])

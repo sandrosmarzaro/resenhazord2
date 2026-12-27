@@ -29,7 +29,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "animal",
@@ -185,7 +185,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "d20",
@@ -265,7 +265,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "game",
@@ -275,7 +275,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "grupo",
@@ -311,7 +311,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "jackpot",
@@ -325,7 +325,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "jogador",
@@ -335,7 +335,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "links",
@@ -348,7 +348,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "lol",
@@ -358,7 +358,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "lua",
@@ -380,7 +380,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "menu",
@@ -414,7 +414,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "música",
@@ -452,7 +452,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "placar",
@@ -486,7 +486,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "puppy",
@@ -519,7 +519,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "short",
@@ -575,7 +575,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "torá",
@@ -587,7 +587,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "ygo",
@@ -597,7 +597,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "áudio",

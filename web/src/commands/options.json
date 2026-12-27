@@ -1,4 +1,19 @@
 {
+  "alcorão": [
+    {
+      "label": "Língua",
+      "values": [
+        {
+          "value": "ar",
+          "label": "Árabe"
+        },
+        {
+          "value": "pt",
+          "label": "Português"
+        }
+      ]
+    }
+  ],
   "anime": [
     {
       "label": "Só entre os melhores",
@@ -65,6 +80,17 @@
       ]
     }
   ],
+  "cr": [
+    {
+      "label": "Quantas",
+      "values": [
+        {
+          "value": "deck",
+          "label": "Um deck inteiro"
+        }
+      ]
+    }
+  ],
   "fato": [
     {
       "label": "De quando",
@@ -81,6 +107,21 @@
       "label": "Só entre os melhores",
       "hint": "100",
       "before": "top "
+    }
+  ],
+  "game": [
+    {
+      "label": "Fonte",
+      "values": [
+        {
+          "value": "rawg",
+          "label": "RAWG"
+        },
+        {
+          "value": "igdb",
+          "label": "IGDB"
+        }
+      ]
     }
   ],
   "horóscopo": [
@@ -139,6 +180,68 @@
       ]
     }
   ],
+  "hs": [
+    {
+      "label": "Quantas",
+      "values": [
+        {
+          "value": "booster",
+          "label": "Um pacote de cartas"
+        }
+      ]
+    }
+  ],
+  "jogador": [
+    {
+      "label": "Liga",
+      "values": [
+        {
+          "value": "br",
+          "label": "Brasileirão"
+        },
+        {
+          "value": "pl",
+          "label": "Inglês"
+        },
+        {
+          "value": "la",
+          "label": "Espanhol"
+        },
+        {
+          "value": "sa",
+          "label": "Italiano"
+        },
+        {
+          "value": "bl",
+          "label": "Alemão"
+        },
+        {
+          "value": "l1",
+          "label": "Francês"
+        },
+        {
+          "value": "ar",
+          "label": "Argentino"
+        }
+      ]
+    },
+    {
+      "label": "Só entre os melhores",
+      "hint": "50",
+      "before": "top "
+    }
+  ],
+  "lol": [
+    {
+      "label": "Detalhes",
+      "values": [
+        {
+          "value": "build",
+          "label": "Com a build"
+        }
+      ]
+    }
+  ],
   "menu": [
     {
       "label": "Comando",
@@ -188,6 +291,17 @@
       ]
     }
   ],
+  "mtg": [
+    {
+      "label": "Quantas",
+      "values": [
+        {
+          "value": "booster",
+          "label": "Um pacote de cartas"
+        }
+      ]
+    }
+  ],
   "placar": [
     {
       "label": "Quais jogos",
@@ -218,6 +332,17 @@
       ]
     }
   ],
+  "pokémontcg": [
+    {
+      "label": "Quantas",
+      "values": [
+        {
+          "value": "booster",
+          "label": "Um pacote de cartas"
+        }
+      ]
+    }
+  ],
   "puppy": [
     {
       "label": "Bicho",
@@ -229,6 +354,42 @@
         {
           "value": "cat",
           "label": "Gato"
+        }
+      ]
+    }
+  ],
+  "screener": [
+    {
+      "label": "Bolsa",
+      "values": [
+        {
+          "value": "ibovespa",
+          "label": "Ibovespa"
+        },
+        {
+          "value": "sp500",
+          "label": "S&P 500"
+        }
+      ]
+    },
+    {
+      "label": "Período",
+      "values": [
+        {
+          "value": "dia",
+          "label": "Dia"
+        },
+        {
+          "value": "semana",
+          "label": "Semana"
+        },
+        {
+          "value": "mes",
+          "label": "Mês"
+        },
+        {
+          "value": "ano",
+          "label": "Ano"
         }
       ]
     }
@@ -285,6 +446,85 @@
         {
           "value": "z4",
           "label": "Rebaixamento"
+        }
+      ]
+    }
+  ],
+  "time": [
+    {
+      "label": "Liga",
+      "values": [
+        {
+          "value": "br",
+          "label": "Brasileirão"
+        },
+        {
+          "value": "pl",
+          "label": "Inglês"
+        },
+        {
+          "value": "la",
+          "label": "Espanhol"
+        },
+        {
+          "value": "sa",
+          "label": "Italiano"
+        },
+        {
+          "value": "bl",
+          "label": "Alemão"
+        },
+        {
+          "value": "l1",
+          "label": "Francês"
+        },
+        {
+          "value": "ar",
+          "label": "Argentino"
+        }
+      ]
+    },
+    {
+      "label": "Só entre os melhores",
+      "hint": "50",
+      "before": "top "
+    },
+    {
+      "label": "Mostrar",
+      "values": [
+        {
+          "value": "full",
+          "label": "Escalação completa"
+        }
+      ]
+    }
+  ],
+  "torá": [
+    {
+      "label": "Trecho",
+      "hint": "Gênesis 1:1"
+    },
+    {
+      "label": "Língua",
+      "values": [
+        {
+          "value": "he",
+          "label": "Hebraico"
+        },
+        {
+          "value": "pt",
+          "label": "Português"
+        }
+      ]
+    }
+  ],
+  "ygo": [
+    {
+      "label": "Quantas",
+      "values": [
+        {
+          "value": "booster",
+          "label": "Um pacote de cartas"
         }
       ]
     }
