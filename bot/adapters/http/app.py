@@ -18,6 +18,7 @@ from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.adapters.broker.session_event_consumer import SessionEventConsumer
 from bot.adapters.discord.bot import DiscordBot
 from bot.adapters.http.endpoints.media import router as media_router
+from bot.adapters.http.endpoints.v1.announcements import router as announcements_router
 from bot.adapters.http.endpoints.v1.audit import router as audit_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.blocks import router as blocks_router
@@ -205,6 +206,11 @@ def _owner_auth() -> OwnerAuth | None:
     )
 
 
+def _owner_contact() -> str | None:
+    jids = (jid.strip() for jid in settings.owner_jids.split(','))
+    return next(filter(None, jids), None)
+
+
 def _traffic_report() -> TrafficReport | None:
     token = settings.cloudflare_analytics_token
     ids = (settings.cloudflare_account_id, settings.cloudflare_zone_id)
@@ -307,6 +313,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         Announcer(SqlAnnouncementStore(), SqlDeliveryStore()),
     )
     fastapi_app.state.announcements = announcements
+    fastapi_app.state.owner_contact = _owner_contact()
     people = People()
     fastapi_app.state.people = people
     await SchemaMigrator.upgrade(Database.engine())
@@ -390,3 +397,4 @@ app.include_router(blocks_router)
 app.include_router(devs_router)
 app.include_router(command_health_router)
 app.include_router(chats_router)
+app.include_router(announcements_router)

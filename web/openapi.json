@@ -2127,10 +2127,555 @@
           }
         }
       }
+    },
+    "/v1/announcements": {
+      "get": {
+        "summary": "List Announcements",
+        "description": "The newest first.",
+        "operationId": "list_announcements_v1_announcements_get",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Announcement"
+                  },
+                  "title": "Response List Announcements V1 Announcements Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create",
+        "operationId": "create_v1_announcements_post",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnouncementBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewAnnouncement"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/announcements/reach": {
+      "get": {
+        "summary": "Read Reach",
+        "description": "How many chats each connected platform reaches. None when it can't say.",
+        "operationId": "read_reach_v1_announcements_reach_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "propertyNames": {
+                    "$ref": "#/components/schemas/Platform"
+                  },
+                  "type": "object",
+                  "title": "Response Read Reach V1 Announcements Reach Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ]
+      }
+    },
+    "/v1/announcements/{announcement_id}": {
+      "put": {
+        "summary": "Edit",
+        "operationId": "edit_v1_announcements__announcement_id__put",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnouncementBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It is gone or was already sent"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete",
+        "operationId": "delete_v1_announcements__announcement_id__delete",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It is gone or was already sent"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/announcements/{announcement_id}/test": {
+      "post": {
+        "summary": "Send Test",
+        "description": "Send it only to who asks.",
+        "operationId": "send_test_v1_announcements__announcement_id__test_post",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "There is no such announcement"
+          },
+          "409": {
+            "description": "Nobody told the bot how to reach this person"
+          },
+          "503": {
+            "description": "The platform did not take it"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/announcements/{announcement_id}/send": {
+      "post": {
+        "summary": "Send",
+        "description": "Start a draft, or go on with one that was stopped.",
+        "operationId": "send_v1_announcements__announcement_id__send_post",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It is gone, changed or already on its way"
+          },
+          "422": {
+            "description": "No chat takes announcements"
+          },
+          "503": {
+            "description": "A platform could not say its chats"
+          }
+        }
+      }
+    },
+    "/v1/announcements/{announcement_id}/stop": {
+      "post": {
+        "summary": "Stop",
+        "operationId": "stop_v1_announcements__announcement_id__stop_post",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It is not being sent"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Announcement": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "platforms": {
+            "items": {
+              "$ref": "#/components/schemas/Platform"
+            },
+            "type": "array",
+            "title": "Platforms"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnnouncementStatus",
+            "default": "draft"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "deliveries": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/DeliveryStatus"
+            },
+            "type": "object",
+            "title": "Deliveries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "platforms"
+        ],
+        "title": "Announcement"
+      },
+      "AnnouncementBody": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "platforms": {
+            "items": {
+              "$ref": "#/components/schemas/OnePlatform"
+            },
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "title": "Platforms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "platforms"
+        ],
+        "title": "AnnouncementBody"
+      },
+      "AnnouncementStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "sending",
+          "stopped",
+          "done"
+        ],
+        "title": "AnnouncementStatus"
+      },
       "ApprovalBody": {
         "properties": {
           "command": {
@@ -2172,13 +2717,7 @@
       "BlockBody": {
         "properties": {
           "platform": {
-            "type": "string",
-            "enum": [
-              "whatsapp",
-              "discord",
-              "telegram"
-            ],
-            "title": "Platform"
+            "$ref": "#/components/schemas/OnePlatform"
           },
           "id": {
             "type": "string",
@@ -2597,6 +3136,18 @@
         ],
         "title": "DeadLetterActions"
       },
+      "DeliveryStatus": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "sending",
+          "sent",
+          "failed",
+          "unknown",
+          "skipped"
+        ],
+        "title": "DeliveryStatus"
+      },
       "Dev": {
         "properties": {
           "id": {
@@ -2998,6 +3549,28 @@
         ],
         "title": "NamedGroup"
       },
+      "NewAnnouncement": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "NewAnnouncement"
+      },
+      "OnePlatform": {
+        "type": "string",
+        "enum": [
+          "whatsapp",
+          "discord",
+          "telegram"
+        ]
+      },
       "OwnerScope": {
         "type": "string",
         "enum": [
@@ -3008,20 +3581,15 @@
           "blocks",
           "devs",
           "health",
-          "chats"
+          "chats",
+          "announcements"
         ],
         "title": "OwnerScope"
       },
       "PersonBody": {
         "properties": {
           "platform": {
-            "type": "string",
-            "enum": [
-              "whatsapp",
-              "discord",
-              "telegram"
-            ],
-            "title": "Platform"
+            "$ref": "#/components/schemas/OnePlatform"
           },
           "id": {
             "type": "string",
@@ -3182,6 +3750,15 @@
           "scopes"
         ],
         "title": "StaffResponse"
+      },
+      "StopReason": {
+        "type": "string",
+        "enum": [
+          "person",
+          "session_lost",
+          "failures"
+        ],
+        "title": "StopReason"
       },
       "SuggestionBody": {
         "properties": {

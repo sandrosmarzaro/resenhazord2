@@ -60,6 +60,7 @@ button:disabled {
 }
 
 input,
+textarea,
 select {
   width: min(100%, 340px);
   min-height: 36px;

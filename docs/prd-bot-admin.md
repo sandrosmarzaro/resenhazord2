@@ -169,7 +169,7 @@ Plural resources, HTTP verbs, errors declared in `responses=`, and dependencies 
 | Devs | `GET` + `POST /v1/devs`, `DELETE /v1/devs/{id}` |
 | Health | `GET /v1/health/commands?days=` |
 | Chats | `GET /v1/chats`, `POST /v1/chats/import`, `DELETE /v1/chats/{id}` (leave) |
-| Announcements | `GET` + `POST /v1/announcements`, `GET` + `PATCH` + `DELETE /v1/announcements/{id}`, `POST /v1/announcements/{id}/test`, `/send`, `/stop`, `/retract` |
+| Announcements | `GET` + `POST /v1/announcements`, `GET /v1/announcements/reach`, `PUT` + `DELETE /v1/announcements/{id}`, `POST /v1/announcements/{id}/test`, `/send`, `/stop`, `/retract` |
 | Dev session | `GET /v1/staff/me`, `GET` + `POST /v1/staff/session` |
 | Audit | `GET /v1/audit` |
 

@@ -1,3 +1,4 @@
+import re
 import time
 from http import HTTPStatus
 
@@ -27,7 +28,7 @@ def owner(page: Page, context: BrowserContext, base_url: str) -> Page:
     # Cloudflare isn't here to say who the owner is, so the session is signed by hand.
     claims = {
         'sub': 'owner@panel.test',
-        'scope': 'ops curation flags audit blocks devs health chats',
+        'scope': 'ops curation flags audit blocks devs health chats announcements',
         'aud': 'owner',
         'exp': int(time.time()) + 600,
     }
@@ -115,3 +116,22 @@ def test_a_group_where_nobody_used_the_bot_is_listed_and_left(owner: Page, group
     owner.get_by_role('button', name='Atualizar agora').click()
     expect(owner.get_by_role('button', name='Atualizar agora')).to_be_enabled()
     assert not group.has_the_bot()
+
+
+def test_an_announcement_is_written_and_starts_only_after_asking(owner: Page, group: Group):
+    group.invite_the_bot('Avisados')
+    owner.goto('/ops/chats')
+    owner.get_by_role('button', name='Atualizar agora').click()
+    expect(owner.get_by_text('Avisados')).to_be_visible()
+
+    owner.get_by_role('link', name='Avisos').click()
+    owner.get_by_label('Mensagem').fill('*Novidade* no bot')
+    owner.get_by_role('button', name='Salvar rascunho').click()
+    announcement = owner.get_by_role('listitem').filter(has_text='*Novidade* no bot')
+    expect(announcement).to_contain_text('Rascunho')
+
+    announcement.get_by_role('button', name='Mandar pra todos').click()
+    owner.get_by_role('button', name='Mandar', exact=True).click()
+
+    # On WhatsApp it leaves only by day, so how far it goes depends on the hour.
+    expect(announcement).to_contain_text(re.compile('Mandando agora|Terminado|Parou'))
