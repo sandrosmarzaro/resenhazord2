@@ -212,8 +212,9 @@ class TestSnapshot:
     @pytest.mark.anyio
     async def test_refuses_a_scan_with_nothing_to_draw(self, scanner):
         scanner.return_value = _scan(_quote('AAPL', None))
+        snapshots = wired(MarketSnapshots)
 
         with pytest.raises(ExternalServiceError) as raised:
-            await wired(MarketSnapshots).take(SP500, DAY)
+            await snapshots.take(SP500, DAY)
 
         assert raised.value.user_message == MARKET_MAP_UNAVAILABLE

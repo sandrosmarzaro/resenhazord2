@@ -319,18 +319,20 @@ class TestDownload:
     async def test_removes_the_download_when_the_remux_fails(self, video_route, mocker, tmp_path):
         mocker.patch.object(Mp4Remux, 'remux', side_effect=VideoRemuxError('Invalid data'))
         target = DownloadTarget(WHATSAPP_VIDEO_MAX_BYTES, tmp_path)
+        redgifs = wired(RedGifs)
 
         with pytest.raises(VideoRemuxError):
-            await wired(RedGifs).download(self.VIDEO_URL, target)
+            await redgifs.download(self.VIDEO_URL, target)
 
         assert list(tmp_path.iterdir()) == []
 
     @pytest.mark.anyio
     async def test_refuses_a_video_over_the_cap(self, video_route, fake_remux, tmp_path):
         target = DownloadTarget(len(b'm4v-mp4') - 1, tmp_path)
+        redgifs = wired(RedGifs)
 
         with pytest.raises(DownloadError) as error:
-            await wired(RedGifs).download(self.VIDEO_URL, target)
+            await redgifs.download(self.VIDEO_URL, target)
 
         assert (error.value.user_message, list(tmp_path.iterdir())) == (
             FILE_TOO_LARGE_MESSAGE,
@@ -344,9 +346,10 @@ class TestDownload:
 
         mocker.patch.object(Mp4Remux, 'remux', side_effect=remux)
         target = DownloadTarget(len(b'm4v-mp4'), tmp_path)
+        redgifs = wired(RedGifs)
 
         with pytest.raises(DownloadError) as error:
-            await wired(RedGifs).download(self.VIDEO_URL, target)
+            await redgifs.download(self.VIDEO_URL, target)
 
         assert (error.value.user_message, list(tmp_path.iterdir())) == (
             FILE_TOO_LARGE_MESSAGE,

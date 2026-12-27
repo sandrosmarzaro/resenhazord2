@@ -82,6 +82,7 @@ class TestErrors:
     @pytest.mark.anyio
     async def test_a_refused_portfolio_is_an_upstream_failure(self, portfolio):
         portfolio.mock(return_value=httpx.Response(403))
+        b3 = wired(B3Portfolio)
 
         with pytest.raises(ExternalServiceError):
-            await wired(B3Portfolio).papers('IBOV')
+            await b3.papers('IBOV')

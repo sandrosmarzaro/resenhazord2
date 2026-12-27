@@ -268,8 +268,9 @@ class TestFetchScoreboard:
     @pytest.mark.parametrize('status', [403, 500])
     async def test_every_league_failing_is_an_external_error(self, scoreboard_route, status):
         scoreboard_route.mock(return_value=httpx.Response(status))
+        espn = wired(EspnService)
 
         with pytest.raises(ExternalServiceError) as failure:
-            await wired(EspnService).fetch_scoreboard()
+            await espn.fetch_scoreboard()
 
         assert failure.value.user_message == EspnService.UNAVAILABLE_MESSAGE

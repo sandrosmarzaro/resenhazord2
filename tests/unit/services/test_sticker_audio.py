@@ -109,16 +109,18 @@ class TestErrors:
     @pytest.mark.anyio
     async def test_raises_when_the_probe_fails(self, fake_tools):
         fake_tools(returncodes=(1, 0))
+        audio = wired(StickerAudio)
 
         with pytest.raises(StickerAudioError):
-            await wired(StickerAudio).from_video(b'not a video')
+            await audio.from_video(b'not a video')
 
     @pytest.mark.anyio
     async def test_raises_when_the_encode_fails(self, fake_tools):
         fake_tools(returncodes=(0, 1))
+        audio = wired(StickerAudio)
 
         with pytest.raises(StickerAudioError):
-            await wired(StickerAudio).from_video(b'mp4')
+            await audio.from_video(b'mp4')
 
 
 def _video(path: Path, *, with_audio: bool) -> bytes:

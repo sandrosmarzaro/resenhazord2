@@ -246,9 +246,10 @@ class TestStickerCreatorVideo:
     @pytest.mark.anyio
     async def test_probe_error_propagates(self, mock_subprocess) -> None:
         mock_subprocess('asyncio.create_subprocess_exec', calls=[(b'', b'invalid data', 1)])
+        creator = wired(StickerCreator)
 
         with pytest.raises(RuntimeError, match='ffprobe failed: invalid data'):
-            await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
+            await creator.create(VIDEO_BUFFER, 'full')
 
     @pytest.mark.anyio
     async def test_ffmpeg_error_propagates(self, mock_subprocess) -> None:
@@ -256,9 +257,10 @@ class TestStickerCreatorVideo:
             'asyncio.create_subprocess_exec',
             calls=[(_probe_json(), b'', 0), (b'', b'conversion failed', 1)],
         )
+        creator = wired(StickerCreator)
 
         with pytest.raises(RuntimeError, match='ffmpeg failed: conversion failed'):
-            await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
+            await creator.create(VIDEO_BUFFER, 'full')
 
 
 @pytest.fixture(scope='module')
@@ -476,18 +478,20 @@ class TestVideoFfmpegCommand:
         self, fake_ffmpeg
     ) -> None:
         fake_ffmpeg(b'x' * MAX_ANIMATED_STICKER_BYTES * 2, seconds=10, frame_bytes=1_600)
+        creator = wired(StickerCreator)
 
         with pytest.raises(StickerTooLargeError):
-            await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
+            await creator.create(VIDEO_BUFFER, 'full')
 
     @pytest.mark.anyio
     async def test_video_that_fits_no_step_is_refused_before_a_full_encode(
         self, fake_ffmpeg
     ) -> None:
         calls = fake_ffmpeg(frame_bytes=MAX_ANIMATED_STICKER_BYTES)
+        creator = wired(StickerCreator)
 
         with pytest.raises(StickerTooLargeError):
-            await wired(StickerCreator).create(VIDEO_BUFFER, 'full')
+            await creator.create(VIDEO_BUFFER, 'full')
 
         assert _encodes(calls) == []
 
@@ -678,9 +682,10 @@ class TestStickerCreatorAnimatedWebp:
     @pytest.mark.anyio
     async def test_output_over_the_limit_at_every_frame_rate_is_refused(self) -> None:
         noisy = _create_noise_webp(n_frames=4)
+        creator = wired(StickerCreator)
 
         with pytest.raises(StickerTooLargeError, match='500 KB'):
-            await wired(StickerCreator).create(noisy, 'full')
+            await creator.create(noisy, 'full')
 
     def test_parse_webp_durations_pads_a_truncated_anmf_chunk(self) -> None:
         truncated = (
