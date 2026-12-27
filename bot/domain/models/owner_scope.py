@@ -9,7 +9,8 @@ class OwnerScope(StrEnum):
     BLOCKS = 'blocks'
     DEVS = 'devs'
     HEALTH = 'health'
+    CHATS = 'chats'
 
 
 # What a dev may do in the bot's administration. The owner may do everything.
-DEV_SCOPES = frozenset({OwnerScope.FLAGS, OwnerScope.AUDIT, OwnerScope.HEALTH})
+DEV_SCOPES = frozenset({OwnerScope.FLAGS, OwnerScope.AUDIT, OwnerScope.HEALTH, OwnerScope.CHATS})

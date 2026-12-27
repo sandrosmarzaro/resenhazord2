@@ -26,6 +26,7 @@ class Gateway:
         self._loop = asyncio.new_event_loop()
         self._replies: dict[str, Future[dict[str, Any]]] = {}
         self.groups: dict[str, list[dict[str, Any]]] = {}
+        self.names: dict[str, str] = {}
         threading.Thread(target=self._loop.run_forever, daemon=True).start()
         self._run(self._connect(broker_url))
 
@@ -53,8 +54,13 @@ class Gateway:
     async def _connect(self, broker_url: str) -> None:
         self._connection = await aio_pika.connect(broker_url)
         self._channel = await self._connection.channel()
-        # The bot declared both queues when it started.
-        for queue, handler in (('replies.quorum', self._on_reply), ('wa_rpc', self._on_rpc)):
+        # The bot declared the queues when it started.
+        handlers = {
+            'replies.quorum': self._on_reply,
+            'wa_rpc': self._on_rpc,
+            'wa_actions': self._on_action,
+        }
+        for queue, handler in handlers.items():
             await (await self._channel.get_queue(queue)).consume(handler)
 
     async def _publish(self, envelope: dict[str, Any]) -> None:
@@ -72,11 +78,22 @@ class Gateway:
             [number] = request['jids']
             jid = f'{number}@s.whatsapp.net'
             return {'results': [{'exists': True, 'jid': jid, 'lid': f'{number}@lid'}]}
+        if request['method'] == 'group_list':
+            return {'groups': [{'id': jid, 'subject': self._name(jid)} for jid in self.groups]}
         participants = self.groups.get(request['jid'])
         # An unknown group gets no answer, as when WhatsApp is down.
         if participants is None:
             return None
-        return {'subject': GROUP_NAME, 'participants': participants}
+        return {'subject': self._name(request['jid']), 'participants': participants}
+
+    def _name(self, jid: str) -> str:
+        return self.names.get(jid, GROUP_NAME)
+
+    async def _on_action(self, message: AbstractIncomingMessage) -> None:
+        async with message.process():
+            action = json.loads(message.body)
+            if action['method'] == 'group_leave':
+                del self.groups[action['jid']]
 
     async def _on_rpc(self, message: AbstractIncomingMessage) -> None:
         async with message.process():
@@ -94,6 +111,13 @@ class Group:
     gateway: Gateway
     jid: str = field(default_factory=lambda: f'{uuid.uuid4().int}@g.us')
     person: str = field(default_factory=lambda: f'{uuid.uuid4().int}@s.whatsapp.net')
+
+    def invite_the_bot(self, name: str) -> None:
+        self.gateway.names[self.jid] = name
+        self.promote()
+
+    def has_the_bot(self) -> bool:
+        return self.jid in self.gateway.groups
 
     def promote(self) -> None:
         self.gateway.groups[self.jid] = [{'id': self.person, 'admin': 'admin'}]

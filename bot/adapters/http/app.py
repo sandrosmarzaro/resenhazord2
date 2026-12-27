@@ -21,6 +21,7 @@ from bot.adapters.http.endpoints.media import router as media_router
 from bot.adapters.http.endpoints.v1.audit import router as audit_router
 from bot.adapters.http.endpoints.v1.auth import router as auth_router
 from bot.adapters.http.endpoints.v1.blocks import router as blocks_router
+from bot.adapters.http.endpoints.v1.chats import router as chats_router
 from bot.adapters.http.endpoints.v1.command_health import router as command_health_router
 from bot.adapters.http.endpoints.v1.config import router as config_router
 from bot.adapters.http.endpoints.v1.curation import member_router as suggestions_router
@@ -347,3 +348,4 @@ app.include_router(flags_router)
 app.include_router(blocks_router)
 app.include_router(devs_router)
 app.include_router(command_health_router)
+app.include_router(chats_router)

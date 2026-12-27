@@ -1,4 +1,6 @@
+from datetime import date
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -155,3 +157,17 @@ class StaffEntry(BaseModel):
 class StaffResponse(BaseModel):
     actor: str
     scopes: list[OwnerScope]
+
+
+class ListedChat(BaseModel):
+    id: UUID
+    platform: Platform
+    # Empty until the platform says it.
+    name: str
+    last_seen_on: date | None
+    uses: int
+
+
+class ChatImport(BaseModel):
+    # The platforms that didn't answer. Their lists stay as they were.
+    failed: list[Platform]
