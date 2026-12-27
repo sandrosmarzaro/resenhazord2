@@ -151,6 +151,7 @@
 .answer {
   display: grid;
   gap: 4px;
+  justify-items: start;
   margin: 4px 0 14px;
   color: var(--face);
   animation: appear 1.5s;
@@ -163,14 +164,8 @@
   color: var(--phosphor);
 }
 
-.score {
-  display: grid;
-  grid-template-columns: repeat(3, max-content);
-  gap: 0 18px;
-}
-
-.score :first-child {
-  grid-column: 1 / -1;
+.reel td {
+  padding: 0 24px 0 0;
 }
 
 .video {

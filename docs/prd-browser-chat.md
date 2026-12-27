@@ -44,11 +44,13 @@ group. It extends the panel in [prd-web-api.md](./prd-web-api.md). Decision of r
 - **Balloon chat** on the right, 24 px from the top. It comes after the invites on a phone.
 - **The group panel moves into the Resenhazord window**, under the three invites: its icon,
   one line of text, "Entrar no painel" and "Ver os comandos". Its own window goes away.
-- **Showcase**: `,figurinha` turns a photo into a sticker, `,baixar` plays a video and
-  `,placar` shows a match. The turns scroll up and start over. It stops while the pointer is
-  over it, and stands still for whoever asks for reduced motion.
+- **Showcase**: fifteen commands, one after the other. `,figurinha` turns a photo into a
+  sticker, `,baixar` plays a video and `,placar` shows a match. The turns scroll up and start
+  over. It stops while the pointer is over it, and stands still for whoever asks for reduced
+  motion.
 - **The pictures are pixel art drawn for the site**, in the style of its icons, and not
-  photos passed through a filter. They are drawn as vectors in the page, so there is no video file.
+  photos passed through a filter. They are drawn as vectors in the page, so there is no
+  video file.
 
 ## 6. The chat
 

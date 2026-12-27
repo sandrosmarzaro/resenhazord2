@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import Showcase from '../src/Showcase.js';
+import { turns } from '../src/turns.js';
 
 const asked = () => screen.getAllByRole('listitem').map((turn) => turn.firstChild?.textContent);
 const pass = (seconds: number) => act(() => vi.advanceTimersByTime(seconds * 1000));
 
 const STICKER = 'C:\\RESENHA>,figurinha';
-const DOWNLOAD = 'C:\\RESENHA>,baixar https://youtu.be/vaca';
 const SCORE = 'C:\\RESENHA>,placar';
 
 describe('showcase', () => {
@@ -20,13 +20,13 @@ describe('showcase', () => {
   it('plays the examples over and over', () => {
     render(<Showcase />);
 
-    const seen = [asked()];
-    for (let turn = 0; turn < 3; turn++) {
-      pass(7);
-      seen.push(asked());
-    }
+    expect(asked()).toEqual([STICKER]);
+    pass(7);
+    expect(asked()).toEqual([STICKER, SCORE]);
 
-    expect(seen).toEqual([[STICKER], [STICKER, DOWNLOAD], [DOWNLOAD, SCORE], [SCORE, STICKER]]);
+    turns.slice(1).forEach(() => pass(7));
+
+    expect(asked().at(-1)).toBe(STICKER);
   });
 
   it('waits while someone points at it', () => {
@@ -38,7 +38,7 @@ describe('showcase', () => {
 
     fireEvent.pointerLeave(screen.getByRole('list'));
     pass(7);
-    expect(asked()).toEqual([STICKER, DOWNLOAD]);
+    expect(asked()).toEqual([STICKER, SCORE]);
   });
 
   it('stands still for who asks for less motion', () => {

@@ -46,7 +46,7 @@ They are in `web/src/ui/`.
 | `GroupBox` | a frame with a name around related things |
 | `Taskbar` | the way around the site, on every page. The administration appears in it only to who is there, and is always in the start menu |
 | `Icon` | the pixel icons, drawn in `icons.ts` as text, 16 by 16. Two items side by side never share one |
-| `Pixels` | a drawing made of text, for an icon or a picture. The cow of the showcase is in `cow.ts` |
+| `Pixels` | a drawing made of text, for an icon or a picture. The cow of the showcase is in `art.ts`, with the others |
 
 `Page` (`web/src/Page.tsx`) is a panel screen: a window with the list of sections beside its
 content. A new section is a line in its table.
