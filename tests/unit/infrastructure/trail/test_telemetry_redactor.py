@@ -341,6 +341,19 @@ class TestEscapedQuotes:
         assert 'private-tail' not in shown
 
     @pytest.mark.parametrize(
+        'text',
+        [
+            'api_key=private-tail=',
+            'api_key=private-tail==',
+            'secret="private-tail="',
+            "password='private-tail:'",
+            'password="private-tail-key=" status',
+        ],
+    )
+    def test_a_secret_that_ends_like_a_name_stays_hidden(self, text):
+        assert 'private-tail' not in TelemetryRedactor.text(text)
+
+    @pytest.mark.parametrize(
         'nested', ['a=\\"', """a="b='""", 'password="', 'token:"', "token:'secret="]
     )
     def test_thousands_of_nested_quotes_cost_one_pass(self, nested):

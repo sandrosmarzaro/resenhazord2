@@ -31,3 +31,4 @@ VALUE_PATTERN = re.compile(
     r'"(?:[^"\\\n]|\\.)*+"?|\'(?:[^\'\\\n]|\\.)*+\'?'
     r'|(?i:(?:bot|token|bearer|basic|digest)\s++)?[^"\'\s,&;}]++'
 )
+NEXT_VALUE = re.compile(rf'[\s\\]*+(?:{VALUE_PATTERN.pattern})')
