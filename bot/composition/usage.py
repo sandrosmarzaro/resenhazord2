@@ -1,0 +1,42 @@
+from collections.abc import Awaitable, Callable
+
+from bot.adapters.http.auth.web_chat_access import WebChatAccess
+from bot.application.chats.people import People
+from bot.application.usage.health_log import HealthLog
+from bot.application.usage.moment_log import MomentLog
+from bot.application.usage.origins import Origins
+from bot.application.usage.usage_counter import UsageCounter
+from bot.application.usage.usage_report import UsageReport
+from bot.composition.redis_client import redis_client
+from bot.domain.shared.command_registry import CommandRegistry
+from bot.infrastructure.usage.moment_store import SqlMomentStore
+from bot.infrastructure.usage.usage_store import SqlUsageStore
+from bot.settings import Settings
+
+
+def usage_copies(
+    settings: Settings, registry: CommandRegistry, people: People, web_chat: WebChatAccess | None
+) -> list[Callable[[], Awaitable[None]]]:
+    """Start counting what runs. Each count is copied to Postgres every hour."""
+    redis = redis_client(settings)
+    if redis is None:
+        return []
+    usage = UsageCounter(redis, SqlUsageStore())
+    registry.on_success(usage.record)
+    moments = MomentLog(redis, SqlMomentStore(), Origins(people))
+    registry.on_end(moments.record)
+    return [usage.copy, moments.copy, *([web_chat.visits.copy] if web_chat else [])]
+
+
+def health_log(settings: Settings, registry: CommandRegistry) -> HealthLog | None:
+    redis = redis_client(settings)
+    if redis is None:
+        return None
+    log = HealthLog(redis)
+    registry.on_end(lambda config, _, failure: log.record(config.name, failure))
+    return log
+
+
+def usage_report(settings: Settings, registry: CommandRegistry) -> UsageReport | None:
+    redis = redis_client(settings)
+    return UsageReport(SqlUsageStore(), registry, redis) if redis else None

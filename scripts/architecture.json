@@ -1,7 +1,6 @@
 {
   "file_lines": {
     "bot/adapters/broker/command_consumer.py": 227,
-    "bot/adapters/http/app.py": 454,
     "bot/adapters/http/endpoints/v1/bot/announcements.py": 260,
     "bot/adapters/http/schemas.py": 228,
     "bot/application/announcements/announcer.py": 206,
