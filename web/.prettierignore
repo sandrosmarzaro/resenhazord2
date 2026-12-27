@@ -4,3 +4,4 @@ coverage/
 bun.lock
 openapi.json
 src/api/schema.d.ts
+src/commands/commands.json

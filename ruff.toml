@@ -52,6 +52,9 @@ known-first-party = ["bot"]
 "scripts/export_openapi.py" = [
     "T201", # prints the schema for web:types to write
 ]
+"scripts/export_commands.py" = [
+    "T201", # prints the schema for web:types to write
+]
 "scripts/sentry_issues.py" = [
     "T201", # prints the issues for the sentry-issues workflow to file
 ]
