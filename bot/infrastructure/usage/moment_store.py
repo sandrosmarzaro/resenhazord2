@@ -91,6 +91,19 @@ class SqlMomentStore:
                 countries=[Tally(name=name, count=count) for name, count in by_country],
             )
 
+    async def ranking(self, since: datetime) -> list[Tally]:
+        """How many times each command worked, on every platform, the most used first."""
+        worked = func.sum(CommandMomentRow.runs - CommandMomentRow.failures)
+        query = (
+            select(CommandMomentRow.command_name, worked)
+            .where(CommandMomentRow.hour >= since)
+            .group_by(CommandMomentRow.command_name)
+            .having(worked > 0)
+            .order_by(worked.desc(), CommandMomentRow.command_name)
+        )
+        async with Database.session() as session:
+            return [Tally(name=name, count=count) for name, count in await session.execute(query)]
+
     @staticmethod
     def _among(wanted: MomentFilter) -> list[ColumnElement[bool]]:
         since = CommandMomentRow.hour >= wanted.since

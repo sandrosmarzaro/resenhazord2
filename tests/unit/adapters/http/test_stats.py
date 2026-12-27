@@ -13,6 +13,7 @@ from bot.application.chats.member_groups import MemberGroups
 from bot.application.usage.usage_report import UsageReport
 from bot.domain.commands.adult.hentai import HentaiCommand
 from bot.domain.commands.fun.d20 import D20Command
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.chats.chat_config import ChatKey, ChatType
 from bot.domain.models.people.member_session import MemberRole, MemberSession
 from bot.domain.models.usage.traffic import Tally
@@ -20,6 +21,7 @@ from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.access.session_tokens import SessionTokens
 from bot.infrastructure.access.write_limit import WriteLimit
+from bot.infrastructure.usage.moment_store import SqlMomentStore
 from bot.infrastructure.usage.usage_store import SqlUsageStore
 from tests.wiring import wired
 
@@ -39,8 +41,15 @@ def store(mocker):
     return store
 
 
+@pytest.fixture
+def moments(mocker):
+    moments = mocker.create_autospec(SqlMomentStore, instance=True)
+    moments.ranking.return_value = [Tally(name='d20', count=3)]
+    return moments
+
+
 @pytest.fixture(autouse=True)
-def panel(mocker, store):
+def panel(mocker, store, moments):
     registry = CommandRegistry()
     registry.register(D20Command())
     registry.register(wired(HentaiCommand))
@@ -53,7 +62,7 @@ def panel(mocker, store):
         mocker.Mock(spec=MemberGroups, **{'ignores.return_value': False}),
         'https://p.test',
     )
-    app.state.usage_report = UsageReport(store, registry, redis)
+    app.state.usage_report = UsageReport(store, moments.ranking, registry, redis)
     yield
     del app.state.member_auth, app.state.usage_report
 
@@ -107,8 +116,8 @@ class TestChat:
 
 class TestPublic:
     @pytest.mark.anyio
-    async def test_leaves_out_adult_and_removed_commands(self, store):
-        store.ranking.return_value = [
+    async def test_leaves_out_adult_and_removed_commands(self, moments):
+        moments.ranking.return_value = [
             Tally(name='hentai', count=9),
             Tally(name='antigo', count=5),
             Tally(name='d20', count=3),
@@ -120,7 +129,7 @@ class TestPublic:
         assert response.headers['Cache-Control'] == 'public, max-age=3600'
 
     @pytest.mark.anyio
-    async def test_reads_the_database_once_an_hour(self, store, mocker):
+    async def test_reads_the_database_once_an_hour(self, moments, mocker):
         clock = mocker.patch('bot.application.usage.usage_report.datetime')
         clock.now.side_effect = datetime(2026, 12, 30, 12, tzinfo=UTC).astimezone
 
@@ -128,7 +137,7 @@ class TestPublic:
         second = await _get('/v1/public/ranking')
 
         assert first.json() == second.json()
-        store.ranking.assert_awaited_once_with(date(2026, 12, 1))
+        moments.ranking.assert_awaited_once_with(datetime(2026, 12, 1, tzinfo=BR_TIMEZONE))
 
     @pytest.mark.anyio
     async def test_does_not_exist_without_redis(self, monkeypatch):
