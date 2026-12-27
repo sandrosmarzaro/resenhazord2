@@ -20,7 +20,7 @@ from bot.infrastructure.switch_store import SqlSwitchStore
 
 TEST_BOT_JID = '5500000000000@s.whatsapp.net'
 
-# The default draws each traceback with its source, which takes seconds over the files mutmut writes.
+# The default draws the source in each traceback, which takes seconds over what mutmut writes.
 structlog.configure(
     processors=[
         *structlog.get_config()['processors'][:-1],
