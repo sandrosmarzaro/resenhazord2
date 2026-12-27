@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { open } from './open.js';
@@ -79,7 +79,7 @@ describe('the chat', () => {
   it('shows a mark inside another', async () => {
     await visit(() => reply({ text: '_(use *show* no grupo)_' }));
 
-    await type(',menu');
+    await type(',lua');
 
     const word = await within(log()).findByText('show');
     expect(word.tagName).toBe('STRONG');
@@ -93,6 +93,15 @@ describe('the chat', () => {
 
     await within(log()).findByText('Dólar');
     expect(sent).toEqual([{ text: ',moeda', timezone }]);
+  });
+
+  it('puts the suggestions away once the talk starts', async () => {
+    await visit(() => reply({ text: '17' }));
+
+    await type(',d20');
+
+    await within(log()).findByText('17');
+    expect(screen.queryByRole('button', { name: ',moeda' })).toBeNull();
   });
 
   it('sends nothing when nothing was typed', async () => {
@@ -136,10 +145,257 @@ describe('the chat', () => {
   ])('answers %s', async (_case, answer, said, links) => {
     await visit(answer);
 
-    await type(',stic');
+    await type(',figurinha circle');
 
     await within(log()).findByText(new RegExp(said));
     expect(within(log()).queryAllByRole('link')).toHaveLength(links);
+  });
+});
+
+const message = () => screen.getByLabelText<HTMLInputElement>('Mensagem');
+const choices = () => screen.queryAllByRole('option').map(({ textContent }) => textContent);
+const chosen = () => screen.queryByRole('option', { selected: true })?.textContent;
+
+describe('writing a command', () => {
+  it('suggests by name, then by subject', async () => {
+    await visit();
+
+    await userEvent.type(message(), ',po');
+
+    const found = choices();
+    expect(found[0]).toMatch(/^,pokémon/);
+    expect(found).toContain(',horóscopoHoróscopo do dia por signo');
+  });
+
+  it('puts what is only for groups at the end', async () => {
+    await visit();
+
+    await userEvent.type(message(), ',fi');
+
+    expect(choices()[0]).toMatch(/^,filme/);
+    expect(choices().at(-1)).toMatch(/só no grupo$/);
+  });
+
+  it('fills in the options with the keyboard', async () => {
+    const sent = await visit(() => reply({ text: 'Tabela' }));
+
+    await userEvent.type(message(), ',ta{Enter}');
+    expect(document.activeElement).toBe(screen.getByLabelText('Liga'));
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}{ArrowUp}{ArrowDown}{ArrowDown}{Tab}');
+    expect(document.activeElement).toBe(screen.getByLabelText('Zona'));
+    await userEvent.keyboard('rebai{Enter}{Enter}');
+
+    await within(log()).findByText('Tabela');
+    expect(sent).toEqual([{ text: ',tabela pl z4', timezone }]);
+    expect(document.activeElement).toBe(message());
+  });
+
+  it('fills in the options with the mouse', async () => {
+    const sent = await visit(() => reply({ text: 'Tabela' }));
+
+    await userEvent.type(message(), ',ta');
+    await userEvent.click(screen.getByRole('option', { name: /,tabela/ }));
+    await userEvent.click(screen.getByRole('option', { name: 'Inglês' }));
+    await userEvent.click(screen.getByLabelText('Liga'));
+    expect(choices()).toHaveLength(9);
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+
+    await within(log()).findByText('Tabela');
+    expect(sent).toEqual([{ text: ',tabela pl', timezone }]);
+  });
+
+  it('takes what is typed and is not on the list', async () => {
+    const sent = await visit(() => reply({ text: 'Cotação' }));
+
+    await userEvent.type(message(), ',moeda{Enter}');
+    await userEvent.type(screen.getByLabelText('Valor'), '50');
+    await userEvent.type(screen.getByLabelText('Moeda'), 'prata{Enter}');
+
+    await within(log()).findByText('Cotação');
+    expect(sent).toEqual([{ text: ',moeda 50 prata', timezone }]);
+  });
+
+  it('adds the word the bot expects before a number', async () => {
+    const sent = await visit(() => reply({ text: 'Filme' }));
+
+    await userEvent.type(message(), ',filme{Enter}100{Enter}');
+
+    await within(log()).findByText('Filme');
+    expect(sent).toEqual([{ text: ',filme top 100', timezone }]);
+  });
+
+  it('asks for what the command needs', async () => {
+    const sent = await visit();
+
+    await userEvent.type(message(), ',horoscopo{Enter}{Enter}');
+
+    expect(sent).toEqual([]);
+    expect(screen.getByLabelText<HTMLInputElement>('Signo').validity.valueMissing).toBe(true);
+  });
+
+  it('does not take spaces for what the command needs', async () => {
+    const sent = await visit();
+
+    await userEvent.type(message(), ',horoscopo{Enter}');
+    await userEvent.keyboard('  ');
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps what was typed in full', async () => {
+    const sent = await visit(() => reply({ text: 'Verso' }));
+
+    await userEvent.type(message(), ',alc{Enter}');
+    await userEvent.type(screen.getByLabelText('Língua'), 'Português{Enter}{Enter}');
+
+    await within(log()).findByText('Verso');
+    expect(sent).toEqual([{ text: ',alcorão pt', timezone }]);
+  });
+
+  it('leaves the keys to who is composing a character', async () => {
+    await visit();
+
+    await userEvent.type(message(), ',ta');
+    fireEvent.keyDown(message(), { key: 'Enter', isComposing: true });
+
+    expect(message().value).toBe(',ta');
+  });
+
+  it('gives up on the command', async () => {
+    await visit();
+    const again = () => userEvent.type(message(), ',ta{Enter}');
+
+    await again();
+    await userEvent.keyboard('{Backspace}');
+    expect(document.activeElement).toBe(message());
+
+    await again();
+    await userEvent.keyboard('{Escape}');
+    expect(choices()).toEqual([]);
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(message());
+
+    await again();
+    await userEvent.click(screen.getByRole('button', { name: 'Trocar de comando' }));
+    expect(document.activeElement).toBe(message());
+  });
+
+  it('suggests again with the arrow', async () => {
+    await visit();
+
+    await userEvent.type(message(), ',ta{Escape}');
+    expect(choices()).toEqual([]);
+    await userEvent.keyboard('{ArrowDown}');
+
+    expect(chosen()).toMatch(/^,tabela/);
+  });
+
+  it('goes back to the box before', async () => {
+    await visit();
+
+    await userEvent.type(message(), ',ta{Enter}');
+    await userEvent.type(screen.getByLabelText('Zona'), 'x{Backspace}{Backspace}');
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Liga'));
+  });
+
+  it('selects nothing until something is typed', async () => {
+    await visit();
+
+    await userEvent.type(message(), ',ta{Backspace}');
+    expect(chosen()).toMatch(/^,/);
+    await userEvent.type(message(), '{Backspace}{Backspace}');
+
+    expect(choices()).toEqual([]);
+  });
+
+  it('waits for the answer before another', async () => {
+    let answer = () => {};
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    await visit();
+    const asked = vi.fn();
+    server.use(
+      http.post('*/v1/public/chat/messages', async () => {
+        asked();
+        await waiting;
+        return reply({ text: '17' });
+      }),
+    );
+    await userEvent.type(message(), ',ta{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: ',animal' }));
+
+    await userEvent.click(screen.getByLabelText('Liga'));
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByLabelText('Liga')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Todos os comandos' }));
+    await userEvent.click(screen.getByRole('button', { name: /^,lua/ }));
+    answer();
+
+    await within(log()).findByText('17');
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the list of commands', () => {
+  const list = () => screen.queryByRole('region', { name: 'Todos os comandos' });
+  const burger = () => screen.getByRole('button', { name: 'Todos os comandos' });
+  const search = async (text: string) => {
+    await userEvent.click(burger());
+    await userEvent.type(screen.getByLabelText('Buscar comando'), text);
+    return within(list()!);
+  };
+
+  it('finds a command and runs it', async () => {
+    const sent = await visit(() => reply({ text: 'Coala' }));
+
+    const found = await search('curiosidade');
+    await userEvent.click(found.getByRole('button', { name: /,animal/ }));
+
+    await within(log()).findByText('Coala');
+    expect(sent).toEqual([{ text: ',animal', timezone }]);
+    expect(list()).toBeNull();
+  });
+
+  it('opens the options of the one that has them', async () => {
+    const sent = await visit();
+
+    const found = await search('table');
+    await userEvent.click(found.getByRole('button', { name: /,tabela/ }));
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Liga'));
+    expect(sent).toEqual([]);
+  });
+
+  it('says what only works in a group', async () => {
+    const sent = await visit();
+
+    const found = await search('figurinha com foto');
+    await userEvent.click(found.getByRole('button', { name: /só no grupo/ }));
+
+    await within(log()).findByText(/Esse só funciona no grupo/);
+    expect(sent).toEqual([]);
+  });
+
+  it('says when nothing was found', async () => {
+    await visit();
+
+    const found = await search('xyz');
+
+    expect(found.getByText('Nenhum comando com isso.')).toBeTruthy();
+    expect(found.queryByRole('heading')).toBeNull();
+  });
+
+  it('closes, and gives the keyboard back', async () => {
+    await visit();
+
+    await search('a{Escape}');
+    expect(list()).toBeNull();
+    expect(document.activeElement).toBe(burger());
+
+    const { getByRole } = await search('a');
+    await userEvent.click(getByRole('button', { name: 'Fechar' }));
+    expect(list()).toBeNull();
   });
 });
 

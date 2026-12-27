@@ -1,7 +1,7 @@
 import random
 import re
 
-from bot.data.torah_books import TORAH_BOOKS
+from bot.data.torah_books import TORAH_BOOKS, TORAH_BOOKS_IN_PORTUGUESE
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import (
     ArgType,
@@ -16,6 +16,7 @@ from bot.domain.commands.base import (
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.translator import Translator
+from bot.domain.text import strip_accents
 from bot.infrastructure.http_client import HttpClient
 
 
@@ -23,11 +24,11 @@ class TorahCommand(Command):
     NOT_FOUND_MESSAGE = (
         'Versículo não encontrado. 😔\n\n'
         '📚 *Livros da Torá* 📚\n'
-        '- Genesis (בראשית) — 50 capítulos\n'
-        '- Exodus (שמות) — 40 capítulos\n'
-        '- Leviticus (ויקרא) — 27 capítulos\n'
-        '- Numbers (במדבר) — 36 capítulos\n'
-        '- Deuteronomy (דברים) — 34 capítulos'
+        '- Gênesis (בראשית) — 50 capítulos\n'
+        '- Êxodo (שמות) — 40 capítulos\n'
+        '- Levítico (ויקרא) — 27 capítulos\n'
+        '- Números (במדבר) — 36 capítulos\n'
+        '- Deuteronômio (דברים) — 34 capítulos'
     )
 
     @property
@@ -82,7 +83,8 @@ class TorahCommand(Command):
         if not match:
             return None
         book_name, chapter, verse = match.group(1), match.group(2), match.group(3)
-        return f'{book_name}.{chapter}.{verse}'
+        name = TORAH_BOOKS_IN_PORTUGUESE.get(strip_accents(book_name.casefold()), book_name)
+        return f'{name}.{chapter}.{verse}'
 
     @staticmethod
     def _random_ref() -> str:

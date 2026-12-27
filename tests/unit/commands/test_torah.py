@@ -120,6 +120,26 @@ class TestRun:
         url = str(route.calls.last.request.url)
         assert 'Exodus.3.14' in url
 
+    @pytest.mark.parametrize(
+        ('asked', 'book'),
+        [
+            ('Gênesis', 'Genesis'),
+            ('exodo', 'Exodus'),
+            ('Levítico', 'Leviticus'),
+            ('números', 'Numbers'),
+            ('DEUTERONÔMIO', 'Deuteronomy'),
+        ],
+    )
+    @pytest.mark.anyio
+    async def test_takes_the_book_in_portuguese(self, command, respx_mock, asked, book):
+        route = respx_mock.get(url__regex=r'https://www\.sefaria\.org/api/texts/.*').respond(
+            json={'ref': f'{book} 1:1', 'heTitle': 'x', 'he': 'א', 'text': 'a'}
+        )
+
+        await command.run(GroupCommandDataFactory.build(text=f',torá {asked} 1:1 he'))
+
+        assert route.calls.last.request.url.path == f'/api/texts/{book}.1.1'
+
     @pytest.mark.anyio
     async def test_invalid_args_returns_books_list(self, command):
         data = GroupCommandDataFactory.build(text=', torá invalid')
