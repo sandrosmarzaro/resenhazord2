@@ -85,6 +85,24 @@
   padding-inline: 14px;
 }
 
+.group-panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--shade);
+  box-shadow: inset 0 1px var(--light);
+}
+
+.group-panel p {
+  margin: 2px 0 8px;
+}
+
+.group-panel .buttons {
+  justify-content: flex-start;
+}
+
 .on-desktop > .content > .ranking {
   padding: 14px;
 }
@@ -98,44 +116,103 @@
   margin: 0;
 }
 
-.terminal div p:last-child {
-  margin-bottom: 14px;
-  color: var(--face);
-}
-
 .terminal p b {
   color: var(--pink-light);
   font: inherit;
 }
 
+.reel {
+  position: relative;
+  min-height: 260px;
+  overflow: hidden;
+}
+
+/* The last turn stands on the bottom, so each new one pushes the others up. */
+.reel ol {
+  position: absolute;
+  inset: auto 12px 0;
+}
+
+.reel svg {
+  display: block;
+  max-width: 100%;
+}
+
+.reel:hover * {
+  animation-play-state: paused;
+}
+
 .typed {
   overflow: hidden;
+  animation: type 1.2s steps(28);
   white-space: nowrap;
 }
 
-/* The commands type themselves, one after the other, each answer after its command. */
-.terminal > * {
-  --turn: 0;
+.answer {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  margin: 4px 0 14px;
+  color: var(--face);
+  animation: appear 1.5s;
 }
 
-.terminal > :nth-child(2) {
-  --turn: 1;
+.before-after {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--phosphor);
 }
 
-.terminal > :nth-child(3) {
-  --turn: 2;
+.reel td {
+  padding: 0 24px 0 0;
 }
 
-.terminal > :nth-child(4) {
-  --turn: 3;
+.video {
+  border: 2px solid var(--face);
 }
 
-.demo .typed {
-  animation: type 0.9s steps(22) calc(var(--turn) * 1.6s + 0.3s) backwards;
+.floor {
+  animation: blink 0.88s steps(1) infinite;
 }
 
-.demo div p:last-child {
-  animation: appear 0.01s calc(var(--turn) * 1.6s + 1.4s) backwards;
+.dancing {
+  animation: dance 1.76s steps(1) infinite;
+}
+
+.seek {
+  animation: play 6s steps(38);
+}
+
+@keyframes dance {
+  0%,
+  50% {
+    translate: 0 0;
+  }
+
+  12.5%,
+  37.5% {
+    translate: 2px 2px;
+  }
+
+  25% {
+    translate: 4px 0;
+  }
+
+  62.5%,
+  87.5% {
+    translate: -2px 2px;
+  }
+
+  75% {
+    translate: -4px 0;
+  }
+}
+
+@keyframes play {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 @keyframes type {
@@ -144,12 +221,13 @@
   }
 
   to {
-    max-width: 24ch;
+    max-width: 100%;
   }
 }
 
 @keyframes appear {
-  from {
+  0%,
+  85% {
     visibility: hidden;
   }
 }
@@ -174,7 +252,7 @@
   .desktop {
     position: relative;
     display: block;
-    height: 780px;
+    height: 820px;
   }
 
   .shortcuts {
@@ -211,17 +289,11 @@
     width: 320px;
   }
 
-  .panel {
-    top: 504px;
-    left: 190px;
-    width: 400px;
-  }
-
-  .demo {
-    top: 468px;
-    left: 690px;
-    width: 540px;
-    height: 290px;
+  .showcase {
+    top: 480px;
+    left: 116px;
+    width: 560px;
+    height: 330px;
   }
 
   .on-desktop.minimized {

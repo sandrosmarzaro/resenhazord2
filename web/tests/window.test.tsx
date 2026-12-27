@@ -44,7 +44,7 @@ describe('a window', () => {
     expect(windowOf('Resenhazord').className).toContain('back');
   });
 
-  it.each(['Resenhazord', 'Os mais usados do mês', 'Painel do grupo', 'Prompt da resenha'])(
+  it.each(['Resenhazord', 'Os mais usados do mês', 'Prompt da resenha'])(
     'closes %s until the home is opened again',
     async (name) => {
       await openHome();
@@ -58,21 +58,13 @@ describe('a window', () => {
     },
   );
 
-  it('opens the commands again from their shortcut', async () => {
+  it.each(['Comandos', 'Ver os comandos'])('opens the commands again from %s', async (name) => {
     await openHome();
     await press('Prompt da resenha', 'Fechar');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Comandos' }));
+    await userEvent.click(screen.getByRole('button', { name }));
 
     expect(windowOf('Prompt da resenha').className).not.toContain('back');
-  });
-
-  it('takes no for an answer about the panel', async () => {
-    await openHome();
-
-    await press('Painel do grupo', 'Agora não');
-
-    expect(screen.queryByRole('region', { name: 'Painel do grupo' })).toBeNull();
   });
 });
 

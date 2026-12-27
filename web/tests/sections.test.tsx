@@ -19,7 +19,7 @@ describe('sections', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Fechar' }));
 
-    expect(await screen.findByRole('link', { name: 'Entra no painel' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Entrar no painel' })).toBeTruthy();
   });
 
   it('lead the owner from one page to another', async () => {
