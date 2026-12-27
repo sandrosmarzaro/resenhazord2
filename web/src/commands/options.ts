@@ -1,11 +1,12 @@
+import { languages, type Texts } from '../language.js';
 import listed from './options.json';
 import { plain } from './search.js';
 
 /** One box to fill in: a list to choose from, or a hint of what to type. */
 export type CommandOption = {
-  label: string;
+  label: Texts;
   /** What the bot takes, and how the chat calls it. */
-  values?: { value: string; label: string }[];
+  values?: { value: string; label: Texts }[];
   hint?: string;
   before?: string;
   required?: boolean;
@@ -18,6 +19,8 @@ export const optionsOf = (name: string) => options[name] ?? [];
 /** What the bot takes for what the person chose or typed. */
 export function valueOf({ values = [], before = '' }: CommandOption, typed: string) {
   const said = typed.trim();
-  const known = values.find(({ label }) => plain(label) === plain(said));
+  const known = values.find(({ label }) =>
+    languages.some((language) => plain(label[language]) === plain(said)),
+  );
   return said && (known?.value ?? before + said);
 }

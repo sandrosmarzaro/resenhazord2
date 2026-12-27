@@ -2,8 +2,30 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { CommandPage } from './commands/catalog.js';
 import { optionsOf, valueOf, type CommandOption } from './commands/options.js';
 import { findCommands, plain } from './commands/search.js';
+import { useLanguage, type Language } from './language.js';
 import { commandName } from './names.js';
 import Combobox from './ui/Combobox.js';
+
+const texts = {
+  pt: {
+    message: 'Mensagem',
+    hint: 'Digita uma vírgula e escolhe',
+    groupOnly: 'só no grupo',
+    send: 'Enviar',
+    required: 'escolhe',
+    optional: 'opcional',
+    change: 'Trocar de comando',
+  },
+  en: {
+    message: 'Message',
+    hint: 'Type a comma and choose',
+    groupOnly: 'groups only',
+    send: 'Send',
+    required: 'choose',
+    optional: 'optional',
+    change: 'Change the command',
+  },
+};
 
 type Props = {
   busy: boolean;
@@ -35,8 +57,10 @@ export default function Composer(props: Props) {
 }
 
 function FreeText({ busy, onPick, onSend }: Props) {
+  const language = useLanguage();
+  const say = texts[language];
   const [text, setText] = useState('');
-  const found = /^[,/]\S*$/.test(text) ? findCommands(text) : [];
+  const found = /^[,/]\S*$/.test(text) ? findCommands(text, language) : [];
   return (
     <form
       onSubmit={(event) => {
@@ -47,15 +71,15 @@ function FreeText({ busy, onPick, onSend }: Props) {
       }}
     >
       <Combobox
-        aria-label="Mensagem"
-        placeholder="Digita uma vírgula e escolhe"
+        aria-label={say.message}
+        placeholder={say.hint}
         maxLength={200}
         value={text}
         choices={found.map(({ slug, name, title, inChat }) => ({
           key: slug,
           label: commandName(name),
           text: title,
-          note: inChat ? '' : 'só no grupo',
+          note: inChat ? '' : say.groupOnly,
         }))}
         onChange={setText}
         onChoose={({ key }) => {
@@ -65,21 +89,23 @@ function FreeText({ busy, onPick, onSend }: Props) {
         }}
       />
       <button className="primary" disabled={busy}>
-        Enviar
+        {say.send}
       </button>
     </form>
   );
 }
 
 /** All of them once one is chosen, so that it can be changed. The chosen one comes first. */
-const choicesFor = ({ values = [] }: CommandOption, typed: string) => {
-  const all = values.map(({ value, label }) => ({ key: value, label }));
+const choicesFor = ({ values = [] }: CommandOption, typed: string, language: Language) => {
+  const all = values.map(({ value, label }) => ({ key: value, label: label[language] }));
   const chosen = all.find(({ label }) => label === typed);
   if (chosen) return [chosen, ...all.filter((choice) => choice !== chosen)];
   return all.filter(({ label }) => plain(label).includes(plain(typed)));
 };
 
 function Options({ busy, command, onPick, onSend }: Props & { command: CommandPage }) {
+  const { language } = command;
+  const say = texts[language];
   const options = optionsOf(command.key);
   const [typed, setTyped] = useState(options.map(() => ''));
   const id = useId();
@@ -98,15 +124,15 @@ function Options({ busy, command, onPick, onSend }: Props & { command: CommandPa
       <div className="line" ref={line}>
         <strong>{commandName(command.name)}</strong>
         {options.map((option, index) => (
-          <div key={option.label} className="slot">
-            <label htmlFor={`${id}${index}`}>{option.label}</label>
+          <div key={option.label.pt} className="slot">
+            <label htmlFor={`${id}${index}`}>{option.label[language]}</label>
             <Combobox
               id={`${id}${index}`}
-              placeholder={option.hint ?? (option.required ? 'escolhe' : 'opcional')}
+              placeholder={option.hint ?? (option.required ? say.required : say.optional)}
               required={option.required}
               maxLength={40}
               value={typed[index]!}
-              choices={choicesFor(option, typed[index]!)}
+              choices={choicesFor(option, typed[index]!, language)}
               onChange={(value) => fill(index, value)}
               onChoose={({ label }) => {
                 fill(index, label);
@@ -123,11 +149,11 @@ function Options({ busy, command, onPick, onSend }: Props & { command: CommandPa
           </div>
         ))}
       </div>
-      <button type="button" aria-label="Trocar de comando" onClick={() => onPick()}>
+      <button type="button" aria-label={say.change} onClick={() => onPick()}>
         ✕
       </button>
       <button className="primary" disabled={busy}>
-        Enviar
+        {say.send}
       </button>
     </form>
   );

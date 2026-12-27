@@ -102,6 +102,7 @@ widget. Until the core has both keys, the home has no chat.
 - `commands.html` and `commands/`: the list and a page for each command, rendered the same way,
   and `sitemap.xml` with all of them.
 - `llms.txt` and `commands/*.md`: the same in plain text, for assistants.
+- `en.html` and `en/`: all of these in English. Each page says in its head where the other one is.
 - `app.html`: an empty shell for `/login`, `/panel` and `/ops`, which stay out of the search. A new
   screen outside these three needs its line in `_redirects`, or it answers 404.
 - `404.html`: the same shell for every other address, answered as not found.

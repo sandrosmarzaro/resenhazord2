@@ -1,19 +1,41 @@
 import { useState } from 'react';
 import type { CommandPage } from './commands/catalog.js';
 import { findCommands } from './commands/search.js';
-import { categoryName, commandName } from './names.js';
+import { useLanguage } from './language.js';
+import { categoryNames, commandName } from './names.js';
+
+const texts = {
+  pt: {
+    all: 'Todos os comandos',
+    find: 'Buscar comando',
+    hint: 'futebol, filme, figurinha',
+    close: 'Fechar',
+    groupOnly: 'só no grupo',
+    none: 'Nenhum comando com isso.',
+  },
+  en: {
+    all: 'Every command',
+    find: 'Find a command',
+    hint: 'football, movie, sticker',
+    close: 'Close',
+    groupOnly: 'groups only',
+    none: 'No command with that.',
+  },
+};
 
 type Props = { id: string; onPick: (command: CommandPage) => void; onClose: () => void };
 
 /** Every command, with a search, over the conversation. */
 export default function CommandList({ id, onPick, onClose }: Props) {
+  const language = useLanguage();
+  const say = texts[language];
   const [query, setQuery] = useState('');
-  const found = findCommands(query);
+  const found = findCommands(query, language);
   return (
     <section
       className="command-list"
       id={id}
-      aria-label="Todos os comandos"
+      aria-label={say.all}
       onKeyDown={({ key }) => {
         if (key === 'Escape') onClose();
       }}
@@ -21,18 +43,18 @@ export default function CommandList({ id, onPick, onClose }: Props) {
       <div className="find">
         <input
           type="search"
-          aria-label="Buscar comando"
-          placeholder="futebol, filme, figurinha"
+          aria-label={say.find}
+          placeholder={say.hint}
           autoFocus
           value={query}
           onChange={({ target }) => setQuery(target.value)}
         />
         <button type="button" onClick={onClose}>
-          Fechar
+          {say.close}
         </button>
       </div>
       <div className="found">
-        {Object.entries(categoryName).map(([category, name]) => {
+        {Object.entries(categoryNames[language]).map(([category, name]) => {
           const inside = found.filter((command) => command.category === category);
           return (
             inside.length > 0 && (
@@ -47,14 +69,14 @@ export default function CommandList({ id, onPick, onClose }: Props) {
                   >
                     <b>{commandName(command.name)}</b>
                     <span>{command.title}</span>
-                    {!command.inChat && <small>só no grupo</small>}
+                    {!command.inChat && <small>{say.groupOnly}</small>}
                   </button>
                 ))}
               </section>
             )
           );
         })}
-        {found.length === 0 && <p>Nenhum comando com isso.</p>}
+        {found.length === 0 && <p>{say.none}</p>}
       </div>
     </section>
   );
