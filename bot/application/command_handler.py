@@ -5,7 +5,6 @@ import structlog
 
 from bot.application.agent_routing import AgentRouting
 from bot.application.command_gate import CommandGate
-from bot.application.command_registry import CommandRegistry
 from bot.application.command_text import CommandText
 from bot.application.config_service import ConfigService
 from bot.domain.builders.reply import Reply
@@ -13,7 +12,8 @@ from bot.domain.commands.base import Command
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.domain.services.dev_list import DevListService
+from bot.domain.shared.command_registry import CommandRegistry
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.settings import Settings
 
 if TYPE_CHECKING:
@@ -28,10 +28,10 @@ class CommandHandler:
         registry: CommandRegistry,
         agent: ThrottledAgent,
         config_service: ConfigService,
-        dev_list: DevListService | None = None,
+        dev_list: MongoDevList | None = None,
     ) -> None:
         self._registry = registry
-        self._gate = CommandGate(dev_list or DevListService(), config_service)
+        self._gate = CommandGate(dev_list or MongoDevList(), config_service)
         settings = Settings()
         self._agent_routing = AgentRouting(
             registry,

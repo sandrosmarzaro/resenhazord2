@@ -13,7 +13,7 @@ from bot.domain.models.command.config import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.subscriber_store import SqlSubscriberStore
+from bot.ports.storage.subscribers_port import SubscribersPort
 
 
 class AnnouncementsCommand(Command):
@@ -32,7 +32,7 @@ class AnnouncementsCommand(Command):
     _NOT_ON: ClassVar[str] = '🤔 Você não estava na lista de avisos.'
     _UNAVAILABLE: ClassVar[str] = '😕 Ainda não consigo mandar avisos no privado.'
 
-    def __init__(self, subscribers: SqlSubscriberStore | None = None) -> None:
+    def __init__(self, subscribers: SubscribersPort | None = None) -> None:
         super().__init__()
         self._subscribers = subscribers
 
@@ -61,12 +61,12 @@ class AnnouncementsCommand(Command):
             return [Reply.to(data).text(self._UNAVAILABLE)]
         return [Reply.to(data).text(await change(data, self._subscribers))]
 
-    async def _turn_on(self, data: CommandData, subscribers: SqlSubscriberStore) -> str:
+    async def _turn_on(self, data: CommandData, subscribers: SubscribersPort) -> str:
         person = (await self._ids_of(data))[-1]
         await subscribers.add(self._platform(data), person, normalize_jid(data.sender_jid))
         return self._ON
 
-    async def _turn_off(self, data: CommandData, subscribers: SqlSubscriberStore) -> str:
+    async def _turn_off(self, data: CommandData, subscribers: SubscribersPort) -> str:
         left = await subscribers.remove(self._platform(data), await self._ids_of(data))
         return self._OFF if left else self._NOT_ON
 

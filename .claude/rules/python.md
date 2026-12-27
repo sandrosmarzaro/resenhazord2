@@ -100,7 +100,7 @@ changes together in one place and say why in the PR.
   money- or state-meaningful) must either be made replay-safe or gate on the
   `CommandData.message_id` idempotency key (a short-TTL Redis `SET` inbox). Don't
   add a `$inc`-style counter without one: use `IdempotentCounter`
-  (`bot/infrastructure/idempotent_counter.py`), keyed by `message_id` or another
+  (`bot/infrastructure/mongo/idempotent_counter.py`), keyed by `message_id` or another
   natural key, as `,borges` and the steal-group colony counter do.
 
 ## Logging

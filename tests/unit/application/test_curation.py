@@ -5,8 +5,8 @@ import pytest
 from sqlalchemy.exc import SQLAlchemyError
 from structlog.testing import capture_logs
 
-from bot.application.command_registry import CommandRegistry
 from bot.application.curation import Curation
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.curation_store import SqlCurationStore
 
 

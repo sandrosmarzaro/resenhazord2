@@ -2,7 +2,7 @@ from collections import defaultdict
 from typing import Any, ClassVar
 
 from bot.domain.services.bug_report.markdown import Markdown
-from bot.infrastructure.self_time import SelfTimeProcessor
+from bot.domain.shared.busy_time import busy_time
 
 
 class SpanTree:
@@ -47,9 +47,7 @@ class SpanTree:
     @classmethod
     def _row(cls, span: dict[str, Any], kids: list[dict[str, Any]], depth: int) -> str:
         start, end = span['start_ns'], span['end_ns']
-        busy = SelfTimeProcessor.busy_time(
-            [(kid['start_ns'], kid['end_ns']) for kid in kids], start
-        )
+        busy = busy_time([(kid['start_ns'], kid['end_ns']) for kid in kids], start)
         attributes = span['attributes']
         upstream = ' '.join(
             str(attributes[key]) for key in cls._UPSTREAM_ATTRIBUTES if key in attributes

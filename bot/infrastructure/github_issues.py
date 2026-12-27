@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 from http import HTTPStatus
 from typing import ClassVar
 
@@ -6,15 +5,10 @@ import httpx
 import structlog
 
 from bot.domain.exceptions import ExternalServiceError
+from bot.domain.models.filed_issue import FiledIssue
 from bot.infrastructure.http_client import HttpClient
 
 logger = structlog.get_logger()
-
-
-@dataclass(frozen=True)
-class FiledIssue:
-    number: int
-    url: str
 
 
 class GitHubIssues:

@@ -99,7 +99,7 @@ Concurrent children (task groups, `gather`) overlap, so two 500ms fetches in par
 - `io` is the default, any awaited span. A parent's own `io` self time is the uninstrumented
   part: Mongo and Redis calls (no client spans yet) plus whatever it runs on the event loop.
 - `cpu` comes from `Work.cpu`, which runs a blocking function on a worker thread
-  ([`bot/infrastructure/work.py`](../bot/infrastructure/work.py)).
+  ([`bot/domain/shared/work.py`](../bot/domain/shared/work.py)).
 - `fire_and_forget` comes from `Work.detached`, for unawaited work such as the birthday
   scheduler. It starts its own trace, linked to whatever spawned it, so it never lands on a
   request's latency or self time.

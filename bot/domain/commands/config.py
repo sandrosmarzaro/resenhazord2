@@ -1,7 +1,5 @@
 from typing import ClassVar
 
-from bot.application.config_editor import ConfigEditor
-from bot.application.member_blocks import MemberBlocks
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import (
@@ -14,6 +12,8 @@ from bot.domain.models.command.config import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.services.config.config_editor import ConfigEditor
+from bot.domain.services.config.member_blocks import MemberBlocks
 from bot.domain.services.group_admin import GroupAdminService
 
 

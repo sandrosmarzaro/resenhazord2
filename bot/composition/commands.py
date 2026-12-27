@@ -11,16 +11,16 @@ from redis.asyncio import Redis
 from bot.application.bot_core import BotCore
 from bot.application.bot_switches import BotSwitches
 from bot.application.chat_settings import ChatSettings
-from bot.application.command_registry import CommandRegistry
 from bot.application.config_service import ConfigService
 from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
-from bot.application.togglable_commands import TogglableCommands
 from bot.composition.agent import build_agent_graph, curation_capture
 from bot.composition.container import Container, UnavailableError
 from bot.domain.commands.base import Command
+from bot.domain.services.config.togglable_commands import TogglableCommands
 from bot.domain.services.discord import DiscordService
 from bot.domain.services.group_admin import GroupAdminService
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.cached_config_store import CachedConfigStore
 from bot.infrastructure.child_process import run_process
 from bot.infrastructure.config_store import SqlConfigStore
@@ -31,13 +31,24 @@ from bot.infrastructure.github_issues import GitHubIssues
 from bot.infrastructure.http_client import HttpClient
 from bot.infrastructure.issue_filings import IssueFilings
 from bot.infrastructure.login_links import LoginLinks
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.mongo.birthday_store import BirthdayBook, BirthdayCalendar
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.idempotent_counter import IdempotentCounter
+from bot.infrastructure.mongo.mention_list_store import MentionListEditor, MentionListStore
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.infrastructure.subscriber_store import SqlSubscriberStore
 from bot.infrastructure.switch_store import SqlSwitchStore
 from bot.ports.outside.download_port import DownloadPort
 from bot.ports.outside.http_port import HttpPort
+from bot.ports.outside.issue_tracker_port import IssueTrackerPort
 from bot.ports.outside.process_port import ProcessPort
+from bot.ports.storage.birthdays_port import BirthdayBookPort, BirthdayCalendarPort
+from bot.ports.storage.bug_report_ports import ExecutionsPort, IssueFilingsPort
 from bot.ports.storage.config_store_port import ConfigStorePort
+from bot.ports.storage.dev_list_port import DevCheckPort, DevListPort
+from bot.ports.storage.login_links_port import LoginLinksPort
+from bot.ports.storage.mention_lists_port import MentionListEditsPort, MentionListsPort
+from bot.ports.storage.subscribers_port import SubscribersPort
 from bot.settings import Settings
 
 
@@ -53,7 +64,7 @@ def register_all_commands(
     instances = {
         CommandRegistry: registry,
         ConfigStorePort: config_store,
-        ExecutionStore: executions,
+        ExecutionsPort: executions,
     }
     container = Container(instances | _adapters(settings), _values(settings, media_spool))
     for command in command_classes():
@@ -69,7 +80,7 @@ def register_all_commands(
         executions,
         ConfigService(config_store, BotSwitches(SqlSwitchStore(), _redis(settings))),
         registry,
-        LiveRoles(GroupAdminService(config_store)),
+        LiveRoles(GroupAdminService(config_store, MongoDevList())),
         ChatSettings(config_store, TogglableCommands(registry)),
         GroupNames(),
     )
@@ -106,10 +117,23 @@ def _adapters(settings: Settings) -> dict[type, object]:
         )
         if drive
         else None,
-        GitHubIssues: GitHubIssues(token, settings.github_repository) if token else None,
-        IssueFilings: IssueFilings(redis),
-        LoginLinks: LoginLinks(redis) if redis and settings.panel_ready else None,
-        SqlSubscriberStore: subscriber_store(settings),
+        IssueTrackerPort: GitHubIssues(token, settings.github_repository) if token else None,
+        IssueFilingsPort: IssueFilings(redis),
+        LoginLinksPort: LoginLinks(redis) if redis and settings.panel_ready else None,
+        SubscribersPort: subscriber_store(settings),
+        **mongo_stores(),
+    }
+
+
+def mongo_stores() -> dict[type, object]:
+    devs = MongoDevList()
+    return {
+        BirthdayBookPort: BirthdayBook(),
+        BirthdayCalendarPort: BirthdayCalendar(),
+        DevCheckPort: devs,
+        DevListPort: devs,
+        MentionListEditsPort: MentionListEditor(),
+        MentionListsPort: MentionListStore(),
     }
 
 
@@ -118,6 +142,7 @@ def _values(settings: Settings, media_spool: Path | None) -> dict[str, object]:
         'bot_jid': settings.resenhazord2_jid,
         'cookies_path': settings.ytdlp_cookies,
         'spool': media_spool,
+        'nargas_counter': IdempotentCounter('borges', 'nargas'),
     }
 
 

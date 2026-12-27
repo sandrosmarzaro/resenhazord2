@@ -9,7 +9,7 @@ from bot.domain.models.dev import Dev
 from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.models import Base
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 IDS = ['5511@s.whatsapp.net', '77@lid']
 DEV = Dev('5511@s.whatsapp.net', Platform.WHATSAPP)

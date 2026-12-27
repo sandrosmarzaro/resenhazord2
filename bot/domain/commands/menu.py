@@ -1,6 +1,5 @@
 from typing import ClassVar
 
-from bot.application.command_registry import CommandRegistry
 from bot.data.menu_messages import (
     ALEATORIA_SUBHEADER,
     CATEGORY_HEADERS,
@@ -23,6 +22,7 @@ from bot.domain.models.command.config import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.domain.text import strip_accents
 
 

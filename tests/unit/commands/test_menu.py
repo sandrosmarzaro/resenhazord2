@@ -1,9 +1,9 @@
 import pytest
 
-from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.audio import AudioCommand
 from bot.domain.commands.menu import MenuCommand
 from bot.domain.commands.porno import PornoCommand
+from bot.domain.shared.command_registry import CommandRegistry
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 from tests.wiring import wired
 

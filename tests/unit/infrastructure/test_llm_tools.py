@@ -2,12 +2,12 @@
 
 import pytest
 
-from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import Command
 from bot.domain.commands.score import ScoreCommand
 from bot.domain.models.command.config import CommandConfig, CommandScope
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.tools import (
     build_tools_for_prompt,
     command_to_tool_schema,

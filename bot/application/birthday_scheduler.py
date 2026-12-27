@@ -9,9 +9,10 @@ from redis.exceptions import RedisError
 
 from bot.data.birthday_messages import BIRTHDAY_GREETING, DEFAULT_BIRTHDAY_MESSAGE
 from bot.domain.jid import strip_jid
-from bot.domain.services.birthday_calendar import BirthdayCalendar
-from bot.infrastructure.work import Work
+from bot.domain.models.birthday import BIRTHDAY_TIMEZONE
+from bot.domain.shared.work import Work
 from bot.ports.platform.whatsapp_port import WhatsAppPort
+from bot.ports.storage.birthdays_port import BirthdayCalendarPort
 
 logger = structlog.get_logger()
 
@@ -27,13 +28,13 @@ class BirthdayScheduler:
         self,
         whatsapp: WhatsAppPort,
         redis: Redis | None,
-        birthday_calendar: BirthdayCalendar | None = None,
+        birthday_calendar: BirthdayCalendarPort,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._whatsapp = whatsapp
         self._redis = redis
-        self._calendar = birthday_calendar or BirthdayCalendar()
-        self._clock = clock or (lambda: datetime.now(BirthdayCalendar.TIMEZONE))
+        self._calendar = birthday_calendar
+        self._clock = clock or (lambda: datetime.now(BIRTHDAY_TIMEZONE))
 
     async def run(self) -> None:
         # Celebrating on start covers a midnight the core was down for; the

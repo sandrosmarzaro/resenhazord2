@@ -28,7 +28,7 @@ from bot.data.market_dataset import (
 )
 from bot.data.nationality_flags import nationality_flag
 from bot.domain.models.football import PlayerProfile, TmPlayer, TmSquadStats
-from bot.infrastructure.work import Work
+from bot.domain.shared.work import Work
 from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()

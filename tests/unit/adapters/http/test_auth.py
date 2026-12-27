@@ -20,6 +20,7 @@ from bot.domain.models.command.config import Platform
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.services.group_admin import GroupAdminService
 from bot.infrastructure.login_links import LoginLinks
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.infrastructure.session_tokens import SessionTokens
 from bot.infrastructure.switch_store import SqlSwitchStore
 from bot.infrastructure.write_limit import WriteLimit
@@ -47,7 +48,7 @@ def names():
 def auth(mocker, standing, names):
     store = mocker.AsyncMock(load=mocker.AsyncMock(return_value=ChatConfig()))
     known = mocker.AsyncMock(return_value={'120363@g.us': 'Resenha', '777@g.us': 'Bola'})
-    roles = LiveRoles(GroupAdminService(store))
+    roles = LiveRoles(GroupAdminService(store, MongoDevList()))
     roles.register(Platform.WHATSAPP, standing)
     app.state.member_auth = MemberAuth(
         tokens=SessionTokens(b's' * 32),

@@ -2,7 +2,7 @@ import asyncio
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from dataclasses import replace
+from datetime import UTC, datetime
 from typing import ClassVar
 
 import structlog
@@ -13,10 +13,11 @@ from bot.domain.builders.reply import Reply
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command.config import CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage, MediaContent
+from bot.domain.models.message import BotMessage
 from bot.domain.parsers.command_parser import CommandParser
+from bot.domain.shared.reply_flags import apply_flags
+from bot.domain.shared.run_listener import RUN_LISTENER, FinishedRun
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.command_run import CommandRun
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 logger = structlog.get_logger()
@@ -74,8 +75,7 @@ class Command(ABC):
             'platform': data.platform or Platform.WHATSAPP,
             'chat_type': 'group' if data.is_group else 'private',
         }
-        started = time.monotonic()
-        run = CommandRun(self.config.name, data.text)
+        started, started_at = time.monotonic(), datetime.now(UTC)
         outcome, error_type, failure = 'success', None, None
         # Exceptions are classified by hand: the automatic record would put the
         # message, URL and query secrets included, on a span Tempo keeps unscrubbed.
@@ -103,6 +103,7 @@ class Command(ABC):
                 span.set_attribute(self._OUTCOME, outcome)
                 if error_type:
                     span.set_status(StatusCode.ERROR, error_type)
+                duration_ms = round((time.monotonic() - started) * self._MS_PER_SECOND)
                 # The one event per command, same fields on every platform, for an
                 # agent or a dashboard to query without knowing the call sites.
                 logger.info(
@@ -113,9 +114,20 @@ class Command(ABC):
                     chat=data.jid,
                     outcome=outcome,
                     error_type=error_type,
-                    duration_ms=round((time.monotonic() - started) * self._MS_PER_SECOND),
+                    duration_ms=duration_ms,
                 )
-                run.end(span, outcome, failure, self.parser)
+                if listener := RUN_LISTENER.get():
+                    listener(
+                        FinishedRun(
+                            self.config.name,
+                            data.text,
+                            self.parser.parse(data.text),
+                            started_at,
+                            duration_ms,
+                            outcome,
+                            failure,
+                        )
+                    )
                 self._tell(data, outcome, failure if error_type else None)
 
     def _tell(self, data: CommandData, outcome: str, broken: BaseException | None) -> None:
@@ -141,7 +153,7 @@ class Command(ABC):
             raise ExternalServiceError(
                 self.UPSTREAM_UNAVAILABLE, detail=type(error).__name__
             ) from error
-        return self._apply_flags(data, parsed, executed)
+        return apply_flags(data, parsed, executed, status_keeps_chat=self.config.status_keeps_chat)
 
     @staticmethod
     def _in_whatsapp_group(data: CommandData) -> bool:
@@ -165,33 +177,3 @@ class Command(ABC):
             msg = 'No media buffer and no message_id/media_source to download from'
             raise RuntimeError(msg)
         return await self.whatsapp.download_media(data.message_id, data.media_source)
-
-    def _apply_flags(
-        self, data: CommandData, parsed: ParsedCommand, messages: list[BotMessage]
-    ) -> list[BotMessage]:
-        if Flag.STATUS not in parsed.flags:
-            return [self._to_chat(data, parsed, message) for message in messages]
-        if not self.config.status_keeps_chat:
-            return [self._to_status(message) for message in messages]
-        # Only the media goes up: a text reply, such as a search that found nothing,
-        # belongs in the chat alone.
-        statuses = [
-            self._to_status(message)
-            for message in messages
-            if isinstance(message.content, MediaContent)
-        ]
-        return [*(self._to_chat(data, parsed, message) for message in messages), *statuses]
-
-    def _to_chat(self, data: CommandData, parsed: ParsedCommand, message: BotMessage) -> BotMessage:
-        if Flag.DM in parsed.flags and data.participant:
-            message.jid = data.participant
-        if Flag.SHOW in parsed.flags and isinstance(message.content, MediaContent):
-            message.content.view_once = False
-        return message
-
-    # A copy, so the chat copy keeps its own view-once. Both share the media itself.
-    def _to_status(self, message: BotMessage) -> BotMessage:
-        status = replace(message, content=replace(message.content), group_status=True)
-        if isinstance(status.content, MediaContent):
-            status.content.view_once = False
-        return status

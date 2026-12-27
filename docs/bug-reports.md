@@ -48,7 +48,7 @@ and the issue says how many were dropped. Closing the trail releases its entries
 ## Redaction
 
 The repo is public. Every captured field goes through `TelemetryFieldPolicy`
-(`bot/infrastructure/telemetry_field_policy.py`):
+(`bot/domain/shared/telemetry_field_policy.py`):
 
 - A name holding a secret part (`key`, `token`, `auth`, `secret`, `pass`, `pwd`,
   `sig`, `session`, `credential`) hides its value.

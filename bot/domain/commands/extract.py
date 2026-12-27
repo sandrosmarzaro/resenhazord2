@@ -11,7 +11,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.sticker.media_format import MediaFormat
 from bot.domain.services.sticker.sticker_video import StickerVideo
-from bot.infrastructure.work import Work
+from bot.domain.shared.work import Work
 
 logger = structlog.get_logger()
 

@@ -1,10 +1,12 @@
+from collections import defaultdict
+from datetime import date
 from typing import ClassVar
 
 from pymongo import UpdateOne
 
 from bot.domain.jid import normalize_jid, normalize_jids
-from bot.domain.models.birthday import Birthday
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.domain.models.birthday import Birthday, dates_celebrated
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 
 class BirthdayBook:
@@ -42,3 +44,29 @@ class BirthdayBook:
         await MongoDBConnection.collection(self.MESSAGES).update_one(
             {'_id': chat_jid}, {'$set': {'text': text}}, upsert=True
         )
+
+
+class BirthdayCalendar:
+    """Reads what BirthdayBook wrote: who celebrates when, and with which text."""
+
+    async def of_chat(self, chat_jid: str) -> list[Birthday]:
+        cursor = MongoDBConnection.collection(BirthdayBook.BIRTHDAYS).find({'chat_jid': chat_jid})
+        return [self._to_birthday(document) async for document in cursor]
+
+    async def on(self, today: date) -> dict[str, list[str]]:
+        dates = [{'day': day, 'month': month} for day, month in dates_celebrated(today)]
+        cursor = MongoDBConnection.collection(BirthdayBook.BIRTHDAYS).find({'$or': dates})
+        celebrants: defaultdict[str, list[str]] = defaultdict(list)
+        async for document in cursor:
+            celebrants[document['chat_jid']].append(document['user_jid'])
+        return dict(celebrants)
+
+    async def message_for(self, chat_jid: str) -> str | None:
+        document = await MongoDBConnection.collection(BirthdayBook.MESSAGES).find_one(
+            {'_id': chat_jid}
+        )
+        return document['text'] if document else None
+
+    @staticmethod
+    def _to_birthday(document: dict) -> Birthday:
+        return Birthday(document['user_jid'], day=document['day'], month=document['month'])

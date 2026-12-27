@@ -16,7 +16,7 @@ from bot.domain.services.lineup_assigner import LineupAssigner
 from bot.domain.services.lineup_builder import LineupBuilder
 from bot.domain.services.market_dataset import MarketDataset, format_euros
 from bot.domain.services.player_assets import PlayerAssets
-from bot.infrastructure.work import Work
+from bot.domain.shared.work import Work
 
 
 class FullLineupBuilder:

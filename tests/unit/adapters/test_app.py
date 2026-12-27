@@ -203,7 +203,9 @@ class TestConnectWhatsapp:
         await app._connect_whatsapp(mocker.Mock(), People(), mocker.Mock(), mocker.Mock())
 
         from_url.assert_called_with('redis://cache')
-        birthday_scheduler.assert_called_once_with(whatsapp.return_value, from_url.return_value)
+        birthday_scheduler.assert_called_once_with(
+            whatsapp.return_value, from_url.return_value, mocker.ANY
+        )
 
     @pytest.mark.anyio
     async def test_scheduler_runs_without_redis(
@@ -214,7 +216,7 @@ class TestConnectWhatsapp:
 
         await app._connect_whatsapp(mocker.Mock(), People(), mocker.Mock(), mocker.Mock())
 
-        birthday_scheduler.assert_called_once_with(whatsapp.return_value, None)
+        birthday_scheduler.assert_called_once_with(whatsapp.return_value, None, mocker.ANY)
 
     @pytest.mark.anyio
     async def test_shutdown_stops_the_scheduler_and_closes_the_broker(

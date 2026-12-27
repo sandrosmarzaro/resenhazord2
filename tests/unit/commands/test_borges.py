@@ -3,16 +3,17 @@ import pytest
 from bot.domain.commands.borges import BorgesCommand
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return BorgesCommand()
+    return wired(BorgesCommand)
 
 
 @pytest.fixture
 def mock_increment(command, mocker):
-    return mocker.patch.object(command.COUNTER, 'increment', return_value=42)
+    return mocker.patch.object(command._counter, 'increment', return_value=42)
 
 
 class TestMatches:

@@ -12,16 +12,16 @@ from bot.domain.models.command.config import (
 )
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.domain.services.dev_list import DevListService
+from bot.ports.storage.dev_list_port import DevListPort
 
 
 class DevCommand(Command):
     JID_PATTERN = re.compile(r'@?(\d+)')
     DISCORD_MENTION_PATTERN = re.compile(r'<@(\d+)>')
 
-    def __init__(self, service: DevListService | None = None, **kwargs) -> None:
+    def __init__(self, service: DevListPort, **kwargs) -> None:
         super().__init__(**kwargs)
-        self._service = service or DevListService()
+        self._service = service
 
     @property
     def config(self) -> CommandConfig:

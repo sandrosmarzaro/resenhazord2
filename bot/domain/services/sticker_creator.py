@@ -8,7 +8,7 @@ from bot.domain.services.sticker.animated_webp_encoder import AnimatedWebpEncode
 from bot.domain.services.sticker.frame_shaper import FrameShaper
 from bot.domain.services.sticker.media_format import MediaFormat
 from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
-from bot.infrastructure.work import Work
+from bot.domain.shared.work import Work
 from bot.ports.outside.process_port import ProcessPort
 
 

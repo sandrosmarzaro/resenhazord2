@@ -1,11 +1,11 @@
 from collections.abc import Sequence
 from typing import ClassVar
 
-from bot.application.command_registry import CommandRegistry
 from bot.data.agent_examples import AGENT_EXAMPLES
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope
 from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.shared.command_registry import CommandRegistry
 
 
 class _BankBuilder:

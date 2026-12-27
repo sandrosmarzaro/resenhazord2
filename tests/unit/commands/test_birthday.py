@@ -4,8 +4,7 @@ import pytest
 
 from bot.domain.commands.birthday import BirthdayCommand
 from bot.domain.models.birthday import Birthday
-from bot.domain.services.birthday_book import BirthdayBook
-from bot.domain.services.birthday_calendar import BirthdayCalendar
+from bot.infrastructure.mongo.birthday_store import BirthdayBook, BirthdayCalendar
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 SENDER = '5511999990000@s.whatsapp.net'

@@ -1,7 +1,7 @@
 import pytest
 from pymongo.errors import DuplicateKeyError
 
-from bot.infrastructure.idempotent_counter import IdempotentCounter
+from bot.infrastructure.mongo.idempotent_counter import IdempotentCounter
 
 CLASH = DuplicateKeyError('counter')
 

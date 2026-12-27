@@ -5,8 +5,8 @@ from types import TracebackType
 from typing import Any, ClassVar
 
 from bot.domain.exceptions import BotError
-from bot.infrastructure.telemetry_field_policy import TelemetryFieldPolicy
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
+from bot.domain.shared.telemetry_field_policy import TelemetryFieldPolicy
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 
 
 class FailureSnapshot:

@@ -6,7 +6,6 @@ import sentry_sdk
 import structlog
 
 from bot.application.agent_response import AgentResponseTranslator
-from bot.application.command_registry import CommandRegistry
 from bot.application.text_tool_call import read_tool_call
 from bot.data.agent_examples import SYSTEM_PROMPT_TEMPLATE
 from bot.data.agent_meta_tools import (
@@ -21,6 +20,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.llm_response import LLMResponse
 from bot.domain.models.retrieved_example import RetrievedExample
 from bot.domain.models.system_prompt import SystemPrompt
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.tools import (
     build_tools_for_prompt,
     get_command_list,

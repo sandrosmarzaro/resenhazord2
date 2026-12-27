@@ -6,12 +6,11 @@ from typing import ClassVar
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.jid import normalize_jid, strip_jid
-from bot.domain.models.birthday import Birthday
+from bot.domain.models.birthday import BIRTHDAY_TIMEZONE, Birthday
 from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.domain.services.birthday_book import BirthdayBook
-from bot.domain.services.birthday_calendar import BirthdayCalendar
+from bot.ports.storage.birthdays_port import BirthdayBookPort, BirthdayCalendarPort
 
 
 class InvalidBirthdayError(ValueError):
@@ -35,14 +34,14 @@ class BirthdayCommand(Command):
 
     def __init__(
         self,
-        book: BirthdayBook | None = None,
-        birthday_calendar: BirthdayCalendar | None = None,
+        book: BirthdayBookPort,
+        birthday_calendar: BirthdayCalendarPort,
         today: Callable[[], date] | None = None,
     ) -> None:
         super().__init__()
-        self._book = book or BirthdayBook()
-        self._calendar = birthday_calendar or BirthdayCalendar()
-        self._today = today or (lambda: datetime.now(BirthdayCalendar.TIMEZONE).date())
+        self._book = book
+        self._calendar = birthday_calendar
+        self._today = today or (lambda: datetime.now(BIRTHDAY_TIMEZONE).date())
 
     @property
     def config(self) -> CommandConfig:

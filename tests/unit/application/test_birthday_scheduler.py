@@ -10,17 +10,18 @@ from redis.asyncio import Redis
 
 from bot.application.birthday_scheduler import BirthdayScheduler
 from bot.data.birthday_messages import DEFAULT_BIRTHDAY_MESSAGE
-from bot.domain.services.birthday_calendar import BirthdayCalendar
-from bot.infrastructure.work import Work
+from bot.domain.models.birthday import BIRTHDAY_TIMEZONE
+from bot.domain.shared.work import Work
+from bot.infrastructure.mongo.birthday_store import BirthdayCalendar
 
 CHAT_JID = '120363044041082732@g.us'
 OTHER_CHAT_JID = '120363099999999999@g.us'
 ALICE = '5511999990001@s.whatsapp.net'
 BOB = '123456789012345@lid'
 TODAY = date(2026, 2, 21)
-LATE_EVENING = datetime(2026, 2, 21, 23, 0, tzinfo=BirthdayCalendar.TIMEZONE)
-JUST_BEFORE_MIDNIGHT = datetime(2026, 2, 21, 23, 59, 59, tzinfo=BirthdayCalendar.TIMEZONE)
-JUST_AFTER_MIDNIGHT = datetime(2026, 2, 22, 0, 0, 1, tzinfo=BirthdayCalendar.TIMEZONE)
+LATE_EVENING = datetime(2026, 2, 21, 23, 0, tzinfo=BIRTHDAY_TIMEZONE)
+JUST_BEFORE_MIDNIGHT = datetime(2026, 2, 21, 23, 59, 59, tzinfo=BIRTHDAY_TIMEZONE)
+JUST_AFTER_MIDNIGHT = datetime(2026, 2, 22, 0, 0, 1, tzinfo=BIRTHDAY_TIMEZONE)
 SECONDS_IN_AN_HOUR = 3600
 
 

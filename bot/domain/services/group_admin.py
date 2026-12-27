@@ -4,9 +4,9 @@ from bot.domain.dev_key import DevKey
 from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.member_session import MemberRole
-from bot.domain.services.dev_list import DevListService
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 from bot.ports.storage.config_store_port import ConfigStorePort
+from bot.ports.storage.dev_list_port import DevCheckPort
 
 logger = structlog.get_logger()
 
@@ -15,9 +15,9 @@ class GroupAdminService:
     def __init__(
         self,
         store: ConfigStorePort,
-        dev_list: DevListService | None = None,
+        dev_list: DevCheckPort,
     ) -> None:
-        self._dev_list = dev_list or DevListService()
+        self._dev_list = dev_list
         self._store = store
 
     async def is_authorized(self, data: CommandData, whatsapp: WhatsAppPort | None) -> bool:

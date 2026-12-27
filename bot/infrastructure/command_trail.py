@@ -8,10 +8,12 @@ from typing import Any, ClassVar
 import sentry_sdk
 
 from bot.domain.models.command_data import CommandData
+from bot.domain.shared.run_listener import RUN_LISTENER, FinishedRun
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
+from bot.infrastructure.command_run import describe_run
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.runtime_metrics import HostGauges
 from bot.infrastructure.telemetry_buffer import TelemetryBuffer
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
 
 
 class CommandTrail:
@@ -54,6 +56,7 @@ class CommandTrail:
         correlation_id = correlation_id or uuid.uuid4().hex
         trail = cls(data, cls._describe(data, correlation_id, attempt), store)
         token = cls._CURRENT.set(trail)
+        listening = RUN_LISTENER.set(trail._note)
         try:
             # Every Sentry event of the command carries the id the record shows. Each
             # command gets its own scope, so concurrent ones keep their own tag.
@@ -61,6 +64,7 @@ class CommandTrail:
                 sentry_sdk.set_tag('correlation_id', correlation_id)
                 yield trail
         finally:
+            RUN_LISTENER.reset(listening)
             cls._CURRENT.reset(token)
             await trail._close()
 
@@ -70,6 +74,9 @@ class CommandTrail:
         trail = cls.current()
         if trail is not None and message_id:
             trail._replies[message_id] = TelemetryRedactor.value(summary)
+
+    def _note(self, run: FinishedRun) -> None:
+        self.execution = describe_run(run)
 
     async def _close(self) -> None:
         spans, spans_dropped = self.spans.drain()

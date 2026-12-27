@@ -2,7 +2,7 @@ from typing import Any, cast
 
 from pymongo.errors import DuplicateKeyError
 
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 
 class IdempotentCounter:

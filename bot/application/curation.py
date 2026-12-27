@@ -7,11 +7,11 @@ import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
 from bot.application.chat_settings import UnknownCommandError
-from bot.application.command_registry import CommandRegistry
-from bot.application.togglable_commands import TogglableCommands
 from bot.domain.models.command.config import CommandScope
 from bot.domain.models.curation_item import CurationItem, CurationSource
 from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.services.config.togglable_commands import TogglableCommands
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.curation_store import SqlCurationStore
 from bot.ports.agent.example_index_port import ExampleIndexError, ExampleIndexPort
 

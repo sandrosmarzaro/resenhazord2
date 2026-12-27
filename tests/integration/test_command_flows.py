@@ -23,7 +23,7 @@ from bot.infrastructure.command_inbox import RedisCommandInbox
 from bot.infrastructure.database import Database
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.models import Base
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.settings import Settings
 from tests.fixtures.short_ladder import short_ladder
 from tests.integration.command_flow_harness import (

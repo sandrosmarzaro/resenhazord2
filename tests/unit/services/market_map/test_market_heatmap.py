@@ -7,7 +7,7 @@ from bot.domain.models.market_map import MarketSnapshot, MarketTile
 from bot.domain.services.market_map.heatmap_renderer import HeatmapRenderer
 from bot.domain.services.market_map.market_heatmap import MarketHeatmap
 from bot.domain.services.market_map.market_snapshots import MarketSnapshots
-from bot.infrastructure.work import Work
+from bot.domain.shared.work import Work
 from tests.wiring import wired
 
 PNG_SIGNATURE = b'\x89PNG'

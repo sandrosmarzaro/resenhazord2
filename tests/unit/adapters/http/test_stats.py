@@ -8,7 +8,6 @@ from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
-from bot.application.command_registry import CommandRegistry
 from bot.application.live_roles import LiveRoles
 from bot.application.member_groups import MemberGroups
 from bot.application.usage_report import UsageReport
@@ -17,6 +16,7 @@ from bot.domain.commands.hentai import HentaiCommand
 from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.models.traffic import Tally
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import SessionTokens
 from bot.infrastructure.usage_store import SqlUsageStore

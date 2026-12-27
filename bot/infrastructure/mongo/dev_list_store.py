@@ -1,10 +1,10 @@
 """Dev list service — manages developer JIDs in MongoDB."""
 
 from bot.domain.jid import strip_jid
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 
-class DevListService:
+class MongoDevList:
     # One entry per dev: the first JID is the _id, the others are its aliases. One form
     # is enough to recognize a dev, and also to revoke every other.
     COLLECTION = 'dev_list'

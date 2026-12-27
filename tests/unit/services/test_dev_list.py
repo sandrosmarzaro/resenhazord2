@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.services.dev_list import DevListService
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 
 def matching(*jids: str) -> dict:
@@ -15,7 +15,7 @@ class TestIsDev:
         collection = mock_mongodb_collection('dev_list')
         collection.find_one.return_value = {'_id': '5511999999999@s.whatsapp.net'}
 
-        is_dev = await DevListService().is_dev('5511999999999@lid')
+        is_dev = await MongoDevList().is_dev('5511999999999@lid')
 
         assert is_dev is True
         collection.find_one.assert_awaited_once_with(
@@ -27,7 +27,7 @@ class TestIsDev:
         collection = mock_mongodb_collection('dev_list')
         collection.find_one.return_value = None
 
-        is_dev = await DevListService().is_dev('telegram:5511999999999')
+        is_dev = await MongoDevList().is_dev('telegram:5511999999999')
 
         assert is_dev is False
         collection.find_one.assert_awaited_once_with(matching('telegram:5511999999999'))
