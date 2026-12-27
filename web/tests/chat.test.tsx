@@ -102,6 +102,19 @@ describe('the chat', () => {
     expect(within(log()).queryByRole('button', { name: 'Pausar' })).toBeNull();
   });
 
+  it('survives an audio that is stopped before it starts', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValue(new DOMException('Interrupted', 'AbortError'));
+    onTestFinished(() => play.mockRestore());
+    await visit(() => reply({ text: '', audio: 'bXAz' }));
+    await type(',lua');
+
+    await userEvent.click(await within(log()).findByRole('button', { name: 'Tocar' }));
+
+    expect(within(log()).getByRole('button', { name: 'Tocar' })).toBeTruthy();
+  });
+
   it('takes a sentence to say, and the language to say it in', async () => {
     const sent = await visit(() => reply({ text: 'ok' }));
     await userEvent.type(screen.getByLabelText('Mensagem'), ',áudio{ArrowDown}{Enter}');

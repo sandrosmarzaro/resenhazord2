@@ -21,7 +21,8 @@ export default function Player({ src }: { src: string }) {
     if (playing) return audio.current!.pause();
     for (const other of document.querySelectorAll('audio'))
       if (other !== audio.current) other.pause();
-    void audio.current!.play();
+    // Another one may stop it before it starts. The button only changes with the event.
+    audio.current!.play().catch(() => undefined);
   };
   return (
     <div className="player">
