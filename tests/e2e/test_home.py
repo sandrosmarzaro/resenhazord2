@@ -15,6 +15,6 @@ class TestPhone:
         page.goto('/')
         expect(page.get_by_role('link', name='Chamar no WhatsApp')).to_be_visible()
 
-        page.get_by_role('link', name='Entra no painel').click()
+        page.get_by_role('link', name='Entrar no painel').click()
 
         expect(page.get_by_role('heading', name='O painel dos seus grupos')).to_be_visible()

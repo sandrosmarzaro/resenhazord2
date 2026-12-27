@@ -2,14 +2,14 @@ import { Suspense, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Await, Link, useLoaderData, useLocation } from 'react-router';
 import { api } from '../api/client.js';
-import Demo from '../Demo.js';
 import { invites, REPOSITORY } from '../invites.js';
 import { commandName } from '../names.js';
 import Ranking from '../Ranking.js';
+import Showcase from '../Showcase.js';
 import Icon from '../ui/Icon.js';
 import Window from '../ui/Window.js';
 
-type Program = 'invite' | 'ranking' | 'panel' | 'demo';
+type Program = 'invite' | 'ranking' | 'showcase';
 
 // Not awaited: the invites show at once, and stay when the API is down.
 export function homeLoader() {
@@ -47,7 +47,7 @@ function Desktop() {
     <div className="desktop">
       <ul className="shortcuts">
         <li>
-          <button type="button" onClick={() => show('demo')}>
+          <button type="button" onClick={() => show('showcase')}>
             <Icon name="terminal" size={40} />
             <span>Comandos</span>
           </button>
@@ -92,6 +92,21 @@ function Desktop() {
                   </li>
                 ))}
               </ul>
+              <div className="group-panel">
+                <Icon name="gear" size={40} />
+                <div>
+                  <strong>Já tem o bot no grupo?</strong>
+                  <p>Liga e desliga comandos, ensina o bot e vê os mais usados.</p>
+                  <div className="buttons">
+                    <Link className="button" to="/panel">
+                      Entrar no painel
+                    </Link>
+                    <button type="button" onClick={() => show('showcase')}>
+                      Ver os comandos
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
             <img src="/mascot.svg" alt="" />
           </div>
@@ -114,30 +129,9 @@ function Desktop() {
           }
         </Await>
       </Suspense>
-      {isOpen('panel') && (
-        <Window title="Painel do grupo" icon="gear" heading="h2" {...placed('panel')}>
-          <div className="message-body">
-            <Icon name="key" size={40} />
-            <div>
-              <p>
-                Já tem o bot no grupo? Manda <strong>,login</strong> no privado dele e escolhe o
-                grupo.
-              </p>
-              <div className="buttons">
-                <Link className="button" to="/panel">
-                  Entra no painel
-                </Link>
-                <button type="button" onClick={() => dismiss('panel')}>
-                  Agora não
-                </button>
-              </div>
-            </div>
-          </div>
-        </Window>
-      )}
-      {isOpen('demo') && (
-        <Window title="Prompt da resenha" icon="terminal" heading="h2" {...placed('demo')}>
-          <Demo />
+      {isOpen('showcase') && (
+        <Window title="Prompt da resenha" icon="terminal" heading="h2" {...placed('showcase')}>
+          <Showcase />
         </Window>
       )}
     </div>
