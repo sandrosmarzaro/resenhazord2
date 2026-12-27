@@ -10,7 +10,8 @@ const fill = (html: string, body: string) =>
   html.replace(ROOT, () => `<div id="root">${body}</div>`);
 
 /**
- * Writes the home and the page of each command ready to read, their sitemap, and the page
+ * Writes the home and the page of each command ready to read, their sitemap, the same in plain text for
+ * assistants, and the page
  * Cloudflare answers unknown addresses with.
  */
 export function prerender(): Plugin {
@@ -33,9 +34,10 @@ export function prerender(): Plugin {
       const write = (fileName: string, source: string) =>
         this.emitFile({ type: 'asset', fileName, source });
 
-      const { pages, renderBody, renderHead, renderSitemap } = await load();
+      const { pages, renderBody, renderHead, renderSitemap, texts } = await load();
       write('404.html', shell);
       write('sitemap.xml', renderSitemap());
+      for (const [fileName, text] of texts) write(fileName, text);
       for (const page of pages) {
         const html = shell.replace(TITLE, () => renderHead(page));
         write(`${page.path.slice(1)}.html`, fill(html, await renderBody(page.path)));

@@ -6,6 +6,7 @@ import {
   type StaticHandlerContext,
 } from 'react-router';
 import { addressOf, commands } from './commands/catalog.js';
+import { commandText, siteText } from './commands/text.js';
 import Layout from './Layout.js';
 import Command from './pages/Command.js';
 import Commands, { COMMANDS_TEXT, COMMANDS_TITLE } from './pages/Commands.js';
@@ -67,6 +68,9 @@ export function renderHead({ path, title, text }: Written) {
       <title>{`${title} | Resenhazord`}</title>
       <meta name="description" content={text} />
       <link rel="canonical" href={`${SITE}${path}`} />
+      {path !== '/commands' && (
+        <link rel="alternate" type="text/markdown" href={`${SITE}${path}.md`} />
+      )}
       <meta property="og:site_name" content="Resenhazord" />
       <meta property="og:locale" content="pt_BR" />
       <meta property="og:type" content="website" />
@@ -82,6 +86,15 @@ export function renderHead({ path, title, text }: Written) {
     </>,
   );
 }
+
+/** The same content in plain text, by file name, for assistants. */
+export const texts: [fileName: string, text: string][] = [
+  ['llms.txt', siteText()],
+  ...commands.map((command): [string, string] => [
+    `${addressOf(command).slice(1)}.md`,
+    commandText(command),
+  ]),
+];
 
 export const renderSitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
