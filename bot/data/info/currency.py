@@ -59,8 +59,7 @@ ROBUX_GROUP = AssetGroup(frozendict({ROBUX: '🎮'}), note=' (preço da loja)')
 
 ASSET_GROUPS: tuple[AssetGroup, ...] = (FIAT, CRYPTO, METALS, ROBUX_GROUP)
 
-# Lowercase and accentless, matched against the casefolded, accentless filter.
-# Every code (usd, btc, robux) also answers to itself.
+# Lowercase and without accents, as the filter they are matched against.
 GROUP_NAMES: frozendict[str, AssetGroup] = frozendict(
     {
         'moedas': FIAT,

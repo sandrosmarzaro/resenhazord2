@@ -46,8 +46,7 @@ class ExtractCommand(Command):
         # An extraction is meant to be kept, so it skips the bot's view-once default.
         try:
             buffer = await self._get_media(data)
-            # Decided from the bytes: a reply from WhatsApp Web quotes the sticker
-            # without its isAnimated flag.
+            # From the bytes: WhatsApp Web quotes a sticker without its isAnimated flag.
             animated = MediaFormat.is_animated_webp(buffer)
             convert = self._convert_to_gif if animated else self._convert_to_png
             frames = await Work.cpu(convert, buffer)
@@ -81,9 +80,7 @@ class ExtractCommand(Command):
         )
         return output.getvalue()
 
-    # A sticker pads a non-square picture with transparent borders, which a video can
-    # only show as black bars: keep the box any frame paints. Frames are read one at a
-    # time, since 150 RGBA frames held at once take ~150 MB.
+    # Drops the transparent borders. One frame at a time, since 150 at once take ~150 MB.
     @staticmethod
     def _content_box(img: Image.Image) -> tuple[int, int, int, int] | None:
         boxes = [

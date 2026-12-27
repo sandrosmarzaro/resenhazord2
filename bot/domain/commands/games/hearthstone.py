@@ -5,7 +5,7 @@ import anyio
 
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
-from bot.domain.commands.games.card_booster import BoosterConfig, CardItem, booster_reply
+from bot.domain.commands.games.card_booster import DEFAULT_BOOSTER, CardItem, booster_reply
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
@@ -15,7 +15,6 @@ from bot.ports.outside.http_port import HttpPort
 
 
 class HearthstoneCommand(Command):
-    BOOSTER_CONFIG = BoosterConfig()
     BOLD_RE = re.compile(r'</?b>')
     ITALIC_RE = re.compile(r'</?i>')
 
@@ -44,7 +43,6 @@ class HearthstoneCommand(Command):
                 data,
                 self._http,
                 self._fetch_booster_items,
-                config=self.BOOSTER_CONFIG,
                 upstream=self.config.name,
             )
 
@@ -77,7 +75,7 @@ class HearthstoneCommand(Command):
 
         page_count = (await self._battlenet.cards(token, {'pageSize': 1}))['pageCount']
 
-        pages = [random.randint(1, page_count) for _ in range(self.BOOSTER_CONFIG.count)]
+        pages = [random.randint(1, page_count) for _ in range(DEFAULT_BOOSTER.count)]
         results: list[CardItem | None] = [None] * len(pages)
 
         async def _fetch(index: int, page: int) -> None:

@@ -287,7 +287,7 @@ class TestSchedule:
 
     @pytest.mark.anyio
     async def test_what_could_not_start_is_tried_again(self, start, store, groups, mocker):
-        mocker.patch.object(Announcements, 'RETRY_SECONDS', 0.01)
+        mocker.patch.object(Announcer, 'RETRY_SECONDS', 0.01)
         due = scheduled(timedelta(seconds=-1))
         groups.groups.side_effect = [OSError, GROUPS[Platform.WHATSAPP]]
 
@@ -297,7 +297,7 @@ class TestSchedule:
 
     @pytest.mark.anyio
     async def test_tries_again_after_the_database_comes_back(self, start, store, mocker):
-        mocker.patch.object(Announcements, 'RETRY_SECONDS', 0.01)
+        mocker.patch.object(Announcer, 'RETRY_SECONDS', 0.01)
         due = scheduled(timedelta(seconds=-1))
 
         await start(self.happens(store.send), OSError(), [due])

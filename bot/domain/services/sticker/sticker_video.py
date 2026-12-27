@@ -3,19 +3,15 @@ from contextlib import suppress
 from pathlib import Path
 from typing import ClassVar
 
+from bot.data.media.ffmpeg import FFMPEG_TIMEOUT_SECONDS
 from bot.domain.exceptions import StickerVideoError
 from bot.ports.outside.process_port import ProcessPort
 
 
 class StickerVideo:
-    # An audio sticker plays its animation in a loop for as long as its audio lasts.
-    # Rebuild that as an mp4 WhatsApp plays with sound.
-    _TIMEOUT_SECONDS: ClassVar[float] = 60
-    # WhatsApp's own audio stickers carry a bit over a minute of audio (60.5s seen).
+    # WhatsApp's own audio stickers go a bit over a minute (60.5 s seen).
     _MAX_SECONDS: ClassVar[int] = 65
-    # Any member's sticker supplies these files: a crafted one can be an hls or concat
-    # playlist that makes ffmpeg fetch URLs or read local files. ffmpeg binds input
-    # options to the next -i only, so each input carries its own whitelist.
+    # A crafted file can be a playlist that fetches URLs, and options bind only to the next -i.
     _FRAMES_INPUT_ARGS: ClassVar[tuple[str, ...]] = (
         '-protocol_whitelist',
         'file',
@@ -61,8 +57,7 @@ class StickerVideo:
 
     async def render(self, frames: bytes, audio: bytes, *, animated: bool) -> bytes:
         frames_args = self._ANIMATION_ARGS if animated else self._STILL_ARGS
-        # Files, not pipes: a looped input is read again from the start, and faststart
-        # seeks back to move the index to the front.
+        # Files, not pipes: a looped input is read again, and faststart seeks back.
         with tempfile.TemporaryDirectory() as directory:
             frames_path = Path(directory) / ('frames.gif' if animated else 'frames.png')
             audio_path = Path(directory) / 'audio.ogg'
@@ -83,8 +78,7 @@ class StickerVideo:
                 str(seconds),
             )
 
-    # WhatsApp sends a gifPlayback video only as an mp4: GIF bytes show as a broken file.
-    # Played once, since WhatsApp loops a gifPlayback video by itself.
+    # WhatsApp takes a GIF only as an mp4, and loops it by itself.
     async def silent(self, gif: bytes) -> bytes:
         with tempfile.TemporaryDirectory() as directory:
             frames_path = Path(directory) / 'frames.gif'
@@ -118,7 +112,7 @@ class StickerVideo:
             '-v',
             'error',
             *args,
-            timeout_seconds=self._TIMEOUT_SECONDS,
+            timeout_seconds=FFMPEG_TIMEOUT_SECONDS,
             error=StickerVideoError,
         )
         return output

@@ -27,7 +27,6 @@ class NobodyToTellError(Exception):
 class Announcements:
     """Ties what was written to who gets it and to the task that sends it."""
 
-    RETRY_SECONDS: ClassVar[int] = 60
     _STARTABLE: ClassVar[frozenset[AnnouncementStatus]] = frozenset(
         {AnnouncementStatus.DRAFT, AnnouncementStatus.SCHEDULED}
     )
@@ -78,7 +77,7 @@ class Announcements:
                 wait = await self._start_due()
             except Exception:
                 logger.warning('announcement_not_started', exc_info=True)
-                wait = self.RETRY_SECONDS
+                wait = Announcer.RETRY_SECONDS
 
     async def _start_due(self) -> float | None:
         """Start what is due, and tell the seconds until the next one."""
@@ -98,7 +97,7 @@ class Announcements:
             except Exception:
                 # One platform being away doesn't hold what goes to the others.
                 logger.warning('announcement_not_started', exc_info=True)
-                wait = self.RETRY_SECONDS
+                wait = Announcer.RETRY_SECONDS
         return wait
 
     async def _start(self, actor: str, announcement_id: UUID) -> bool:

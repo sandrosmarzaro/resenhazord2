@@ -7,8 +7,7 @@ def visitor_address(
     request: Request,
     cf_connecting_ip: Annotated[str | None, Header(include_in_schema=False)] = None,
 ) -> str:
-    # Behind the tunnel every connection comes from cloudflared, and Cloudflare names the
-    # visitor. It overwrites the header, so a visitor can't pick another address.
+    # Cloudflare overwrites this header, so a visitor can't pick another address.
     return cf_connecting_ip or (request.client.host if request.client else '')
 
 

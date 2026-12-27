@@ -65,8 +65,7 @@ class WhatsAppAnnouncements:
             await self._whatsapp.send_message(chat, {'delete': key})
 
     async def _ask_if_connected(self) -> None:
-        # A send answers nothing, and would wait in the queue while the gateway is away, to
-        # leave all at once later. Whether the bot's own number exists, only WhatsApp answers.
+        # A question, since a send would wait in the queue while the gateway is away.
         await self._whatsapp.on_whatsapp([self._me])
 
     async def _link_to(self, attachment: Attachment) -> str:

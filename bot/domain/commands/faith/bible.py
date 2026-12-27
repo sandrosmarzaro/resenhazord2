@@ -42,8 +42,7 @@ class BibleCommand(Command):
     def _book_key(name: str) -> str:
         return strip_accents(name).casefold().replace(' ', '')
 
-    # getbible resolves only its own spelling, so joao, GENESIS and 1joao map to it. Other
-    # names (John) go through untouched.
+    # getbible resolves only its own spelling.
     BOOKS: ClassVar[frozendict[str, str]] = frozendict(
         zip(map(_book_key, BIBLE_BOOK_NAMES), BIBLE_BOOK_NAMES, strict=True)
     )

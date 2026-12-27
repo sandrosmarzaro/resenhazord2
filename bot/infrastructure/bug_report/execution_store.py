@@ -22,8 +22,7 @@ class ExecutionStore:
 
     RETENTION_SECONDS: ClassVar[int] = 3 * 86_400
     _REPLY_PREFIX: ClassVar[str] = 'execution_reply'
-    # A key to follow, and never how a zlib stream starts. It also matches the
-    # execution:<uuid> keys that held every record before it moved under the reply.
+    # Never how a zlib stream starts, so it can't be taken for a record.
     _POINTER_PREFIX: ClassVar[bytes] = b'execution'
 
     def __init__(self, redis: Redis | None) -> None:

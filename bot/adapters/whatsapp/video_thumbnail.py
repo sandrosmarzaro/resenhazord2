@@ -16,13 +16,10 @@ logger = structlog.get_logger()
 
 
 class VideoThumbnail:
-    # Baileys draws a video's thumbnail with ffmpeg, which the edge image lacks, so every
-    # video arrived blank (#341). The core has ffmpeg, so it sends one and Baileys keeps it.
-    # 32 px wide, as Baileys draws its own: WhatsApp shows it blurred until the video loads.
+    # As Baileys draws its own. The edge has no ffmpeg, so the core sends the thumbnail (#341).
     _WIDTH: ClassVar[int] = 32
     _TIMEOUT_SECONDS: ClassVar[float] = 15
-    # Only the input file, as an mp4 or a jpeg: a crafted video can be a playlist that
-    # makes ffmpeg fetch URLs or read local files.
+    # Only the input file: a crafted video can be a playlist that fetches URLs or reads local files.
     _INPUT_ARGS: ClassVar[tuple[str, ...]] = (
         '-protocol_whitelist',
         'file',
@@ -58,8 +55,7 @@ class VideoThumbnail:
                 return await cls._frame_of(path)
             case Buffer(data=data):
                 return await cls._frame(data)
-        # A URL video has no bytes here, and downloading it all for one frame costs far
-        # more than the upstream's preview image.
+        # Downloading a whole video for one frame costs far more than the upstream's preview.
         if content.thumbnail_url is None:
             return None
         return await cls._frame(await cls._preview(content.thumbnail_url))

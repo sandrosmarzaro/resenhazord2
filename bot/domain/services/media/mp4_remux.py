@@ -1,15 +1,13 @@
 from pathlib import Path
 from typing import ClassVar
 
+from bot.data.media.ffmpeg import FFMPEG_TIMEOUT_SECONDS
 from bot.domain.exceptions import VideoRemuxError
 from bot.ports.outside.process_port import ProcessPort
 
 
 class Mp4Remux:
-    # WhatsApp shows "something is wrong with the video file" for some valid mp4s
-    # (RedGifs: M4V brand, no edit list on a B-frame track, edts after mdia). Copying
-    # the streams into a fresh ffmpeg mp4 fixes it without re-encoding.
-    _TIMEOUT_SECONDS: ClassVar[float] = 60
+    # WhatsApp refuses some valid mp4s, and copying the streams into a fresh one fixes it.
     _INPUT_ARGS: ClassVar[tuple[str, ...]] = (
         '-protocol_whitelist',
         'file',
@@ -22,8 +20,7 @@ class Mp4Remux:
         self._run_process = run_process
 
     async def remux(self, source: Path, target: Path) -> None:
-        # Files both ways, never bytes: faststart seeks back to move the index to the
-        # front, and a 100 MiB video stays on disk (#437).
+        # Files both ways: faststart seeks back, and a 100 MiB video stays on disk (#437).
         await self._run_process(
             'ffmpeg',
             '-v',
@@ -33,6 +30,6 @@ class Mp4Remux:
             str(source),
             *self._REMUX_ARGS,
             str(target),
-            timeout_seconds=self._TIMEOUT_SECONDS,
+            timeout_seconds=FFMPEG_TIMEOUT_SECONDS,
             error=VideoRemuxError,
         )

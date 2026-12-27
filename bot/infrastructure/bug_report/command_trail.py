@@ -58,8 +58,7 @@ class CommandTrail:
         token = cls._CURRENT.set(trail)
         listening = RUN_LISTENER.set(trail._note)
         try:
-            # Every Sentry event of the command carries the id the record shows. Each
-            # command gets its own scope, so concurrent ones keep their own tag.
+            # A scope for each command, so concurrent ones keep their own tag.
             with sentry_sdk.isolation_scope():
                 sentry_sdk.set_tag('correlation_id', correlation_id)
                 yield trail

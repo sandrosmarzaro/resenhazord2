@@ -23,8 +23,7 @@ class MediaLinks:
     The gateway fetches the file instead of getting its bytes inside the reply JSON, so
     its memory stays flat whatever the size."""
 
-    # Long enough for a reply that waits out a WhatsApp reconnect in the queue; a later
-    # redelivery finds the link expired and the gateway answers with a text.
+    # Long enough for a reply that waits out a WhatsApp reconnect in the queue.
     TTL_SECONDS: ClassVar[int] = 600
     ID_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'[0-9a-f]{32}')
 

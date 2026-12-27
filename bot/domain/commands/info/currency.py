@@ -18,8 +18,7 @@ from bot.domain.services.market_map.asset_prices import AssetPrices
 
 
 class CurrencyCommand(Command):
-    # More than two decimals makes Android WhatsApp link the digits after the
-    # comma (issue #387), so cheap currencies are quoted per 10, 100, 1.000 units.
+    # Android WhatsApp links the digits after the comma when there are more than two (#387).
     _DECIMALS: ClassVar[int] = 2
     _SIGNIFICANT_DIGITS: ClassVar[int] = 2
     _MIN_QUOTED_REAIS: ClassVar[float] = 0.1

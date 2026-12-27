@@ -15,8 +15,7 @@ class AssetPrices:
         self._http = http
 
     async def in_reais(self) -> dict[str, float]:
-        # CoinGecko goes first so the ,moeda contract call still reaches it on the
-        # GitHub runners that moneyconvert blocks.
+        # CoinGecko first, so the contract test reaches it where moneyconvert blocks the runner.
         coingecko_prices = await self._coingecko_prices()
         response = await self._http.get(self.RATES_URL)
         response.raise_for_status()

@@ -1,4 +1,5 @@
 import time
+from itertools import permutations
 
 import pytest
 
@@ -6,6 +7,14 @@ from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 
 # Linear patterns take milliseconds here; a backtracking one takes seconds.
 LINEAR_BUDGET_SECONDS = 0.5
+PIECES = (
+    'msg="invalid token:"',
+    'password="private-tail"',
+    "note='secret='",
+    'path="C:\\"',
+    "api_key='private-tail'",
+    'token: token: private-tail',
+)
 
 
 class TestSecrets:
@@ -294,3 +303,62 @@ class TestSecretInsideAQuotedValue:
 
     def test_keeps_the_rest_of_that_value(self):
         assert TelemetryRedactor.text('msg="x password=hunter2"') == 'msg="x password=<redacted>"'
+
+
+class TestEscapedQuotes:
+    @pytest.mark.parametrize(
+        'text',
+        [
+            r'{"password": "abc\"private-tail", "x": "ok"}',
+            r"{'password': 'abc\'private-tail', 'x': 'ok'}",
+            r'{"body": "{\"password\": \"private-tail\"}", "x": "ok"}',
+        ],
+    )
+    def test_a_secret_is_hidden_past_a_quote_inside_it(self, text):
+        shown = TelemetryRedactor.text(text)
+
+        assert 'private-tail' not in shown
+        assert 'ok' in shown
+
+    def test_a_value_ending_in_a_backslash_ends_there(self):
+        text = r'{"password": "abc\\", "status": "ok"}'
+
+        assert TelemetryRedactor.text(text) == '{"password": "<redacted>", "status": "ok"}'
+
+    def test_a_loose_backslash_before_a_quote_hides_no_secret_after_it(self):
+        text = r"""path="C:\" password="private-tail" status=ok"""
+
+        shown = TelemetryRedactor.text(text)
+
+        assert 'private-tail' not in shown
+        assert shown.endswith('status=ok')
+
+    # Every order of these pieces, since one of them can swallow the name of the next.
+    @pytest.mark.parametrize('pieces', permutations(PIECES))
+    def test_no_neighbour_uncovers_a_secret(self, pieces):
+        shown = TelemetryRedactor.text(' '.join(pieces))
+
+        assert 'private-tail' not in shown
+
+    @pytest.mark.parametrize(
+        'text',
+        [
+            'api_key=private-tail=',
+            'api_key=private-tail==',
+            'secret="private-tail="',
+            "password='private-tail:'",
+            'password="private-tail-key=" status',
+        ],
+    )
+    def test_a_secret_that_ends_like_a_name_stays_hidden(self, text):
+        assert 'private-tail' not in TelemetryRedactor.text(text)
+
+    @pytest.mark.parametrize(
+        'nested', ['a=\\"', """a="b='""", 'password="', 'token:"', "token:'secret="]
+    )
+    def test_thousands_of_nested_quotes_cost_one_pass(self, nested):
+        started = time.process_time()
+
+        TelemetryRedactor.text(nested * 5_000)
+
+        assert time.process_time() - started < LINEAR_BUDGET_SECONDS

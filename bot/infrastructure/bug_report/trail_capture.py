@@ -36,8 +36,7 @@ class TrailSpanProcessor(SpanProcessor):
                 'parent_id': format_span_id(span.parent.span_id) if span.parent else None,
                 'start_ns': span.start_time,
                 'end_ns': span.end_time,
-                # Only the code: the description is free text, an exception message
-                # at worst. The error type rides in the error.type attribute.
+                # Only the code: the description may be an exception's message.
                 'status': span.status.status_code.name,
                 'attributes': _shown_fields((span.attributes or {}).items(), self.MAX_ATTRIBUTES),
             }

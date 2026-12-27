@@ -22,8 +22,7 @@ class BotSwitches:
     A database outage keeps the last copy, or everything on when there is none.
     """
 
-    # A change made in the panel updates the copy at once. The reload is only for an edit
-    # made in the table, and a shorter one would keep Neon awake past its monthly hours.
+    # Only for edits made in the table. A shorter one would keep Neon awake past its free hours.
     RELOAD_SECONDS: ClassVar[int] = 3600
     RETRY_SECONDS: ClassVar[int] = 60
     # A chat hears once in a while that the bot is away, so another bot can't loop with it.

@@ -27,7 +27,6 @@ logger = structlog.get_logger()
 class StickerCommand(Command):
     MEDIA_TYPES = frozenset(('image', 'video', 'sticker'))
     STICKER_TYPES: ClassVar[list[str]] = ['crop', 'full', 'circle', 'rounded']
-    QUALITY_PATTERN = r'-?\d{1,2}%?'
     MAX_SECONDS: ClassVar[int] = VideoStickerEncoder.MAX_VIDEO_DURATION
     # 1s up to the cap, spelled out so 0s, 11s or 7.5s stay part of the pack name.
     DURATION_PATTERN: ClassVar[str] = f'(?:{"|".join(map(str, range(MAX_SECONDS, 0, -1)))})s'
@@ -51,7 +50,7 @@ class StickerCommand(Command):
             aliases=['fig', 'figurinha', 'sticker'],
             options=[
                 OptionDef(name='type', values=self.STICKER_TYPES),
-                OptionDef(name='quality', pattern=self.QUALITY_PATTERN),
+                OptionDef(name='quality', pattern=r'-?\d{1,2}%?'),
                 OptionDef(name='duration', pattern=self.DURATION_PATTERN),
             ],
             flags=[self.MUTE],

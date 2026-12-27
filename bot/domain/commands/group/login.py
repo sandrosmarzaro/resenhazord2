@@ -41,8 +41,7 @@ class LoginCommand(Command):
     def config(self) -> CommandConfig:
         return CommandConfig(
             name='login',
-            # Anyone may run it. The scope keeps ,config from turning it off, which would
-            # lock the admins' own panel, and has Telegram look up who is an admin.
+            # Anyone may run it. The scope keeps ,config from turning it off.
             scope=CommandScope.ADMIN,
             private=True,
             category=Category.GROUP,

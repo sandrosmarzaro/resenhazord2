@@ -14,6 +14,8 @@ from typing import ClassVar
 
 from opentelemetry.metrics import CallbackOptions, Meter, Observation
 
+from bot.domain.constants import MS_PER_SECOND
+
 
 def register_process_gauges(meter: Meter) -> None:
     meter.create_observable_gauge(
@@ -73,7 +75,6 @@ class HostGauges:
 
 class LoopLagMonitor:
     INTERVAL_SECONDS: ClassVar[float] = 1.0
-    MS_PER_SECOND: ClassVar[int] = 1000
     BUCKETS_MS: ClassVar[tuple[float, ...]] = (1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000)
 
     def __init__(self, meter: Meter, interval: float = INTERVAL_SECONDS) -> None:
@@ -93,6 +94,6 @@ class LoopLagMonitor:
         loop = asyncio.get_running_loop()
         asleep_at = loop.time()
         await asyncio.sleep(self._interval)
-        late = max(loop.time() - asleep_at - self._interval, 0) * self.MS_PER_SECOND
+        late = max(loop.time() - asleep_at - self._interval, 0) * MS_PER_SECOND
         self._lag.record(late)
         HostGauges.note_loop_lag(late)

@@ -19,8 +19,7 @@ class DownloadTarget:
     spool and comes back as its path, so the core never holds the video in memory."""
 
     MIB: ClassVar[int] = 1024 * 1024
-    # Under the 24 MiB reply ceiling once base64-encoded (ReplyCeiling), so yt-dlp
-    # picks a format the gateway can take instead of one the core refuses to send.
+    # Under the 24 MiB reply ceiling once it is in base64.
     INLINE_MAX_BYTES: ClassVar[int] = 16 * MIB
 
     max_bytes: int
@@ -28,8 +27,6 @@ class DownloadTarget:
 
     @classmethod
     def for_reply(cls, spool: Path | None = None, max_bytes: int | None = None) -> Self:
-        # max_bytes is the platform's own limit (CommandData.reply_media_max_bytes), set
-        # when its adapter takes the reply's media from the spool (#462).
         if spool is None or max_bytes is None:
             return cls(cls.INLINE_MAX_BYTES)
         return cls(max_bytes, spool)
@@ -45,15 +42,13 @@ class DownloadTarget:
         yield self.spool / uuid.uuid4().hex
 
     def keep(self, file: Path) -> bytes | Path:
-        # A remux, a merge or a stream of unknown size can come out over a cap the download
-        # itself kept, and the platform would refuse the upload.
+        # A remux or a merge can come out over a cap that the download itself kept.
         size = file.stat().st_size
         if size > self.max_bytes:
             file.unlink()
             raise DownloadError(FILE_TOO_LARGE_MESSAGE, detail=f'{size} > {self.max_bytes} bytes')
         if self.spool is None:
             return file.read_bytes()
-        # Aged from now: the spool's sweep must not take it before the reply sends it, and
-        # yt-dlp's --mtime would date it from the server's Last-Modified.
+        # Aged from now, or the spool's sweep could take it before the reply sends it.
         file.touch()
         return file

@@ -29,3 +29,7 @@ SCOREBOARD_LEAGUES: tuple[ScoreboardLeague, ...] = (
     ScoreboardLeague('mex.1', 'Liga MX', '🇲🇽'),
     ScoreboardLeague('bra.2', 'Série B', '🇧🇷'),
 )
+
+STANDINGS_URL = 'https://site.web.api.espn.com/apis/v2/sports/soccer/{slug}/standings'
+SCOREBOARD_URL = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard'
+HALFTIME_LABEL = 'Intervalo'

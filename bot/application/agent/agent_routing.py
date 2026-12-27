@@ -5,12 +5,8 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
-from bot.domain.constants import (
-    AGENT_MENU_HINT,
-    BOT_MENTION_TAG,
-    CLARIFY_PREFIX,
-    COMMAND_PREFIX,
-)
+from bot.data.agent.agent_replies import AGENT_MENU_HINT, CLARIFY_PREFIX
+from bot.domain.constants import BOT_MENTION_TAG, COMMAND_PREFIX
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 
@@ -36,8 +32,7 @@ class AgentRouting:
     def should_route(self, data: CommandData) -> bool:
         if self._is_explicit_mention(data):
             return True
-        # A recognized ",command" takes the fast direct path. An unmatched ",typo" goes to
-        # the agent to map or clarify; in a group, plain chatter never wakes it.
+        # In a group only a text with the prefix wakes the agent.
         if data.is_group and not (data.text or '').lstrip().startswith(COMMAND_PREFIX):
             return False
         return self._registry.get_strategy(data.text) is None

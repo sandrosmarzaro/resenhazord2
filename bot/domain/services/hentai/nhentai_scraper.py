@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import ClassVar
 
 from bot.data.adult.hentai_gallery import HentaiGallery
+from bot.data.adult.hentai_search import SEARCH_QUERY, UNTRANSLATED_LANGUAGE_TAG
 from bot.domain.exceptions import ExternalServiceError
 from bot.ports.outside.http_port import HttpPort
 
@@ -13,12 +14,10 @@ class NhentaiScraper:
     SEARCH_URL = SITE_URL + '/api/v2/search'
     GALLERY_URL = SITE_URL + '/api/v2/galleries/{id}'
     COVER_DOMAIN = 'https://t.nhentai.net'
-    SEARCH_QUERY = '-lolicon -shotacon -toddlercon'
     # The API docs ask for a User-Agent that identifies the app.
     HEADERS: ClassVar[frozendict[str, str]] = frozendict(
         {'User-Agent': 'Resenhazord2 (https://github.com/sandrosmarzaro/resenhazord2)'}
     )
-    UNTRANSLATED_LANGUAGE_TAG = 'translated'
 
     def __init__(self, http: HttpPort) -> None:
         self._http = http
@@ -42,7 +41,7 @@ class NhentaiScraper:
     async def _search(self, page: int) -> list[dict]:
         response = await self._http.get(
             self.SEARCH_URL,
-            params={'query': self.SEARCH_QUERY, 'page': page},
+            params={'query': SEARCH_QUERY, 'page': page},
             headers=self.HEADERS,
         )
         response.raise_for_status()
@@ -52,9 +51,7 @@ class NhentaiScraper:
     def _parse(cls, data: dict) -> HentaiGallery:
         tags = data['tags']
         languages = [
-            name
-            for name in cls._filter_tags(tags, 'language')
-            if name != cls.UNTRANSLATED_LANGUAGE_TAG
+            name for name in cls._filter_tags(tags, 'language') if name != UNTRANSLATED_LANGUAGE_TAG
         ]
         categories = cls._filter_tags(tags, 'category')
         title = data['title']

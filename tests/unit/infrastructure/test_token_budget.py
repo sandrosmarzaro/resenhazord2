@@ -4,6 +4,7 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.agent.token_budget import TokenBudget, TokenBudgetPolicy
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
@@ -55,7 +56,7 @@ class TestRefillAt:
 
         refill = await budget.refill_at(data)
 
-        assert refill == datetime.fromtimestamp(_NOW + 61, TokenBudget.TIMEZONE)
+        assert refill == datetime.fromtimestamp(_NOW + 61, BR_TIMEZONE)
 
     @pytest.mark.anyio
     async def test_the_bucket_refills_over_time(self, clock):

@@ -29,14 +29,12 @@ class StickerCreator:
         quality_reduction: int = 0,
         seconds: int = VideoStickerEncoder.MAX_VIDEO_DURATION,
     ) -> bytes:
-        # Encoding a sticker that is already whole again only loses quality: the gateway
-        # rewrites its pack and author either way.
+        # Encoding a sticker that is already whole only loses quality.
         reusable = sticker_type == 'full' and not quality_reduction
         if reusable and await Work.cpu(self._is_whole_sticker, buffer):
             return buffer
         working_size = self._effective_working_size(quality_reduction)
-        # Animations search the highest quality that fits; the reduction only lowers how
-        # high they may go.
+        # The reduction only lowers how high the search may go.
         max_quality = self._effective_quality(quality_reduction, MAX_STICKER_QUALITY)
         if MediaFormat.is_video(buffer):
             encoder = VideoStickerEncoder(self._run_process, seconds)
@@ -44,8 +42,6 @@ class StickerCreator:
         if MediaFormat.is_animated_webp(buffer):
             return await AnimatedWebpEncoder.encode(buffer, sticker_type, max_quality, working_size)
         quality = self._effective_quality(quality_reduction)
-        # Pillow encoding is CPU-bound: off the event loop, the other in-flight commands
-        # keep running.
         return await Work.cpu(self._create_from_image, buffer, sticker_type, quality, working_size)
 
     @staticmethod

@@ -36,8 +36,6 @@ SIGNS: frozendict[str, SignInfo] = frozendict(
     }
 )
 
-# Maps all accepted input names (PT and EN) to API name.
-# Portuguese names first (bot is PT-first), then English.
 SIGN_LOOKUP: frozendict[str, str] = frozendict(
     {
         # Portuguese

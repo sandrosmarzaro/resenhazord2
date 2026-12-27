@@ -6,8 +6,8 @@ from datetime import datetime, timedelta
 import httpx
 import pytest
 
-from bot.data.football.football import BR_TIMEZONE
 from bot.data.football.market_dataset import MARKET_DATASET_URL
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.football import PlayerProfile, TmPlayer, TmSquadStats
 from bot.domain.services.football.market_dataset import MarketDataset, format_euros
 from tests.wiring import wired

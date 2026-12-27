@@ -68,9 +68,7 @@ def init_otel(settings: Settings, app: 'FastAPI') -> None:
 
 
 def _instrument(app: 'FastAPI') -> None:
-    # FastAPI is instrumented by instance (the app is already built at import time,
-    # so the global patch would miss it); httpx and aio-pika patch their libraries
-    # globally, covering the outbound API calls and the broker publish/consume path.
+    # FastAPI by instance: the app is built at import, before a global patch.
     FastAPIInstrumentor.instrument_app(app)
     HTTPXClientInstrumentor().instrument(  # type: ignore[union-attr]
         request_hook=_annotate_request, async_request_hook=_annotate_request_async
@@ -79,15 +77,10 @@ def _instrument(app: 'FastAPI') -> None:
 
 
 def _annotate_request(span: Span, request: RequestInfo) -> None:
-    # The host is the upstream's name for spanmetrics: http.url is the full URL, one
-    # series per query string, and the old semconv this instrumentation emits has no
-    # server.address of its own.
-    # The instrumentation also types the bare tuple httpx < 0.20 passed; httpx 0.20+
-    # always hands it a URL.
+    # http.url is one series per query string, so the host names the upstream.
     url = cast('httpx.URL', request.url)
     span.set_attribute('server.address', url.host)
-    # The Telegram Bot API carries the bot token in the URL path, which the httpx
-    # instrumentation records verbatim as http.url — readable by anyone on Grafana.
+    # The Telegram Bot API carries the bot's token in the URL path.
     redacted, count = _TELEGRAM_BOT_TOKEN.subn('/bot<redacted>', str(request.url))
     if count:
         span.set_attribute('http.url', redacted)
@@ -122,19 +115,14 @@ def _init_logs(endpoint: str, headers: dict[str, str], resource: Resource) -> No
     exporter = OTLPLogExporter(endpoint=f'{endpoint}/v1/logs', headers=headers)
     provider.add_log_record_processor(BatchLogRecordProcessor(exporter))
     set_logger_provider(provider)
-    # Bridge stdlib logging (where structlog emits) into the OTel logs pipeline, so
-    # every log ships to Loki as a structured record with the active trace's id
-    # attached — logs and traces cross-link in Grafana. Sentry stays untouched.
+    # Each log goes to Loki with the active trace's id.
     handler = LoggingHandler(logger_provider=provider)
     handler.addFilter(_without_structlog_internals)
     logging.getLogger().addHandler(handler)
 
 
 def _without_structlog_internals(record: logging.LogRecord) -> logging.LogRecord:
-    # structlog leaves its logger and method name on the record for the console formatter.
-    # The bridge would export them as attributes, and the logger is an object OTel can't
-    # encode: it warned once per line, which printed and shipped a second log each time.
-    # A copy, because the console handler shares the record.
+    # A copy without structlog's own fields, which OTel can't encode and the console still needs.
     exported = copy.copy(record)
     for name in ('_logger', '_name'):
         vars(exported).pop(name, None)
@@ -142,8 +130,7 @@ def _without_structlog_internals(record: logging.LogRecord) -> logging.LogRecord
 
 
 def _parse_headers(raw: str) -> dict[str, str]:
-    # OTEL_EXPORTER_OTLP_HEADERS form: comma-separated `key=value` pairs, e.g.
-    # `Authorization=Basic <base64>`. The value itself never contains '='.
+    # Pairs of key=value with commas, as in OTEL_EXPORTER_OTLP_HEADERS.
     headers: dict[str, str] = {}
     for pair in raw.split(','):
         key, sep, value = pair.partition('=')

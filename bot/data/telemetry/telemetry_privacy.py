@@ -1,7 +1,6 @@
 """What a bug report may carry out of the process into a public GitHub issue."""
 
-# Name fragments that mark the value next to them (`x_api_key=`, `"token": `,
-# `client_secret: `) as a credential. Matched case-insensitively, anywhere in the name.
+# Name fragments that mark the value next to them as a credential.
 SECRET_NAME_PARTS: tuple[str, ...] = (
     'auth',
     'credential',
@@ -14,8 +13,7 @@ SECRET_NAME_PARTS: tuple[str, ...] = (
     'token',
 )
 
-# Prefixes of provider credentials that show up bare in exception messages: Groq,
-# LangSmith, OpenAI-style, Slack, GitHub.
+# Groq, LangSmith, OpenAI-style, Slack and GitHub keys, which show up bare in messages.
 PROVIDER_KEY_PREFIXES: tuple[str, ...] = (
     'github_pat_',
     'gho_',
@@ -33,8 +31,7 @@ PROVIDER_KEY_PREFIXES: tuple[str, ...] = (
     'xoxs-',
 )
 
-# Field names that name a chat or a person: their whole value is hashed whatever it
-# looks like, since a Telegram or Discord id is too short to be told from a number.
+# Hashed whole by name: a Telegram or Discord id is too short to be told from a number.
 IDENTITY_FIELDS: frozenset[str] = frozenset(
     {
         'author_id',
@@ -55,10 +52,7 @@ IDENTITY_FIELDS: frozenset[str] = frozenset(
     }
 )
 
-# Field names a bug report may show, for log fields, span attributes and frame
-# arguments alike: names, codes, counts and durations. Any other name is dropped (or,
-# for a frame argument, shown as its type), free text above all, since its content
-# is the chat's.
+# What a bug report may show. Any other name is dropped, free text above all.
 SAFE_FIELDS: frozenset[str] = frozenset(
     {
         'attempt',

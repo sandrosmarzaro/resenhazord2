@@ -4,6 +4,7 @@ from datetime import datetime, time, timedelta
 from typing import ClassVar, Protocol
 from zoneinfo import ZoneInfo
 
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.chats.link_state import LinkState, LinkStatus
 
 
@@ -38,7 +39,6 @@ class SteadyPace:
 class WhatsAppPace:
     """Slow and uneven, since WhatsApp bans numbers that send in bulk."""
 
-    TIMEZONE: ClassVar[ZoneInfo] = ZoneInfo('America/Sao_Paulo')
     OPENS: ClassVar[time] = time(9)
     CLOSES: ClassVar[time] = time(21)
     A_DAY: ClassVar[int] = 100
@@ -56,11 +56,11 @@ class WhatsAppPace:
         self._now = now
 
     async def hold(self) -> float:
-        now = self._now(self.TIMEZONE)
-        opens = datetime.combine(now, self.OPENS, self.TIMEZONE)
+        now = self._now(BR_TIMEZONE)
+        opens = datetime.combine(now, self.OPENS, BR_TIMEZONE)
         if now < opens:
             return (opens - now).total_seconds()
-        midnight = datetime.combine(now, time.min, self.TIMEZONE)
+        midnight = datetime.combine(now, time.min, BR_TIMEZONE)
         if now.time() >= self.CLOSES or await self._tried_since(midnight) >= self.A_DAY:
             return (opens + timedelta(days=1) - now).total_seconds()
         if self._link and (await self._link()).status in self._BROKEN:

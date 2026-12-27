@@ -35,8 +35,7 @@ logger = structlog.get_logger()
 
 class PornoCommand(Command):
     MAX_PAGE = 50
-    # Where a law requires age verification (Arizona, Wyoming), xvideos leaves the player
-    # calls out of the page but keeps the mp4 in its JSON-LD contentUrl.
+    # Where a law requires age verification, xvideos keeps the mp4 only in the JSON-LD.
     VIDEO_URL_PATTERNS: ClassVar[tuple[str, ...]] = (
         r"setVideoUrlLow\('([^']+)'\)",
         r"setVideoUrlHigh\('([^']+)'\)",
@@ -48,8 +47,7 @@ class PornoCommand(Command):
         r'"thumbnailUrl"\s*:\s*\[?\s*"([^"]+)"',
     )
 
-    # The minors check and the search see the same plain string: anything outside it
-    # (invisible characters, lookalike letters, punctuation) splits the word instead.
+    # The minors check and the search must see the same plain string.
     NOT_SEARCHABLE: ClassVar[re.Pattern[str]] = re.compile(r'[^a-z0-9]+')
     INVISIBLE_CATEGORY = 'Cf'
 

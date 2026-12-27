@@ -61,7 +61,6 @@ class DownloadCommand(Command):
                 Reply.to(data).image_buffer(photo, media.title if index == 0 else None)
                 for index, photo in enumerate(media.photos)
             ]
-        # X GIFs are audio-less MP4s, which WhatsApp on Android rejects as a plain
-        # video ("something is wrong with the video file"); send them as GIFs.
+        # WhatsApp on Android rejects a video with no audio (X's GIFs), so it goes as a GIF.
         gif_playback = Mp4.is_silent(video)
         return [Reply.to(data).video_buffer(video, media.title, gif_playback=gif_playback)]

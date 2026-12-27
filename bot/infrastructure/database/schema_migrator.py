@@ -8,8 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 
 class SchemaMigrator:
-    # Migrating inside the app process spares the core node a second interpreter that
-    # re-imports the bot, the slowest part of a boot under CPU steal.
+    # Inside the app's process, which spares the core a second slow start of the interpreter.
     ALEMBIC_INI: ClassVar[Path] = Path(__file__).resolve().parents[3] / 'alembic.ini'
 
     @classmethod

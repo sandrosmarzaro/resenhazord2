@@ -4,7 +4,7 @@ import structlog
 from bot.data.games.pokemon_type_emojis import POKEMON_TYPE_EMOJIS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
-from bot.domain.commands.games.card_booster import BoosterConfig, CardItem, booster_reply
+from bot.domain.commands.games.card_booster import DEFAULT_BOOSTER, CardItem, booster_reply
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
@@ -15,7 +15,6 @@ logger = structlog.get_logger()
 
 
 class PokemonTCGCommand(Command):
-    BOOSTER_CONFIG = BoosterConfig()
     BASE_URL = 'https://api.tcgdex.net/v2/en'
     TIMEOUT = 30.0
     MAX_RETRIES = 3
@@ -44,7 +43,6 @@ class PokemonTCGCommand(Command):
                 data,
                 self._http,
                 self._fetch_booster_items,
-                config=self.BOOSTER_CONFIG,
                 upstream=self.config.name,
             )
 
@@ -81,7 +79,7 @@ class PokemonTCGCommand(Command):
         return None
 
     async def _fetch_booster_items(self) -> list[CardItem]:
-        results: list[CardItem | None] = [None] * self.BOOSTER_CONFIG.count
+        results: list[CardItem | None] = [None] * DEFAULT_BOOSTER.count
 
         async def _fetch(index: int) -> None:
             card = await self._fetch_single_card()
@@ -91,7 +89,7 @@ class PokemonTCGCommand(Command):
             )
 
         async with anyio.create_task_group() as tg:
-            for i in range(self.BOOSTER_CONFIG.count):
+            for i in range(DEFAULT_BOOSTER.count):
                 tg.start_soon(_fetch, i)
 
         return [r for r in results if r is not None]

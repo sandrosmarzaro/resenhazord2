@@ -1,10 +1,8 @@
 import calendar
 from dataclasses import dataclass
 from datetime import date
-from zoneinfo import ZoneInfo
 
 # The groups are Brazilian, so the day turns at midnight in Brasília.
-BIRTHDAY_TIMEZONE = ZoneInfo('America/Sao_Paulo')
 _LEAP_DAY = (29, 2)
 _LAST_DAY_OF_FEBRUARY = (28, 2)
 

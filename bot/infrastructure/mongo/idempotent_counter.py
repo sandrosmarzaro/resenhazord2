@@ -24,8 +24,7 @@ class IdempotentCounter:
         try:
             return await self._count_once(key)
         except DuplicateKeyError:
-            # The filter missed, so the upsert tried a second document with the same _id.
-            # Another key may have just created the first one, and then this one still counts.
+            # Another key may have just created the document, and then this one still counts.
             return await self._count_again(key)
 
     async def _count_again(self, key: str) -> int:

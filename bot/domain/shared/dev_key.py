@@ -11,8 +11,7 @@ class DevKey:
 
     @classmethod
     def of(cls, data: CommandData) -> str:
-        # Discord and Telegram send the bare user id. Namespaced, it can't be read as a
-        # WhatsApp number or LID, and it matches the discord:<id> that ,dev add stores.
+        # A bare Discord or Telegram id could be read as a WhatsApp number.
         if data.platform in cls._NAMESPACED_PLATFORMS:
             return f'{data.platform}:{data.sender_jid}'
         return data.sender_jid

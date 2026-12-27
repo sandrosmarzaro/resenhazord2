@@ -24,6 +24,7 @@ from bot.data.platform.broker_topology import (
 )
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
+from bot.domain.constants import MS_PER_SECOND
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.broker.trace_propagation import extract_trace_context
@@ -50,7 +51,6 @@ class CommandConsumer:
     DLQ_QUEUE = DEAD_LETTER_QUEUE
     MAX_ATTEMPTS: ClassVar[int] = RetryRouter.MAX_ATTEMPTS
     DOWNLOAD_MAX_ATTEMPTS: ClassVar[int] = RetryRouter.DOWNLOAD_MAX_ATTEMPTS
-    MS_PER_SECOND: ClassVar[int] = 1000
     UNEXPECTED_ERROR_MESSAGE: ClassVar[str] = 'Ocorreu um erro ao executar o comando.'
 
     def __init__(
@@ -86,7 +86,7 @@ class CommandConsumer:
             with sentry_sdk.isolation_scope():
                 envelope = json.loads(delivery.body)
                 if in_lane:
-                    record_lane_wait((time.time() - envelope['handed_off_at']) * self.MS_PER_SECOND)
+                    record_lane_wait((time.time() - envelope['handed_off_at']) * MS_PER_SECOND)
                 await self._process(envelope, envelope.get('attempt', 1), in_lane=in_lane)
         finally:
             track_in_flight(-1)

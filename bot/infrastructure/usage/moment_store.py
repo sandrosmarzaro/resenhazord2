@@ -7,6 +7,7 @@ from typing import ClassVar
 from sqlalchemy import ColumnElement, Integer, cast, extract, func, select
 from sqlalchemy.dialects.postgresql import Insert, insert
 
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.usage.moment import Moment
 from bot.domain.models.usage.traffic import Tally
 from bot.domain.models.usage.usage_map import HourTally, UsageMap
@@ -22,7 +23,6 @@ class MomentFilter:
 
 
 class SqlMomentStore:
-    TIMEZONE: ClassVar[str] = 'America/Sao_Paulo'
     # A statement takes 32767 values, and a row has ten.
     BATCH: ClassVar[int] = 1000
 
@@ -61,7 +61,7 @@ class SqlMomentStore:
     async def map(self, wanted: MomentFilter) -> UsageMap:
         total = func.sum(CommandMomentRow.runs)
         hour = cast(
-            extract('hour', func.timezone(self.TIMEZONE, CommandMomentRow.hour)), Integer
+            extract('hour', func.timezone(BR_TIMEZONE.key, CommandMomentRow.hour)), Integer
         ).label('hour_of_day')
         among = self._among(wanted)
         of_country = (

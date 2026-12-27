@@ -19,8 +19,7 @@ logger = structlog.get_logger()
 class BeerCommand(Command):
     SEARCH_URL = 'https://world.openfoodfacts.org/cgi/search.pl'
     PAGE_SIZE = 20
-    # Anonymous search answers 401 past page ~10; a logged-in session reaches the
-    # whole catalogue (~12k beers, ~620 pages).
+    # An anonymous search answers 401 past it.
     ANONYMOUS_MAX_PAGE = 10
     SESSION_MAX_PAGE = 600
 

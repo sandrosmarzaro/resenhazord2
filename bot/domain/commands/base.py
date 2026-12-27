@@ -10,6 +10,7 @@ from opentelemetry import trace
 from opentelemetry.trace import StatusCode, Tracer
 
 from bot.domain.builders.reply import Reply
+from bot.domain.constants import MS_PER_SECOND
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Flag, ParsedCommand, Platform
@@ -29,7 +30,6 @@ type EndListener = Callable[[CommandConfig, CommandData, BaseException | None], 
 class Command(ABC):
     _TRACER: ClassVar[Tracer] = trace.get_tracer(__name__)
     _OUTCOME: ClassVar[str] = 'command.outcome'
-    _MS_PER_SECOND: ClassVar[int] = 1000
     STATUS_ONLY_IN_GROUPS: ClassVar[str] = 'O *status* só funciona em grupo do WhatsApp! 📸'
     UPSTREAM_UNAVAILABLE: ClassVar[str] = (
         'O serviço desse comando não respondeu, tenta de novo daqui a pouco! ⏳'
@@ -100,7 +100,7 @@ class Command(ABC):
                 span.set_attribute(self._OUTCOME, outcome)
                 if error_type:
                     span.set_status(StatusCode.ERROR, error_type)
-                duration_ms = round((time.monotonic() - started) * self._MS_PER_SECOND)
+                duration_ms = round((time.monotonic() - started) * MS_PER_SECOND)
                 logger.info(
                     'command_completed',
                     command=self.config.name,

@@ -24,9 +24,7 @@ class ReplyCeiling:
     gateway fetches, and the ceiling is WhatsApp's for its type. Inline, the whole reply
     must fit MAX_BYTES."""
 
-    # The gateway holds a reply about four times over while it sends it, and a 47 MiB one
-    # took it past its 384 MiB limit in a loop (#437). Its ReplyConsumer.MAX_REPLY_BYTES
-    # parks anything larger, so the two must stay equal.
+    # Equal to the gateway's ReplyConsumer.MAX_REPLY_BYTES, which parks anything larger (#437).
     MAX_BYTES: ClassVar[int] = 24 * 1024 * 1024
     # Smaller media rides inline: a fetch costs more than its base64.
     REFERENCE_FROM_BYTES: ClassVar[int] = 1024 * 1024
@@ -52,8 +50,7 @@ class ReplyCeiling:
         logger.warning('reply_too_large', bytes=len(body), limit=cls.MAX_BYTES)
         return cls._notice(envelope_id, messages)
 
-    # A status copy carries its chat copy's media inline a second time. The chat copy
-    # alone may fit, and it keeps the links already published.
+    # A status copy repeats its chat copy's media, and the chat copy alone may fit.
     @classmethod
     def _chat_only(
         cls, envelope_id: str, messages: list[BotMessage], urls: list[str | None]

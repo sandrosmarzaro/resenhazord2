@@ -171,3 +171,19 @@ class TestMultiWordAliasMatching:
         assert cmd is not None
         assert cmd.matches(',rule34') is True
         assert cmd.matches(',rule 34') is True
+
+
+class TestSpelling:
+    @pytest.mark.parametrize('text', [',áudio', ',audio', ',ÁUDIO oi'])
+    def test_a_name_answers_without_its_accent(self, text):
+        registry = CommandRegistry()
+        audio = _named('áudio')
+        registry.register(audio)
+
+        assert registry.get_strategy(text) is audio
+
+    def test_another_letter_in_place_of_the_accented_one_is_no_command(self):
+        registry = CommandRegistry()
+        registry.register(_named('áudio'))
+
+        assert registry.get_strategy(',xudio') is None

@@ -4,12 +4,13 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any, ClassVar, Self
+from typing import Any, Self
 
 import aio_pika
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
 
 from bot.data.platform.broker_topology import COMMANDS_QUEUE, DEAD_LETTER_QUEUE
+from bot.data.platform.panel import MAX_LISTED
 
 
 class LetterAction(StrEnum):
@@ -47,8 +48,7 @@ class DeadLetter:
 
     @staticmethod
     def _failed_at(message: AbstractIncomingMessage) -> datetime | None:
-        # RetryRouter parks a command with a new message, dated on publish. A poison one is
-        # dead-lettered by the broker, which dates each queue it died in.
+        # RetryRouter dates its message on publish, and the broker dates each queue of a poison one.
         deaths: Any = message.headers.get('x-death') or []
         times = [message.timestamp, *(death['time'] for death in deaths)]
         return max(filter(None, times), default=None)
@@ -58,7 +58,6 @@ class DeadLetters:
     """The commands DLQ, for the dlq:replay task and the owner's screen (ADR 0004)."""
 
     # Each unacked message stays in the broker's memory until the listing ends.
-    MAX_LISTED: ClassVar[int] = 100
 
     def __init__(self, rabbitmq_url: str) -> None:
         self._url = rabbitmq_url
@@ -69,7 +68,7 @@ class DeadLetters:
         async def read(channel: AbstractChannel) -> list[DeadLetter]:
             queue = await channel.get_queue(DEAD_LETTER_QUEUE)
             letters: list[DeadLetter] = []
-            while len(letters) < self.MAX_LISTED and (message := await queue.get(fail=False)):
+            while len(letters) < MAX_LISTED and (message := await queue.get(fail=False)):
                 letters.append(DeadLetter.of(message))
             return letters
 

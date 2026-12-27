@@ -8,8 +8,7 @@ from langchain_core.runnables import RunnableConfig
 from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.example_selector import ExampleSelector
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
-from bot.data.agent.agent_replies import ASK_AGAIN_QUESTION
-from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
+from bot.data.agent.agent_replies import ASK_AGAIN_QUESTION, CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
 from bot.domain.models.agent.conversation import Conversation
 from bot.domain.models.agent.retrieved_example import RetrievedExample
@@ -41,8 +40,7 @@ class AgentGraphNodes:
     """LangGraph glue: each node loads the turn, delegates, and stores primitives back.
     The conversation rules live in Conversation; the edges in GraphAgentOrchestrator."""
 
-    # A reply that keeps waiting stores its text as the pending question, plus the
-    # decision's command when there is one (that makes it a yes/no confirmation).
+    # What waits for an answer stores its text, and the command when it is a yes or no.
     _REPLIES: ClassVar[frozendict[str, _ReplySpec]] = frozendict(
         {
             'ask': _ReplySpec(CLARIFY_PREFIX, keeps_waiting=True),
@@ -127,8 +125,7 @@ class AgentGraphNodes:
         result = self._run(config, command)
         return self._finish(AgentDecision(AgentOutcome.CONFIRMED), result, Conversation())
 
-    # Async with nothing to await: LangGraph runs a plain node in a thread, where the capture
-    # couldn't start its background save.
+    # Async, or LangGraph would run it in a thread, where the capture can't start its save.
     async def _confirm(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
         curation_id = self._feedback.proposed(data_of(config), decision_of(state))
         turn = self._propose(state, config)

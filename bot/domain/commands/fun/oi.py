@@ -33,8 +33,7 @@ class OiCommand(Command):
         if data.platform in self.NATIVE_MENTION_PLATFORMS:
             return [Reply.to(data).text(self.GREETING.format(mention=self._format_mention(data)))]
 
-        # WhatsApp only renders mentions inside groups; in a private chat an @number shows
-        # up as raw text, so greet the person by name instead.
+        # WhatsApp shows a mention as raw text in a private chat.
         if not data.is_group:
             return [Reply.to(data).text(self.GREETING.format(mention=data.push_name or 'você'))]
 

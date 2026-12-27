@@ -1,6 +1,15 @@
 from collections.abc import Awaitable, Callable
 from typing import ClassVar
 
+from bot.data.bot.block_replies import (
+    ADMIN_REFUSED,
+    BLOCKED,
+    LISTED,
+    NO_TARGET,
+    NOBODY,
+    UNBLOCKED,
+    UNSUPPORTED,
+)
 from bot.domain.builders.reply import Reply
 from bot.domain.models.chats.chat_config import ChatKey, ChatType
 from bot.domain.models.command.command_data import CommandData
@@ -16,15 +25,6 @@ Handler = Callable[[CommandData, WhatsAppPort], Awaitable[BotMessage]]
 
 class MemberBlocks:
     VERBS: ClassVar[frozenset[str]] = frozenset({'bloquear', 'desbloquear', 'bloqueados'})
-    _UNSUPPORTED: ClassVar[str] = (
-        '🚧 Por enquanto só dá pra bloquear membros em grupos do WhatsApp.'
-    )
-    _NO_TARGET: ClassVar[str] = '❓ Marque quem bloquear ou liberar: *,config bloquear @fulano*.'
-    _ADMIN_REFUSED: ClassVar[str] = '🙅 Admin não pode ser bloqueado.'
-    _BLOCKED: ClassVar[str] = '🚫 {mentions} não pode mais usar o bot neste grupo.'
-    _UNBLOCKED: ClassVar[str] = '✅ {mentions} liberado.'
-    _LISTED: ClassVar[str] = 'Bloqueados neste grupo: {mentions}'
-    _NOBODY: ClassVar[str] = 'Ninguém bloqueado neste grupo. ✅'
 
     def __init__(self, store: ConfigStorePort) -> None:
         self._store = store
@@ -37,40 +37,39 @@ class MemberBlocks:
     async def apply(
         self, data: CommandData, verb: str, whatsapp: WhatsAppPort | None
     ) -> BotMessage:
-        # Discord and Telegram mentions don't reach the core as user ids yet, so only a
-        # WhatsApp group can name whom to block.
+        # Discord and Telegram mentions don't reach the core as user ids yet.
         is_whatsapp = (data.platform or Platform.WHATSAPP) == Platform.WHATSAPP
         if whatsapp is None or not data.is_group or not is_whatsapp:
-            return Reply.to(data).text(self._UNSUPPORTED)
+            return Reply.to(data).text(UNSUPPORTED)
         return await self._verbs[verb](data, whatsapp)
 
     async def _block(self, data: CommandData, whatsapp: WhatsAppPort) -> BotMessage:
         mentioned = normalize_jids(data.mentioned_jids)
         if not mentioned:
-            return Reply.to(data).text(self._NO_TARGET)
+            return Reply.to(data).text(NO_TARGET)
         metadata = await whatsapp.group_metadata(data.jid)
         entries = [self._entry(metadata['participants'], jid) for jid in mentioned]
         if any(entry.get('admin') for entry in entries):
-            return Reply.to(data).text(self._ADMIN_REFUSED)
+            return Reply.to(data).text(ADMIN_REFUSED)
         members = [BlockedMember.of_participant(entry) for entry in entries]
         await self._store.block_members(self._key(data), members)
-        return self._mentioning(data, self._BLOCKED, mentioned)
+        return self._mentioning(data, BLOCKED, mentioned)
 
     async def _unblock(self, data: CommandData, _whatsapp: WhatsAppPort) -> BotMessage:
         # The store lifts a member by either form, so the mention needs no metadata lookup.
         mentioned = normalize_jids(data.mentioned_jids)
         if not mentioned:
-            return Reply.to(data).text(self._NO_TARGET)
+            return Reply.to(data).text(NO_TARGET)
         members = [BlockedMember(key=jid) for jid in mentioned]
         await self._store.unblock_members(self._key(data), members)
-        return self._mentioning(data, self._UNBLOCKED, mentioned)
+        return self._mentioning(data, UNBLOCKED, mentioned)
 
     async def _list(self, data: CommandData, _whatsapp: WhatsAppPort) -> BotMessage:
         config = await self._store.load(data.platform or '', data.jid)
         keys = [member.key for member in config.blocked]
         if not keys:
-            return Reply.to(data).text(self._NOBODY)
-        return self._mentioning(data, self._LISTED, keys)
+            return Reply.to(data).text(NOBODY)
+        return self._mentioning(data, LISTED, keys)
 
     @staticmethod
     def _entry(participants: list[dict], jid: str) -> dict:

@@ -21,22 +21,17 @@ _retries = _meter.create_counter(
 _dlq = _meter.create_counter(
     'command.dlq', unit='1', description='Commands dead-lettered after exhausting retries'
 )
-# The agent's NL->command mapping is not a broker command span, so its RED
-# metrics can't be derived by the spanmetrics connector. This counter carries
-# the outcome, provider, and prompt version so Grafana can chart which prompt
-# version and provider produce which mapping outcomes.
+# Not a broker span, so the spanmetrics connector can't derive it.
 _agent_mappings = _meter.create_counter(
     'agent.mappings', unit='1', description='Agent natural-language to command mappings'
 )
 
-# Whether the command the agent ran was among the examples retrieval handed the
-# LLM: hits over all judged runs is the retrieval recall@k on real traffic.
+# Hits over all runs are the retrieval's recall on real traffic.
 _agent_retrievals = _meter.create_counter(
     'agent.retrievals', unit='1', description='Agent runs judged on the retrieved examples'
 )
 
-# What the providers report the agent's LLM calls cost, and the calls a token
-# budget refused (or would refuse in a dry run): together they size the budgets.
+# With the calls that a budget refused, or would refuse in a dry run.
 _agent_tokens = _meter.create_counter(
     'agent.tokens', unit='1', description='LLM tokens the agent spent'
 )
@@ -45,9 +40,7 @@ _agent_budget_rejections = _meter.create_counter(
 )
 
 
-# Every caught upstream failure already logs `upstream_failed` with a named
-# upstream (31 call sites); the logging pipeline counts them here, so integration
-# health is a metric without touching each site.
+# Counted from the upstream_failed logs, so no call site needs to know of it.
 _upstream_failures = _meter.create_counter(
     'upstream.failures', unit='1', description='Third-party API failures the bot caught'
 )
@@ -57,9 +50,7 @@ def record_upstream_failure(upstream: str) -> None:
     _upstream_failures.add(1, {'upstream': upstream})
 
 
-# Saturation of the broker consumer: deliveries held at once (prefetch caps it at
-# 4 for commands, 1 for the exclusive queue) and how long an exclusive command (,dl)
-# waited in its queue.
+# The prefetch caps it at 4 commands and 1 exclusive.
 _in_flight = _meter.create_up_down_counter(
     'command.in_flight', unit='1', description='Command deliveries being processed'
 )
@@ -80,8 +71,6 @@ def record_lane_wait(milliseconds: float) -> None:
     _lane_wait.record(milliseconds)
 
 
-# Commands the gate turned away, by reason, so a flow table can show how many
-# matched commands never ran and why, and a compliance view the NSFW ones.
 _rejections = _meter.create_counter(
     'command.rejections', unit='1', description='Matched commands the gate refused to run'
 )
@@ -106,8 +95,7 @@ def record_agent_mapping(outcome: str, provider: str, prompt_version: str) -> No
         'agent.prompt.version': prompt_version,
     }
     _agent_mappings.add(1, dimensions)
-    # Stamp the same dimensions on the enclosing command.handle span so a single
-    # trace can be tied to the prompt version and outcome that produced it.
+    # The same on the span, so a trace tells its prompt version and outcome.
     span = trace.get_current_span()
     for key, value in dimensions.items():
         span.set_attribute(key, value)

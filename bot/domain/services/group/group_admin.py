@@ -42,8 +42,6 @@ class GroupAdminService:
 
     @staticmethod
     def is_sender_admin(data: CommandData, participants: list[dict]) -> bool:
-        # For callers that already hold the group's participants, so the check costs no
-        # second metadata round trip.
         if data.is_admin is not None:
             return data.is_admin
         sender = data.participant or data.sender_jid

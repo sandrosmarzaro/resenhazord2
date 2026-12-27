@@ -87,8 +87,7 @@ class MemberGroups:
         role = await self._roles.of(session)
         if role is None:
             return None
-        # In the chat a blocked member gets no answer, not even to ,login. The block may be
-        # stored under either of the ids WhatsApp gives a person.
+        # WhatsApp gives a person two ids, and the block may be under either.
         person = self._sender(session, await self._roles.other_id(session))
         if await self._config.is_blocked(person):
             return None

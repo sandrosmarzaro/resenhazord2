@@ -19,19 +19,14 @@ type Encode = Callable[[EncodePlan], Awaitable[bytes]]
 
 
 class FrameRateLadder:
-    # libwebp encodes every frame of an animation whole, so a sticker weighs its
-    # frame count times the bytes one frame takes at that quality. frame_bytes measures
-    # that on a sample of the clip, once per quality. Each one costs ~2 s on the core
-    # node, so the search tries a few qualities and stops this close to the best.
+    # Each try costs ~2 s on the core, so the search stops this close to the best.
     QUALITY_TOLERANCE: ClassVar[int] = 4
     MAX_PROBES: ClassVar[int] = 3
     LOWEST_QUALITY: ClassVar[int] = min(floor for _, floor in STICKER_FPS_LADDER)
-    # The sample misjudges a clip whose encoder reuses what didn't change between
-    # frames: one more encode, aimed by how far the first one landed from the limit.
+    # One more encode for a clip that the sample misjudged.
     MAX_ENCODES: ClassVar[int] = 2
     FULL_ENOUGH: ClassVar[float] = 0.9
-    # A video's sample lands within ~2% of its encode: aiming this far under the limit
-    # spares the second full encode, ~20 s on the core node.
+    # This far under the limit, a second encode of ~20 s is rarely needed.
     FIRST_AIM: ClassVar[float] = 0.97
 
     def __init__(self, clip: VideoClip, frame_bytes: FrameBytes) -> None:
@@ -81,9 +76,7 @@ class FrameRateLadder:
         for fps, floor in STICKER_FPS_LADDER:
             yield min(fps, self._clip.fps), min(floor, max_quality)
 
-    # The floor fits and the ceiling misses. Sizes soar near the top (q85 to q95 doubles
-    # them), so the first try halves the range; past it they grow almost in a straight
-    # line, and each next try guesses where they cross the budget.
+    # The floor fits and the ceiling misses. Sizes soar near the top, so the first try halves it.
     async def _highest_quality(self, fps: float, floor: int, ceiling: int, budget: int) -> int:
         target = budget / self._clip.frames_at(fps)
         guess = (floor + ceiling) // 2

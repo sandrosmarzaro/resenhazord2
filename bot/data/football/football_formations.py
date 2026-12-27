@@ -3,9 +3,7 @@
 import random
 from dataclasses import dataclass
 
-# x: 0.0 = left edge, 1.0 = right edge
-# y: 0.0 = top of canvas (attack end / enemy goal), 1.0 = bottom (goalkeeper end)
-# Penalty area: y 0.0-0.18 (attack) and y 0.82-1.0 (defense)
+# x goes from left to right, and y from the enemy goal (0.0) to the goalkeeper (1.0).
 
 
 @dataclass(frozen=True)

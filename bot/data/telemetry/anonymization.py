@@ -7,8 +7,7 @@ _PHONE = '[telefone]'
 
 PLACEHOLDERS: tuple[str, ...] = (PERSON, _LINK, _EMAIL, _PHONE)
 
-# WhatsApp wraps a contact's name, spaces included, in invisible marks. A cut text may have
-# lost the closing one.
+# WhatsApp wraps a contact's name in invisible marks, and a cut text may lose the closing one.
 CONTACT_NAME = re.compile(r'@\u2068[^\u2069]*(?:\u2069|$)')
 
 # In this order: a link may hold an email, and a JID looks like one and holds a phone number.

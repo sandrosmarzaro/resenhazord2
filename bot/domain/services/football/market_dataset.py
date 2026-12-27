@@ -16,7 +16,6 @@ from typing import ClassVar
 import sentry_sdk
 import structlog
 
-from bot.data.football.football import BR_TIMEZONE
 from bot.data.football.market_dataset import (
     CLUB_BADGE_URL,
     EUROS_PER_MILLION,
@@ -27,6 +26,7 @@ from bot.data.football.market_dataset import (
     SEASON_START_MONTH,
 )
 from bot.data.football.nationality_flags import nationality_flag
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.football import PlayerProfile, TmPlayer, TmSquadStats
 from bot.domain.shared.work import Work
 from bot.ports.outside.http_port import HttpPort

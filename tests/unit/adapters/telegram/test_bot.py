@@ -7,6 +7,7 @@ from telegram.error import InvalidToken, NetworkError, RetryAfter, TelegramError
 from telegram.ext import ChatMemberHandler
 
 from bot.adapters.telegram.bot import TelegramBot
+from bot.data.platform.telegram import NAME_MAX_LENGTH
 from bot.domain.models.chats.announcement import Notice
 from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.people.member_session import MemberRole
@@ -49,7 +50,7 @@ class TestNormalizeName:
 
     def test_caps_length(self):
         result = TelegramBot._normalize_name('a' * 50)
-        assert len(result) == TelegramBot.NAME_MAX_LENGTH
+        assert len(result) == NAME_MAX_LENGTH
 
 
 class TestIsMenuEligible:

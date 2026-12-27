@@ -6,6 +6,7 @@ from typing import ClassVar
 import jwt
 
 from bot.domain.models.people.member_session import MemberSession
+from bot.infrastructure.access.signing import SESSION_ALGORITHM
 
 
 class InvalidSessionError(Exception):
@@ -18,7 +19,6 @@ class SessionTokens:
 
     TTL_SECONDS: ClassVar[int] = 900
     MAX_SECONDS: ClassVar[int] = 3600
-    _ALGORITHM: ClassVar[str] = 'HS256'
     _CLAIMS: ClassVar[tuple[str, ...]] = ('sub', 'chat', 'role', 'login_at')
 
     # Sentry records local variables by their repr.
@@ -30,14 +30,14 @@ class SessionTokens:
     def issue(self, session: MemberSession) -> str:
         expires = min(int(self.clock()) + self.TTL_SECONDS, session.login_at + self.MAX_SECONDS)
         claims = {**asdict(session), 'aud': self.audience, 'exp': expires}
-        return jwt.encode(claims, self.secret, algorithm=self._ALGORITHM)
+        return jwt.encode(claims, self.secret, algorithm=SESSION_ALGORITHM)
 
     def read(self, token: str) -> MemberSession:
         try:
             claims = jwt.decode(
                 token,
                 self.secret,
-                algorithms=[self._ALGORITHM],
+                algorithms=[SESSION_ALGORITHM],
                 audience=self.audience,
                 options={'require': ['exp', *self._CLAIMS]},
             )

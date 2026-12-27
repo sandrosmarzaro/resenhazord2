@@ -8,8 +8,7 @@ from bot.domain.shared.jid import normalize_jid, participant_jids
 
 @dataclass(frozen=True)
 class BlockedMember:
-    # WhatsApp names one member by LID or by phone number, and the core can't map one to
-    # the other. A member keeps both forms, so a block set through one matches the other.
+    # A LID and a phone number can't be mapped to each other, so a member keeps both.
     key: str
     alt_key: str | None = None
 
@@ -24,7 +23,6 @@ class BlockedMember:
 
     @classmethod
     def of_sender(cls, data: CommandData) -> Self:
-        # A LID-addressed group sends the phone number as sender_jid and the LID as
-        # participant, so the sender matches a block stored under either form.
+        # A group with LIDs sends the phone number as sender_jid and the LID as participant.
         alt_key = normalize_jid(data.participant) if data.participant else None
         return cls(key=normalize_jid(DevKey.of(data)), alt_key=alt_key)

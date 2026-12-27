@@ -27,8 +27,7 @@ class MediaSpool:
     SWEEP_SECONDS: ClassVar[int] = 60
     DEFAULT_DIRECTORY: ClassVar[str] = 'resenhazord-media'
     PRIVATE_MODE: ClassVar[int] = 0o700
-    # A media id, as a download or a link names it, then the extensions yt-dlp, ffmpeg
-    # and the RedGifs download add: .mp4, .f137.mp4.part, .mp4.part-Frag3, .download.
+    # A media id and the extensions that yt-dlp, ffmpeg and RedGifs add to it.
     OWN_NAME: ClassVar[re.Pattern[str]] = re.compile(r'[0-9a-f]{32}(\.[A-Za-z0-9-]+)*')
 
     path: Path
@@ -42,8 +41,7 @@ class MediaSpool:
             path.mkdir(mode=cls.PRIVATE_MODE)
         if cls._is_own_private_directory(path):
             return cls(path)
-        # The temp directory is shared, and the sweep must never follow someone else's
-        # entry, so a name taken there gets a fresh directory for this run instead.
+        # The temp directory is shared, so a name someone else took is never swept.
         logger.warning('media_spool_default_untrusted', path=str(path))
         return cls(Path(tempfile.mkdtemp(prefix=f'{cls.DEFAULT_DIRECTORY}-')))
 

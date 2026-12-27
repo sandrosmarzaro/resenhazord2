@@ -10,8 +10,15 @@ from typing import Any, ClassVar
 
 import structlog
 
-from bot.data.football.espn_leagues import SCOREBOARD_LEAGUES, ScoreboardLeague
-from bot.data.football.football import BR_TIMEZONE, LeagueInfo
+from bot.data.football.espn_leagues import (
+    HALFTIME_LABEL,
+    SCOREBOARD_LEAGUES,
+    SCOREBOARD_URL,
+    STANDINGS_URL,
+    ScoreboardLeague,
+)
+from bot.data.football.football import LeagueInfo
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import MatchStatus, TmLiveMatch, TmStandingRow
 from bot.ports.outside.http_port import HttpPort
@@ -20,13 +27,6 @@ logger = structlog.get_logger()
 
 
 class EspnService:
-    _STANDINGS_URL: ClassVar[str] = (
-        'https://site.web.api.espn.com/apis/v2/sports/soccer/{slug}/standings'
-    )
-
-    _SCOREBOARD_URL: ClassVar[str] = (
-        'https://site.web.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard'
-    )
     _STATES: ClassVar[frozendict[str, MatchStatus]] = frozendict(
         {
             'pre': MatchStatus.NOT_STARTED,
@@ -36,7 +36,6 @@ class EspnService:
     )
     _POSTPONED: ClassVar[str] = 'STATUS_POSTPONED'
     _HALFTIME: ClassVar[str] = 'STATUS_HALFTIME'
-    _HALFTIME_LABEL: ClassVar[str] = 'Intervalo'
     UNAVAILABLE_MESSAGE: ClassVar[str] = 'A ESPN não respondeu agora, tenta de novo! ⚽'
     FIRST_STAGE: ClassVar[int] = 1
     _NON_JSON_ATTEMPTS: ClassVar[int] = 2
@@ -64,7 +63,7 @@ class EspnService:
         return matches
 
     async def _fetch_league_scoreboard(self, league: ScoreboardLeague) -> list[TmLiveMatch]:
-        payload = await self._scoreboard_payload(self._SCOREBOARD_URL.format(slug=league.slug))
+        payload = await self._scoreboard_payload(SCOREBOARD_URL.format(slug=league.slug))
         return [self._parse_event(event, league) for event in payload.get('events', [])]
 
     async def _scoreboard_payload(self, url: str) -> dict[str, Any]:
@@ -117,14 +116,14 @@ class EspnService:
             kickoff_utc = datetime.fromisoformat(kickoff)
             return kickoff_utc.astimezone(BR_TIMEZONE).strftime('%H:%M')
         if status['type']['name'] == cls._HALFTIME:
-            return cls._HALFTIME_LABEL
+            return HALFTIME_LABEL
         return status['displayClock']
 
     async def fetch_standings(
         self, league: LeagueInfo, season_type: int | None = None
     ) -> list[TmStandingRow]:
         params = {'seasontype': season_type} if season_type else None
-        url = self._STANDINGS_URL.format(slug=league.espn_slug)
+        url = STANDINGS_URL.format(slug=league.espn_slug)
         response = await self._http.get(url, params=params)
         response.raise_for_status()
         groups = [child['standings']['entries'] for child in response.json().get('children', [])]

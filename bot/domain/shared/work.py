@@ -18,8 +18,7 @@ from opentelemetry.trace import Link, Tracer
 
 class Work:
     _TRACER: ClassVar[Tracer] = trace.get_tracer(__name__)
-    # The automatic exception record would copy the message onto the span, and a
-    # message can carry a URL with secrets in it. The command span classifies the error.
+    # An automatic record would copy a message that may carry a URL with secrets.
     _QUIET: ClassVar[frozendict[str, bool]] = frozendict(
         {
             'record_exception': False,
@@ -32,8 +31,6 @@ class Work:
         # A partial names its function, a callable object its class.
         target = getattr(func, 'func', func)
         name = f'cpu {getattr(target, "__qualname__", type(target).__qualname__)}'
-        # No automatic exception record: the message can carry a URL with secrets in
-        # it, and the command span already classifies the failure.
         with cls._TRACER.start_as_current_span(
             name,
             attributes={'work.kind': 'cpu'},

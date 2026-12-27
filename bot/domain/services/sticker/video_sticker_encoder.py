@@ -13,11 +13,9 @@ from bot.ports.outside.process_port import ProcessPort
 
 class VideoStickerEncoder:
     MAX_VIDEO_DURATION: ClassVar[int] = 10
-    # Frames spread over the clip that a sticker's size is measured on: libwebp encodes
-    # each frame whole, so 20 of them predict the full encode within about 1%.
+    # libwebp encodes each frame whole, so 20 of them predict the size within about 1%.
     SAMPLE_FRAMES: ClassVar[int] = 20
-    # Any member can hand over the video: a crafted one can be an hls or concat
-    # playlist that makes ffmpeg fetch URLs or read local files.
+    # Only the input file: a crafted video can be a playlist that fetches URLs or reads local files.
     INPUT_ARGS: ClassVar[tuple[str, ...]] = (
         '-protocol_whitelist',
         'file',
@@ -66,8 +64,7 @@ class VideoStickerEncoder:
         )
         return VideoClip.from_probe(json.loads(stdout), self._seconds)
 
-    # Shaped once into a lossless file, so each quality the ladder tries encodes only
-    # the sample instead of decoding the whole video again.
+    # Lossless, so each quality tried encodes only the sample.
     async def _sample(self, source: Path, filter_graph: str) -> Path:
         sample = source.with_name('sample.mkv')
         await self._run(
@@ -144,6 +141,5 @@ class VideoStickerEncoder:
             )
         mask = VIDEO_ALPHA_MASKS.get(sticker_type)
         shape = f",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='{mask}'" if mask else ''
-        # fps first: the frames it drops are never converted or scaled, which halves the
-        # sample's time on the core node.
+        # fps first: the frames it drops are never converted, which halves the time on the core.
         return f'fps={fps:g},format=rgba,{fit}{shape},scale=512:512:flags=neighbor'

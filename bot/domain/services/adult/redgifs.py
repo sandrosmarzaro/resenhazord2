@@ -35,8 +35,6 @@ class RedGifs:
     # Tags people also put on videos that aren't it. RedGifs files each item under its own.
     SEXUALITIES: ClassVar[frozenset[str]] = frozenset({'gay', 'lesbian', 'trans'})
     VIDEOS_ONLY = 'g'
-    DOWNLOAD_SUFFIX = '.download'
-    VIDEO_SUFFIX = '.mp4'
 
     def __init__(self, http: HttpPort, downloads: DownloadPort, mp4_remux: Mp4Remux) -> None:
         self._http = http
@@ -57,12 +55,11 @@ class RedGifs:
         return RedGifsMedia(url=item['urls']['sd'], is_video=item['type'] == self.VIDEO_TYPE)
 
     async def download(self, video_url: str, target: DownloadTarget | None = None) -> bytes | Path:
-        # WhatsApp rejects RedGifs' mp4 as is, so it goes remuxed, not as a URL. Both
-        # files stay on disk: by reference, only the remuxed one's path comes back.
+        # WhatsApp rejects RedGifs' mp4 as it is, so it goes remuxed.
         target = target or DownloadTarget.for_reply()
         with target.file() as name:
-            source = name.with_suffix(self.DOWNLOAD_SUFFIX)
-            video = name.with_suffix(self.VIDEO_SUFFIX)
+            source = name.with_suffix('.download')
+            video = name.with_suffix('.mp4')
             await self._fetch(video_url, source, target.max_bytes)
             try:
                 await self._mp4_remux.remux(source, video)

@@ -11,13 +11,9 @@ from bot.domain.shared.work import Work
 
 
 class AnimatedWebpEncoder:
-    # libwebp's default effort, as ffmpeg and Pillow's still images use. Pillow saves
-    # animations with method 0: ~40% bigger, and its size dips at some qualities (q89
-    # halves the detail), which breaks the quality search.
+    # Pillow saves animations with method 0: ~40% bigger, and it breaks the quality search.
     _METHOD: ClassVar[int] = 4
 
-    # Pillow encoding is CPU-bound: off the event loop, the other in-flight commands
-    # keep running.
     @classmethod
     async def encode(
         cls, buffer: bytes, sticker_type: str, max_quality: int, working_size: int

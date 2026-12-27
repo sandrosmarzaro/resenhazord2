@@ -11,7 +11,7 @@ from bot.adapters.http.auth.owner_auth import owner_from_the_panel
 from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
 from bot.adapters.http.schemas.group import ChatImport, ListedChat
 from bot.application.chats.chat_directory import ChatDirectory, ChatUnavailableError
-from bot.application.usage.usage_counter import UsageCounter
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.database.chat_store import SqlChatStore
 
@@ -32,7 +32,7 @@ router = APIRouter(prefix='/v1/chats', dependencies=[Depends(staff_with(OwnerSco
 @router.get('')
 async def list_chats(store: Store) -> list[ListedChat]:
     """The most used in the last 30 days first."""
-    since = datetime.now(UsageCounter.TIMEZONE).date() - USE_PERIOD
+    since = datetime.now(BR_TIMEZONE).date() - USE_PERIOD
     return [
         ListedChat(
             id=use.chat.id,
