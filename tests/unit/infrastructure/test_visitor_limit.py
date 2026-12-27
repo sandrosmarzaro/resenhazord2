@@ -29,11 +29,11 @@ class TestRefuses:
 
     @pytest.mark.anyio
     async def test_a_visitor_has_a_limit_for_the_day(self, limit, mocker):
-        mocker.patch.object(VisitorLimit, 'BURST', Quota('burst', writes=100, seconds=600))
+        mocker.patch.object(VisitorLimit, 'BURST', Quota('burst', writes=1000, seconds=600))
 
-        answers = await _ask(limit, '203.0.113.9', 41)
+        answers = await _ask(limit, '203.0.113.9', 101)
 
-        assert answers == [None] * 40 + [VisitorLimit.DAY]
+        assert answers == [None] * 100 + [VisitorLimit.DAY]
 
     @pytest.mark.anyio
     async def test_who_is_refused_spends_nothing_of_the_others(self, limit, mocker):
