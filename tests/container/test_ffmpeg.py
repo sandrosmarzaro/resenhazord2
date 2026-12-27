@@ -10,6 +10,7 @@ pytestmark = pytest.mark.container
 MAKE_MEDIA = """
 import asyncio, subprocess, sys
 from pathlib import Path
+from bot.infrastructure.child_process import run_process
 
 def make(*args):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', *args], check=True)
@@ -35,7 +36,7 @@ class TestVideoSticker:
     def test_video_becomes_an_animated_sticker(self, core_container) -> None:
         snippet = """
 from bot.domain.services.sticker_creator import StickerCreator
-sys.stdout.buffer.write(asyncio.run(StickerCreator.create(clip)))
+sys.stdout.buffer.write(asyncio.run(StickerCreator(run_process).create(clip)))
 """
 
         sticker = Image.open(io.BytesIO(run(core_container, snippet)))
@@ -47,7 +48,7 @@ class TestStickerAudio:
     def test_video_soundtrack_becomes_ogg(self, core_container) -> None:
         snippet = """
 from bot.domain.services.sticker.sticker_audio import StickerAudio
-sys.stdout.buffer.write(asyncio.run(StickerAudio.from_video(clip)))
+sys.stdout.buffer.write(asyncio.run(StickerAudio(run_process).from_video(clip)))
 """
 
         audio = run(core_container, snippet)
@@ -60,8 +61,8 @@ class TestStickerVideo:
         snippet = """
 from bot.domain.services.sticker.sticker_audio import StickerAudio
 from bot.domain.services.sticker.sticker_video import StickerVideo
-audio = asyncio.run(StickerAudio.from_video(clip))
-sys.stdout.buffer.write(asyncio.run(StickerVideo.render(gif, audio, animated=True)))
+audio = asyncio.run(StickerAudio(run_process).from_video(clip))
+sys.stdout.buffer.write(asyncio.run(StickerVideo(run_process).render(gif, audio, animated=True)))
 """
 
         video = run(core_container, snippet)
@@ -71,7 +72,7 @@ sys.stdout.buffer.write(asyncio.run(StickerVideo.render(gif, audio, animated=Tru
     def test_gif_becomes_silent_mp4(self, core_container) -> None:
         snippet = """
 from bot.domain.services.sticker.sticker_video import StickerVideo
-sys.stdout.buffer.write(asyncio.run(StickerVideo.silent(gif)))
+sys.stdout.buffer.write(asyncio.run(StickerVideo(run_process).silent(gif)))
 """
 
         video = run(core_container, snippet)
@@ -112,7 +113,7 @@ class TestMp4Remux:
     def test_video_is_remuxed_into_a_fresh_mp4(self, core_container) -> None:
         snippet = """
 from bot.domain.services.mp4_remux import Mp4Remux
-asyncio.run(Mp4Remux.remux(Path('/tmp/clip.mp4'), Path('/tmp/remuxed.mp4')))
+asyncio.run(Mp4Remux(run_process).remux(Path('/tmp/clip.mp4'), Path('/tmp/remuxed.mp4')))
 sys.stdout.buffer.write(Path('/tmp/remuxed.mp4').read_bytes())
 """
 
