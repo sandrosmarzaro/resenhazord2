@@ -27,7 +27,7 @@ SECRET_PATTERNS = (
 )
 # A name, its separator and its value, which may be quoted or follow an auth scheme.
 NAMED_VALUE = re.compile(
-    r'(?<![\w-])([\w-]++)(["\']?\s*+[:=]\s*+)'
-    r'(?:"[^"\n]*+"?|\'[^\'\n]*+\'?'
+    r'(?<![\w-])([\w-]++)(\\*+["\']?\s*+[:=]\s*+\\*+)'
+    r'(?:"(?:[^"\\\n]|\\.)*+"?|\'(?:[^\'\\\n]|\\.)*+\'?'
     r'|(?i:(?:bot|token|bearer|basic|digest)\s++)?[^"\'\s,&;}]++)'
 )

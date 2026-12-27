@@ -294,3 +294,24 @@ class TestSecretInsideAQuotedValue:
 
     def test_keeps_the_rest_of_that_value(self):
         assert TelemetryRedactor.text('msg="x password=hunter2"') == 'msg="x password=<redacted>"'
+
+
+class TestEscapedQuotes:
+    @pytest.mark.parametrize(
+        'text',
+        [
+            r'{"password": "abc\"private-tail", "x": "ok"}',
+            r"{'password': 'abc\'private-tail', 'x': 'ok'}",
+            r'{"body": "{\"password\": \"private-tail\"}", "x": "ok"}',
+        ],
+    )
+    def test_a_secret_is_hidden_past_a_quote_inside_it(self, text):
+        shown = TelemetryRedactor.text(text)
+
+        assert 'private-tail' not in shown
+        assert 'ok' in shown
+
+    def test_a_value_ending_in_a_backslash_ends_there(self):
+        text = r'{"password": "abc\\", "status": "ok"}'
+
+        assert TelemetryRedactor.text(text) == '{"password": "<redacted>", "status": "ok"}'
