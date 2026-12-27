@@ -31,6 +31,7 @@ WEB_COMMANDS: frozenset[str] = frozenset(
         'menu',
         'moeda',
         'mtg',
+        'música',
         'oi',
         'placar',
         'pokémon',
@@ -41,5 +42,6 @@ WEB_COMMANDS: frozenset[str] = frozenset(
         'time',
         'torá',
         'ygo',
+        'áudio',
     }
 )

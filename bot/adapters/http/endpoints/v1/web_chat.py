@@ -69,7 +69,11 @@ async def send(
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE) from error
     access.visits.record(address, answer.command, VisitOutcome(answer.kind))
     parts = [
-        ChatPart(text=part.text, image=b64encode(part.image).decode() if part.image else None)
+        ChatPart(text=part.text, image=_encoded(part.image), audio=_encoded(part.audio))
         for part in answer.parts
     ]
     return WebChatAnswer(kind=answer.kind, parts=parts)
+
+
+def _encoded(media: bytes | None) -> str | None:
+    return b64encode(media).decode() if media else None

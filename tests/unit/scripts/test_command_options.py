@@ -5,7 +5,9 @@ import pytest
 
 from bot.application.register_commands import register_all_commands
 from bot.data.currency import ASSET_NAMES, ROBUX
+from bot.data.deezer_genres import DEEZER_GENRES
 from bot.data.horoscope import SIGN_LOOKUP
+from bot.data.languages import LANGUAGES
 from bot.data.market_map import MARKET_NAMES, PERIOD_NAMES
 from bot.data.web_chat import WEB_COMMANDS
 from bot.domain.parsers.command_parser import CommandParser
@@ -20,6 +22,7 @@ COMMANDS = {
 LOOKED_UP = {
     'horóscopo': SIGN_LOOKUP,
     'moeda': {*ASSET_NAMES, ROBUX.casefold()},
+    'música': DEEZER_GENRES,
     'screener': {*MARKET_NAMES, *PERIOD_NAMES},
 }
 
@@ -29,6 +32,12 @@ OFFERED = [
     for option in options
     for value in option.get('values', [{'value': option.get('hint')}])
 ]
+
+
+def test_the_bot_speaks_every_language_offered():
+    [_, language] = OPTIONS['áudio']
+
+    assert {value['value'] for value in language['values']} <= LANGUAGES
 
 
 def test_only_what_runs_in_the_chat_has_options():

@@ -10,6 +10,8 @@ export type CommandOption = {
   hint?: string;
   before?: string;
   required?: boolean;
+  /** Takes a sentence, not a word. */
+  long?: boolean;
 };
 
 const options: Record<string, CommandOption[]> = listed;

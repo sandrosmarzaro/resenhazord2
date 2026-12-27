@@ -13,7 +13,9 @@ from bot.domain.commands.base import Command, CommandScope
 from bot.domain.constants import WEB_CHAT_FLAG
 from bot.domain.exceptions import BotError
 from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage, ImageContent, MediaUrl, TextContent
+from bot.domain.models.contents.audio_content import AudioContent
+from bot.domain.models.contents.media_source import Buffer, MediaUrl
+from bot.domain.models.message import BotMessage, ImageContent, TextContent
 from bot.domain.models.moment import Origin
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
 from bot.infrastructure.http_client import HttpClient, ResponseTooLargeError
@@ -31,6 +33,8 @@ class WebChat:
     AT_ONCE: ClassVar[int] = 2
     TIMEOUT_SECONDS: ClassVar[float] = 15
     IMAGE_MAX_BYTES: ClassVar[int] = 3 * 1024 * 1024
+    # A preview of 30 seconds takes half of it, and a whole song never fits.
+    AUDIO_MAX_BYTES: ClassVar[int] = 1024 * 1024
     # Not even their names are given away.
     _SECRET: ClassVar[frozenset[CommandScope]] = frozenset(
         {CommandScope.NSFW, CommandScope.DEV, CommandScope.DISABLED}
@@ -41,6 +45,10 @@ class WebChat:
     _SLOW_TEXT: ClassVar[str] = 'Demorou demais e eu desisti. Tenta de novo! 😴'
     _BROKEN_TEXT: ClassVar[str] = 'Deu ruim aqui do meu lado. Tenta outro comando! 😵'
     _NO_IMAGE_TEXT: ClassVar[str] = 'A imagem não chegou. 😕'
+    _NO_AUDIO_TEXT: ClassVar[str] = 'O áudio não chegou. 😕'
+    _LONG_AUDIO_TEXT: ClassVar[str] = (
+        'Esse áudio é grande demais pra cá. No grupo eu mando inteiro. 🎧'
+    )
 
     def __init__(
         self,
@@ -102,14 +110,33 @@ class WebChat:
         content = message.content
         if isinstance(content, TextContent):
             return Part(content.text)
-        if not isinstance(content, ImageContent):
-            raise TypeError(type(content).__name__)
+        if isinstance(content, ImageContent):
+            return await self._image(content)
+        if isinstance(content, AudioContent):
+            return await self._audio(content)
+        raise TypeError(type(content).__name__)
+
+    async def _image(self, content: ImageContent) -> Part:
         caption = content.caption or ''
-        if not isinstance(content.source, MediaUrl):
-            return Part(caption, content.source.data)
+        try:
+            return Part(caption, await self._media(content.source, self.IMAGE_MAX_BYTES))
+        except httpx.HTTPError, ResponseTooLargeError:
+            return Part(f'{caption}\n\n{self._NO_IMAGE_TEXT}'.strip())
+
+    async def _audio(self, content: AudioContent) -> Part:
+        try:
+            return Part(audio=await self._media(content.source, self.AUDIO_MAX_BYTES))
+        except ResponseTooLargeError:
+            return Part(self._LONG_AUDIO_TEXT)
+        except httpx.HTTPError:
+            return Part(self._NO_AUDIO_TEXT)
+
+    async def _media(self, source: MediaUrl | Buffer, max_bytes: int) -> bytes:
+        if not isinstance(source, MediaUrl):
+            return source.data
         # Fetched here, so the visitor's browser never talks to whoever hosts it.
         try:
-            return Part(caption, await self._fetch(content.source.url, self.IMAGE_MAX_BYTES))
+            return await self._fetch(source.url, max_bytes)
         except (httpx.HTTPError, ResponseTooLargeError) as error:
-            logger.warning('web_chat_image_failed', error_type=type(error).__name__)
-            return Part(f'{caption}\n\n{self._NO_IMAGE_TEXT}'.strip())
+            logger.warning('web_chat_media_failed', error_type=type(error).__name__)
+            raise

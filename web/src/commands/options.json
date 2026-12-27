@@ -491,6 +491,128 @@
       ]
     }
   ],
+  "música": [
+    {
+      "label": {
+        "pt": "Gênero",
+        "en": "Genre"
+      },
+      "values": [
+        {
+          "value": "sertanejo",
+          "label": {
+            "pt": "Sertanejo",
+            "en": "Sertanejo"
+          }
+        },
+        {
+          "value": "funk",
+          "label": {
+            "pt": "Funk",
+            "en": "Brazilian funk"
+          }
+        },
+        {
+          "value": "pagode",
+          "label": {
+            "pt": "Pagode",
+            "en": "Pagode"
+          }
+        },
+        {
+          "value": "mpb",
+          "label": {
+            "pt": "MPB",
+            "en": "Brazilian pop (MPB)"
+          }
+        },
+        {
+          "value": "forro",
+          "label": {
+            "pt": "Forró",
+            "en": "Forró"
+          }
+        },
+        {
+          "value": "gospel",
+          "label": {
+            "pt": "Gospel",
+            "en": "Gospel"
+          }
+        },
+        {
+          "value": "pop",
+          "label": {
+            "pt": "Pop",
+            "en": "Pop"
+          }
+        },
+        {
+          "value": "rock",
+          "label": {
+            "pt": "Rock",
+            "en": "Rock"
+          }
+        },
+        {
+          "value": "rap",
+          "label": {
+            "pt": "Rap",
+            "en": "Rap"
+          }
+        },
+        {
+          "value": "eletronica",
+          "label": {
+            "pt": "Eletrônica",
+            "en": "Electronic"
+          }
+        },
+        {
+          "value": "metal",
+          "label": {
+            "pt": "Metal",
+            "en": "Metal"
+          }
+        },
+        {
+          "value": "jazz",
+          "label": {
+            "pt": "Jazz",
+            "en": "Jazz"
+          }
+        },
+        {
+          "value": "blues",
+          "label": {
+            "pt": "Blues",
+            "en": "Blues"
+          }
+        },
+        {
+          "value": "classica",
+          "label": {
+            "pt": "Clássica",
+            "en": "Classical"
+          }
+        },
+        {
+          "value": "infantil",
+          "label": {
+            "pt": "Infantil",
+            "en": "Kids"
+          }
+        },
+        {
+          "value": "trilha",
+          "label": {
+            "pt": "Trilha sonora",
+            "en": "Soundtrack"
+          }
+        }
+      ]
+    }
+  ],
   "placar": [
     {
       "label": {
@@ -860,6 +982,88 @@
           "label": {
             "pt": "Um pacote de cartas",
             "en": "A pack of cards"
+          }
+        }
+      ]
+    }
+  ],
+  "áudio": [
+    {
+      "label": {
+        "pt": "Texto",
+        "en": "Text"
+      },
+      "required": true,
+      "long": true,
+      "hint": "Bom dia, grupo"
+    },
+    {
+      "label": {
+        "pt": "Língua",
+        "en": "Language"
+      },
+      "values": [
+        {
+          "value": "pt-br",
+          "label": {
+            "pt": "Português",
+            "en": "Portuguese"
+          }
+        },
+        {
+          "value": "en-us",
+          "label": {
+            "pt": "Inglês",
+            "en": "English"
+          }
+        },
+        {
+          "value": "es-es",
+          "label": {
+            "pt": "Espanhol",
+            "en": "Spanish"
+          }
+        },
+        {
+          "value": "fr-fr",
+          "label": {
+            "pt": "Francês",
+            "en": "French"
+          }
+        },
+        {
+          "value": "it-it",
+          "label": {
+            "pt": "Italiano",
+            "en": "Italian"
+          }
+        },
+        {
+          "value": "de-de",
+          "label": {
+            "pt": "Alemão",
+            "en": "German"
+          }
+        },
+        {
+          "value": "ja-jp",
+          "label": {
+            "pt": "Japonês",
+            "en": "Japanese"
+          }
+        },
+        {
+          "value": "ko-kr",
+          "label": {
+            "pt": "Coreano",
+            "en": "Korean"
+          }
+        },
+        {
+          "value": "ru-ru",
+          "label": {
+            "pt": "Russo",
+            "en": "Russian"
           }
         }
       ]

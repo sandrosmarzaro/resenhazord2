@@ -219,6 +219,8 @@ class ChatPart(BaseModel):
     text: str
     # In base64. The browser finds out the format by itself.
     image: str | None
+    # In base64, always MP3.
+    audio: str | None
 
 
 class WebChatAnswer(BaseModel):

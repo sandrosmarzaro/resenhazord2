@@ -4,10 +4,10 @@ import { http, HttpResponse } from 'msw';
 import { open } from './open.js';
 import { server } from './server.js';
 
-const reply = (...parts: { text: string; image?: string }[]) =>
+const reply = (...parts: { text: string; image?: string; audio?: string }[]) =>
   HttpResponse.json({
     kind: 'reply',
-    parts: parts.map(({ text, image }) => ({ text, image: image ?? null })),
+    parts: parts.map(({ text, image = null, audio = null }) => ({ text, image, audio })),
   });
 const kind = (name: string) => HttpResponse.json({ kind: name, parts: [] });
 // The machine's, as the browser says it.
@@ -74,6 +74,61 @@ describe('the chat', () => {
     expect(log().textContent).toContain(',animalCoala\n\nDorme muito.');
     expect(log().querySelector('img')?.src).toBe('data:image;base64,cG5n');
     expect(screen.getByLabelText<HTMLInputElement>('Mensagem').value).toBe('');
+  });
+
+  it('plays an audio, one at a time', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue();
+    onTestFinished(() => {
+      play.mockRestore();
+      pause.mockRestore();
+    });
+    await visit(() => reply({ text: '', audio: 'bXAz' }, { text: '', audio: 'bXAz' }));
+    await type(',lua');
+    const [button] = await within(log()).findAllByRole('button', { name: 'Tocar' });
+    const [first, second] = log().querySelectorAll('audio');
+    expect(first!.src).toBe('data:audio/mpeg;base64,bXAz');
+
+    await userEvent.click(button!);
+
+    expect(play.mock.instances).toEqual([first]);
+    fireEvent.play(first!);
+    expect(pause.mock.instances).toEqual([second]);
+
+    await userEvent.click(within(log()).getByRole('button', { name: 'Pausar' }));
+
+    expect(pause.mock.instances).toEqual([second, first]);
+    fireEvent.pause(first!);
+    expect(within(log()).queryByRole('button', { name: 'Pausar' })).toBeNull();
+  });
+
+  it('takes a sentence to say, and the language to say it in', async () => {
+    const sent = await visit(() => reply({ text: 'ok' }));
+    await userEvent.type(screen.getByLabelText('Mensagem'), ',áudio{ArrowDown}{Enter}');
+    const sentence = 'Bom dia, pessoal, hoje o churrasco é na minha casa';
+
+    await userEvent.type(await screen.findByLabelText('Texto'), sentence);
+    await userEvent.type(screen.getByLabelText('Língua'), 'Espanhol{Enter}{Enter}');
+
+    await within(log()).findByText('ok');
+    expect(sent).toEqual([{ text: `,áudio ${sentence} es-es`, timezone }]);
+  });
+
+  it('shows where the audio is, and goes elsewhere in it', async () => {
+    await visit(() => reply({ text: '', audio: 'bXAz' }));
+    await type(',lua');
+    const place = await within(log()).findByRole('slider', { name: 'Posição do áudio' });
+    const audio = log().querySelector('audio')!;
+    Object.defineProperty(audio, 'duration', { value: 75 });
+    fireEvent.durationChange(audio);
+    audio.currentTime = 9;
+
+    fireEvent.timeUpdate(audio);
+
+    expect(log().textContent).toContain('0:09 / 1:15');
+    fireEvent.change(place, { target: { value: '61' } });
+    expect(audio.currentTime).toBe(61);
+    expect(place.getAttribute('aria-valuetext')).toBe('1:01');
   });
 
   it('shows a mark inside another', async () => {

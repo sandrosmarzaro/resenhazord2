@@ -14,6 +14,7 @@ class AnswerKind(StrEnum):
 class Part:
     text: str = ''
     image: bytes | None = None
+    audio: bytes | None = None
 
 
 @dataclass(frozen=True)
