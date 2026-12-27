@@ -11,19 +11,23 @@ def _lists() -> AsyncCollection[Any]:
     return MongoDBConnection.collection('groups_mentions')
 
 
+def _free(name: str) -> dict[str, Any]:
+    return {'groups.name': {'$ne': name}, 'groups.nicknames': {'$ne': name}}
+
+
 class MentionListStore:
     async def of_chat(self, chat_jid: str) -> list[MentionList]:
         document = await _lists().find_one({'_id': chat_jid})
         if document is None:
             return []
         return [
-            MentionList(group['name'], group['participants'])
+            MentionList(group['name'], group['participants'], group.get('nicknames', []))
             for group in document.get('groups', [])
         ]
 
     async def create(self, chat_jid: str, new: MentionList) -> bool:
         # The name check lives in the filter: a unique index can't reach inside one document.
-        query = {'_id': chat_jid, 'groups.name': {'$ne': new.name}}
+        query = {'_id': chat_jid, **_free(new.name)}
         update = {'$push': {'groups': {'name': new.name, 'participants': new.members}}}
         try:
             await _lists().update_one(query, update, upsert=True)
@@ -45,7 +49,7 @@ class MentionListEditor:
 
     async def rename(self, chat_jid: str, old_name: str, new_name: str) -> bool:
         # array_filters, since the positional $ is undefined next to a $ne on its array.
-        names = [{self._NAME: old_name}, {self._NAME: {'$ne': new_name}}]
+        names = [{self._NAME: old_name}, _free(new_name)]
         result = await _lists().update_one(
             {'_id': chat_jid, '$and': names},
             {'$set': {'groups.$[target].name': new_name}},
@@ -64,5 +68,22 @@ class MentionListEditor:
         result = await _lists().update_one(
             {'_id': chat_jid, self._NAME: name},
             {'$pull': {'groups.$.participants': {'$in': jids}}},
+        )
+        return result.modified_count > 0
+
+
+class MentionNicknameStore:
+    async def add(self, chat_jid: str, name: str, nickname: str) -> bool:
+        result = await _lists().update_one(
+            {'_id': chat_jid, '$and': [{'groups.name': name}, _free(nickname)]},
+            {'$push': {'groups.$[target].nicknames': nickname}},
+            array_filters=[{'target.name': name}],
+        )
+        return result.modified_count > 0
+
+    async def remove(self, chat_jid: str, nickname: str) -> bool:
+        result = await _lists().update_one(
+            {'_id': chat_jid, 'groups.nicknames': nickname},
+            {'$pull': {'groups.$[].nicknames': nickname}},
         )
         return result.modified_count > 0

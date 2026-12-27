@@ -3,6 +3,7 @@ import pytest
 from bot.domain.commands.group.group_mentions import GroupMentionsCommand
 from bot.domain.models.chats.removal_targets import RemovalTargets
 from bot.domain.services.group.group_mentions import GroupMentionsService
+from bot.domain.services.group.mention_nicknames import MentionNicknames
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 CHAT_JID = '120363044041082732@g.us'
@@ -15,8 +16,16 @@ def mock_service(mocker):
 
 
 @pytest.fixture
-def command(mock_service):
-    return GroupMentionsCommand(service=mock_service)
+def nicknames(mocker):
+    nicknames = mocker.AsyncMock(spec=MentionNicknames)
+    nicknames.name_of.side_effect = lambda _chat, typed: {'league': 'lol'}.get(typed, typed)
+    nicknames.drop.return_value = None
+    return nicknames
+
+
+@pytest.fixture
+def command(mock_service, nicknames):
+    return GroupMentionsCommand(service=mock_service, nicknames=nicknames)
 
 
 class TestMatches:
@@ -514,3 +523,70 @@ class TestStripJid:
         from bot.domain.shared.jid import strip_jid
 
         assert strip_jid(jid) == expected
+
+
+class TestAlias:
+    @pytest.mark.anyio
+    async def test_gives_a_list_another_name(self, command, nicknames):
+        nicknames.give.return_value = 'feito'
+        data = GroupCommandDataFactory.build(text=',grupo alias LoL League', jid=CHAT_JID)
+
+        [message] = await command.run(data)
+
+        nicknames.give.assert_awaited_once_with(CHAT_JID, 'lol', 'league')
+        assert message.content.text == 'feito'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('text', 'reply'),
+        [
+            (',grupo alias lol', 'Manda assim'),
+            (',grupo alias lol list', 'não pode ser um comando'),
+            (',grupo alias lol um dois', 'não pode ter espaço'),
+        ],
+    )
+    async def test_refuses_what_is_no_name(self, command, nicknames, text, reply):
+        [message] = await command.run(GroupCommandDataFactory.build(text=text))
+
+        assert reply in message.content.text
+        nicknames.give.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_deleting_a_nickname_keeps_the_list(self, command, mock_service, nicknames):
+        nicknames.drop.return_value = 'lol'
+
+        [message] = await command.run(GroupCommandDataFactory.build(text=',grupo delete league'))
+
+        assert message.content.text == 'O grupo *lol* perdeu o apelido *league*! 🎉'
+        mock_service.delete.assert_not_awaited()
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('text', 'method', 'position'),
+        [
+            (',grupo league bora', 'mention', 1),
+            (',grupo add league', 'add', 1),
+            (',grupo exit league', 'exit', 1),
+            (',grupo list league', 'list_one', 1),
+            (',grupo rename league cs', 'rename', 1),
+        ],
+    )
+    async def test_a_nickname_reaches_the_list(self, command, mock_service, text, method, position):
+        called = getattr(mock_service, method)
+        called.return_value = {'ok': False, 'message': 'x'}
+
+        await command.run(GroupCommandDataFactory.build(text=text))
+
+        assert called.await_args.args[position] == 'lol'
+
+    @pytest.mark.anyio
+    async def test_the_list_shows_the_nicknames(self, command, mock_service):
+        groups = [
+            {'name': 'lol', 'participants': [], 'nicknames': ['league', 'lolzin']},
+            {'name': 'cs', 'participants': [], 'nicknames': []},
+        ]
+        mock_service.list_all.return_value = {'ok': True, 'groups': groups}
+
+        [message] = await command.run(GroupCommandDataFactory.build(text=',grupo list'))
+
+        assert message.content.text.endswith('- _lol_ (league, lolzin)\n- _cs_')
