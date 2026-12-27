@@ -114,8 +114,10 @@ describe('writing', () => {
     const calls = bot({ status: 409 });
 
     await click('Mudar');
+    await userEvent.type(await screen.findByLabelText('Mensagem'), ' Já já.');
     await click('Salvar rascunho');
     expect(await screen.findByText(/mudou enquanto você olhava/)).toBeTruthy();
+    expect(screen.getByDisplayValue('O bot volta às 22h. Já já.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Mudar o rascunho' })).toBeTruthy();
 
     await click('Deixar como estava');
@@ -146,6 +148,14 @@ describe('sending', () => {
 
     expect(await screen.findByText(/Mandei só pra você/)).toBeTruthy();
     expect(calls).toEqual([['POST', '/a1/test']]);
+  });
+
+  it('says when the bot does not know how to reach who wrote it', async () => {
+    bot({ status: 409 });
+
+    await click('Mandar só pra mim');
+
+    expect(await screen.findByText(/não sabe por onde te mandar/)).toBeTruthy();
   });
 
   it('deletes a draft after asking', async () => {
@@ -197,6 +207,31 @@ describe('attachment', () => {
     await vi.waitFor(() => expect(screen.queryByText('Anexo: foto.png')).toBeNull());
   });
 
+  it('goes to the same draft when it is tried again', async () => {
+    const append = vi.spyOn(FormData.prototype, 'append').mockReturnValue();
+    const calls = bot({ announcements: [], status: 201 });
+    server.use(
+      http.put('*/v1/announcements/:id/attachment', () => HttpResponse.error(), { once: true }),
+    );
+
+    await userEvent.type(await screen.findByLabelText('Mensagem'), 'Oi');
+    await userEvent.upload(screen.getByLabelText('Anexo, se quiser'), photo);
+    await click('Salvar rascunho');
+    expect(await screen.findByRole('heading', { name: 'Mudar o rascunho' })).toBeTruthy();
+    expect(screen.getByText('Não deu certo. Tenta de novo.')).toBeTruthy();
+    await userEvent.upload(screen.getByLabelText('Anexo, se quiser'), photo);
+    await click('Salvar rascunho');
+
+    await vi.waitFor(() =>
+      expect(calls.map((call) => (call as string[]).slice(0, 2))).toEqual([
+        ['POST', ''],
+        ['PUT', '/new'],
+        ['PUT', '/new/attachment'],
+      ]),
+    );
+    append.mockRestore();
+  });
+
   it('is not sent up when the draft was refused', async () => {
     const calls = bot({ status: 409 });
 
@@ -224,11 +259,13 @@ describe('attachment', () => {
     const calls = bot({ announcements: [one({ attachment: 'foto.png' })] });
 
     await click('Mudar');
+    await userEvent.type(await screen.findByLabelText('Mensagem'), ' Já já.');
     await click('Tirar foto.png');
 
     expect(await screen.findByText('Tirei o anexo.')).toBeTruthy();
     expect(calls).toEqual([['DELETE', '/a1/attachment']]);
-    expect(screen.getByRole('heading', { name: 'Escrever' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tirar foto.png' })).toBeNull();
+    expect(screen.getByDisplayValue('O bot volta às 22h. Já já.')).toBeTruthy();
   });
 
   it('stays in the form when it could not be taken off', async () => {

@@ -78,6 +78,7 @@ class SqlAnnouncementStore:
             # Edited since it was read, the chats may be the wrong ones.
             if row is None or self._announcement(row, {}, attachment.get(row.id)) != announcement:
                 return False
+            before = self._described(row)
             row.status, row.scheduled_for = AnnouncementStatus.SENDING, None
             session.add_all(
                 DeliveryRow(
@@ -88,8 +89,8 @@ class SqlAnnouncementStore:
                 )
                 for target in targets
             )
-            after = {'chats': len(targets)}
-            await self._audit(session, actor, 'announcement.send', self._described(row), after)
+            after = self._described(row) | {'chats': len(targets)}
+            await self._audit(session, actor, 'announcement.send', before, after)
             await session.commit()
             return True
 
@@ -99,6 +100,7 @@ class SqlAnnouncementStore:
             row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
             if row is None or row.status != AnnouncementStatus.STOPPED:
                 return False
+            before = self._described(row)
             row.status, row.stop_reason = AnnouncementStatus.SENDING, None
             await session.execute(
                 update(DeliveryRow)
@@ -110,7 +112,8 @@ class SqlAnnouncementStore:
             )
             # Stopped at its last chat, there may be nothing left.
             await SqlDeliveryStore.complete(session, row.id)
-            await self._audit(session, actor, 'announcement.resume', self._described(row), None)
+            after = self._described(row)
+            await self._audit(session, actor, 'announcement.resume', before, after)
             await session.commit()
             return True
 
@@ -119,9 +122,10 @@ class SqlAnnouncementStore:
             row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
             if row is None or row.status != AnnouncementStatus.SENDING:
                 return False
+            before = self._described(row)
             row.status, row.stop_reason = AnnouncementStatus.STOPPED, reason
-            after = {'stop_reason': reason}
-            await self._audit(session, actor, 'announcement.stop', self._described(row), after)
+            after = self._described(row) | {'stop_reason': reason}
+            await self._audit(session, actor, 'announcement.stop', before, after)
             await session.commit()
             return True
 
@@ -132,24 +136,23 @@ class SqlAnnouncementStore:
             row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
             if row is None or row.status != expected:
                 return False
+            before = self._described(row)
             row.status = AnnouncementStatus.SCHEDULED if moment else AnnouncementStatus.DRAFT
             row.scheduled_for = moment
             action = 'announcement.schedule' if moment else 'announcement.unschedule'
-            after = {'at': moment.isoformat()} if moment else None
-            await self._audit(session, actor, action, self._described(row), after)
+            await self._audit(session, actor, action, before, self._described(row))
             await session.commit()
             return True
 
-    async def next_scheduled(self) -> Announcement | None:
+    async def scheduled(self) -> list[Announcement]:
+        """The next to start first."""
         query = (
             select(AnnouncementRow)
             .where(AnnouncementRow.status == AnnouncementStatus.SCHEDULED)
             .order_by(AnnouncementRow.scheduled_for)
-            .limit(1)
         )
         async with Database.session() as session:
-            rows = await self._read(session, list(await session.scalars(query)))
-            return next(iter(rows), None)
+            return await self._read(session, list(await session.scalars(query)))
 
     async def attach(
         self, actor: str, announcement_id: UUID, attachment: Attachment | None
@@ -159,13 +162,16 @@ class SqlAnnouncementStore:
             row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
             if row is None or row.status != AnnouncementStatus.DRAFT:
                 return False
-            await session.execute(
-                delete(AttachmentRow).where(AttachmentRow.announcement_id == announcement_id)
+            replaced = await session.scalar(
+                delete(AttachmentRow)
+                .where(AttachmentRow.announcement_id == announcement_id)
+                .returning(AttachmentRow.filename)
             )
             if attachment:
                 session.add(AttachmentRow(announcement_id=announcement_id, **asdict(attachment)))
             after = self._described(row) | {'attachment': attachment and attachment.filename}
-            await self._audit(session, actor, 'announcement.edit', self._described(row), after)
+            before = after | {'attachment': replaced}
+            await self._audit(session, actor, 'announcement.edit', before, after)
             await session.commit()
             return True
 
@@ -175,6 +181,7 @@ class SqlAnnouncementStore:
             row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
             if row is None or row.status not in self._RETRACTABLE:
                 return False
+            before = self._described(row)
             row.status = AnnouncementStatus.RETRACTING
             await session.execute(
                 update(DeliveryRow)
@@ -185,7 +192,8 @@ class SqlAnnouncementStore:
                 .values(status=DeliveryStatus.SENT, error=None)
             )
             await SqlDeliveryStore.complete(session, row.id)
-            await self._audit(session, actor, 'announcement.retract', self._described(row), None)
+            after = self._described(row)
+            await self._audit(session, actor, 'announcement.retract', before, after)
             await session.commit()
             return True
 
@@ -229,7 +237,8 @@ class SqlAnnouncementStore:
 
     @staticmethod
     def _described(row: AnnouncementRow) -> dict[str, Any]:
-        return {'text': row.text, **row.audience}
+        at = row.scheduled_for and row.scheduled_for.isoformat()
+        return {'text': row.text, **row.audience, 'status': row.status, 'at': at}
 
     @staticmethod
     async def _audit(

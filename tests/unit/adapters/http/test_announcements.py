@@ -100,8 +100,8 @@ class TestWhoGetsIn:
         response = await owner.request(method, address, json=body, headers=headers)
 
         assert response.status_code == HTTPStatus.FORBIDDEN
-        service.send.assert_not_awaited()
-        service.retract.assert_not_awaited()
+        for mock in (service, service.store, service.announcer):
+            assert mock.mock_calls == []
 
 
 class TestRead:

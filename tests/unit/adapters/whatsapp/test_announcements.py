@@ -101,7 +101,11 @@ class TestAttachment:
         await announcements.to_group(GROUP, with_file('image/png'))
         await announcements.to_group(GROUP, with_file('image/png', b'other'))
 
-        assert links.publish.await_count == 3
+        assert [call.args[0] for call in links.publish.await_args_list] == [
+            b'data',
+            b'data',
+            b'other',
+        ]
 
     @pytest.mark.anyio
     async def test_needs_links_the_gateway_can_open(self, mock_whatsapp):

@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -104,7 +105,8 @@ class TestSend:
         await announcements.send('owner', ID)
 
         actor, draft, targets = store.send.await_args.args
-        assert (actor, draft, len(targets)) == ('owner', DRAFT, 2)
+        assert (actor, draft) == ('owner', DRAFT)
+        assert targets == [target(1, Platform.WHATSAPP), target(11, Platform.DISCORD)]
         announcer.wake.assert_called_once_with()
 
     @pytest.mark.anyio
@@ -164,91 +166,110 @@ class TestSchedule:
         return 'asyncio'
 
     @pytest.fixture
-    async def run(self, announcements, store):
-        """Runs until the store was asked for the next one this many times."""
+    async def start(self, announcements, store):
+        """Runs with these answers of the store, until something happens."""
         tasks = []
 
-        async def run(*answers):
-            asked = asyncio.Event()
-            left = list(answers)
-
-            async def next_scheduled():
-                answer = left.pop(0) if left else None
-                if not left:
-                    asked.set()
-                if isinstance(answer, Exception):
-                    raise answer
-                return answer
-
-            store.next_scheduled.side_effect = next_scheduled
+        async def start(happened, *answers):
+            store.scheduled.side_effect = [*answers, *[[]] * 9]
+            known = {
+                one.id: one for answer in answers if isinstance(answer, list) for one in answer
+            }
+            store.find.side_effect = known.get
             tasks.append(asyncio.create_task(announcements.run()))
-            await asyncio.wait_for(asked.wait(), 2)
+            await asyncio.wait_for(happened.wait(), 2)
 
-        yield run
+        yield start
         for task in tasks:
             task.cancel()
 
+    @staticmethod
+    def happens(call):
+        happened = asyncio.Event()
+
+        def answer(*_args):
+            happened.set()
+            return True
+
+        call.side_effect = answer
+        return happened
+
+    @staticmethod
+    def sent(store):
+        return [call.args[:2] for call in store.send.await_args_list]
+
     @pytest.mark.anyio
-    async def test_what_is_due_starts(self, run, store, announcer):
+    async def test_what_is_due_starts(self, start, store, announcer):
         due = scheduled(timedelta(seconds=-1))
-        store.find.return_value = due
 
-        await run(due, None)
+        await start(self.happens(announcer.wake), [due])
 
-        actor, announcement, _ = store.send.await_args.args
-        assert (actor, announcement) == (Announcer.ACTOR, due)
-        announcer.wake.assert_called_once_with()
+        assert self.sent(store) == [(Announcer.ACTOR, due)]
 
     @pytest.mark.anyio
-    async def test_waits_for_the_moment(self, run, store):
+    async def test_waits_for_the_moment(self, start, store):
         soon = scheduled(timedelta(milliseconds=40))
-        store.find.return_value = soon
 
-        await run(soon, soon, None)
+        await start(self.happens(store.send), [soon], [soon])
 
-        store.send.assert_awaited_once()
+        assert datetime.now(UTC) >= soon.scheduled_for
+        assert self.sent(store) == [(Announcer.ACTOR, soon)]
 
     @pytest.mark.anyio
-    async def test_a_new_one_is_seen_while_waiting(self, announcements, run, store):
-        await run(scheduled(timedelta(hours=1)))
-        due = scheduled(timedelta(seconds=-1))
+    async def test_a_new_one_is_seen_while_waiting(self, announcements, store):
+        later, due = scheduled(timedelta(hours=1)), scheduled(timedelta(seconds=-1))
         store.find.return_value = due
-        done = asyncio.Event()
-        answers = [due]
+        listed, happened = asyncio.Event(), self.happens(store.send)
+        answers = [[later], [due]]
 
-        async def next_scheduled():
-            if answers:
-                return answers.pop()
-            done.set()
-            return None
+        async def answer():
+            listed.set()
+            return answers.pop(0) if answers else []
 
-        store.next_scheduled.side_effect = next_scheduled
+        store.scheduled.side_effect = answer
+        running = asyncio.create_task(announcements.run())
+        await asyncio.wait_for(listed.wait(), 2)
 
         await announcements.schedule('owner', ID, due.scheduled_for)
-        await asyncio.wait_for(done.wait(), 2)
+        await asyncio.wait_for(happened.wait(), 2)
+        running.cancel()
 
         store.schedule.assert_awaited_once_with('owner', ID, due.scheduled_for)
-        store.send.assert_awaited_once()
+        assert self.sent(store) == [(Announcer.ACTOR, due)]
 
     @pytest.mark.anyio
-    async def test_without_an_audience_it_is_a_draft_again(self, run, store, groups):
+    async def test_without_an_audience_it_is_a_draft_again(self, start, store, groups):
         groups.groups.side_effect = None
         groups.groups.return_value = []
-        due = scheduled(timedelta(seconds=-1))
-        store.find.return_value = due
 
-        await run(due, None)
+        await start(self.happens(store.schedule), [scheduled(timedelta(seconds=-1))])
 
         store.schedule.assert_awaited_once_with(Announcer.ACTOR, ID, None)
 
     @pytest.mark.anyio
-    async def test_tries_again_after_the_database_comes_back(
-        self, announcements, run, store, mocker
-    ):
+    async def test_a_platform_that_is_away_does_not_hold_the_others(self, start, store):
+        due = scheduled(timedelta(seconds=-1))
+        away = replace(due, id=UUID(int=8), platforms=(Platform.TELEGRAM,))
+
+        await start(self.happens(store.send), [away, due])
+
+        assert self.sent(store) == [(Announcer.ACTOR, due)]
+
+    @pytest.mark.anyio
+    async def test_what_could_not_start_is_tried_again(self, start, store, groups, mocker):
         mocker.patch.object(Announcements, 'RETRY_SECONDS', 0.01)
         due = scheduled(timedelta(seconds=-1))
-        store.find.return_value = due
+        groups.groups.side_effect = [OSError, GROUPS[Platform.WHATSAPP]]
 
-        await run(OSError(), due, None)
+        await start(self.happens(store.send), [due], [due])
 
-        store.send.assert_awaited_once()
+        assert self.sent(store) == [(Announcer.ACTOR, due)]
+
+    @pytest.mark.anyio
+    async def test_tries_again_after_the_database_comes_back(self, start, store, mocker):
+        mocker.patch.object(Announcements, 'RETRY_SECONDS', 0.01)
+        due = scheduled(timedelta(seconds=-1))
+
+        await start(self.happens(store.send), OSError(), [due])
+
+        assert self.sent(store) == [(Announcer.ACTOR, due)]

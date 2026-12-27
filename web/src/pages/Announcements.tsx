@@ -262,21 +262,28 @@ export default function Announcements() {
   });
 
   const at = ({ id }: Announcement) => ({ params: { path: { announcement_id: id } } });
-  const run = async (request: Parameters<typeof change>[0], done = '') => {
+  const run = async (
+    request: Parameters<typeof change>[0],
+    done = '',
+    refusals?: Record<number, string>,
+  ) => {
     setNotice('');
-    const accepted = await change(request);
+    const accepted = await change(request, refusals);
     if (accepted) setNotice(done);
     return accepted;
   };
   const save = async (body: Schemas['AnnouncementBody'], file?: File) => {
+    let id = editing?.id;
     const saved = await run(async () => {
       const answer = editing
         ? await api.PUT('/v1/announcements/{announcement_id}', { ...at(editing), body })
         : await api.POST('/v1/announcements', { body });
-      const id = editing?.id ?? answer.data?.id;
+      id ??= answer.data?.id;
       return file && id && answer.response.ok ? attach(id, file) : answer;
     }, 'Rascunho salvo. Ninguém recebeu nada ainda.');
     if (saved) setEditing(undefined);
+    // The draft is there and only its file didn't go: saving again changes the same one.
+    else if (id && !editing) setEditing({ id, status: 'draft', ...body });
     return saved;
   };
   const detach = async (announcement: Announcement) => {
@@ -284,7 +291,8 @@ export default function Announcements() {
       () => api.DELETE('/v1/announcements/{announcement_id}/attachment', at(announcement)),
       'Tirei o anexo.',
     );
-    if (taken) setEditing(undefined);
+    // The same draft in the form, so what was typed stays.
+    if (taken) setEditing({ ...announcement, attachment: null });
   };
   const schedule = async (announcement: Announcement, moment: string) => {
     const scheduled = await run(() =>
@@ -316,6 +324,7 @@ export default function Announcements() {
             void run(
               () => api.POST('/v1/announcements/{announcement_id}/test', at(one)),
               'Mandei só pra você. Olha o privado do bot.',
+              { 409: 'O bot não sabe por onde te mandar. Falta o seu contato no OWNER_JIDS.' },
             ),
         ],
         ['Mandar pra todos', (about) => setAsked({ what: 'send', about })],

@@ -81,17 +81,22 @@ class Announcements:
 
     async def _start_due(self) -> float | None:
         """Start what is due, and tell the seconds until the next one."""
-        while following := await self.store.next_scheduled():
+        wait = None
+        for following in await self.store.scheduled():
             due = following.scheduled_for
             left = (due - datetime.now(UTC)).total_seconds() if due else 0
             if left > 0:
-                return left
+                return min(wait or left, left)
             try:
                 await self.send(Announcer.ACTOR, following.id)
             except NobodyToTellError:
                 logger.warning('announcement_without_audience')
                 await self.store.schedule(Announcer.ACTOR, following.id, None)
-        return None
+            except Exception:
+                # One platform being away doesn't hold what goes to the others.
+                logger.warning('announcement_not_started', exc_info=True)
+                wait = self.RETRY_SECONDS
+        return wait
 
     async def _start(self, actor: str, announcement_id: UUID) -> bool:
         announcement = await self.store.find(announcement_id)

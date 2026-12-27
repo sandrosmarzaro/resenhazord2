@@ -222,18 +222,21 @@ class TestSchedule:
         other = Announcement(UUID(int=8), 'Depois', (Platform.WHATSAPP,))
         await announcements.write('owner', DRAFT)
         await announcements.write('owner', other)
-        assert await announcements.next_scheduled() is None
+        assert await announcements.scheduled() == []
 
         assert await announcements.schedule('owner', other.id, later)
         assert await announcements.schedule('owner', ID, sooner)
 
-        following = await announcements.next_scheduled()
+        following, *_ = await announcements.scheduled()
         assert (following.id, following.scheduled_for) == (ID, sooner)
         assert not await announcements.write('owner', DRAFT)
 
         assert await announcements.schedule('owner', ID, None)
         assert not await announcements.schedule('owner', ID, None)
-        assert (await announcements.next_scheduled()).id == other.id
+        assert [one.id for one in await announcements.scheduled()] == [other.id]
+        unscheduled, *_ = await SqlAuditStore().latest()
+        assert unscheduled.change.before['at'] == sooner.isoformat()
+        assert unscheduled.change.after['at'] is None
         assert (await announcements.find(ID)).status is AnnouncementStatus.DRAFT
 
     @pytest.mark.anyio
@@ -241,7 +244,7 @@ class TestSchedule:
         await announcements.write('owner', DRAFT)
         await announcements.schedule('owner', ID, datetime(2999, 1, 1, tzinfo=UTC))
 
-        assert await announcements.send('bot', await announcements.next_scheduled(), [])
+        assert await announcements.send('bot', (await announcements.scheduled())[0], [])
 
         found = await announcements.find(ID)
         assert (found.status, found.scheduled_for) == (AnnouncementStatus.SENDING, None)

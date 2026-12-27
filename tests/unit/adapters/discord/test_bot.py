@@ -7,6 +7,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.adapters.discord.bot import DiscordBot
+from bot.domain.models.announcement import Notice
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 
@@ -361,3 +362,13 @@ class TestChannels:
 
         lister.assert_awaited_once_with(bot._client, ['10'])
         leaver.assert_awaited_once_with(bot._client, '10')
+
+
+class TestAnnouncements:
+    @pytest.mark.anyio
+    async def test_are_sent_by_this_client(self, bot, mocker):
+        bot._client.fetch_user = mocker.AsyncMock()
+        person = bot._client.fetch_user.return_value
+        person.send = mocker.AsyncMock(return_value=mocker.Mock(id=9, channel=mocker.Mock(id=5)))
+
+        assert await bot.announcements().to_person('1', Notice('Oi', '3EB0A')) == '5/9'
