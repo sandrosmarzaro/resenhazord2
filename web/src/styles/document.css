@@ -60,6 +60,10 @@
   margin-top: 12px;
 }
 
+.examples dt {
+  overflow-wrap: anywhere;
+}
+
 .examples dd {
   margin: 2px 0 0;
   color: var(--light);

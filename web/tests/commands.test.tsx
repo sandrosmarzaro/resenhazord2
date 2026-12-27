@@ -39,3 +39,33 @@ describe('the commands', () => {
     expect(await screen.findByText('Não tem nada aqui')).toBeTruthy();
   });
 });
+
+describe('going to another page', () => {
+  it('starts at the top, with the keyboard in it', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    onTestFinished(() => scrollTo.mockRestore());
+    open('/commands');
+    const link = await screen.findByRole('link', { name: ',placar' });
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    await userEvent.click(link);
+
+    await screen.findByRole('heading', { name: 'Placar ao vivo dos jogos de futebol' });
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
+
+  it('leaves the scroll to the browser when coming back', async () => {
+    open('/commands');
+    await userEvent.click(await screen.findByRole('link', { name: ',placar' }));
+    await screen.findByRole('heading', { name: 'Placar ao vivo dos jogos de futebol' });
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    onTestFinished(() => scrollTo.mockRestore());
+
+    window.history.back();
+
+    await screen.findByRole('heading', { name: 'Todos os comandos do bot' });
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
