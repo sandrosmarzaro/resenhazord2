@@ -7,6 +7,10 @@ from uuid import UUID
 from bot.domain.commands.base import Platform
 
 
+class PersonRefusedError(Exception):
+    """Raised when it is the person who doesn't take messages, not the platform that failed."""
+
+
 class AnnouncementStatus(StrEnum):
     DRAFT = 'draft'
     SCHEDULED = 'scheduled'

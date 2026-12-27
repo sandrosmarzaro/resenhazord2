@@ -11,6 +11,7 @@ from bot.domain.models.announcement import (
     Attachment,
     Delivery,
     DeliveryStatus,
+    PersonRefusedError,
     StopReason,
 )
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
@@ -246,6 +247,27 @@ class TestSubscriber:
 
         assert [call.args[0] for call in sender.await_args_list] == ['1@g.us']
         assert [call.args[0] for call in person.await_args_list] == ['77@lid']
+
+
+class TestPersonRefusing:
+    @pytest.mark.anyio
+    async def test_does_not_stop_it_for_everyone(self, start, sender, mocker):
+        people = [f'{number}@lid' for number in range(Announcer.MAX_FAILURES + 1)]
+        rows = Rows([*people, '1@g.us'])
+
+        await start(rows, mocker.AsyncMock(side_effect=PersonRefusedError))
+
+        assert rows.stopped is None
+        assert {status for _, status, *_ in rows.finished[:-1]} == {DeliveryStatus.FAILED}
+        assert sender.await_args.args[0] == '1@g.us'
+
+    @pytest.mark.anyio
+    async def test_a_platform_failing_with_them_still_stops(self, start, mocker):
+        rows = Rows([f'{number}@lid' for number in range(Announcer.MAX_FAILURES + 1)])
+
+        await start(rows, mocker.AsyncMock(side_effect=OSError))
+
+        assert rows.stopped == (Announcer.ACTOR, StopReason.FAILURES)
 
 
 class TestRetract:

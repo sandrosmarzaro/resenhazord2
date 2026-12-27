@@ -4,7 +4,7 @@ import pytest
 
 from bot.adapters.discord.announcements import DiscordAnnouncements
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.announcement import Attachment, Notice
+from bot.domain.models.announcement import Attachment, Notice, PersonRefusedError
 
 OI = Notice('Oi', '3EB0A')
 
@@ -97,6 +97,16 @@ class TestAnnounceToPerson:
 
         client.fetch_user.assert_awaited_once_with(123)
         assert person.send.await_args.kwargs['content'] == 'Oi'
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('refusal', [discord.Forbidden, discord.NotFound])
+    async def test_tells_who_takes_no_messages_from_a_failure(
+        self, client, person, mocker, refusal
+    ):
+        person.send.side_effect = refusal(mocker.Mock(status=403), 'Cannot send messages')
+
+        with pytest.raises(PersonRefusedError):
+            await DiscordAnnouncements(client).to_person('123', OI)
 
 
 class TestRetract:

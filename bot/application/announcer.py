@@ -17,6 +17,7 @@ from bot.domain.models.announcement import (
     Delivery,
     DeliveryStatus,
     Notice,
+    PersonRefusedError,
     StopReason,
 )
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
@@ -173,7 +174,7 @@ class Announcer:
     async def _deliver(
         self, platform: Platform, sender: AnnouncementSender, delivery: Delivery
     ) -> None:
-        message_id, error = delivery.message_id, None
+        message_id, error, refused = delivery.message_id, None, False
         status = DeliveryStatus.SENT
         notice = Notice(delivery.text, message_id, await self._attached(delivery.announcement_id))
         try:
@@ -183,8 +184,12 @@ class Announcer:
             status, error = DeliveryStatus.UNKNOWN, TimeoutError.__name__
         except Exception as failure:
             status, error = DeliveryStatus.FAILED, type(failure).__name__
+            refused = delivery.is_person and isinstance(failure, PersonRefusedError)
             logger.warning('announcement_not_delivered', platform=platform, exc_info=True)
         await self._deliveries.finish(delivery, status, message_id=message_id, error=error)
+        if refused:
+            # Whoever blocked the bot can't stop it for everyone.
+            return
         sent = status is DeliveryStatus.SENT
         self._failures[platform] = 0 if sent else self._failures[platform] + 1
         if self._failures[platform] >= self.MAX_FAILURES:

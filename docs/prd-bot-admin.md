@@ -148,7 +148,8 @@ from 9:00 to 21:00 in São Paulo. What is left continues the next day. Discord a
 follow their own rate limits.
 
 **While it runs.** The screen shows sent, failed and waiting, with a stop button. It
-stops by itself when the WhatsApp session is lost or five sends in a row fail. Going on with a
+stops by itself when the WhatsApp session is lost or five sends in a row fail. Someone who
+blocked the bot doesn't count towards the five. Going on with a
 stopped one tries the failed chats again. A send whose answer never came counts as unknown
 and isn't repeated.
 

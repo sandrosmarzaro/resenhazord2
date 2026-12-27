@@ -1,9 +1,9 @@
 import pytest
 from telegram import Bot
-from telegram.error import BadRequest, RetryAfter, TimedOut
+from telegram.error import BadRequest, Forbidden, RetryAfter, TimedOut
 
 from bot.adapters.telegram.announcements import TelegramAnnouncements
-from bot.domain.models.announcement import Attachment, Notice
+from bot.domain.models.announcement import Attachment, Notice, PersonRefusedError
 
 OI = Notice('Oi', '3EB0A')
 
@@ -41,6 +41,13 @@ class TestAnnounce:
 
         with pytest.raises(TimeoutError):
             await TelegramAnnouncements(bot).send('-1', OI)
+
+    @pytest.mark.anyio
+    async def test_tells_who_blocked_the_bot_from_a_failure(self, bot):
+        bot.send_message.side_effect = Forbidden('bot was blocked by the user')
+
+        with pytest.raises(PersonRefusedError):
+            await TelegramAnnouncements(bot).send('42', OI)
 
     @pytest.mark.anyio
     async def test_a_refusal_did_not(self, bot):

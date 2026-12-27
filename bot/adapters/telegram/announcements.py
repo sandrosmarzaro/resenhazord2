@@ -2,11 +2,11 @@ import asyncio
 from typing import ClassVar
 
 from telegram import Bot
-from telegram.error import BadRequest, NetworkError, RetryAfter
+from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
-from bot.domain.models.announcement import AttachmentKind, Notice
+from bot.domain.models.announcement import AttachmentKind, Notice, PersonRefusedError
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound
 
 
@@ -33,6 +33,8 @@ class TelegramAnnouncements:
             except RetryAfter as limit:
                 await asyncio.sleep(self._seconds(limit))
                 return await adapter.send(message)
+        except Forbidden as error:
+            raise PersonRefusedError from error
         except BadRequest:
             # A refusal, though the library files it under network errors.
             raise
