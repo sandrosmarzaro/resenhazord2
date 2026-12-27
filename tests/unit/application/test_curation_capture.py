@@ -13,7 +13,7 @@ from bot.domain.models.conversation import Conversation
 from bot.domain.models.curation_item import CurationSource
 from bot.domain.models.llm_response import LLMResponse
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.curation_store import SqlCurationStore
+from bot.infrastructure.agent.curation_store import SqlCurationStore
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator

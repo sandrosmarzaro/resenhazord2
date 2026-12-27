@@ -10,8 +10,8 @@ from bot.adapters.http.staff_auth import Staff, staff
 from bot.domain.models.owner_scope import DEV_SCOPES, OwnerScope
 from bot.domain.models.traffic import Tally
 from bot.domain.models.usage_map import HourTally, UsageMap, Visitor
-from bot.infrastructure.moment_store import MomentFilter, SqlMomentStore
-from bot.infrastructure.visit_store import SqlVisitStore
+from bot.infrastructure.usage.moment_store import MomentFilter, SqlMomentStore
+from bot.infrastructure.usage.visit_store import SqlVisitStore
 
 NOW = datetime(2026, 12, 27, 15, tzinfo=UTC)
 MAP = UsageMap(

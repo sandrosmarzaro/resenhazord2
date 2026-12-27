@@ -10,7 +10,7 @@ from bot.domain.models.chat_config import ChatKey
 from bot.domain.models.command.config import CommandScope
 from bot.domain.models.traffic import Tally
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.usage_store import SqlUsageStore
+from bot.infrastructure.usage.usage_store import SqlUsageStore
 
 
 class UsageReport:

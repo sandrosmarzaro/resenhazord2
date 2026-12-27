@@ -157,7 +157,7 @@ class TestUpstreamFailure:
     async def test_network_failure_raises_external_service_error(self, command, mocker, error):
         data = GroupCommandDataFactory.build(text=', alcorão')
         # Mocked on our client: through respx, the client's own retry backoff would sleep.
-        mocker.patch('bot.infrastructure.http_client.HttpClient.get', side_effect=error)
+        mocker.patch('bot.infrastructure.outside.http_client.HttpClient.get', side_effect=error)
 
         with pytest.raises(ExternalServiceError):
             await command.run(data)

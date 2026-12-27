@@ -12,7 +12,7 @@ import pytest
         ('bot.domain.services.rule34_images', 'bs4'),
         ('bot.domain.services.full_lineup_builder', 'statistics'),
         ('bot.domain.services.team_name_matcher', 'difflib'),
-        ('bot.infrastructure.http_client', 'httpx_retries'),
+        ('bot.infrastructure.outside.http_client', 'httpx_retries'),
     ],
 )
 def test_importing_a_module_defers_its_heavy_dependency(module, dependency):

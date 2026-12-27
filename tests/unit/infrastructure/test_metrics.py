@@ -2,7 +2,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from bot.infrastructure.metrics import (
+from bot.infrastructure.observability.metrics import (
     record_agent_budget_rejection,
     record_agent_mapping,
     record_agent_retrieval,
@@ -14,14 +14,14 @@ from bot.infrastructure.metrics import (
 
 class TestRetryAndDlq:
     def test_record_retry_increments_retry_counter(self, mocker):
-        retries = mocker.patch('bot.infrastructure.metrics._retries')
+        retries = mocker.patch('bot.infrastructure.observability.metrics._retries')
 
         record_retry()
 
         retries.add.assert_called_once_with(1)
 
     def test_record_dlq_increments_dlq_counter(self, mocker):
-        dlq = mocker.patch('bot.infrastructure.metrics._dlq')
+        dlq = mocker.patch('bot.infrastructure.observability.metrics._dlq')
 
         record_dlq()
 
@@ -30,7 +30,7 @@ class TestRetryAndDlq:
 
 class TestAgentMapping:
     def test_record_agent_mapping_carries_outcome_provider_and_version(self, mocker):
-        mappings = mocker.patch('bot.infrastructure.metrics._agent_mappings')
+        mappings = mocker.patch('bot.infrastructure.observability.metrics._agent_mappings')
 
         record_agent_mapping('command', 'github', 'c0ffee')
 
@@ -44,7 +44,7 @@ class TestAgentMapping:
         )
 
     def test_record_agent_mapping_stamps_current_span(self, mocker):
-        mocker.patch('bot.infrastructure.metrics._agent_mappings')
+        mocker.patch('bot.infrastructure.observability.metrics._agent_mappings')
         exporter = InMemorySpanExporter()
         provider = TracerProvider()
         provider.add_span_processor(SimpleSpanProcessor(exporter))
@@ -60,7 +60,7 @@ class TestAgentMapping:
 
 class TestAgentRetrieval:
     def test_record_agent_retrieval_carries_the_outcome_and_the_hit(self, mocker):
-        retrievals = mocker.patch('bot.infrastructure.metrics._agent_retrievals')
+        retrievals = mocker.patch('bot.infrastructure.observability.metrics._agent_retrievals')
 
         record_agent_retrieval('confirmed', hit=True)
 
@@ -71,14 +71,16 @@ class TestAgentRetrieval:
 
 class TestAgentBudget:
     def test_record_agent_tokens_adds_the_reported_usage(self, mocker):
-        tokens = mocker.patch('bot.infrastructure.metrics._agent_tokens')
+        tokens = mocker.patch('bot.infrastructure.observability.metrics._agent_tokens')
 
         record_agent_tokens(7460)
 
         tokens.add.assert_called_once_with(7460)
 
     def test_record_agent_budget_rejection_carries_the_scope_and_the_mode(self, mocker):
-        rejections = mocker.patch('bot.infrastructure.metrics._agent_budget_rejections')
+        rejections = mocker.patch(
+            'bot.infrastructure.observability.metrics._agent_budget_rejections'
+        )
 
         record_agent_budget_rejection('group', enforced=False)
 

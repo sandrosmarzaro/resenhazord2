@@ -4,8 +4,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from bot.infrastructure.media_links import MediaLinkError, MediaLinks
-from bot.infrastructure.media_spool import MediaSpool
+from bot.infrastructure.outside.media_links import MediaLinkError, MediaLinks
+from bot.infrastructure.outside.media_spool import MediaSpool
 
 NOW = 1_800_000_000.0
 

@@ -14,10 +14,10 @@ from bot.application.people import People
 from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.switches import Switches
-from bot.infrastructure.block_store import SqlBlockStore
-from bot.infrastructure.chat_store import SqlChatStore
-from bot.infrastructure.owner_tokens import OwnerTokens
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.database.block_store import SqlBlockStore
+from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 
 ORIGIN = 'https://panel.test'
 TOKENS = OwnerTokens(b's' * 32)

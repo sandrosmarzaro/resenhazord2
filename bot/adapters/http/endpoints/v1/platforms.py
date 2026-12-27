@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from bot.adapters.http.schemas import PlatformResponse
 from bot.adapters.http.staff_auth import staff_with
 from bot.domain.models.owner_scope import OwnerScope
-from bot.infrastructure.platform_supervisor import PlatformSupervisor
+from bot.infrastructure.platform.platform_supervisor import PlatformSupervisor
 
 router = APIRouter(prefix='/v1/ops/platforms', dependencies=[Depends(staff_with(OwnerScope.OPS))])
 

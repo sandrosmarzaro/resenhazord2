@@ -20,7 +20,7 @@ nothing. Without the token it says `,bug` isn't configured.
 
 ## How the record is kept
 
-Every command runs inside a `CommandTrail` (`bot/infrastructure/command_trail.py`),
+Every command runs inside a `CommandTrail` (`bot/infrastructure/bug_report/command_trail.py`),
 opened by the platform around the command and its reply. While it is open:
 
 - `TrailSpanProcessor` copies each span the command ends, upstream HTTP calls included.

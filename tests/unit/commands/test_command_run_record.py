@@ -11,9 +11,9 @@ from bot.domain.models.command.config import CommandConfig, Flag, ParsedCommand,
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.shared.telemetry_redactor import TelemetryRedactor
-from bot.infrastructure.command_trail import CommandTrail
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.failure_snapshot import FailureSnapshot
+from bot.infrastructure.bug_report.command_trail import CommandTrail
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.failure_snapshot import FailureSnapshot
 from tests.factories.command_data import GroupCommandDataFactory
 
 

@@ -11,16 +11,18 @@ from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.postgres import PostgresContainer
 
-from bot.infrastructure import (  # noqa: F401
-    announcement_tables,
-    config_tables,
-    curation_tables,
-    moment_tables,
-    switch_tables,
-    usage_tables,
+from bot.infrastructure.agent import curation_tables  # noqa: F401
+from bot.infrastructure.announcements import announcement_tables  # noqa: F401
+from bot.infrastructure.database import (
+    config_tables,  # noqa: F401
+    switch_tables,  # noqa: F401
 )
-from bot.infrastructure.models import Base
-from bot.infrastructure.schema_migrator import SchemaMigrator
+from bot.infrastructure.database.models import Base
+from bot.infrastructure.database.schema_migrator import SchemaMigrator
+from bot.infrastructure.usage import (
+    moment_tables,  # noqa: F401
+    usage_tables,  # noqa: F401
+)
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / 'alembic.ini'
 CHAT_TABLES = '21e07392eca2'

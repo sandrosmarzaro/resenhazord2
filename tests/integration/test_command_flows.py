@@ -18,11 +18,11 @@ from bot.domain.commands.add import AddCommand
 from bot.domain.commands.ban import BanCommand
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.services.ytdlp import YtDlpService
-from bot.infrastructure.broker import RabbitBroker
-from bot.infrastructure.command_inbox import RedisCommandInbox
-from bot.infrastructure.database import Database
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.models import Base
+from bot.infrastructure.broker.broker import RabbitBroker
+from bot.infrastructure.broker.command_inbox import RedisCommandInbox
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.settings import Settings
 from tests.fixtures.short_ladder import short_ladder

@@ -1,4 +1,4 @@
-from bot.infrastructure.config_tables import BlockedUserRow, ChatRow, CommandOverrideRow
+from bot.infrastructure.database.config_tables import BlockedUserRow, ChatRow, CommandOverrideRow
 
 
 class TestRepr:

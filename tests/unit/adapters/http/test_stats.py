@@ -17,10 +17,10 @@ from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.models.traffic import Tally
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.login_links import LoginLinks
-from bot.infrastructure.session_tokens import SessionTokens
-from bot.infrastructure.usage_store import SqlUsageStore
-from bot.infrastructure.write_limit import WriteLimit
+from bot.infrastructure.access.login_links import LoginLinks
+from bot.infrastructure.access.session_tokens import SessionTokens
+from bot.infrastructure.access.write_limit import WriteLimit
+from bot.infrastructure.usage.usage_store import SqlUsageStore
 from tests.wiring import wired
 
 TOKENS = SessionTokens(b's' * 32)

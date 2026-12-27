@@ -4,7 +4,7 @@ import jwt
 import pytest
 
 from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.infrastructure.session_tokens import InvalidSessionError, SessionTokens
+from bot.infrastructure.access.session_tokens import InvalidSessionError, SessionTokens
 
 SECRET = b's' * 32
 

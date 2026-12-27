@@ -2,7 +2,7 @@ import json
 
 import httpx
 
-from bot.infrastructure.failure_snapshot import FailureSnapshot
+from bot.infrastructure.bug_report.failure_snapshot import FailureSnapshot
 
 
 def _caught(action) -> BaseException:

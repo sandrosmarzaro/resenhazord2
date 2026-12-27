@@ -9,7 +9,7 @@ from structlog.testing import capture_logs
 from bot.application.bot_switches import BotSwitches
 from bot.domain.models.command.config import Platform
 from bot.domain.models.switches import Flag, Switches
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 from tests.factories.command_data import GroupCommandDataFactory
 
 OFF = Flag('short', enabled=False)

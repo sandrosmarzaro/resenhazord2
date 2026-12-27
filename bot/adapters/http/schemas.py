@@ -13,8 +13,8 @@ from bot.domain.models.member_session import MemberRole
 from bot.domain.models.owner_scope import OwnerScope
 from bot.domain.models.switches import Flag
 from bot.domain.models.web_answer import AnswerKind
-from bot.infrastructure.dead_letters import DeadLetters, LetterAction
-from bot.infrastructure.platform_supervisor import PlatformStatus
+from bot.infrastructure.broker.dead_letters import DeadLetters, LetterAction
+from bot.infrastructure.platform.platform_supervisor import PlatformStatus
 
 
 class CommandPayload(BaseModel):

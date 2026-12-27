@@ -16,7 +16,7 @@ from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage, Buffer, MediaUrl
-from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 if TYPE_CHECKING:
@@ -382,7 +382,7 @@ class TestNsfwAndGroupOnly:
 
     @pytest.mark.anyio
     async def test_nsfw_in_sfw_channel_counts_a_rejection(self, handler, port, mocker, registry):
-        rejections = mocker.patch('bot.infrastructure.metrics._rejections')
+        rejections = mocker.patch('bot.infrastructure.observability.metrics._rejections')
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
         interaction.channel.is_nsfw.return_value = False

@@ -7,7 +7,7 @@ from bot.adapters.http.app import app
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.application.health_log import HealthLog
 from bot.domain.models.command_health import CommandHealth
-from bot.infrastructure.owner_tokens import OwnerTokens
+from bot.infrastructure.access.owner_tokens import OwnerTokens
 
 TOKENS = OwnerTokens(b's' * 32)
 ADDRESS = '/v1/health/commands'

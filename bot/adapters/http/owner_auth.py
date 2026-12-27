@@ -7,8 +7,8 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import APIKeyCookie
 
-from bot.infrastructure.access_identity import AccessIdentity
-from bot.infrastructure.owner_tokens import OwnerTokens
+from bot.infrastructure.access.access_identity import AccessIdentity
+from bot.infrastructure.access.owner_tokens import OwnerTokens
 
 owner_cookie = APIKeyCookie(name='__Host-owner', scheme_name='Owner', auto_error=False)
 

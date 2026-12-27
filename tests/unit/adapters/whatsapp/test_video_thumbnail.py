@@ -13,7 +13,7 @@ from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage, Buffer, MediaUrl, SpooledFile
 
-FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
+FFMPEG = 'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec'
 PREVIEW_URL = 'https://thumbs.example.com/preview.jpg'
 
 

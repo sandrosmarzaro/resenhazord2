@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.switches import Switches
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 
 logger = structlog.get_logger()
 

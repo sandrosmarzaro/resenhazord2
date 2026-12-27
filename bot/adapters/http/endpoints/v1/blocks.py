@@ -15,8 +15,8 @@ from bot.application.people import People
 from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.owner_scope import OwnerScope
-from bot.infrastructure.block_store import SqlBlockStore
-from bot.infrastructure.chat_store import SqlChatStore
+from bot.infrastructure.database.block_store import SqlBlockStore
+from bot.infrastructure.database.chat_store import SqlChatStore
 
 Person = Annotated[Staff, Depends(staff)]
 

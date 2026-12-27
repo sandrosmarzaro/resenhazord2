@@ -11,9 +11,9 @@ from bot.application.visit_log import VisitLog
 from bot.application.web_chat import WebChat, WebChatBusyError
 from bot.domain.models.moment import Origin, VisitOutcome
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
-from bot.infrastructure.turnstile import Turnstile
-from bot.infrastructure.visitor_limit import VisitorLimit
-from bot.infrastructure.visitor_tokens import VisitorTokens
+from bot.infrastructure.access.turnstile import Turnstile
+from bot.infrastructure.access.visitor_limit import VisitorLimit
+from bot.infrastructure.access.visitor_tokens import VisitorTokens
 
 ORIGIN = 'https://home.test'
 TOKENS = VisitorTokens(b's' * 32)
@@ -176,7 +176,7 @@ class TestMessages:
     @pytest.mark.anyio
     @pytest.mark.parametrize('path', [SESSION, MESSAGES])
     async def test_closes_when_it_can_not_count(self, admitted, mocker, path):
-        mocker.patch('bot.infrastructure.visitor_limit.count_hit', side_effect=RedisError)
+        mocker.patch('bot.infrastructure.access.visitor_limit.count_hit', side_effect=RedisError)
         body = {'token': 't'} if path == SESSION else {'text': ',d20'}
 
         response = await admitted.post(path, json=body)

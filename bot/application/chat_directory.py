@@ -8,7 +8,7 @@ import structlog
 
 from bot.domain.models.command.config import Platform
 from bot.domain.models.known_chat import KnownChat
-from bot.infrastructure.chat_store import SqlChatStore
+from bot.infrastructure.database.chat_store import SqlChatStore
 
 logger = structlog.get_logger()
 

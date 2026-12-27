@@ -8,7 +8,7 @@ from bot.domain.models.football import FifaPlayer, PlayerProfile, TmPlayer
 from bot.domain.models.message import Buffer, ImageContent, TextContent
 from bot.domain.services.fifa_ratings import FifaRatings
 from bot.domain.services.market_dataset import MarketDataset
-from bot.infrastructure.http_client import HttpClient
+from bot.infrastructure.outside.http_client import HttpClient
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 from tests.wiring import wired
 

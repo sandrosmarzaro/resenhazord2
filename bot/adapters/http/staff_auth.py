@@ -12,8 +12,8 @@ from bot.adapters.http.member_auth import MemberAuth, member_auth, member_cookie
 from bot.adapters.http.owner_auth import OwnerAuth, owner_auth, owner_cookie
 from bot.domain.models.member_session import MemberSession
 from bot.domain.models.owner_scope import DEV_SCOPES, OwnerScope
+from bot.infrastructure.access.session_tokens import InvalidSessionError, SessionTokens
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
-from bot.infrastructure.session_tokens import InvalidSessionError, SessionTokens
 
 staff_cookie = APIKeyCookie(name='__Host-staff', scheme_name='Staff', auto_error=False)
 

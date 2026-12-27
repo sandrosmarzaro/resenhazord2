@@ -13,8 +13,8 @@ from bot.data.config_defaults import TOGGLABLE_SCOPES
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.moment import Moment, Origin
-from bot.infrastructure.moment_store import SqlMomentStore
-from bot.infrastructure.pending_tally import PendingTally
+from bot.infrastructure.usage.moment_store import SqlMomentStore
+from bot.infrastructure.usage.pending_tally import PendingTally
 
 logger = structlog.get_logger()
 

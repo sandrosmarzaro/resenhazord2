@@ -19,11 +19,11 @@ from bot.domain.models.chat_config import ChatConfig
 from bot.domain.models.command.config import Platform
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.services.group_admin import GroupAdminService
-from bot.infrastructure.login_links import LoginLinks
+from bot.infrastructure.access.login_links import LoginLinks
+from bot.infrastructure.access.session_tokens import SessionTokens
+from bot.infrastructure.access.write_limit import WriteLimit
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
-from bot.infrastructure.session_tokens import SessionTokens
-from bot.infrastructure.switch_store import SqlSwitchStore
-from bot.infrastructure.write_limit import WriteLimit
 
 ORIGIN = 'https://panel.test'
 COOKIE = '__Host-member'

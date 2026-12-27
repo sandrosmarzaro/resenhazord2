@@ -10,7 +10,7 @@ from bot.application.announcement_audience import AnnouncementAudience, ServerFi
 from bot.application.announcer import AnnouncementRoute, Announcer
 from bot.domain.models.announcement import Announcement, AnnouncementStatus
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.announcement_store import SqlAnnouncementStore
+from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
 
 logger = structlog.get_logger()
 

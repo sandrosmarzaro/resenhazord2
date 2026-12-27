@@ -20,8 +20,8 @@ from bot.domain.models.announcement import (
     StopReason,
 )
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.delivery_store import SqlDeliveryStore
+from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
+from bot.infrastructure.announcements.delivery_store import SqlDeliveryStore
 
 logger = structlog.get_logger()
 

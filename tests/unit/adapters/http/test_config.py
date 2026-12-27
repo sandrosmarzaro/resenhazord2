@@ -19,9 +19,9 @@ from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatT
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.services.config.togglable_commands import TogglableCommands
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.login_links import LoginLinks
-from bot.infrastructure.session_tokens import SessionTokens
-from bot.infrastructure.write_limit import WriteLimit
+from bot.infrastructure.access.login_links import LoginLinks
+from bot.infrastructure.access.session_tokens import SessionTokens
+from bot.infrastructure.access.write_limit import WriteLimit
 from bot.ports.storage.config_store_port import ConfigStorePort
 from tests.wiring import wired
 

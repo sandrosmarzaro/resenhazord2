@@ -13,7 +13,7 @@ from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError
 from bot.domain.models.command.config import CommandConfig, OptionDef, Platform
 from bot.domain.models.command_data import CommandData
-from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.bug_report.command_trail import CommandTrail
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.ports.platform.discord_port import DiscordPort
 

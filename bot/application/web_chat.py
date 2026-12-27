@@ -20,7 +20,7 @@ from bot.domain.models.message import ImageContent, TextContent
 from bot.domain.models.moment import Origin
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.http_client import HttpClient, ResponseTooLargeError
+from bot.infrastructure.outside.http_client import HttpClient, ResponseTooLargeError
 
 logger = structlog.get_logger()
 

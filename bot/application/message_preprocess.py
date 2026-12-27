@@ -12,7 +12,7 @@ from bot.domain.models.contents.media_source import Buffer, MediaUrl
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
+from bot.infrastructure.outside.http_client import HttpClient
 
 logger = structlog.get_logger()
 

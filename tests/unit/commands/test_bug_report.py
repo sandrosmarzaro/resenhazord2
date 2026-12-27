@@ -8,9 +8,9 @@ from bot.domain.commands.bug_report import BugReportCommand
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.services.bug_report.telemetry_links import TelemetryLinks
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.github_issues import GitHubIssues
-from bot.infrastructure.issue_filings import IssueFilings
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.github_issues import GitHubIssues
+from bot.infrastructure.bug_report.issue_filings import IssueFilings
 from tests.factories.command_data import GroupCommandDataFactory
 
 ISSUES_URL = 'https://api.github.com/repos/owner/repo/issues'

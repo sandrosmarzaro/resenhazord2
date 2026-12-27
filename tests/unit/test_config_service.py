@@ -9,7 +9,7 @@ from bot.domain.models.chat_config import ChatConfig, ChatPolicy
 from bot.domain.models.command.config import CommandConfig, CommandScope, Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.switches import Switches
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 PN = '5527900000003@s.whatsapp.net'

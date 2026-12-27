@@ -10,7 +10,7 @@ from bot.domain.models.agent_decision import AgentDecision
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.conversation import Conversation
 from bot.domain.models.curation_item import CurationItem, CurationSource
-from bot.infrastructure.curation_store import SqlCurationStore
+from bot.infrastructure.agent.curation_store import SqlCurationStore
 
 logger = structlog.get_logger()
 

@@ -5,7 +5,7 @@ import structlog
 
 from bot.data.broker_topology import DEFAULT_EXCHANGE, RETRY_LADDER
 from bot.domain.exceptions import DownloadError, ExternalServiceError
-from bot.infrastructure.metrics import record_dlq, record_retry
+from bot.infrastructure.observability.metrics import record_dlq, record_retry
 from bot.ports.platform.broker_port import BrokerPort
 
 logger = structlog.get_logger()

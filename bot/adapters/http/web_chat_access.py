@@ -12,9 +12,9 @@ from bot.adapters.http.visitor_address import visitor_address
 from bot.application.visit_log import VisitLog
 from bot.application.web_chat import WebChat
 from bot.domain.models.moment import VisitOutcome
-from bot.infrastructure.turnstile import Turnstile
-from bot.infrastructure.visitor_limit import VisitorLimit
-from bot.infrastructure.visitor_tokens import VisitorTokens
+from bot.infrastructure.access.turnstile import Turnstile
+from bot.infrastructure.access.visitor_limit import VisitorLimit
+from bot.infrastructure.access.visitor_tokens import VisitorTokens
 
 visitor_cookie = APIKeyCookie(name='__Host-visitor', scheme_name='Visitor', auto_error=False)
 

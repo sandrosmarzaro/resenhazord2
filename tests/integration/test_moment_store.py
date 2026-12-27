@@ -6,10 +6,10 @@ from sqlalchemy import text
 from bot.domain.models.moment import Moment, Origin, Visit, VisitOutcome
 from bot.domain.models.traffic import Tally
 from bot.domain.models.usage_map import HourTally, Visitor
-from bot.infrastructure.database import Database
-from bot.infrastructure.models import Base
-from bot.infrastructure.moment_store import MomentFilter, SqlMomentStore
-from bot.infrastructure.visit_store import SqlVisitStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
+from bot.infrastructure.usage.moment_store import MomentFilter, SqlMomentStore
+from bot.infrastructure.usage.visit_store import SqlVisitStore
 
 # Midnight in Brasília is three in the morning here.
 THREE = datetime(2026, 12, 27, 3, tzinfo=UTC)

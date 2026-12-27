@@ -10,10 +10,10 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from bot.infrastructure.command_trail import CommandTrail
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.logging import configure_logging
-from bot.infrastructure.otel import _parse_headers, init_otel
+from bot.infrastructure.bug_report.command_trail import CommandTrail
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.observability.logging import configure_logging
+from bot.infrastructure.observability.otel import _parse_headers, init_otel
 from bot.settings import Settings
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -31,7 +31,7 @@ def _metric_names(reader: InMemoryMetricReader) -> set[str]:
 @pytest.fixture
 def otel_globals(mocker):
     return {
-        name: mocker.patch(f'bot.infrastructure.otel.{name}')
+        name: mocker.patch(f'bot.infrastructure.observability.otel.{name}')
         for name in (
             'trace.set_tracer_provider',
             'metrics.set_meter_provider',
@@ -78,7 +78,9 @@ class TestParseHeaders:
 
 class TestInitOtel:
     def test_no_endpoint_is_a_noop(self, mocker):
-        span_setter = mocker.patch('bot.infrastructure.otel.trace.set_tracer_provider')
+        span_setter = mocker.patch(
+            'bot.infrastructure.observability.otel.trace.set_tracer_provider'
+        )
         settings = Settings(otel_exporter_otlp_endpoint='')
 
         init_otel(settings, mocker.Mock())
@@ -104,7 +106,10 @@ class TestInitOtel:
 
     def test_spans_record_their_self_time(self, mocker, otel_globals, otel_settings):
         reader = InMemoryMetricReader()
-        mocker.patch('bot.infrastructure.otel.PeriodicExportingMetricReader', return_value=reader)
+        mocker.patch(
+            'bot.infrastructure.observability.otel.PeriodicExportingMetricReader',
+            return_value=reader,
+        )
 
         init_otel(otel_settings, mocker.Mock())
         provider = otel_globals['trace.set_tracer_provider'].call_args.args[0]
@@ -127,14 +132,17 @@ class TestInitOtel:
 
     def test_reports_the_process_gauges(self, mocker, otel_globals, otel_settings):
         reader = InMemoryMetricReader()
-        mocker.patch('bot.infrastructure.otel.PeriodicExportingMetricReader', return_value=reader)
+        mocker.patch(
+            'bot.infrastructure.observability.otel.PeriodicExportingMetricReader',
+            return_value=reader,
+        )
 
         init_otel(otel_settings, mocker.Mock())
 
         assert {'process.memory.rss', 'process.cpu.time'} <= _metric_names(reader)
 
     def test_bridges_stdlib_logging_into_otel(self, mocker, otel_globals, otel_settings):
-        root = mocker.patch('bot.infrastructure.otel.logging.getLogger').return_value
+        root = mocker.patch('bot.infrastructure.observability.otel.logging.getLogger').return_value
 
         init_otel(otel_settings, mocker.Mock())
 
@@ -153,10 +161,10 @@ def exported_logs(mocker, monkeypatch, otel_settings):
         'OTLPSpanExporter',
         'OTLPMetricExporter',
     ):
-        mocker.patch(f'bot.infrastructure.otel.{name}')
+        mocker.patch(f'bot.infrastructure.observability.otel.{name}')
     exporter = InMemoryLogRecordExporter()
-    mocker.patch('bot.infrastructure.otel.OTLPLogExporter', return_value=exporter)
-    install = mocker.patch('bot.infrastructure.otel.set_logger_provider')
+    mocker.patch('bot.infrastructure.observability.otel.OTLPLogExporter', return_value=exporter)
+    install = mocker.patch('bot.infrastructure.observability.otel.set_logger_provider')
     root = logging.getLogger()
     handlers = root.handlers[:]
     configure_logging()

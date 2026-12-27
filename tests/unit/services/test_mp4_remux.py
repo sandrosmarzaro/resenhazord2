@@ -12,7 +12,7 @@ from bot.domain.models.message import BotMessage, SpooledFile, VideoContent
 from bot.domain.services.mp4_remux import Mp4Remux
 from tests.wiring import wired
 
-FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
+FFMPEG = 'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec'
 
 
 @pytest.fixture

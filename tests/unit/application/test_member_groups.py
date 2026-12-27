@@ -15,8 +15,8 @@ from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.models.switches import Switches
 from bot.domain.services.group_admin import GroupAdminService
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
-from bot.infrastructure.switch_store import SqlSwitchStore
 
 PERSON = MemberSession(sub='telegram:42', chat='telegram:', role=MemberRole.MEMBER, login_at=0)
 

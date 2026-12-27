@@ -9,8 +9,8 @@ from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.models.switches import Flag
-from bot.infrastructure.metrics import record_rejection
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.observability.metrics import record_rejection
 
 
 class Rejection(NamedTuple):

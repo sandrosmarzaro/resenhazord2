@@ -7,12 +7,12 @@ from bot.domain.models.audit_entry import Change
 from bot.domain.models.chat_config import ChatKey, ChatPolicy, ChatType
 from bot.domain.models.command.config import Platform
 from bot.domain.models.usage import Usage
-from bot.infrastructure.audit_store import SqlAuditStore
-from bot.infrastructure.chat_store import SqlChatStore
-from bot.infrastructure.config_store import SqlConfigStore
-from bot.infrastructure.database import Database
-from bot.infrastructure.models import Base
-from bot.infrastructure.usage_store import SqlUsageStore
+from bot.infrastructure.database.audit_store import SqlAuditStore
+from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.infrastructure.database.config_store import SqlConfigStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
+from bot.infrastructure.usage.usage_store import SqlUsageStore
 
 ONE = ChatKey('whatsapp', '1@g.us', ChatType.GROUP)
 MONDAY = date(2026, 12, 21)

@@ -1,7 +1,7 @@
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
+from bot.infrastructure.agent.agent_rate_limiter import AgentRateLimiter
 
 
 @pytest.fixture
@@ -54,7 +54,9 @@ class TestAllow:
 class TestLoopAlert:
     @pytest.mark.anyio
     async def test_reports_a_tripped_window_once(self, limiter, mocker):
-        capture = mocker.patch('bot.infrastructure.agent_rate_limiter.sentry_sdk.capture_message')
+        capture = mocker.patch(
+            'bot.infrastructure.agent.agent_rate_limiter.sentry_sdk.capture_message'
+        )
         await _exhaust(limiter, 'dm:vivo')
 
         await limiter.allow('dm:vivo')

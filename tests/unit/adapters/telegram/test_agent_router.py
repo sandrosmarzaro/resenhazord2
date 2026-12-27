@@ -12,7 +12,7 @@ from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage, MediaUrl
-from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from tests.factories.command_data import PrivateCommandDataFactory
 from tests.unit.adapters.telegram.conftest import (
     DEFAULT_CHAT_ID,

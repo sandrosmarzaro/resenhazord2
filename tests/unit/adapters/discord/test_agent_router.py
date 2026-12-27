@@ -9,7 +9,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
 from bot.domain.models.switches import Flag, Switches
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 
 
 @pytest.fixture

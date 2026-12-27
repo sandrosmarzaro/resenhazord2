@@ -25,8 +25,8 @@ from bot.data.broker_topology import (
     WHATSAPP_REPLY_KEY,
 )
 from bot.domain.exceptions import ExternalServiceError
-from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
-from bot.infrastructure.broker_topology import BrokerTopology
+from bot.infrastructure.broker.broker import BrokerConnectionError, RabbitBroker
+from bot.infrastructure.broker.broker_topology import BrokerTopology
 from bot.ports.platform.broker_port import Delivery
 from tests.fixtures.short_ladder import short_ladder
 

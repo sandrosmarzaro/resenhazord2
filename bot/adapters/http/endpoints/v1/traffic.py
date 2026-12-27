@@ -9,7 +9,7 @@ from bot.adapters.http.staff_auth import staff_with
 from bot.application.traffic_report import TrafficReport
 from bot.domain.models.owner_scope import OwnerScope
 from bot.domain.models.traffic import Traffic
-from bot.infrastructure.cloudflare_analytics import AnalyticsUnavailableError
+from bot.infrastructure.usage.cloudflare_analytics import AnalyticsUnavailableError
 
 router = APIRouter(prefix='/v1/ops/traffic', dependencies=[Depends(staff_with(OwnerScope.OPS))])
 

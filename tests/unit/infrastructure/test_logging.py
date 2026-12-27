@@ -3,9 +3,9 @@ import logging
 import pytest
 import structlog
 
-from bot.infrastructure.command_trail import CommandTrail
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.logging import configure_logging
+from bot.infrastructure.bug_report.command_trail import CommandTrail
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.observability.logging import configure_logging
 from tests.factories.command_data import GroupCommandDataFactory
 
 
@@ -36,7 +36,7 @@ class TestHttpxRequestLines:
 
 class TestUpstreamFailures:
     def test_an_upstream_failed_log_counts_a_failure_of_that_upstream(self, mocker):
-        failures = mocker.patch('bot.infrastructure.metrics._upstream_failures')
+        failures = mocker.patch('bot.infrastructure.observability.metrics._upstream_failures')
         configure_logging()
 
         structlog.get_logger().warning('upstream_failed', upstream='espn')
@@ -44,7 +44,7 @@ class TestUpstreamFailures:
         failures.add.assert_called_once_with(1, {'upstream': 'espn'})
 
     def test_other_events_count_nothing(self, mocker):
-        failures = mocker.patch('bot.infrastructure.metrics._upstream_failures')
+        failures = mocker.patch('bot.infrastructure.observability.metrics._upstream_failures')
         configure_logging()
 
         structlog.get_logger().warning('command_unexpected_error', upstream='espn')

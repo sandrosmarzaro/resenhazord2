@@ -4,7 +4,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from bot.infrastructure.access_identity import (
+from bot.infrastructure.access.access_identity import (
     AccessIdentity,
     AccessUnavailableError,
     InvalidAssertionError,

@@ -7,9 +7,9 @@ from sqlalchemy import text
 
 from bot.domain.models.curation_item import CurationItem, CurationSource
 from bot.domain.models.retrieved_example import RetrievedExample
-from bot.infrastructure.curation_store import SqlCurationStore
-from bot.infrastructure.database import Database
-from bot.infrastructure.models import Base
+from bot.infrastructure.agent.curation_store import SqlCurationStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
 
 MONDAY = date(2026, 12, 21)
 TUESDAY = date(2026, 12, 22)

@@ -2,7 +2,7 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 
 from bot.domain.models.filed_issue import FILING_IN_PROGRESS
-from bot.infrastructure.issue_filings import IssueFilings
+from bot.infrastructure.bug_report.issue_filings import IssueFilings
 
 KEY = 'whatsapp:g@g.us:MSG-1'
 URL = 'https://github.com/owner/repo/issues/432'

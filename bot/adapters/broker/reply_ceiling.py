@@ -11,8 +11,8 @@ from bot.domain.models.contents.media_source import SpooledFile
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.media_links import MediaLinks
-from bot.infrastructure.trace_propagation import inject_trace_context
+from bot.infrastructure.broker.trace_propagation import inject_trace_context
+from bot.infrastructure.outside.media_links import MediaLinks
 
 logger = structlog.get_logger()
 

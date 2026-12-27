@@ -10,7 +10,7 @@ from bot.application.people import People
 from bot.domain.exceptions import GatewayTimeoutError
 from bot.domain.models.command.config import Platform
 from bot.domain.models.dev import Dev
-from bot.infrastructure.owner_tokens import OwnerTokens
+from bot.infrastructure.access.owner_tokens import OwnerTokens
 
 ORIGIN = 'https://panel.test'
 TOKENS = OwnerTokens(b's' * 32)

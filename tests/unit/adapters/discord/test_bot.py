@@ -9,7 +9,7 @@ from structlog.testing import capture_logs
 from bot.adapters.discord.bot import DiscordBot
 from bot.domain.models.announcement import Notice
 from bot.domain.models.member_session import MemberRole
-from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
+from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 
 
 @pytest.fixture

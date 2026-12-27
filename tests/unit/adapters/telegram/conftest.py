@@ -12,7 +12,7 @@ from bot.application.bot_core import BotCore
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import Category, CommandConfig, CommandScope, Platform
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from tests.factories.command_data import PrivateCommandDataFactory
 
 if TYPE_CHECKING:

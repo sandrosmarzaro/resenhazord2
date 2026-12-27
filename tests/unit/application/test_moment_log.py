@@ -11,7 +11,7 @@ from bot.application.origins import Origins
 from bot.application.people import People
 from bot.domain.models.command.config import CommandConfig, CommandScope
 from bot.domain.models.moment import Moment, Origin
-from bot.infrastructure.moment_store import SqlMomentStore
+from bot.infrastructure.usage.moment_store import SqlMomentStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 D20 = CommandConfig(name='d20')

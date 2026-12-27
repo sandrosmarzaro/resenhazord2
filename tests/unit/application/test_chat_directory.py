@@ -6,7 +6,7 @@ import pytest
 from bot.application.chat_directory import ChatDirectory, ChatUnavailableError
 from bot.domain.models.command.config import Platform
 from bot.domain.models.known_chat import KnownChat
-from bot.infrastructure.chat_store import SqlChatStore
+from bot.infrastructure.database.chat_store import SqlChatStore
 
 CHAT = KnownChat(UUID(int=1), Platform.TELEGRAM, '-1', 'Bola')
 

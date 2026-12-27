@@ -4,8 +4,8 @@ import structlog
 
 from bot.domain.models.announcement import Target
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.audience_store import SqlAudienceStore
-from bot.infrastructure.subscriber_store import SqlSubscriberStore
+from bot.infrastructure.announcements.audience_store import SqlAudienceStore
+from bot.infrastructure.announcements.subscriber_store import SqlSubscriberStore
 
 logger = structlog.get_logger()
 

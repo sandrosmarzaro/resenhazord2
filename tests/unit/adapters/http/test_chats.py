@@ -10,8 +10,8 @@ from bot.adapters.http.owner_auth import OwnerAuth
 from bot.application.chat_directory import ChatDirectory, ChatUnavailableError
 from bot.domain.models.command.config import Platform
 from bot.domain.models.known_chat import ChatUse, KnownChat
-from bot.infrastructure.chat_store import SqlChatStore
-from bot.infrastructure.owner_tokens import OwnerTokens
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.database.chat_store import SqlChatStore
 
 ORIGIN = 'https://panel.test'
 TOKENS = OwnerTokens(b's' * 32)

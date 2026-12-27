@@ -19,7 +19,7 @@ from bot.application.bot_core import BotCore
 from bot.application.chat_directory import ChatDirectory
 from bot.domain.models.command.config import Platform
 from bot.domain.models.member_session import MemberRole
-from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
+from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 
 logger = structlog.get_logger()
 

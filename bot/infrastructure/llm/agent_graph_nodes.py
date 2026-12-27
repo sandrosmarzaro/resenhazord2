@@ -17,7 +17,7 @@ from bot.domain.models.conversation import Conversation
 from bot.domain.models.conversation_status import ConversationStatus
 from bot.domain.models.retrieved_example import RetrievedExample
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
-from bot.infrastructure.metrics import record_agent_mapping
+from bot.infrastructure.observability.metrics import record_agent_mapping
 
 logger = structlog.get_logger()
 

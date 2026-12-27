@@ -12,11 +12,11 @@ from pydantic import BaseModel
 from bot.application.bot_core import BotCore
 from bot.application.bot_switches import BotSwitches
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.database import Database
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.http_client import HttpClient
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.infrastructure.outside.http_client import HttpClient
 
 TEST_BOT_JID = '5500000000000@s.whatsapp.net'
 
@@ -148,7 +148,8 @@ def mock_ytdlp(mocker):
             return process
 
         return mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=_run
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
+            side_effect=_run,
         )
 
     return _factory

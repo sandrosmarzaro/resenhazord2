@@ -624,7 +624,8 @@ class FakeYouTube:
         self._mocker = mocker
         self.video = _mp4(b'vide', b'soun')
         self.exec = mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=self._run
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
+            side_effect=self._run,
         )
 
     def download_args(self) -> tuple:
@@ -863,7 +864,7 @@ class TestErrors:
     async def test_subprocess_exception(self, command, mocker):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
         mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
             side_effect=FileNotFoundError('yt-dlp not found'),
         )
 

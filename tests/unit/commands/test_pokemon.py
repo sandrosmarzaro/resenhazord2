@@ -154,7 +154,7 @@ class TestTeamMode:
             return_value=b'grid-image',
         )
         mocker.patch(
-            'bot.infrastructure.http_client.HttpClient.get_buffer',
+            'bot.infrastructure.outside.http_client.HttpClient.get_buffer',
             return_value=b'fake-image',
         )
         messages = await command.run(data)
@@ -172,7 +172,7 @@ class TestTeamMode:
             return_value=b'grid-image',
         )
         mocker.patch(
-            'bot.infrastructure.http_client.HttpClient.get_buffer',
+            'bot.infrastructure.outside.http_client.HttpClient.get_buffer',
             return_value=b'fake-image',
         )
         await command.run(data)
@@ -188,7 +188,7 @@ class TestTeamMode:
             return_value=b'grid-image',
         )
         mocker.patch(
-            'bot.infrastructure.http_client.HttpClient.get_buffer',
+            'bot.infrastructure.outside.http_client.HttpClient.get_buffer',
             return_value=b'fake-image',
         )
         messages = await command.run(data)

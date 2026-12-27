@@ -12,9 +12,9 @@ from bot.application.live_roles import LiveRoles, RoleUnavailableError
 from bot.application.member_groups import MemberGroups
 from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.infrastructure.login_links import LoginLinks
-from bot.infrastructure.session_tokens import InvalidSessionError, SessionTokens
-from bot.infrastructure.write_limit import Quota, WriteLimit
+from bot.infrastructure.access.login_links import LoginLinks
+from bot.infrastructure.access.session_tokens import InvalidSessionError, SessionTokens
+from bot.infrastructure.access.write_limit import Quota, WriteLimit
 
 member_cookie = APIKeyCookie(name='__Host-member', scheme_name='Member', auto_error=False)
 

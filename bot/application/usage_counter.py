@@ -13,8 +13,8 @@ from bot.domain.models.chat_config import ChatKey, ChatType
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.usage import Usage
-from bot.infrastructure.pending_tally import PendingTally
-from bot.infrastructure.usage_store import SqlUsageStore
+from bot.infrastructure.usage.pending_tally import PendingTally
+from bot.infrastructure.usage.usage_store import SqlUsageStore
 
 logger = structlog.get_logger()
 

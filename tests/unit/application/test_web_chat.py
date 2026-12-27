@@ -15,7 +15,7 @@ from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.moment import Origin
 from bot.domain.models.switches import Flag, Maintenance, Switches
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
-from bot.infrastructure.http_client import ResponseTooLargeError
+from bot.infrastructure.outside.http_client import ResponseTooLargeError
 from tests.factories.command_data import PrivateCommandDataFactory
 
 DATA = PrivateCommandDataFactory(jid=WEB, sender_jid=WEB, platform=WEB)

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from bot.adapters.http.staff_auth import staff_with
 from bot.domain.models.audit_entry import AuditEntry
 from bot.domain.models.owner_scope import OwnerScope
-from bot.infrastructure.audit_store import SqlAuditStore
+from bot.infrastructure.database.audit_store import SqlAuditStore
 
 router = APIRouter(prefix='/v1/audit', dependencies=[Depends(staff_with(OwnerScope.AUDIT))])
 

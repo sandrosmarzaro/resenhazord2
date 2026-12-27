@@ -10,7 +10,7 @@ pytestmark = pytest.mark.container
 MAKE_MEDIA = """
 import asyncio, subprocess, sys
 from pathlib import Path
-from bot.infrastructure.child_process import run_process
+from bot.infrastructure.outside.child_process import run_process
 
 def make(*args):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', *args], check=True)

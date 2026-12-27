@@ -4,7 +4,7 @@ import pytest
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
 from bot.domain.commands.login import LoginCommand
 from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.infrastructure.login_links import LoginLinks
+from bot.infrastructure.access.login_links import LoginLinks
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 NOW = 1_800_000_000

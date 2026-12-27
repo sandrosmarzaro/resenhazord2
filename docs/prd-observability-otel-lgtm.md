@@ -67,7 +67,7 @@ continuous trace edge↔core per command.
 ## Phased plan (PRs ≤ 5 files, per repo convention)
 
 - **Phase 0 — Foundation (core):** OTel SDK + OTLP/HTTP exporter deps; config in
-  `Settings`; `bot/infrastructure/otel.py` (tracer/meter/logger providers, resource
+  `Settings`; `bot/infrastructure/observability/otel.py` (tracer/meter/logger providers, resource
   `service.name=bot`, `service.namespace=resenhazord2`, node attr, guarded on
   endpoint like Sentry is on DSN); init in `main.py`. **Gate:** one span, one
   metric, one log visible in Grafana Cloud. Verify OTel↔Sentry coexistence (no

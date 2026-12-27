@@ -3,7 +3,7 @@ from typing import ClassVar
 from redis.asyncio import Redis
 
 from bot.domain.models.traffic import Traffic
-from bot.infrastructure.cloudflare_analytics import CloudflareAnalytics
+from bot.infrastructure.usage.cloudflare_analytics import CloudflareAnalytics
 
 
 class TrafficReport:

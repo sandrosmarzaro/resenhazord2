@@ -29,7 +29,7 @@ from bot.application.chat_directory import ChatDirectory
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.member_session import MemberRole
-from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
+from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 from bot.ports.platform.telegram_port import TelegramPort
 
 _UPDATER_LOGGER = logging.getLogger('telegram.ext.Updater')

@@ -23,8 +23,8 @@ from bot.domain.models.announcement import (
     StopReason,
 )
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.owner_tokens import OwnerTokens
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
 
 ORIGIN = 'https://panel.test'
 TOKENS = OwnerTokens(b's' * 32)

@@ -7,8 +7,8 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.domain.models.audit_entry import AuditEntry, Change
-from bot.infrastructure.audit_store import SqlAuditStore
-from bot.infrastructure.owner_tokens import OwnerTokens
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.database.audit_store import SqlAuditStore
 
 CHANGE = Change('owner', 'flag.set', 'short:all', None, {'enabled': False})
 

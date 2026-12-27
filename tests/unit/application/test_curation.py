@@ -7,7 +7,7 @@ from structlog.testing import capture_logs
 
 from bot.application.curation import Curation
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.curation_store import SqlCurationStore
+from bot.infrastructure.agent.curation_store import SqlCurationStore
 
 
 @pytest.fixture

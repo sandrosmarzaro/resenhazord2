@@ -8,7 +8,7 @@ from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.message import BotMessage, Buffer, MediaUrl
-from bot.infrastructure.http_client import HttpClient
+from bot.infrastructure.outside.http_client import HttpClient
 
 JID = '123@s.whatsapp.net'
 AUDIO_URL = 'https://example.com/song.mp3'

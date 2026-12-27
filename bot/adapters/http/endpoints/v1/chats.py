@@ -13,7 +13,7 @@ from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.chat_directory import ChatDirectory, ChatUnavailableError
 from bot.application.usage_counter import UsageCounter
 from bot.domain.models.owner_scope import OwnerScope
-from bot.infrastructure.chat_store import SqlChatStore
+from bot.infrastructure.database.chat_store import SqlChatStore
 
 USE_PERIOD = timedelta(days=30)
 

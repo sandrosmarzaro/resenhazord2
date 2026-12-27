@@ -14,7 +14,7 @@ from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
 from bot.domain.models.switches import Flag, Switches
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.fixtures.mock_broker import MockBrokerPort
 

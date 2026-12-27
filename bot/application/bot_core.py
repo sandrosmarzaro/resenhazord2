@@ -5,7 +5,7 @@ from bot.application.config_service import ConfigService
 from bot.application.group_names import GroupNames
 from bot.application.live_roles import LiveRoles
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.ports.agent.agent_orchestrator_port import AgentOrchestratorPort
 
 

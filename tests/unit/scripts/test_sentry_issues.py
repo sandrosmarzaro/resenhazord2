@@ -14,7 +14,7 @@ def _issue(title: str = 'RuntimeError: ffmpeg failed') -> dict:
         'id': '7899165545',
         'shortId': 'RESENHAZORD2-4C',
         'title': title,
-        'culprit': 'bot.infrastructure.child_process in run_process',
+        'culprit': 'bot.infrastructure.outside.child_process in run_process',
         'permalink': 'https://smarzaro.sentry.io/issues/7899165545/',
         'level': 'error',
         'priority': 'high',
@@ -32,7 +32,7 @@ def _event(value: str = "Unrecognized option 'vsync'.") -> dict:
     frames = [
         _frame('asyncio.runners', 118, 'run', in_app=False),
         _frame('bot.domain.commands.sticker', 100, 'execute'),
-        _frame('bot.infrastructure.child_process', 38, 'run_process'),
+        _frame('bot.infrastructure.outside.child_process', 38, 'run_process'),
     ]
     exception = {'type': 'RuntimeError', 'value': value, 'stacktrace': {'frames': frames}}
     return {
@@ -113,7 +113,7 @@ class TestBody:
 
         assert (
             'bot.domain.commands.sticker:100 in execute\n'
-            'bot.infrastructure.child_process:38 in run_process'
+            'bot.infrastructure.outside.child_process:38 in run_process'
         ) in body
         assert 'asyncio' not in body
 

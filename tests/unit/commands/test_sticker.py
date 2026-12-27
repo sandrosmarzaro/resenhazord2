@@ -455,7 +455,8 @@ class FakeYtDlp:
         self.clip = (self.CLIP, b'', 0)
         self.thumbnail = (b'', b'', 1)
         self.exec = mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=self._run
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
+            side_effect=self._run,
         )
 
     def clip_args(self) -> tuple:

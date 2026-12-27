@@ -12,8 +12,8 @@ from bot.domain.models.command.config import Platform
 from bot.domain.models.download_target import DownloadTarget
 from bot.domain.services.redgifs import RedGifs
 from bot.domain.shared.command_registry import CommandRegistry
+from bot.infrastructure.agent.token_budget import TokenBudgetPolicy
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
-from bot.infrastructure.token_budget import TokenBudgetPolicy
 from bot.settings import Settings
 from tests.factories.command_data import GroupCommandDataFactory
 

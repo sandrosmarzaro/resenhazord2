@@ -1,9 +1,9 @@
-from bot.infrastructure.database import Database
+from bot.infrastructure.database.database import Database
 
 
 class TestEngine:
     def test_configures_pool_to_survive_neon_idle_disconnects(self, mocker):
-        create_engine = mocker.patch('bot.infrastructure.database.create_async_engine')
+        create_engine = mocker.patch('bot.infrastructure.database.database.create_async_engine')
         Database.configure('postgresql+asyncpg://localhost/test')
 
         Database.engine()
