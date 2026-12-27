@@ -1,4 +1,5 @@
 import tempfile
+from contextlib import suppress
 from pathlib import Path
 from typing import ClassVar
 
@@ -37,8 +38,6 @@ class StickerVideo:
         '-map',
         '1:a',
         '-shortest',
-        '-t',
-        str(_MAX_SECONDS),
         '-c:a',
         'aac',
     )
@@ -69,6 +68,7 @@ class StickerVideo:
             audio_path = Path(directory) / 'audio.ogg'
             frames_path.write_bytes(frames)
             audio_path.write_bytes(audio)
+            seconds = await self._seconds(audio_path)
             return await self._encode(
                 Path(directory),
                 *self._FRAMES_INPUT_ARGS,
@@ -79,6 +79,8 @@ class StickerVideo:
                 '-i',
                 str(audio_path),
                 *self._SOUND_ARGS,
+                '-t',
+                str(seconds),
             )
 
     # WhatsApp sends a gifPlayback video only as an mp4: GIF bytes show as a broken file.
@@ -97,16 +99,26 @@ class StickerVideo:
                 '-an',
             )
 
+    # On a busy machine -shortest alone lets the looped frames run seconds past the audio.
+    async def _seconds(self, audio: Path) -> float:
+        only_duration = ('-show_entries', 'format=duration', '-of', 'csv=p=0')
+        probed = await self._run('ffprobe', *self._AUDIO_INPUT_ARGS, *only_duration, str(audio))
+        with suppress(ValueError):
+            return min(float(probed), self._MAX_SECONDS)
+        return self._MAX_SECONDS
+
     async def _encode(self, directory: Path, *args: str) -> bytes:
         target = directory / 'video.mp4'
-        await self._run_process(
-            'ffmpeg',
+        await self._run('ffmpeg', *args, *self._VIDEO_ARGS, str(target))
+        return target.read_bytes()
+
+    async def _run(self, program: str, *args: str) -> bytes:
+        output, _ = await self._run_process(
+            program,
             '-v',
             'error',
             *args,
-            *self._VIDEO_ARGS,
-            str(target),
             timeout_seconds=self._TIMEOUT_SECONDS,
             error=StickerVideoError,
         )
-        return target.read_bytes()
+        return output

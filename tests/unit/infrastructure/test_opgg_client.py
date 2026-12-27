@@ -73,6 +73,10 @@ class TestErrors:
             ({'error': 'busy'}, 'Tool call failed'),
             ({'result': {}}, 'Empty response'),
             ({'result': {'isError': False}}, 'No parseable content'),
+            (
+                {'result': {'isError': True, 'content': [{'type': 'text', 'text': '{}'}]}},
+                'Tool call failed',
+            ),
             ({'result': {'content': [{'type': 'image'}]}}, 'No parseable content'),
         ],
     )

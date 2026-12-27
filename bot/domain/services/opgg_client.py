@@ -99,10 +99,14 @@ class OpggClient:
         resp.raise_for_status()
         data = resp.json()
         if 'error' in data:
-            err_msg = str(data['error'])
-            msg = f'Tool call failed: {err_msg}'
+            msg = f'Tool call failed: {data["error"]}'
             raise OpggMcpError(msg)
-        return data.get('result', {})
+        result = data.get('result', {})
+        # A tool that fails answers with a result, marked only by this field.
+        if result.get('isError'):
+            msg = f'Tool call failed: {result}'
+            raise OpggMcpError(msg)
+        return result
 
     def _parse_result(self, result: dict) -> dict:
         """Parse the tool call result."""
