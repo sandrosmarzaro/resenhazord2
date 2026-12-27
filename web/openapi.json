@@ -3535,12 +3535,24 @@
               }
             ],
             "title": "Image"
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio"
           }
         },
         "type": "object",
         "required": [
           "text",
-          "image"
+          "image",
+          "audio"
         ],
         "title": "ChatPart"
       },

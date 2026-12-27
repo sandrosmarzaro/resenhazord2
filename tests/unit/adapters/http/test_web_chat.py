@@ -29,7 +29,9 @@ def anyio_backend():
 @pytest.fixture
 def chat(mocker):
     chat = mocker.create_autospec(WebChat, instance=True, is_open=True)
-    chat.answer.return_value = WebAnswer(AnswerKind.REPLY, (Part('17'), Part('', b'png')), 'd20')
+    chat.answer.return_value = WebAnswer(
+        AnswerKind.REPLY, (Part('17'), Part('', b'png'), Part(audio=b'mp3')), 'd20'
+    )
     return chat
 
 
@@ -124,7 +126,11 @@ class TestMessages:
 
         assert response.json() == {
             'kind': 'reply',
-            'parts': [{'text': '17', 'image': None}, {'text': '', 'image': 'cG5n'}],
+            'parts': [
+                {'text': '17', 'image': None, 'audio': None},
+                {'text': '', 'image': 'cG5n', 'audio': None},
+                {'text': '', 'image': None, 'audio': 'bXAz'},
+            ],
         }
         chat.answer.assert_awaited_once_with(',d20', Origin())
 

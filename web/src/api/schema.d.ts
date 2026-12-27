@@ -1142,6 +1142,8 @@ export interface components {
             text: string;
             /** Image */
             image: string | null;
+            /** Audio */
+            audio: string | null;
         };
         /**
          * ChatPolicy

@@ -105,7 +105,35 @@ class TestAnswer:
         )
 
     @pytest.mark.anyio
-    @pytest.mark.parametrize('text', [',stic', ',dl https://x.test', ',adm', ',áudio oi'])
+    async def test_brings_the_audio_itself(self, chat, d20, fetch):
+        d20.return_value = [Reply.to(DATA).audio('https://songs.test/a.mp3')]
+        fetch.return_value = b'mp3'
+
+        assert (await chat.answer(',d20', NOWHERE)).parts == (Part(audio=b'mp3'),)
+        fetch.assert_awaited_once_with('https://songs.test/a.mp3', WebChat.AUDIO_MAX_BYTES)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('failure', 'text'),
+        [
+            (httpx.ConnectError(''), 'O áudio não chegou. 😕'),
+            (
+                ResponseTooLargeError(3),
+                'Esse áudio é grande demais pra cá. No grupo eu mando inteiro. 🎧',
+            ),
+        ],
+    )
+    async def test_says_why_the_audio_does_not_come(self, chat, d20, fetch, failure, text):
+        d20.return_value = [
+            Reply.to(DATA).text('A capa'),
+            Reply.to(DATA).audio('https://songs.test/a.mp3'),
+        ]
+        fetch.side_effect = failure
+
+        assert (await chat.answer(',d20', NOWHERE)).parts == (Part('A capa'), Part(text))
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('text', [',stic', ',dl https://x.test', ',adm'])
     async def test_leaves_the_rest_to_the_groups(self, chat, registry, text):
         name = registry.get_strategy(text).config.name
 
@@ -180,8 +208,8 @@ class TestFailures:
         assert (await chat.answer(',d20', NOWHERE)).parts == (Part(text),)
 
     @pytest.mark.anyio
-    async def test_apologizes_for_what_a_browser_can_not_show(self, chat, d20):
-        d20.return_value = [Reply.to(DATA).audio('https://x.test/a.mp3')]
+    async def test_apologizes_for_what_the_chat_can_not_show(self, chat, d20):
+        d20.return_value = [Reply.to(DATA).sticker(b'webp')]
 
         assert 'Deu ruim' in (await chat.answer(',d20', NOWHERE)).parts[0].text
 

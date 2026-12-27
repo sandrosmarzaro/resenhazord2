@@ -8,6 +8,7 @@ import Composer from './Composer.js';
 import { invites } from './invites.js';
 import { useTexts, type Texts } from './language.js';
 import { commandName } from './names.js';
+import Player from './Player.js';
 import { passCheck } from './turnstile.js';
 import Icon from './ui/Icon.js';
 import Marked from './ui/Marked.js';
@@ -16,7 +17,7 @@ type Part = components['schemas']['ChatPart'];
 type Balloon = { mine?: boolean; parts: Part[]; invites?: boolean };
 
 const says = (text: string, more: Partial<Balloon> = {}): Balloon => ({
-  parts: [{ text, image: null }],
+  parts: [{ text, image: null, audio: null }],
   ...more,
 });
 
@@ -160,6 +161,7 @@ export default function Chat({ siteKey }: { siteKey: string }) {
                   {part.image && (
                     <img src={`data:image;base64,${part.image}`} alt="" onLoad={toTheEnd} />
                   )}
+                  {part.audio && <Player src={`data:audio/mpeg;base64,${part.audio}`} />}
                   <p>
                     {/* The quotes of WhatsApp, which a balloon has no use for. */}
                     <Marked text={part.text.replace(/^> /gm, '')} />

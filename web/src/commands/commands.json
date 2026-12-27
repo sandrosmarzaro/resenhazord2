@@ -426,7 +426,7 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   },
   {
     "name": "niver",
@@ -607,6 +607,6 @@
       "all"
     ],
     "group_only": false,
-    "in_chat": false
+    "in_chat": true
   }
 ]
