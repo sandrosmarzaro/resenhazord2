@@ -16,8 +16,8 @@ from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage, Buffer, MediaUrl
-from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 if TYPE_CHECKING:
     from bot.domain.models.command_data import CommandData
@@ -632,7 +632,7 @@ class TestScopeGating:
 
     @pytest.mark.anyio
     async def test_refuses_a_dev_command_to_a_non_dev(self, handler, port, mocker, registry):
-        mocker.patch.object(DevListService, 'is_dev', mocker.AsyncMock(return_value=False))
+        mocker.patch.object(MongoDevList, 'is_dev', mocker.AsyncMock(return_value=False))
         strategy = make_strategy(mocker, [])
         strategy.config.scope = CommandScope.DEV
         registry.get_strategy.return_value = strategy
@@ -663,7 +663,7 @@ class TestScopeGating:
             )
         )
         mocker.patch(
-            'bot.infrastructure.mongodb.MongoDBConnection.collection', return_value=collection
+            'bot.infrastructure.mongo.mongodb.MongoDBConnection.collection', return_value=collection
         )
         strategy = make_strategy(mocker, [BotMessage(jid='111', content=TextContent(text='devs'))])
         strategy.config.scope = CommandScope.DEV

@@ -11,8 +11,8 @@ from bot.domain.builders.reply import Reply
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.card_grid_builder import build_card_grid
+from bot.domain.shared.work import Work
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.work import Work
 from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()

@@ -14,7 +14,6 @@ resenhazord2/
       whatsapp/broker_client.py  WhatsAppPort over the broker (wa_actions/wa_rpc)
     application/
       command_handler.py         Dispatches a parsed command
-      command_registry.py        Finds the command whose name starts the text
     composition/                 Builds the objects: the commands, their dependencies and the agent
     data/                        Lookup tables, emoji maps, static datasets, broker topology
     domain/
@@ -23,7 +22,9 @@ resenhazord2/
       models/                    CommandData, BotMessage, content types
       parsers/command_parser.py  Regex + tokenizer generated from CommandConfig
       services/                  Shared business logic used by commands
+      shared/                    Used across the domain: command registry, reply flags, telemetry privacy
     infrastructure/
+      mongo/                     Mongo stores: devs, birthdays, mention lists, counters
       logging.py                 structlog + stdlib unified config
       sentry.py                  sentry_sdk.init with FastApiIntegration
       http_client.py             Singleton httpx client with retries
@@ -163,7 +164,7 @@ CommandData ──▶ CommandRegistry.get_strategy(text) ──▶ Command.run(d
                                                        ├─ checks group_only
                                                        ├─ parser.parse(text)
                                                        ├─ execute(data, parsed)
-                                                       └─ _apply_flags (dm, show)
+                                                       └─ apply_flags (dm, show)
                                                           │
                                                           ▼
                                                     list[BotMessage]
@@ -193,7 +194,7 @@ Every command extends `Command` (`bot/domain/commands/base.py`):
 the config for `matches()`, and tokenizes the text for `parse()`. Diacritics in
 names / flags / options are replaced with `.` so `,pokémon` and `,pokemon` both match.
 
-`CommandRegistry` (`bot/application/command_registry.py`) is the list of
+`CommandRegistry` (`bot/domain/shared/command_registry.py`) is the list of
 registered `Command` instances and selects the first match. `register_all_commands`
 builds the one the bot uses.
 
@@ -358,7 +359,7 @@ Reply.to(data).video_buffer(buffer, gif_playback=True)
 - `sticker(data, pack='', author='')`
 - `raw(content)` for arbitrary payloads
 
-Media methods default to `view_once=True`. The base `Command._apply_flags` flips
+Media methods default to `view_once=True`. `apply_flags` (`bot/domain/shared/reply_flags.py`) flips
 `view_once` to `False` when the user passes the `show` flag.
 
 ## CommandConfig

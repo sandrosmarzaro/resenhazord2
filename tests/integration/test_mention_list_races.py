@@ -3,13 +3,11 @@ import asyncio
 import pytest
 
 from bot.domain.models.removal_targets import RemovalTargets
-from bot.domain.services.mentions.add_to_mention_list import AddToMentionList
-from bot.domain.services.mentions.create_mention_list import CreateMentionList
-from bot.domain.services.mentions.delete_mention_list import DeleteMentionList
-from bot.domain.services.mentions.exit_mention_list import ExitMentionList
-from bot.domain.services.mentions.rename_mention_list import RenameMentionList
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.domain.services.group_mentions import GroupMentionsService
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
+from tests.wiring import wired
 
+SERVICE = wired(GroupMentionsService)
 CHAT_JID = '120363044041082732@g.us'
 SENDER_JID = '5511999990000@s.whatsapp.net'
 OTHER_JID = '5511999990001:2@s.whatsapp.net'
@@ -65,7 +63,7 @@ class _VanishingGroupCollection:
 @pytest.fixture
 def vanishing_group(collection, mocker):
     mocker.patch(
-        'bot.infrastructure.mongodb.MongoDBConnection.collection',
+        'bot.infrastructure.mongo.mongodb.MongoDBConnection.collection',
         return_value=_VanishingGroupCollection(collection),
     )
 
@@ -73,12 +71,12 @@ def vanishing_group(collection, mocker):
 class TestCreate:
     @pytest.mark.anyio
     async def test_same_name_in_an_existing_chat_creates_one_group(self, collection):
-        create = CreateMentionList()
+        create = SERVICE.create
         for _ in range(ROUNDS):
             await _seed(collection)
 
             results = await asyncio.gather(
-                *(create.execute(CHAT_JID, SENDER_JID, 'devs', []) for _ in range(2))
+                *(create(CHAT_JID, SENDER_JID, 'devs', []) for _ in range(2))
             )
 
             assert await _names(collection) == ['devs']
@@ -86,12 +84,12 @@ class TestCreate:
 
     @pytest.mark.anyio
     async def test_same_name_in_a_new_chat_creates_one_group(self, collection):
-        create = CreateMentionList()
+        create = SERVICE.create
         for _ in range(ROUNDS):
             await collection.delete_many({})
 
             results = await asyncio.gather(
-                *(create.execute(CHAT_JID, SENDER_JID, 'devs', []) for _ in range(2))
+                *(create(CHAT_JID, SENDER_JID, 'devs', []) for _ in range(2))
             )
 
             assert await _names(collection) == ['devs']
@@ -99,13 +97,13 @@ class TestCreate:
 
     @pytest.mark.anyio
     async def test_different_names_in_a_new_chat_create_both(self, collection):
-        create = CreateMentionList()
+        create = SERVICE.create
         for _ in range(ROUNDS):
             await collection.delete_many({})
 
             results = await asyncio.gather(
-                create.execute(CHAT_JID, SENDER_JID, 'devs', []),
-                create.execute(CHAT_JID, SENDER_JID, 'ops', []),
+                create(CHAT_JID, SENDER_JID, 'devs', []),
+                create(CHAT_JID, SENDER_JID, 'ops', []),
             )
 
             assert await _names(collection) == ['devs', 'ops']
@@ -115,7 +113,7 @@ class TestCreate:
     async def test_stores_normalized_jids_and_skips_null_mentions(self, collection):
         await collection.delete_many({})
 
-        result = await CreateMentionList().execute(
+        result = await SERVICE.create(
             CHAT_JID, '5511999990000:1@s.whatsapp.net', 'devs', [None, OTHER_JID]
         )
 
@@ -127,7 +125,7 @@ class TestCreate:
     async def test_taken_name_is_refused(self, collection):
         await _seed(collection, 'devs')
 
-        result = await CreateMentionList().execute(CHAT_JID, SENDER_JID, 'devs', [])
+        result = await SERVICE.create(CHAT_JID, SENDER_JID, 'devs', [])
 
         assert result['ok'] is False
         assert 'Já existe' in result['message']
@@ -136,13 +134,13 @@ class TestCreate:
 class TestRename:
     @pytest.mark.anyio
     async def test_two_groups_to_one_name_renames_only_one(self, collection):
-        rename = RenameMentionList()
+        rename = SERVICE.rename
         for _ in range(ROUNDS):
             await _seed(collection, 'first', 'second')
 
             results = await asyncio.gather(
-                rename.execute(CHAT_JID, 'first', 'target'),
-                rename.execute(CHAT_JID, 'second', 'target'),
+                rename(CHAT_JID, 'first', 'target'),
+                rename(CHAT_JID, 'second', 'target'),
             )
 
             assert (await _names(collection)).count('target') == 1
@@ -150,13 +148,11 @@ class TestRename:
 
     @pytest.mark.anyio
     async def test_same_rename_twice_succeeds_once(self, collection):
-        rename = RenameMentionList()
+        rename = SERVICE.rename
         for _ in range(ROUNDS):
             await _seed(collection, 'first')
 
-            results = await asyncio.gather(
-                *(rename.execute(CHAT_JID, 'first', 'target') for _ in range(2))
-            )
+            results = await asyncio.gather(*(rename(CHAT_JID, 'first', 'target') for _ in range(2)))
 
             assert await _names(collection) == ['target']
             assert _oks(results) == 1
@@ -165,7 +161,7 @@ class TestRename:
     async def test_missing_group_is_refused(self, collection):
         await _seed(collection, 'first')
 
-        result = await RenameMentionList().execute(CHAT_JID, 'ghost', 'target')
+        result = await SERVICE.rename(CHAT_JID, 'ghost', 'target')
 
         assert result['ok'] is False
         assert 'Não existe' in result['message']
@@ -174,7 +170,7 @@ class TestRename:
     async def test_taken_name_is_refused(self, collection):
         await _seed(collection, 'first', 'second')
 
-        result = await RenameMentionList().execute(CHAT_JID, 'first', 'second')
+        result = await SERVICE.rename(CHAT_JID, 'first', 'second')
 
         assert result['ok'] is False
         assert 'Já existe' in result['message']
@@ -184,11 +180,11 @@ class TestRename:
 class TestDelete:
     @pytest.mark.anyio
     async def test_same_delete_twice_succeeds_once(self, collection):
-        delete = DeleteMentionList()
+        delete = SERVICE.delete
         for _ in range(ROUNDS):
             await _seed(collection, 'devs', 'ops')
 
-            results = await asyncio.gather(*(delete.execute(CHAT_JID, 'devs') for _ in range(2)))
+            results = await asyncio.gather(*(delete(CHAT_JID, 'devs') for _ in range(2)))
 
             assert await _names(collection) == ['ops']
             assert _oks(results) == 1
@@ -197,7 +193,7 @@ class TestDelete:
     async def test_missing_group_is_refused(self, collection):
         await _seed(collection, 'ops')
 
-        result = await DeleteMentionList().execute(CHAT_JID, 'devs')
+        result = await SERVICE.delete(CHAT_JID, 'devs')
 
         assert result['ok'] is False
         assert 'Não existe' in result['message']
@@ -208,19 +204,19 @@ class TestAdd:
     async def test_group_deleted_before_the_write_is_refused(self, collection, vanishing_group):
         await _seed(collection, 'devs')
 
-        result = await AddToMentionList().execute(CHAT_JID, 'devs', SENDER_JID, [OTHER_JID])
+        result = await SERVICE.add(CHAT_JID, 'devs', SENDER_JID, [OTHER_JID])
 
         assert result['ok'] is False
         assert 'Não existe' in result['message']
 
     @pytest.mark.anyio
     async def test_same_add_twice_stores_one_participant(self, collection):
-        add = AddToMentionList()
+        add = SERVICE.add
         for _ in range(ROUNDS):
             await _seed(collection, 'devs')
 
             results = await asyncio.gather(
-                *(add.execute(CHAT_JID, 'devs', SENDER_JID, [OTHER_JID]) for _ in range(2))
+                *(add(CHAT_JID, 'devs', SENDER_JID, [OTHER_JID]) for _ in range(2))
             )
 
             assert await _participants(collection) == [SENDER_JID, OTHER_NORMALIZED_JID]
@@ -231,9 +227,7 @@ class TestAdd:
         await _seed(collection, 'devs')
         await collection.update_one({'_id': CHAT_JID}, {'$set': {'groups.0.participants': []}})
 
-        result = await AddToMentionList().execute(
-            CHAT_JID, 'devs', '5511999990000:1@s.whatsapp.net', []
-        )
+        result = await SERVICE.add(CHAT_JID, 'devs', '5511999990000:1@s.whatsapp.net', [])
 
         assert result == {'ok': True, 'group_name': 'devs', 'self_only': True}
         assert await _participants(collection) == [SENDER_JID]
@@ -242,7 +236,7 @@ class TestAdd:
     async def test_mentions_are_normalized_and_nulls_skipped(self, collection):
         await _seed(collection, 'devs')
 
-        result = await AddToMentionList().execute(CHAT_JID, 'devs', SENDER_JID, [None, OTHER_JID])
+        result = await SERVICE.add(CHAT_JID, 'devs', SENDER_JID, [None, OTHER_JID])
 
         assert result == {'ok': True, 'group_name': 'devs', 'self_only': False}
         assert await _participants(collection) == [SENDER_JID, OTHER_NORMALIZED_JID]
@@ -251,7 +245,7 @@ class TestAdd:
     async def test_missing_group_is_refused(self, collection):
         await _seed(collection, 'ops')
 
-        result = await AddToMentionList().execute(CHAT_JID, 'devs', SENDER_JID, [])
+        result = await SERVICE.add(CHAT_JID, 'devs', SENDER_JID, [])
 
         assert result['ok'] is False
         assert 'Não existe' in result['message']
@@ -260,12 +254,12 @@ class TestAdd:
 class TestExit:
     @pytest.mark.anyio
     async def test_same_self_exit_twice_succeeds_once(self, collection):
-        leave = ExitMentionList()
+        leave = SERVICE.exit
         for _ in range(ROUNDS):
             await _seed(collection, 'devs')
 
             results = await asyncio.gather(
-                *(leave.execute(CHAT_JID, 'devs', SENDER_JID, RemovalTargets()) for _ in range(2))
+                *(leave(CHAT_JID, 'devs', SENDER_JID, RemovalTargets()) for _ in range(2))
             )
 
             assert await _participants(collection) == []
@@ -274,12 +268,12 @@ class TestExit:
     @pytest.mark.anyio
     async def test_same_removal_by_mention_twice_succeeds_once(self, collection):
         targets = RemovalTargets(mentioned=[SENDER_JID])
-        leave = ExitMentionList()
+        leave = SERVICE.exit
         for _ in range(ROUNDS):
             await _seed(collection, 'devs')
 
             results = await asyncio.gather(
-                *(leave.execute(CHAT_JID, 'devs', OTHER_JID, targets) for _ in range(2))
+                *(leave(CHAT_JID, 'devs', OTHER_JID, targets) for _ in range(2))
             )
 
             assert await _participants(collection) == []
@@ -291,7 +285,7 @@ class TestExit:
     ):
         await _seed(collection, 'devs')
 
-        result = await ExitMentionList().execute(CHAT_JID, 'devs', SENDER_JID, RemovalTargets())
+        result = await SERVICE.exit(CHAT_JID, 'devs', SENDER_JID, RemovalTargets())
 
         assert result['ok'] is False
 
@@ -301,7 +295,7 @@ class TestExit:
     ):
         await _seed(collection, 'devs')
 
-        result = await ExitMentionList().execute(
+        result = await SERVICE.exit(
             CHAT_JID, 'devs', OTHER_JID, RemovalTargets(mentioned=[SENDER_JID])
         )
 

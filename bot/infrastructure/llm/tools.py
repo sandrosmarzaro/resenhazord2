@@ -2,9 +2,9 @@ import re
 import unicodedata
 from typing import ClassVar
 
-from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import ArgType, CommandScope
+from bot.domain.shared.command_registry import CommandRegistry
 
 
 class _ToolBuilder:

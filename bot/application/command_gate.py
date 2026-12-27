@@ -9,8 +9,8 @@ from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.models.switches import Flag
-from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.metrics import record_rejection
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 
 class Rejection(NamedTuple):
@@ -32,7 +32,7 @@ class CommandGate:
     _AGENT_OFF_TEXT: ClassVar[str] = 'A IA está desligada por enquanto. Os comandos funcionam. 🚧'
     _MAINTENANCE_TEXT: ClassVar[str] = 'Estou em manutenção e já volto. 🛠️'
 
-    def __init__(self, dev_list: DevListService, config: ConfigService) -> None:
+    def __init__(self, dev_list: MongoDevList, config: ConfigService) -> None:
         self._dev_list = dev_list
         self._config = config
         self._switches = config.switches

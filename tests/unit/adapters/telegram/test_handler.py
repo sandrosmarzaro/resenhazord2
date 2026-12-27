@@ -11,7 +11,7 @@ from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
 from bot.domain.models.switches import Flag, Switches
-from bot.domain.services.dev_list import DevListService
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.ports.platform.telegram_port import TelegramKind
 from tests.unit.adapters.telegram.conftest import (
     DEFAULT_BOT_USERNAME,
@@ -296,7 +296,7 @@ class TestScopeGating:
 
     @pytest.mark.anyio
     async def test_refuses_a_dev_command_to_a_non_dev(self, handler, port, mocker, registry):
-        mocker.patch.object(DevListService, 'is_dev', mocker.AsyncMock(return_value=False))
+        mocker.patch.object(MongoDevList, 'is_dev', mocker.AsyncMock(return_value=False))
         strategy = make_strategy(mocker, scope=CommandScope.DEV)
         stub_registry(registry, strategy=strategy)
 
@@ -327,7 +327,7 @@ class TestScopeGating:
             )
         )
         mocker.patch(
-            'bot.infrastructure.mongodb.MongoDBConnection.collection', return_value=collection
+            'bot.infrastructure.mongo.mongodb.MongoDBConnection.collection', return_value=collection
         )
         strategy = make_strategy(mocker, scope=CommandScope.DEV)
         stub_registry(registry, strategy=strategy)

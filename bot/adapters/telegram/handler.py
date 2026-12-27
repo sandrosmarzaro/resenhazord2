@@ -12,7 +12,7 @@ from bot.application.command_gate import CommandGate
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.command_data import CommandData
-from bot.domain.services.dev_list import DevListService
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 
 logger = structlog.get_logger()
@@ -31,12 +31,12 @@ class TelegramUpdateHandler:
         bot_username: str,
         router: TelegramAgentRouter,
         core: BotCore,
-        dev_list: DevListService | None = None,
+        dev_list: MongoDevList | None = None,
     ) -> None:
         self._bot_username = bot_username.lower()
         self._router = router
         self._registry = core.registry
-        self._gate = CommandGate(dev_list or DevListService(), core.config)
+        self._gate = CommandGate(dev_list or MongoDevList(), core.config)
         self._name_map: dict[str, str] = {}
 
     def register_name(self, telegram_name: str, registry_text: str) -> None:

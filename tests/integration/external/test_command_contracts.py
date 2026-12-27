@@ -2,8 +2,8 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.application.command_registry import CommandRegistry
 from bot.composition.commands import register_all_commands
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.settings import Settings
 from tests.factories.command_data import GroupCommandDataFactory
 

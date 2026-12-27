@@ -1,8 +1,9 @@
 import pytest
 
 from bot.domain.commands.borges import BorgesCommand
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
@@ -17,7 +18,7 @@ async def mongo(mongo_uri):
 class TestBorgesRedelivery:
     @pytest.mark.anyio
     async def test_redelivered_message_counts_once(self, mongo):
-        command = BorgesCommand()
+        command = wired(BorgesCommand)
         data = GroupCommandDataFactory.build(text=',borges', message_id='MSG-1')
 
         await command.run(data)
@@ -27,7 +28,7 @@ class TestBorgesRedelivery:
 
     @pytest.mark.anyio
     async def test_distinct_messages_each_count(self, mongo):
-        command = BorgesCommand()
+        command = wired(BorgesCommand)
         first = GroupCommandDataFactory.build(text=',borges', message_id='MSG-1')
         second = GroupCommandDataFactory.build(text=',borges', message_id='MSG-2')
 
@@ -38,7 +39,7 @@ class TestBorgesRedelivery:
 
     @pytest.mark.anyio
     async def test_messages_without_id_always_count(self, mongo):
-        command = BorgesCommand()
+        command = wired(BorgesCommand)
         data = GroupCommandDataFactory.build(text=',borges', message_id=None)
 
         await command.run(data)

@@ -18,7 +18,7 @@ from typing import Any
 import httpx
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 
 _API = 'https://sentry.io/api/0'
 _QUERY = 'is:unresolved issue.priority:high lastSeen:-24h'

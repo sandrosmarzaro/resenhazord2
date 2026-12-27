@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
-from bot.application.command_registry import CommandRegistry
 from bot.domain.constants import (
     AGENT_MENU_HINT,
     BOT_MENTION_TAG,
@@ -13,6 +12,7 @@ from bot.domain.constants import (
     COMMAND_PREFIX,
 )
 from bot.domain.models.command_data import CommandData
+from bot.domain.shared.command_registry import CommandRegistry
 
 if TYPE_CHECKING:
     from bot.application.throttled_agent import ThrottledAgent

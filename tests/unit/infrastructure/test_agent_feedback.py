@@ -1,7 +1,7 @@
 import pytest
 
-from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.pokemon import PokemonCommand
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from tests.wiring import wired
 

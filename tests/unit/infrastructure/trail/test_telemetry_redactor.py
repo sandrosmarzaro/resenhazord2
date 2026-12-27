@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 
 # Linear patterns take milliseconds here; a backtracking one takes seconds.
 LINEAR_BUDGET_SECONDS = 0.5

@@ -14,8 +14,8 @@ from bot.domain.commands.base import Command
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.exceptions import BotError
 from bot.domain.models.command_data import CommandData
-from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 
 logger = structlog.get_logger()
@@ -36,13 +36,13 @@ class TelegramAgentRouter:
         self,
         renderer: TelegramResponseRenderer,
         core: BotCore,
-        dev_list: DevListService | None = None,
+        dev_list: MongoDevList | None = None,
     ) -> None:
         self._renderer = renderer
         self._agent = core.agent
         self._registry = core.registry
         self._executions = core.executions
-        self._gate = CommandGate(dev_list or DevListService(), core.config)
+        self._gate = CommandGate(dev_list or MongoDevList(), core.config)
 
     async def route(
         self,

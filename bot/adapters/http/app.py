@@ -57,7 +57,6 @@ from bot.application.birthday_scheduler import BirthdayScheduler
 from bot.application.bot_core import BotCore
 from bot.application.chat_directory import ChatDirectory
 from bot.application.command_handler import CommandHandler
-from bot.application.command_registry import CommandRegistry
 from bot.application.curation import Curation
 from bot.application.health_log import HealthLog
 from bot.application.member_groups import MemberGroups
@@ -74,9 +73,10 @@ from bot.application.visit_log import VisitLog
 from bot.application.web_chat import WebChat
 from bot.composition.agent import example_index
 from bot.composition.commands import register_all_commands, subscriber_store
+from bot.composition.whatsapp import steal_group
 from bot.domain.models.command.config import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
-from bot.domain.services.steal_group import StealGroupService
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.access_identity import AccessIdentity
 from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
@@ -89,12 +89,12 @@ from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.dead_letters import DeadLetters
 from bot.infrastructure.delivery_store import SqlDeliveryStore
-from bot.infrastructure.http_client import HttpClient
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
 from bot.infrastructure.moment_store import SqlMomentStore
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.mongo.birthday_store import BirthdayCalendar
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
@@ -138,10 +138,9 @@ async def _connect_whatsapp(
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(), media_links=media_links
         ).start()
-        steal_group = StealGroupService(
-            HttpClient(), whatsapp, settings.resenhazord2_jid, settings.resenha_jid
-        )
-        await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp), chats).start()
+        await GroupEventConsumer(
+            broker, steal_group(whatsapp, settings), GroupWelcomeService(whatsapp), chats
+        ).start()
         if link := _whatsapp_link():
             await SessionEventConsumer(broker, link).start()
         # Last, so nothing leaves through a broker that didn't finish starting.
@@ -150,7 +149,7 @@ async def _connect_whatsapp(
         # Close the half-open connections before the supervisor retries with a fresh broker.
         await broker.close()
         raise
-    birthdays = asyncio.create_task(BirthdayScheduler(whatsapp, _redis()).run())
+    birthdays = asyncio.create_task(BirthdayScheduler(whatsapp, _redis(), BirthdayCalendar()).run())
     return partial(_stop_whatsapp, broker, birthdays)
 
 

@@ -12,13 +12,13 @@ from bot.domain.models.command.config import (
     Platform,
 )
 from bot.domain.models.command_data import CommandData
+from bot.domain.models.filed_issue import FILING_IN_PROGRESS
 from bot.domain.models.message import BotMessage
 from bot.domain.services.bug_report.bug_report_issue import BugReportIssue
 from bot.domain.services.bug_report.telemetry_links import TelemetryLinks
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.github_issues import GitHubIssues
-from bot.infrastructure.issue_filings import IssueFilings
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
+from bot.ports.outside.issue_tracker_port import IssueTrackerPort
+from bot.ports.storage.bug_report_ports import ExecutionsPort, IssueFilingsPort
 
 
 class BugReportCommand(Command):
@@ -45,10 +45,10 @@ class BugReportCommand(Command):
 
     def __init__(
         self,
-        issues: GitHubIssues | None,
-        filings: IssueFilings,
+        issues: IssueTrackerPort | None,
+        filings: IssueFilingsPort,
         links: TelemetryLinks,
-        store: ExecutionStore,
+        store: ExecutionsPort,
     ) -> None:
         super().__init__()
         self._issues = issues
@@ -92,11 +92,13 @@ class BugReportCommand(Command):
             return None, rest
         return match.group(1), rest[match.end() :]
 
-    async def _file(self, issues: GitHubIssues, issue: BugReportIssue, data: CommandData) -> str:
+    async def _file(
+        self, issues: IssueTrackerPort, issue: BugReportIssue, data: CommandData
+    ) -> str:
         # One issue per ,bug message, whatever redelivery the broker does (ADR 0001).
         key = f'{data.platform}:{data.jid}:{data.message_id}'
         if existing := await self._filings.claim(key):
-            in_progress = existing == IssueFilings.IN_PROGRESS
+            in_progress = existing == FILING_IN_PROGRESS
             return self.IN_PROGRESS if in_progress else self.ALREADY_FILED.format(url=existing)
         try:
             filed = await issues.create(issue.title, issue.body, issue.labels)

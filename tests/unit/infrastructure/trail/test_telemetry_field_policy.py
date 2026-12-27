@@ -1,7 +1,7 @@
 import pytest
 
-from bot.infrastructure.telemetry_field_policy import TelemetryFieldPolicy
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
+from bot.domain.shared.telemetry_field_policy import TelemetryFieldPolicy
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 
 
 class TestSecrets:
@@ -11,7 +11,7 @@ class TestSecrets:
 
     def test_a_secret_name_wins_over_the_allowlist(self, mocker):
         mocker.patch(
-            'bot.infrastructure.telemetry_field_policy.SAFE_FIELDS', frozenset({'status_token'})
+            'bot.domain.shared.telemetry_field_policy.SAFE_FIELDS', frozenset({'status_token'})
         )
 
         assert TelemetryFieldPolicy.show('status_token', 'abc') == TelemetryRedactor.REDACTED

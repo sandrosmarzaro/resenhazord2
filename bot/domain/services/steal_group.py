@@ -1,9 +1,9 @@
 import structlog
 
 from bot.data.roman_numerals import to_roman
-from bot.infrastructure.idempotent_counter import IdempotentCounter
 from bot.ports.outside.http_port import HttpPort
 from bot.ports.platform.whatsapp_port import WhatsAppPort
+from bot.ports.storage.counter_port import CounterPort
 
 logger = structlog.get_logger()
 
@@ -13,14 +13,20 @@ class StealGroupService:
     COLONY_DESCRIPTION = 'Este grupo pertece agora a Resenha 🔒'
     NOTIFICATION_EXPIRATION = 86400
     LOREMFLICKR_URL = 'https://loremflickr.com/900/900/'
-    COLONY_COUNTER = IdempotentCounter('colonias', 'number')
 
     def __init__(
-        self, http: HttpPort, whatsapp: WhatsAppPort, resenhazord2_jid: str, resenha_jid: str
+        self,
+        http: HttpPort,
+        whatsapp: WhatsAppPort,
+        colonies: CounterPort,
+        *,
+        bot_jid: str,
+        resenha_jid: str,
     ) -> None:
         self._http = http
         self._whatsapp = whatsapp
-        self._resenhazord2_jid = resenhazord2_jid
+        self._colonies = colonies
+        self._bot_jid = bot_jid
         self._resenha_jid = resenha_jid
 
     async def run(self, data: dict) -> None:
@@ -38,7 +44,7 @@ class StealGroupService:
             logger.exception('steal_group_error', group_jid=group_jid)
 
     def _is_bot(self, participant: dict) -> bool:
-        return self._phone_number(participant) == self._resenhazord2_jid
+        return self._phone_number(participant) == self._bot_jid
 
     @staticmethod
     def _phone_number(participant: dict) -> str:
@@ -59,7 +65,7 @@ class StealGroupService:
         await self._whatsapp.group_participants_update(group_jid, admin_jids, 'demote')
 
         # Keyed by group: a redelivered promote event doesn't claim a second colony.
-        colony_number = await self.COLONY_COUNTER.increment(group_jid)
+        colony_number = await self._colonies.increment(group_jid)
         roman = to_roman(colony_number)
 
         subject = metadata.get('subject', '')

@@ -6,13 +6,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from structlog.testing import capture_logs
 
 from bot.application.agent_response import AgentResponseTranslator
-from bot.application.command_registry import CommandRegistry
 from bot.application.curation_capture import CurationCapture
 from bot.application.example_selector import ExampleSelector
 from bot.application.llm_command_mapper import LLMCommandMapper
 from bot.domain.models.conversation import Conversation
 from bot.domain.models.curation_item import CurationSource
 from bot.domain.models.llm_response import LLMResponse
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes

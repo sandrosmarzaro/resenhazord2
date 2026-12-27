@@ -1,7 +1,7 @@
-from bot.application.command_registry import CommandRegistry
 from bot.data.config_defaults import NSFW_SUBTYPE, SUBTYPE_CATEGORIES, TOGGLABLE_SCOPES
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope, Platform
+from bot.domain.shared.command_registry import CommandRegistry
 
 
 class TogglableCommands:

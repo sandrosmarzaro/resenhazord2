@@ -1,6 +1,5 @@
 import pytest
 
-from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.audio import AudioCommand
 from bot.domain.commands.currency import CurrencyCommand
 from bot.domain.commands.football_player import FootballPlayerCommand
@@ -17,6 +16,7 @@ from bot.domain.commands.sticker import StickerCommand
 from bot.domain.commands.torah import TorahCommand
 from bot.domain.models.command.config import ArgType, CommandConfig, OptionDef
 from bot.domain.parsers.command_parser import CommandParser
+from bot.domain.shared.command_registry import CommandRegistry
 from tests.wiring import wired
 
 

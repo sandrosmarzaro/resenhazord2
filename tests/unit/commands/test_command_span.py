@@ -8,12 +8,12 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import StatusCode
 from structlog.testing import capture_logs
 
-from bot.application.command_registry import CommandRegistry
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command.config import CommandConfig, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.shared.command_registry import CommandRegistry
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 UPSTREAM_DOWN = ExternalServiceError('fora do ar')

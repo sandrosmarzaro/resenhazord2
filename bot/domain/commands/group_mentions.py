@@ -22,9 +22,9 @@ class GroupMentionsCommand(Command):
     MAX_GROUP_NAME_LEN = 15
     MENTION_PATTERN = re.compile(r'\s*@\d+\s*')
 
-    def __init__(self, service: GroupMentionsService | None = None) -> None:
+    def __init__(self, service: GroupMentionsService) -> None:
         super().__init__()
-        self._service = service or GroupMentionsService()
+        self._service = service
         self._handlers: dict[str, SubHandler] = {
             'create': self._handle_create,
             'rename': self._handle_rename,

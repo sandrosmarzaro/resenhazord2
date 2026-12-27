@@ -15,7 +15,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.models.message import BotMessage, TextContent
 from bot.domain.services.group_admin import GroupAdminService
-from bot.infrastructure.login_links import LoginLinks
+from bot.ports.storage.login_links_port import LoginLinksPort
 
 
 class LoginCommand(Command):
@@ -27,7 +27,7 @@ class LoginCommand(Command):
     def __init__(
         self,
         admin: GroupAdminService,
-        links: LoginLinks,
+        links: LoginLinksPort,
         web_origin: str,
         clock: Callable[[], float] = time.time,
     ) -> None:

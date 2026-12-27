@@ -7,7 +7,7 @@ from PIL import Image
 from bot.domain.services.sticker.animation import Animation
 from bot.domain.services.sticker.frame_rate_ladder import EncodePlan, FrameRateLadder
 from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
-from bot.infrastructure.work import Work
+from bot.domain.shared.work import Work
 
 
 class AnimatedWebpEncoder:

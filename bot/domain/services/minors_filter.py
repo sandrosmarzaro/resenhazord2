@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 
 from bot.data.nsfw_tags import MINOR_TAG_TERMS
-from bot.infrastructure.metrics import record_minors_drop
+from bot.domain.shared.compliance_metrics import record_minors_drop
 
 
 class MinorsFilter:

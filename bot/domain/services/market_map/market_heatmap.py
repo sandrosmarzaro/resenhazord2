@@ -7,7 +7,7 @@ from bot.data.market_map import MARKET_MAP_TTL, Market, Period
 from bot.domain.models.market_map import MarketSnapshot
 from bot.domain.services.market_map.heatmap_renderer import HeatmapRenderer
 from bot.domain.services.market_map.market_snapshots import MarketSnapshots
-from bot.infrastructure.work import Work
+from bot.domain.shared.work import Work
 
 type Heatmap = tuple[MarketSnapshot, bytes]
 

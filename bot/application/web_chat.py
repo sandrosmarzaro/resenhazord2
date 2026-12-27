@@ -7,7 +7,6 @@ import httpx
 import structlog
 
 from bot.application.bot_switches import BotSwitches
-from bot.application.command_registry import CommandRegistry
 from bot.application.command_text import CommandText
 from bot.data.web_chat import WEB, WEB_COMMANDS
 from bot.domain.commands.base import Command
@@ -20,6 +19,7 @@ from bot.domain.models.contents.media_source import Buffer, MediaUrl
 from bot.domain.models.message import ImageContent, TextContent
 from bot.domain.models.moment import Origin
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.http_client import HttpClient, ResponseTooLargeError
 
 logger = structlog.get_logger()

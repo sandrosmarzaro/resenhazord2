@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pytest
 
-from bot.application.command_registry import CommandRegistry
 from bot.composition import agent, commands
 from bot.composition.agent import build_agent_graph
 from bot.composition.commands import register_all_commands
@@ -12,6 +11,7 @@ from bot.domain.commands.bug_report import BugReportCommand
 from bot.domain.models.command.config import Platform
 from bot.domain.models.download_target import DownloadTarget
 from bot.domain.services.redgifs import RedGifs
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.infrastructure.token_budget import TokenBudgetPolicy
 from bot.settings import Settings

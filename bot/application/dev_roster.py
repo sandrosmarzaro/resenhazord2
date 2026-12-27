@@ -1,8 +1,8 @@
 from bot.domain.models.audit_entry import Change
 from bot.domain.models.dev import Dev
-from bot.domain.services.dev_list import DevListService
 from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.database import Database
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 
 class DevRoster:
@@ -13,7 +13,7 @@ class DevRoster:
     """
 
     def __init__(self) -> None:
-        self._devs = DevListService()
+        self._devs = MongoDevList()
 
     async def all(self) -> list[Dev]:
         return [Dev.of(key) for key in await self._devs.list_all()]

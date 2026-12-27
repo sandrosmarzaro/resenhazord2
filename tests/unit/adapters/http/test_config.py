@@ -8,10 +8,8 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
 from bot.application.chat_settings import ChatSettings
-from bot.application.command_registry import CommandRegistry
 from bot.application.live_roles import LiveRoles, RoleUnavailableError
 from bot.application.member_groups import MemberGroups
-from bot.application.togglable_commands import TogglableCommands
 from bot.domain.commands.d20 import D20Command
 from bot.domain.commands.hentai import HentaiCommand
 from bot.domain.commands.menu import MenuCommand
@@ -19,6 +17,8 @@ from bot.domain.commands.oi import OiCommand
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
 from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.services.config.togglable_commands import TogglableCommands
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import SessionTokens
 from bot.infrastructure.write_limit import WriteLimit

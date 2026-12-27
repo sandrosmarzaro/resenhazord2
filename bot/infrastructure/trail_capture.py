@@ -11,9 +11,9 @@ from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
 from opentelemetry.trace import format_span_id
 from structlog.types import EventDict, WrappedLogger
 
+from bot.domain.shared.telemetry_field_policy import TelemetryFieldPolicy
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 from bot.infrastructure.command_trail import CommandTrail
-from bot.infrastructure.telemetry_field_policy import TelemetryFieldPolicy
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
 
 
 def _shown_fields(fields: Iterable[tuple[str, object]], limit: int) -> dict[str, str]:

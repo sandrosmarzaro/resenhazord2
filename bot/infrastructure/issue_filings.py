@@ -2,6 +2,8 @@ from typing import ClassVar
 
 from redis.asyncio import Redis
 
+from bot.domain.models.filed_issue import FILING_IN_PROGRESS
+
 
 class IssueFilings:
     """One issue per ,bug message, so a broker redelivery (ADR 0001) doesn't file twice.
@@ -12,7 +14,6 @@ class IssueFilings:
 
     # Redelivery follows a crash within minutes; a day covers a long outage too.
     RETENTION_SECONDS: ClassVar[int] = 86_400
-    IN_PROGRESS: ClassVar[str] = 'in_progress'
     _KEY_PREFIX: ClassVar[str] = 'bug_issue'
 
     def __init__(self, redis: Redis | None) -> None:
@@ -23,10 +24,10 @@ class IssueFilings:
         if self._redis is None:
             return None
         name = f'{self._KEY_PREFIX}:{key}'
-        if await self._redis.set(name, self.IN_PROGRESS, nx=True, ex=self.RETENTION_SECONDS):
+        if await self._redis.set(name, FILING_IN_PROGRESS, nx=True, ex=self.RETENTION_SECONDS):
             return None
         # Expired between the two calls, it still reads as taken: the next try files it.
-        existing = await self._redis.get(name) or self.IN_PROGRESS.encode()
+        existing = await self._redis.get(name) or FILING_IN_PROGRESS.encode()
         return existing.decode()
 
     async def settle(self, key: str, url: str) -> None:
