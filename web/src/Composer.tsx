@@ -71,10 +71,11 @@ function FreeText({ busy, onPick, onSend }: Props) {
   );
 }
 
-/** All of them once one is chosen, so that it can be changed. */
+/** All of them once one is chosen, so that it can be changed. The chosen one comes first. */
 const choicesFor = ({ values = [] }: CommandOption, typed: string) => {
   const all = values.map(({ value, label }) => ({ key: value, label }));
-  if (all.some(({ label }) => label === typed)) return all;
+  const chosen = all.find(({ label }) => label === typed);
+  if (chosen) return [chosen, ...all.filter((choice) => choice !== chosen)];
   return all.filter(({ label }) => plain(label).includes(plain(typed)));
 };
 
@@ -84,7 +85,7 @@ function Options({ busy, command, onPick, onSend }: Props & { command: CommandPa
   const id = useId();
   const line = useRef<HTMLDivElement>(null);
   const goTo = (index: number) => line.current?.querySelectorAll('input')[index]?.focus();
-  const fill = (index: number, value: string) => setTyped(typed.with(index, value));
+  const fill = (index: number, value: string) => setTyped(typed.with(index, value.trimStart()));
   return (
     <form
       onSubmit={(event) => {

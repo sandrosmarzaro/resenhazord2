@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { open } from './open.js';
@@ -231,6 +231,35 @@ describe('writing a command', () => {
 
     expect(sent).toEqual([]);
     expect(screen.getByLabelText<HTMLInputElement>('Signo').validity.valueMissing).toBe(true);
+  });
+
+  it('does not take spaces for what the command needs', async () => {
+    const sent = await visit();
+
+    await userEvent.type(message(), ',horoscopo{Enter}');
+    await userEvent.keyboard('  ');
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps what was typed in full', async () => {
+    const sent = await visit(() => reply({ text: 'Verso' }));
+
+    await userEvent.type(message(), ',alc{Enter}');
+    await userEvent.type(screen.getByLabelText('Língua'), 'Português{Enter}{Enter}');
+
+    await within(log()).findByText('Verso');
+    expect(sent).toEqual([{ text: ',alcorão pt', timezone }]);
+  });
+
+  it('leaves the keys to who is composing a character', async () => {
+    await visit();
+
+    await userEvent.type(message(), ',ta');
+    fireEvent.keyDown(message(), { key: 'Enter', isComposing: true });
+
+    expect(message().value).toBe(',ta');
   });
 
   it('gives up on the command', async () => {
