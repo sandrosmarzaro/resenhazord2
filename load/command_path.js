@@ -10,7 +10,7 @@ import queue from "k6/x/k9amqp/queue";
 import { MIXES } from "./mixes.js";
 import { SCENARIOS, publishSeconds } from "./scenarios.js";
 
-// The topology the core declares at startup (bot/data/broker_topology.py).
+// The topology the core declares at startup (bot/data/platform/broker_topology.py).
 const COMMANDS_EXCHANGE = "resenhazord.commands";
 const WHATSAPP_COMMAND_KEY = "command.whatsapp";
 const COMMANDS_QUEUE = "commands.quorum";
@@ -36,7 +36,7 @@ const SCENARIO = __ENV.LOAD_SCENARIO;
 const TESTID = __ENV.LOAD_TESTID;
 const PROFILE = SCENARIOS[SCENARIO];
 const PUBLISH_MS = publishSeconds(PROFILE) * 1000;
-// The retry ladder holds a failing command 5s, 30s and 2m (bot/data/broker_topology.py).
+// The retry ladder holds a failing command 5s, 30s and 2m (bot/data/platform/broker_topology.py).
 const LADDER_MS = 155000;
 // After the last publish, the collector waits this long without a reply before it
 // counts whatever is still missing as lost, and never longer than the drain cap. An

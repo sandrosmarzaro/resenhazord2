@@ -1,5 +1,5 @@
 // The same bot as in the README and in ,links. Discord's permissions come from
-// INVITE_PERMISSIONS in bot/data/discord.py.
+// INVITE_PERMISSIONS in bot/data/platform/discord.py.
 export const invites = [
   {
     name: 'WhatsApp',
