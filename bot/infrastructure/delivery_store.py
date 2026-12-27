@@ -32,7 +32,8 @@ class SqlDeliveryStore:
                 AnnouncementStatus.DONE,
             ),
             AnnouncementStatus.RETRACTING: (
-                (DeliveryStatus.SENT, DeliveryStatus.UNKNOWN),
+                # One on its way when it was stopped still has to be deleted after.
+                (DeliveryStatus.SENDING, DeliveryStatus.SENT, DeliveryStatus.UNKNOWN),
                 AnnouncementStatus.RETRACTED,
             ),
         }

@@ -161,6 +161,8 @@ class Announcer:
         if hold:
             await self._rest(platform, hold)
             return
+        # Read first: once claimed, a chat that wasn't reached is never tried again.
+        await self._attached(announcement)
         delivery = await self._deliveries.claim(platform, self._new_id())
         if delivery is None:
             return

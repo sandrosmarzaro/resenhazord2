@@ -246,6 +246,8 @@ export default function Announcements() {
   const { announcements, reach } = useLoaderData<typeof announcementsLoader>();
   const { revalidate } = useRevalidator();
   const [editing, setEditing] = useState<Announcement>();
+  // Created, but its file didn't go. Saving the form again changes this one.
+  const [unfinished, setUnfinished] = useState<string>();
   const [scheduling, setScheduling] = useState<Announcement>();
   const [asked, setAsked] = useState<{
     what: 'send' | 'delete' | 'retract';
@@ -272,18 +274,24 @@ export default function Announcements() {
     if (accepted) setNotice(done);
     return accepted;
   };
+  const edit = (announcement?: Announcement) => {
+    setUnfinished(undefined);
+    setEditing(announcement);
+  };
   const save = async (body: Schemas['AnnouncementBody'], file?: File) => {
-    let id = editing?.id;
+    let id = editing?.id ?? unfinished;
     const saved = await run(async () => {
-      const answer = editing
-        ? await api.PUT('/v1/announcements/{announcement_id}', { ...at(editing), body })
+      const answer = id
+        ? await api.PUT('/v1/announcements/{announcement_id}', {
+            params: { path: { announcement_id: id } },
+            body,
+          })
         : await api.POST('/v1/announcements', { body });
       id ??= answer.data?.id;
       return file && id && answer.response.ok ? attach(id, file) : answer;
     }, 'Rascunho salvo. Ninguém recebeu nada ainda.');
-    if (saved) setEditing(undefined);
-    // The draft is there and only its file didn't go: saving again changes the same one.
-    else if (id && !editing) setEditing({ id, status: 'draft', ...body });
+    if (saved) edit(undefined);
+    else if (!editing) setUnfinished(id);
     return saved;
   };
   const detach = async (announcement: Announcement) => {
@@ -307,9 +315,11 @@ export default function Announcements() {
     void run(() => api.POST('/v1/announcements/{announcement_id}/retract', at(announcement)));
   const send = (announcement: Announcement) =>
     void run(() => api.POST('/v1/announcements/{announcement_id}/send', at(announcement)));
-  const remove = (announcement: Announcement) => {
-    setEditing(undefined);
-    void run(() => api.DELETE('/v1/announcements/{announcement_id}', at(announcement)));
+  const remove = async (announcement: Announcement) => {
+    const removed = await run(() =>
+      api.DELETE('/v1/announcements/{announcement_id}', at(announcement)),
+    );
+    if (removed && [editing?.id, unfinished].includes(announcement.id)) edit(undefined);
   };
 
   const askToRetract = (about: Announcement) => setAsked({ what: 'retract', about });
@@ -317,7 +327,7 @@ export default function Announcements() {
   const actions: Record<Announcement['status'] & string, [string, (one: Announcement) => void][]> =
     {
       draft: [
-        ['Mudar', setEditing],
+        ['Mudar', edit],
         [
           'Mandar só pra mim',
           (one) =>
@@ -443,7 +453,7 @@ export default function Announcements() {
       {asked?.what === 'delete' && (
         <Dialog
           title="Apagar o rascunho"
-          accept={{ label: 'Apagar rascunho', run: () => remove(asked.about) }}
+          accept={{ label: 'Apagar rascunho', run: () => void remove(asked.about) }}
           onClose={() => setAsked(undefined)}
         >
           O texto some de vez. Ninguém recebeu esse aviso.

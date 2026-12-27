@@ -119,7 +119,6 @@ async def _connect_whatsapp(
         )
         core.group_names.register(Platform.WHATSAPP, partial(whatsapp_group_name, whatsapp))
         chats.register(Platform.WHATSAPP, partial(whatsapp_groups, whatsapp), whatsapp.group_leave)
-        announcements.register(Platform.WHATSAPP, _whatsapp_route(whatsapp, media_links))
         handler = CommandHandler(core.registry, _throttled(core.agent), core.config)
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(), media_links=media_links
@@ -128,6 +127,8 @@ async def _connect_whatsapp(
         await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp), chats).start()
         if link := _whatsapp_link():
             await SessionEventConsumer(broker, link).start()
+        # Last, so nothing leaves through a broker that didn't finish starting.
+        announcements.register(Platform.WHATSAPP, _whatsapp_route(whatsapp, media_links))
     except BaseException:
         # Close the half-open connections before the supervisor retries with a fresh broker.
         await broker.close()

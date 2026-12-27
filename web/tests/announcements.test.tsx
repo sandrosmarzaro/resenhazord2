@@ -158,6 +158,22 @@ describe('sending', () => {
     expect(await screen.findByText(/não sabe por onde te mandar/)).toBeTruthy();
   });
 
+  it('deletes one draft without closing the other being changed', async () => {
+    const calls = bot({ announcements: [one(), one({ id: 'a2', text: 'Outro' })] });
+    const [change] = await screen.findAllByRole('button', { name: 'Mudar' });
+    await userEvent.click(change!);
+    await userEvent.type(screen.getByLabelText('Mensagem'), ' Já já.');
+
+    for (const position of [1, 0]) {
+      await userEvent.click(screen.getAllByRole('button', { name: 'Apagar' })[position]!);
+      await click('Apagar rascunho');
+      await vi.waitFor(() => expect(calls).toHaveLength(2 - position));
+      if (position) expect(screen.getByDisplayValue(/Já já/)).toBeTruthy();
+    }
+
+    expect(await screen.findByRole('heading', { name: 'Escrever' })).toBeTruthy();
+  });
+
   it('deletes a draft after asking', async () => {
     const calls = bot();
 
@@ -217,9 +233,7 @@ describe('attachment', () => {
     await userEvent.type(await screen.findByLabelText('Mensagem'), 'Oi');
     await userEvent.upload(screen.getByLabelText('Anexo, se quiser'), photo);
     await click('Salvar rascunho');
-    expect(await screen.findByRole('heading', { name: 'Mudar o rascunho' })).toBeTruthy();
-    expect(screen.getByText('Não deu certo. Tenta de novo.')).toBeTruthy();
-    await userEvent.upload(screen.getByLabelText('Anexo, se quiser'), photo);
+    expect(await screen.findByText('Não deu certo. Tenta de novo.')).toBeTruthy();
     await click('Salvar rascunho');
 
     await vi.waitFor(() =>

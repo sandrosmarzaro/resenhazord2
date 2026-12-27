@@ -255,6 +255,19 @@ class TestRetract:
         assert sender.await_args.args[0] == '3@g.us'
 
 
+class TestAttachment:
+    @pytest.mark.anyio
+    async def test_no_chat_is_lost_when_it_can_not_be_read(self, start, sender, mocker):
+        rows = Rows(['1@g.us'])
+        mocker.patch.object(
+            rows, 'attachment', mocker.AsyncMock(side_effect=[OSError, PHOTO]), create=True
+        )
+
+        await start(rows)
+
+        assert [call.args[1].attachment for call in sender.await_args_list] == [PHOTO]
+
+
 class TestSendTest:
     @pytest.mark.anyio
     async def test_goes_to_the_person_and_not_to_a_group(self, start, sender, mocker):

@@ -9,7 +9,7 @@ import structlog
 from bot.application.announcement_audience import AnnouncementAudience, ServerFinder
 from bot.application.announcer import AnnouncementRoute, Announcer
 from bot.domain.commands.base import Platform
-from bot.domain.models.announcement import AnnouncementStatus
+from bot.domain.models.announcement import Announcement, AnnouncementStatus
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 
 logger = structlog.get_logger()
@@ -88,7 +88,9 @@ class Announcements:
             if left > 0:
                 return min(wait or left, left)
             try:
-                await self.send(Announcer.ACTOR, following.id)
+                # As it was read: cancelled or changed since then, the store refuses it.
+                await self._start_draft(Announcer.ACTOR, following)
+                self.announcer.wake()
             except NobodyToTellError:
                 logger.warning('announcement_without_audience')
                 await self.store.schedule(Announcer.ACTOR, following.id, None)
@@ -106,6 +108,9 @@ class Announcements:
             return await self.store.resume(actor, announcement_id)
         if announcement.status not in self._STARTABLE:
             return False
+        return await self._start_draft(actor, announcement)
+
+    async def _start_draft(self, actor: str, announcement: Announcement) -> bool:
         targets = await self.audience.of(announcement.platforms)
         if not targets:
             raise NobodyToTellError

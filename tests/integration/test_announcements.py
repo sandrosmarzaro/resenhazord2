@@ -300,6 +300,28 @@ class TestRetract:
         assert (await deliveries.next_retraction(Platform.WHATSAPP)).chat == '2@g.us'
 
     @pytest.mark.anyio
+    async def test_one_on_its_way_is_deleted_after_it_arrives(self, announcements, deliveries):
+        await start(announcements)
+        delivery = await deliveries.claim(Platform.WHATSAPP, 'id')
+        await announcements.stop('owner', ID, StopReason.PERSON)
+
+        await announcements.retract('owner', ID)
+        assert (await announcements.find(ID)).status is AnnouncementStatus.RETRACTING
+        await deliveries.finish(delivery, DeliveryStatus.SENT, message_id='id', error=None)
+
+        assert (await deliveries.next_retraction(Platform.WHATSAPP)).id == delivery.id
+
+    @pytest.mark.anyio
+    async def test_a_schedule_cancelled_at_the_last_moment_does_not_start(self, announcements):
+        await announcements.write('owner', DRAFT)
+        await announcements.schedule('owner', ID, datetime(2026, 1, 1, tzinfo=UTC))
+        [read] = await announcements.scheduled()
+
+        await announcements.schedule('owner', ID, None)
+
+        assert not await announcements.send('bot', read, await audience())
+
+    @pytest.mark.anyio
     async def test_with_nothing_sent_it_ends_at_once(self, announcements, deliveries):
         await start(announcements)
         await announcements.stop('owner', ID, StopReason.PERSON)

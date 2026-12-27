@@ -238,6 +238,16 @@ class TestSchedule:
         assert self.sent(store) == [(Announcer.ACTOR, due)]
 
     @pytest.mark.anyio
+    async def test_starts_only_as_it_was_scheduled(self, start, store):
+        due = scheduled(timedelta(seconds=-1))
+
+        await start(self.happens(store.send), [due])
+
+        # Not read again, so the store refuses it when it isn't this one anymore.
+        store.find.assert_not_awaited()
+        assert self.sent(store) == [(Announcer.ACTOR, due)]
+
+    @pytest.mark.anyio
     async def test_without_an_audience_it_is_a_draft_again(self, start, store, groups):
         groups.groups.side_effect = None
         groups.groups.return_value = []
