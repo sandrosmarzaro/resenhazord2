@@ -92,6 +92,7 @@ class Delivery:
     text: str
     # WhatsApp takes it from here. The others answer with their own.
     message_id: str
+    is_person: bool = False
 
 
 @dataclass(frozen=True)

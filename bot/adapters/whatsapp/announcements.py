@@ -18,18 +18,25 @@ class WhatsAppAnnouncements:
         self,
         whatsapp: WhatsAppPort,
         links: MediaLinks | None,
+        me: str,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._whatsapp = whatsapp
         self._links = links
+        self._me = me
         self._clock = clock
         self._link: tuple[Attachment, str, float] | None = None
 
     async def to_group(self, chat: str, notice: Notice) -> str:
-        await self._ask_if_connected(chat)
-        return await self.to_person(chat, notice)
+        # The group's data only comes back while WhatsApp is connected.
+        await self._whatsapp.group_metadata(chat)
+        return await self._send(chat, notice)
 
     async def to_person(self, chat: str, notice: Notice) -> str:
+        await self._ask_if_connected()
+        return await self._send(chat, notice)
+
+    async def _send(self, chat: str, notice: Notice) -> str:
         attachment, options = notice.attachment, {'messageId': notice.message_id}
         text = {'text': notice.text}
         if attachment is None:
@@ -51,16 +58,16 @@ class WhatsAppAnnouncements:
         return notice.message_id
 
     async def retract(self, chat: str, message_id: str) -> None:
-        await self._ask_if_connected(chat)
+        await self._ask_if_connected()
         # Nothing says whether it had an audio. Deleting a message that isn't there does nothing.
         for one in (message_id, message_id + self._TEXT_SUFFIX):
             key = {'remoteJid': chat, 'fromMe': True, 'id': one}
             await self._whatsapp.send_message(chat, {'delete': key})
 
-    async def _ask_if_connected(self, chat: str) -> None:
+    async def _ask_if_connected(self) -> None:
         # A send answers nothing, and would wait in the queue while the gateway is away, to
-        # leave all at once later. The group's data only comes back while WhatsApp is connected.
-        await self._whatsapp.group_metadata(chat)
+        # leave all at once later. Whether the bot's own number exists, only WhatsApp answers.
+        await self._whatsapp.on_whatsapp([self._me])
 
     async def _link_to(self, attachment: Attachment) -> str:
         if self._links is None:

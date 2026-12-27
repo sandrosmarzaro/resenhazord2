@@ -125,7 +125,13 @@ The same list feeds the groups a member may open and the ones the owner may bloc
 the group's panel. A group whose policy is `curated` has it off like any other command, so it
 gets none until an admin turns it on. In private, only who sent `,avisos on`. `,avisos off` deletes the
 contact. On Discord a server gets one, in the channel used by the welcome message,
-and none if any of its channels turned it off.
+and none if any of its channels turned it off. Someone the bot ignores gets none either, since it
+wouldn't hear their `,avisos off`.
+
+Without `CONTACT_ENCRYPTION_KEY` and `CONTACT_HASH_KEY` in the core's `.env`, `,avisos on` answers
+that it isn't available. Before changing either key,
+empty the `subscriber` table: with only the second one changed, the bot would go on writing to
+people whose `,avisos off` it can no longer match.
 
 **What it holds.** A text, with one optional attachment: image, video, audio or
 document. These are the types all three platforms accept from a bot. Stickers, polls,

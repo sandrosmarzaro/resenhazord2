@@ -5,6 +5,7 @@ import structlog
 from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import Target
 from bot.infrastructure.audience_store import SqlAudienceStore
+from bot.infrastructure.subscriber_store import SqlSubscriberStore
 
 logger = structlog.get_logger()
 
@@ -17,10 +18,13 @@ class AudienceUnavailableError(Exception):
 
 
 class AnnouncementAudience:
-    """Who gets an announcement: the groups that didn't turn it off."""
+    """Who gets it: the groups that didn't turn it off, and who asked for it in private."""
 
-    def __init__(self, store: SqlAudienceStore) -> None:
+    def __init__(
+        self, store: SqlAudienceStore, subscribers: SqlSubscriberStore | None = None
+    ) -> None:
         self._store = store
+        self._subscribers = subscribers
         self._platforms: dict[Platform, ServerFinder | None] = {}
 
     def register(self, platform: Platform, servers: ServerFinder | None = None) -> None:
@@ -42,6 +46,11 @@ class AnnouncementAudience:
     async def _on(self, platform: Platform) -> list[Target]:
         if platform not in self._platforms:
             raise AudienceUnavailableError(platform)
+        groups = await self._groups(platform)
+        people = await self._subscribers.targets(platform) if self._subscribers else []
+        return groups + people
+
+    async def _groups(self, platform: Platform) -> list[Target]:
         groups = await self._store.groups(platform)
         servers = self._platforms[platform]
         if servers is None:

@@ -59,7 +59,11 @@ from bot.application.curation import Curation
 from bot.application.health_log import HealthLog
 from bot.application.member_groups import MemberGroups
 from bot.application.people import People
-from bot.application.register_commands import example_index, register_all_commands
+from bot.application.register_commands import (
+    example_index,
+    register_all_commands,
+    subscriber_store,
+)
 from bot.application.switchable_commands import SwitchableCommands
 from bot.application.throttled_agent import ThrottledAgent
 from bot.application.traffic_report import TrafficReport
@@ -141,7 +145,7 @@ def _whatsapp_route(
     whatsapp: BrokerWhatsAppClient, media_links: MediaLinks | None
 ) -> AnnouncementRoute:
     link = _whatsapp_link()
-    sender = WhatsAppAnnouncements(whatsapp, media_links)
+    sender = WhatsAppAnnouncements(whatsapp, media_links, settings.resenhazord2_jid)
     return AnnouncementRoute(
         sender.to_group,
         sender.to_person,
@@ -305,6 +309,15 @@ async def _connect_discord(
     return discord_bot.stop
 
 
+def _announcements() -> Announcements:
+    subscribers = subscriber_store(settings)
+    return Announcements(
+        SqlAnnouncementStore(),
+        AnnouncementAudience(SqlAudienceStore(), subscribers),
+        Announcer(SqlAnnouncementStore(), SqlDeliveryStore(subscribers)),
+    )
+
+
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     spool = _media_spool()
@@ -318,11 +331,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.group_names = core.group_names
     chats = ChatDirectory(SqlChatStore())
     fastapi_app.state.chats = chats
-    announcements = Announcements(
-        SqlAnnouncementStore(),
-        AnnouncementAudience(SqlAudienceStore()),
-        Announcer(SqlAnnouncementStore(), SqlDeliveryStore()),
-    )
+    announcements = _announcements()
     fastapi_app.state.announcements = announcements
     fastapi_app.state.owner_contact = _owner_contact()
     people = People()

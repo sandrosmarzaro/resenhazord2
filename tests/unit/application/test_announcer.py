@@ -58,7 +58,9 @@ class Rows:
         return None
 
     async def claim(self, _platform, message_id):
-        return Delivery(UUID(int=1), NEWS, self.chats.pop(0), 'Oi', message_id)
+        chat = self.chats.pop(0)
+        is_person = not chat.endswith('@g.us')
+        return Delivery(UUID(int=1), NEWS, chat, 'Oi', message_id, is_person)
 
     async def finish(self, delivery, status, *, message_id, error):
         self.finished.append((delivery.chat, status, message_id, error))
@@ -233,6 +235,17 @@ class TestRun:
         await asyncio.wait_for(rows.empty.wait(), 2)
 
         assert len(rows.finished) == 1
+
+
+class TestSubscriber:
+    @pytest.mark.anyio
+    async def test_gets_it_as_a_person(self, start, sender, mocker):
+        person = mocker.AsyncMock(return_value='sent-2')
+
+        await start(Rows(['1@g.us', '77@lid']), person)
+
+        assert [call.args[0] for call in sender.await_args_list] == ['1@g.us']
+        assert [call.args[0] for call in person.await_args_list] == ['77@lid']
 
 
 class TestRetract:

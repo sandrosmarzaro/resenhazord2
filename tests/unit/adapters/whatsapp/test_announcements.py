@@ -8,6 +8,7 @@ from bot.infrastructure.media_links import MediaLinks
 GROUP = '1@g.us'
 OI = Notice('Oi', '3EB0A')
 OPTIONS = {'messageId': '3EB0A'}
+ME = '55@s.whatsapp.net'
 LINK = 'http://core/media/1'
 
 
@@ -29,7 +30,7 @@ def clock(mocker):
 
 @pytest.fixture
 def announcements(mock_whatsapp, links, clock):
-    return WhatsAppAnnouncements(mock_whatsapp, links, clock)
+    return WhatsAppAnnouncements(mock_whatsapp, links, ME, clock)
 
 
 def sent(whatsapp):
@@ -56,10 +57,23 @@ class TestSend:
 
     @pytest.mark.anyio
     async def test_a_person_is_not_a_group_to_ask_about(self, announcements, mock_whatsapp):
-        await announcements.to_person('55@s.whatsapp.net', OI)
+        await announcements.to_person('77@lid', OI)
 
-        assert sent(mock_whatsapp) == [('55@s.whatsapp.net', {'text': 'Oi'}, OPTIONS)]
+        assert sent(mock_whatsapp) == [('77@lid', {'text': 'Oi'}, OPTIONS)]
         mock_whatsapp.group_metadata.assert_not_awaited()
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('leaving', ['to_person', 'retract'])
+    async def test_what_goes_to_a_person_does_not_wait_either(
+        self, announcements, mock_whatsapp, leaving
+    ):
+        mock_whatsapp.on_whatsapp.side_effect = GatewayTimeoutError('on_whatsapp')
+
+        with pytest.raises(GatewayTimeoutError):
+            await getattr(announcements, leaving)('77@lid', OI)
+
+        mock_whatsapp.on_whatsapp.assert_awaited_once_with([ME])
+        mock_whatsapp.send_message.assert_not_awaited()
 
 
 class TestAttachment:
@@ -109,7 +123,7 @@ class TestAttachment:
 
     @pytest.mark.anyio
     async def test_needs_links_the_gateway_can_open(self, mock_whatsapp):
-        announcements = WhatsAppAnnouncements(mock_whatsapp, None)
+        announcements = WhatsAppAnnouncements(mock_whatsapp, None, ME)
 
         with pytest.raises(MediaUnavailableError):
             await announcements.to_group(GROUP, with_file('image/png'))

@@ -32,6 +32,7 @@ GLOBAL_BLOCKS = 'c40f8a6e2b17'
 CHAT_PRESENCE = 'e5b27c91a4d6'
 ANNOUNCEMENTS = 'b81f3d6c5e20'
 ATTACHMENTS = 'c92a4e7d1f38'
+SUBSCRIBERS = 'd47b0a9e6c21'
 
 
 @pytest.fixture(scope='module')
@@ -222,7 +223,7 @@ class TestAnnouncementsRevision:
     async def test_creates_what_the_models_declare(self, engine):
         await _migrate(engine, command.downgrade, 'base')
 
-        await _migrate(engine, command.upgrade, ATTACHMENTS)
+        await _migrate(engine, command.upgrade, SUBSCRIBERS)
 
         async with engine.connect() as connection:
             differences = await connection.run_sync(
@@ -232,14 +233,15 @@ class TestAnnouncementsRevision:
 
     @pytest.mark.anyio
     async def test_downgrade_drops_the_tables(self, engine):
-        await _migrate(engine, command.upgrade, ATTACHMENTS)
+        await _migrate(engine, command.upgrade, SUBSCRIBERS)
 
+        _, everything = await _schema(engine)
         await _migrate(engine, command.downgrade, ANNOUNCEMENTS)
         _, before = await _schema(engine)
         await _migrate(engine, command.downgrade, CHAT_PRESENCE)
 
         _, after = await _schema(engine)
-        assert 'announcement_attachment' not in before
+        assert everything - before == {'announcement_attachment', 'subscriber'}
         assert before - after == {'announcement', 'announcement_delivery'}
 
 

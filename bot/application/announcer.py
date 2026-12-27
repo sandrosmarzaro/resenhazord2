@@ -166,7 +166,8 @@ class Announcer:
         delivery = await self._deliveries.claim(platform, self._new_id())
         if delivery is None:
             return
-        await self._deliver(platform, route.to_group, delivery)
+        sender = route.to_person if delivery.is_person else route.to_group
+        await self._deliver(platform, sender, delivery)
         await self._sleep(route.pace.pause())
 
     async def _deliver(

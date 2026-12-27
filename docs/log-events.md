@@ -60,6 +60,8 @@ count, group or alert on. The other events explain one.
 | `announcement_not_delivered` | warning | `platform`, traceback | a platform refused an announcement for one chat. Five in a row stop it |
 | `announcement_not_retracted` | warning | `platform`, traceback | a platform didn't let the bot delete an announcement in one chat |
 | `announcement_not_started`, `announcement_without_audience` | warning | traceback on the first | a scheduled announcement didn't start: an error, tried again in a minute, or no chat left to tell |
+| `contact_keys_refused` | warning | `reason` | a key in `.env` is no good, so nobody can ask for announcements in private |
+| `contact_unreadable` | warning | | a subscriber's contact was encrypted with another key, so they get nothing |
 | `announcement_stopped` | warning | `reason` | an announcement stopped by itself: `session_lost` or `failures` |
 | `announcements_interrupted` | warning | `platform`, traceback | the task that sends them hit an error outside a send, a database outage for one. It tries again in a minute |
 | `announcement_audience_unavailable`, `announcement_test_failed` | warning | `platform`, traceback | Discord couldn't say its servers, or a test message wasn't sent |

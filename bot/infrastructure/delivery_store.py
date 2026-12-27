@@ -17,6 +17,7 @@ from bot.infrastructure.announcement_tables import AnnouncementRow, AttachmentRo
 from bot.infrastructure.audience_store import SqlAudienceStore
 from bot.infrastructure.config_tables import ChatRow
 from bot.infrastructure.database import Database
+from bot.infrastructure.subscriber_store import SqlSubscriberStore
 
 
 class SqlDeliveryStore:
@@ -38,6 +39,9 @@ class SqlDeliveryStore:
             ),
         }
     )
+
+    def __init__(self, subscribers: SqlSubscriberStore | None = None) -> None:
+        self._subscribers = subscribers
 
     async def next_announcement(self, platform: Platform) -> UUID | None:
         """The oldest announcement being sent with a chat still waiting on this platform."""
@@ -62,6 +66,9 @@ class SqlDeliveryStore:
                         SqlAudienceStore.takes_announcements(),
                     )
                 )
+                is_person = chat is None
+                if is_person:
+                    chat = await self._person(session, row)
                 if chat is None:
                     row.status = DeliveryStatus.SKIPPED
                     await self.complete(session, row.announcement_id)
@@ -71,7 +78,9 @@ class SqlDeliveryStore:
                 kept_id = row.message_id = row.message_id or message_id
                 row.sent_at = func.now()
                 announcement = await session.get_one(AnnouncementRow, row.announcement_id)
-                delivery = Delivery(row.id, announcement.id, chat, announcement.text, kept_id)
+                delivery = Delivery(
+                    row.id, announcement.id, chat, announcement.text, kept_id, is_person
+                )
                 await session.commit()
                 return delivery
             await session.commit()
@@ -82,7 +91,7 @@ class SqlDeliveryStore:
         query = (
             select(DeliveryRow, ChatRow.native_id)
             .join(AnnouncementRow, AnnouncementRow.id == DeliveryRow.announcement_id)
-            .join(ChatRow, ChatRow.id == DeliveryRow.target)
+            .outerjoin(ChatRow, ChatRow.id == DeliveryRow.target)
             .where(
                 DeliveryRow.platform == platform,
                 DeliveryRow.status.in_([DeliveryStatus.SENT, DeliveryStatus.UNKNOWN]),
@@ -92,11 +101,21 @@ class SqlDeliveryStore:
             .limit(1)
         )
         async with Database.session() as session:
-            found = (await session.execute(query)).first()
-            if found is None:
-                return None
-            row, chat = found
-            return Delivery(row.id, row.announcement_id, chat, '', row.message_id or '')
+            while found := (await session.execute(query)).first():
+                row, chat = found
+                if chat := chat or await self._person(session, row):
+                    await session.commit()
+                    return Delivery(row.id, row.announcement_id, chat, '', row.message_id or '')
+                # They left the list, and their contact went with it.
+                row.status = DeliveryStatus.KEPT
+                await self.complete(session, row.announcement_id)
+            await session.commit()
+            return None
+
+    async def _person(self, session: AsyncSession, row: DeliveryRow) -> str | None:
+        if self._subscribers is None:
+            return None
+        return await self._subscribers.address(session, Platform(row.platform), row.target)
 
     async def attachment(self, announcement_id: UUID) -> Attachment | None:
         query = select(AttachmentRow).where(AttachmentRow.announcement_id == announcement_id)
