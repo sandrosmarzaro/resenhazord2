@@ -7,7 +7,9 @@ from redis.exceptions import RedisError
 
 from bot.adapters.http.app import app
 from bot.adapters.http.web_chat_access import WebChatAccess
+from bot.application.visit_log import VisitLog
 from bot.application.web_chat import WebChat, WebChatBusyError
+from bot.domain.models.moment import Origin, VisitOutcome
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
 from bot.infrastructure.turnstile import Turnstile
 from bot.infrastructure.visitor_limit import VisitorLimit
@@ -27,7 +29,7 @@ def anyio_backend():
 @pytest.fixture
 def chat(mocker):
     chat = mocker.create_autospec(WebChat, instance=True, is_open=True)
-    chat.answer.return_value = WebAnswer(AnswerKind.REPLY, (Part('17'), Part('', b'png')))
+    chat.answer.return_value = WebAnswer(AnswerKind.REPLY, (Part('17'), Part('', b'png')), 'd20')
     return chat
 
 
@@ -36,9 +38,15 @@ def turnstile(mocker):
     return mocker.Mock(Turnstile, site_key='site', passed=mocker.AsyncMock(return_value=True))
 
 
+@pytest.fixture
+def visits(mocker):
+    return mocker.create_autospec(VisitLog, instance=True)
+
+
 @pytest.fixture(autouse=True)
-def access(chat, turnstile):
-    app.state.web_chat = WebChatAccess(chat, turnstile, TOKENS, VisitorLimit(FakeRedis()), ORIGIN)
+def access(chat, turnstile, visits):
+    limit = VisitorLimit(FakeRedis())
+    app.state.web_chat = WebChatAccess(chat, turnstile, TOKENS, limit, visits, ORIGIN)
     yield
     del app.state.web_chat
 
@@ -119,7 +127,7 @@ class TestMessages:
             'kind': 'reply',
             'parts': [{'text': '17', 'image': None}, {'text': '', 'image': 'cG5n'}],
         }
-        chat.answer.assert_awaited_once_with(',d20')
+        chat.answer.assert_awaited_once_with(',d20', Origin())
 
     @pytest.mark.anyio
     async def test_asks_for_the_check_first(self, visitor, chat):
@@ -169,3 +177,37 @@ class TestMessages:
         response = await admitted.post(path, json=body)
 
         assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+
+
+class TestVisits:
+    @pytest.mark.anyio
+    async def test_records_what_was_asked_and_how_it_ended(self, admitted, visits):
+        await admitted.post(MESSAGES, json={'text': ',d20'})
+
+        visits.record.assert_called_once_with('203.0.113.9', 'd20', VisitOutcome.REPLY)
+
+    @pytest.mark.anyio
+    async def test_records_who_went_over_the_limit(self, admitted, visits):
+        for _ in range(VisitorLimit.BURST.writes):
+            await admitted.post(MESSAGES, json={'text': ',d20'})
+        visits.record.reset_mock()
+
+        await admitted.post(MESSAGES, json={'text': ',d20'})
+
+        visits.record.assert_called_once_with('203.0.113.9', '', VisitOutcome.REFUSED)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('country', 'timezone', 'origin'),
+        [
+            ('AR', 'America/Buenos_Aires', Origin('AR', 'America/Buenos_Aires')),
+            ('XX', 'Resenha/Bar', Origin()),
+            ('T1', '', Origin()),
+        ],
+    )
+    async def test_says_where_the_visitor_is(self, admitted, chat, country, timezone, origin):
+        headers = {'Cf-Ipcountry': country}
+
+        await admitted.post(MESSAGES, json={'text': ',d20', 'timezone': timezone}, headers=headers)
+
+        chat.answer.assert_awaited_once_with(',d20', origin)

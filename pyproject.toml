@@ -44,6 +44,7 @@ dependencies = [
     "meteorjson[orjson]>=3.13.0",
     "pyjwt[crypto]>=2.15.0",
     "cryptography>=51.0.0",
+    "phonenumbers>=9.0.45",
 ]
 
 [dependency-groups]

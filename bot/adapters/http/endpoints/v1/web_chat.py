@@ -2,6 +2,8 @@
 
 from base64 import b64encode
 from http import HTTPStatus
+from typing import Annotated
+from zoneinfo import available_timezones
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -13,6 +15,7 @@ from bot.adapters.http.schemas import (
     WebChatInfo,
     WebChatMessage,
 )
+from bot.adapters.http.visitor_address import visitor_country
 from bot.adapters.http.web_chat_access import (
     Access,
     Address,
@@ -22,6 +25,7 @@ from bot.adapters.http.web_chat_access import (
     within_the_checks,
 )
 from bot.application.web_chat import WebChatBusyError
+from bot.domain.models.moment import Origin, VisitOutcome
 
 router = APIRouter(prefix='/v1/public/chat')
 
@@ -54,11 +58,18 @@ async def start(body: VisitorCheck, response: Response, access: Access, address:
 
 
 @router.post('/messages', dependencies=[Depends(from_the_home), Depends(admitted)])
-async def send(body: WebChatMessage, access: Access) -> WebChatAnswer:
+async def send(
+    body: WebChatMessage,
+    access: Access,
+    address: Address,
+    country: Annotated[str, Depends(visitor_country)],
+) -> WebChatAnswer:
+    timezone = body.timezone if body.timezone in available_timezones() else ''
     try:
-        answer = await access.chat.answer(body.text)
+        answer = await access.chat.answer(body.text, Origin(country, timezone))
     except WebChatBusyError as error:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE) from error
+    access.visits.record(address, answer.command, VisitOutcome(answer.kind))
     parts = [
         ChatPart(text=part.text, image=b64encode(part.image).decode() if part.image else None)
         for part in answer.parts

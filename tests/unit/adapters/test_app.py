@@ -492,8 +492,7 @@ class TestLifespan:
         listener = app.register_all_commands.return_value.registry.on_success
         [call] = listener.call_args_list
         assert call.args[0].__func__ is app.UsageCounter.record
-        [call] = app.register_all_commands.return_value.registry.on_end.call_args_list
-        assert call.args[0] == fastapi_app.state.health_log.record
+        assert app.register_all_commands.return_value.registry.on_end.call_count == 2
 
     @pytest.mark.anyio
     async def test_counts_nothing_without_redis(self):

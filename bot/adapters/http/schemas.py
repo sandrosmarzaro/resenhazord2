@@ -210,6 +210,8 @@ class WebChatMessage(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     text: str = Field(min_length=1, max_length=200)
+    # The browser's, as in America/Sao_Paulo.
+    timezone: str = Field(default='', max_length=64)
 
 
 class ChatPart(BaseModel):

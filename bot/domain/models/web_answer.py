@@ -20,3 +20,5 @@ class Part:
 class WebAnswer:
     kind: AnswerKind
     parts: tuple[Part, ...] = ()
+    # The command that was asked for. Empty when there is none, or none to speak of.
+    command: str = ''

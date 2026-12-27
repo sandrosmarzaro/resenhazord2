@@ -3,7 +3,7 @@ from collections.abc import Callable
 from typing import ClassVar
 
 from bot.adapters.whatsapp.port import WhatsAppPort
-from bot.domain.commands.base import Command, CommandConfig
+from bot.domain.commands.base import Command, CommandConfig, EndListener
 from bot.domain.models.command_data import CommandData
 
 
@@ -30,9 +30,9 @@ class CommandRegistry:
         for command in self._commands:
             command._on_success = listener
 
-    def on_end(self, listener: Callable[[str, BaseException | None], None]) -> None:
+    def on_end(self, listener: EndListener) -> None:
         for command in self._commands:
-            command._on_end = listener
+            command._on_end.append(listener)
 
     def get_strategy(self, text: str) -> Command | None:
         candidate = self._lookup_by_leading_token(text)
