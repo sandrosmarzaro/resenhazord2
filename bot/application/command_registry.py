@@ -20,13 +20,13 @@ class CommandRegistry:
         self._spellings: dict[str, Command] = {}
 
     def register(self, command: Command) -> None:
+        names = dict.fromkeys(map(str.lower, command.config.names), command)
+        if taken := names.keys() & self._by_name.keys():
+            raise DuplicateNameError(', '.join(sorted(taken)))
+        self._by_name |= names
         self._commands.append(command)
         self._names = None
         self._spellings.clear()
-        for name in map(str.lower, command.config.names):
-            if name in self._by_name:
-                raise DuplicateNameError(name)
-            self._by_name[name] = command
 
     def set_whatsapp(self, whatsapp: WhatsAppPort) -> None:
         """Inject the WhatsApp port into all commands after WebSocket connects."""
