@@ -16,9 +16,9 @@ FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
 
 @pytest.fixture
 def fake_ffmpeg(mocker):
-    def install(output: bytes, returncode: int = 0):
+    def install(output: bytes, returncode: int = 0, probed: bytes = b''):
         process = mocker.AsyncMock(returncode=returncode)
-        process.communicate.return_value = (b'', b'Invalid data found')
+        process.communicate.return_value = (probed, b'Invalid data found')
 
         def run(*args, **_kwargs):
             Path(args[-1]).write_bytes(output)
@@ -95,14 +95,16 @@ class TestRender:
         )
 
     @pytest.mark.anyio
-    async def test_ends_with_the_audio_within_65_seconds(self, fake_ffmpeg):
-        ffmpeg = fake_ffmpeg(b'mp4')
+    @pytest.mark.parametrize(
+        ('probed', 'seconds'), [(b'2.0065\n', '2.0065'), (b'90.5\n', '65'), (b'N/A\n', '65')]
+    )
+    async def test_ends_with_the_audio_within_65_seconds(self, fake_ffmpeg, probed, seconds):
+        ffmpeg = fake_ffmpeg(b'mp4', probed=probed)
 
         await wired(StickerVideo).render(b'gif', b'ogg', animated=True)
 
         args = ffmpeg.call_args.args
-        assert '-shortest' in args
-        assert args[args.index('-t') + 1] == '65'
+        assert args[args.index('-t') + 1] == seconds
 
 
 class TestSilent:
