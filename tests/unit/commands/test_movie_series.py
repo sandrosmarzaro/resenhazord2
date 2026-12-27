@@ -174,7 +174,10 @@ class TestRun:
         mock_randint.assert_called_once_with(1, 5)
 
     @pytest.mark.anyio
-    @pytest.mark.parametrize(('text', 'max_page'), [(', filme top 100', 5), (', filme top0', 25)])
+    @pytest.mark.parametrize(
+        ('text', 'max_page'),
+        [(', filme top 100', 5), (', filme top0', 25), (', filme top 99999', 500)],
+    )
     async def test_top_page_range(self, command, respx_mock, mocker, text, max_page):
         respx_mock.get(url__regex=r'.*themoviedb\.org/3/(discover|movie)/.*').mock(
             return_value=httpx.Response(200, json={'results': [self._movie_item()]})
