@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from typing import ClassVar
 
-from bot.domain.shared.jid import participant_jids, strip_jid
+from bot.domain.shared.jid import normalize_jid, participant_jids, strip_jid
 
 
 class BirthdayGaps:
@@ -12,16 +12,18 @@ class BirthdayGaps:
 
     def __init__(self, participants: list[dict], known: Iterable[str]) -> None:
         known = set(known)
-        people = [participant_jids(entry) for entry in participants]
-        self._missing = [forms for forms in people if known.isdisjoint(forms)]
+        missing = [entry for entry in participants if known.isdisjoint(participant_jids(entry))]
+        # Only the group's own id: a LID means that WhatsApp hides the phone from the members.
+        self._missing = [normalize_jid(entry['id']) for entry in missing]
 
     def __str__(self) -> str:
         if not self._missing:
             return '🎉 Todo mundo do grupo já tem data!'
-        phones = [forms[0] for forms in self._missing if forms[0].endswith(self._PHONE_SUFFIX)]
+        phones = [jid for jid in self._missing if jid.endswith(self._PHONE_SUFFIX)]
         shown = phones[: self.MAX_NUMBERS]
         lines = [f'- +{strip_jid(phone)}' for phone in shown]
-        # A LID hides the phone number, and alone it tells the reader nothing.
         if left := len(self._missing) - len(shown):
-            lines.append(f'- e mais {left}' if shown else f'- {left} sem número visível')
+            lines.append(
+                f'- e mais {left}' if shown else f'{left} do grupo, com o número escondido'
+            )
         return '🤷 *SEM DATA* 🤷\n\n' + '\n'.join(lines)

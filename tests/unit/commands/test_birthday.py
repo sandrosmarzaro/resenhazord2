@@ -192,9 +192,9 @@ class TestWhoIsMissing:
     ):
         mock_whatsapp.group_metadata.return_value = {
             'participants': [
-                {'id': '1@lid', 'phoneNumber': SENDER},
-                {'id': '2@lid', 'phoneNumber': ALICE},
-                {'id': '3@lid', 'phoneNumber': BOT},
+                {'id': SENDER, 'lid': '1@lid'},
+                {'id': ALICE, 'lid': '2@lid'},
+                {'id': BOT, 'lid': '3@lid'},
             ]
         }
 
@@ -215,12 +215,16 @@ class TestWhoIsMissing:
         assert content.text.endswith('Todo mundo do grupo já tem data!')
 
     @pytest.mark.anyio
-    async def test_counts_who_hides_the_number(self, command, birthday_calendar, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = {'participants': [{'id': BOB}]}
+    async def test_never_shows_a_number_the_group_hides(
+        self, command, birthday_calendar, mock_whatsapp
+    ):
+        mock_whatsapp.group_metadata.return_value = {
+            'participants': [{'id': BOB, 'phoneNumber': ALICE}]
+        }
 
         content = await self._listed(command, birthday_calendar, SENDER)
 
-        assert content.text.endswith('- 1 sem número visível')
+        assert content.text.endswith('1 do grupo, com o número escondido')
 
     @pytest.mark.anyio
     async def test_a_big_group_ends_in_a_count(self, command, birthday_calendar, mock_whatsapp):
