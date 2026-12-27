@@ -9,6 +9,7 @@ import Ranking from '../Ranking.js';
 import Showcase from '../Showcase.js';
 import Icon from '../ui/Icon.js';
 import Window from '../ui/Window.js';
+import { HOME_TITLE, useTitle } from '../useTitle.js';
 
 type Program = 'invite' | 'chat' | 'ranking' | 'showcase';
 
@@ -113,7 +114,7 @@ function Desktop() {
                 </div>
               </div>
             </div>
-            <img src="/mascot.svg" alt="" />
+            <img src="/mascot.svg" alt="" fetchPriority="high" />
           </div>
         </Window>
       )}
@@ -163,6 +164,7 @@ function Desktop() {
 
 export default function Home() {
   const { key } = useLocation();
+  useTitle(HOME_TITLE);
   // Coming back through the taskbar opens again what was closed.
   return <Desktop key={key} />;
 }

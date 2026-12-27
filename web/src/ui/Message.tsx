@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTitle } from '../useTitle.js';
 import Icon from './Icon.js';
 import type { IconName } from './icons.js';
 import Window from './Window.js';
@@ -13,6 +14,7 @@ export default function Message({
   icon: IconName;
   children: ReactNode;
 }) {
+  useTitle(`${title} | Resenhazord`);
   return (
     <Window title={title} icon={icon} className="message">
       <div className="message-body">

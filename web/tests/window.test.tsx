@@ -103,7 +103,7 @@ describe('dragging a window', () => {
 
     drag(barOf('Resenhazord'), 'touch', { clientX: 130, clientY: 90 });
 
-    expect(windowOf('Resenhazord').style.translate).toMatch(/^0px/);
+    expect(windowOf('Resenhazord').style.translate).toBe('');
   });
 
   it('does not start from a control', async () => {
@@ -112,6 +112,6 @@ describe('dragging a window', () => {
 
     drag(control, 'mouse', { clientX: 130, clientY: 90 });
 
-    expect(windowOf('Resenhazord').style.translate).toMatch(/^0px/);
+    expect(windowOf('Resenhazord').style.translate).toBe('');
   });
 });
