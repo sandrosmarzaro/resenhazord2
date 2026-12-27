@@ -5,7 +5,8 @@ from typing import ClassVar
 
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
-from bot.domain.models.chats.birthday import BIRTHDAY_TIMEZONE, Birthday
+from bot.domain.constants import BR_TIMEZONE
+from bot.domain.models.chats.birthday import Birthday
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.contents.message import BotMessage
@@ -41,7 +42,7 @@ class BirthdayCommand(Command):
         super().__init__()
         self._book = book
         self._calendar = birthday_calendar
-        self._today = today or (lambda: datetime.now(BIRTHDAY_TIMEZONE).date())
+        self._today = today or (lambda: datetime.now(BR_TIMEZONE).date())
 
     @property
     def config(self) -> CommandConfig:

@@ -5,8 +5,8 @@ from structlog.testing import capture_logs
 
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.application.commands.command_handler import CommandHandler
+from bot.data.agent.agent_replies import AGENT_MENU_HINT
 from bot.domain.commands.base import Command
-from bot.domain.constants import AGENT_MENU_HINT
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.chats.switches import Flag, Switches
 from bot.domain.models.command.command_data import CommandData
@@ -592,7 +592,7 @@ class TestSuggestHandler:
 
     @pytest.mark.anyio
     async def test_clarify_empty_text_falls_back_to_menu_hint(self, handler):
-        from bot.domain.constants import AGENT_MENU_HINT
+        from bot.data.agent.agent_replies import AGENT_MENU_HINT
         from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(
@@ -609,7 +609,7 @@ class TestSuggestHandler:
 
     @pytest.mark.anyio
     async def test_clarify_whitespace_text_falls_back_to_menu_hint(self, handler):
-        from bot.domain.constants import AGENT_MENU_HINT
+        from bot.data.agent.agent_replies import AGENT_MENU_HINT
         from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(
@@ -626,7 +626,7 @@ class TestSuggestHandler:
 
     @pytest.mark.anyio
     async def test_suggest_empty_text_falls_back_to_menu_hint(self, handler):
-        from bot.domain.constants import AGENT_MENU_HINT
+        from bot.data.agent.agent_replies import AGENT_MENU_HINT
         from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(
@@ -643,7 +643,7 @@ class TestSuggestHandler:
 
     @pytest.mark.anyio
     async def test_suggest_whitespace_text_falls_back_to_menu_hint(self, handler):
-        from bot.domain.constants import AGENT_MENU_HINT
+        from bot.data.agent.agent_replies import AGENT_MENU_HINT
         from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(

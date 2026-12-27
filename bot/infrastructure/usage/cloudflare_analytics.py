@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 
 import httpx
 
+from bot.data.telemetry.cloudflare_columns import BAITS, BLOCKED_FIELDS, PROBE_COLUMNS, STOPPED
 from bot.domain.models.usage.traffic import Blocked, Probes, Tally, Traffic
 from bot.infrastructure.outside.http_client import HttpClient
 
@@ -29,29 +30,6 @@ class CloudflareAnalytics:
     _MAX_EVENTS: ClassVar[int] = 10_000
     _MAX_COUNTRIES: ClassVar[int] = 300
     _MAX_DAYS: ClassVar[int] = 7
-    # What the Worker writes in each position: workers/decoy/src/index.ts.
-    _PROBE_COLUMNS: ClassVar[frozendict[str, tuple[str, ...]]] = frozendict(
-        paths=('blob2',),
-        countries=('blob5',),
-        regions=('blob6', 'blob5'),
-        networks=('blob7',),
-        addresses=('blob4', 'blob5'),
-        user_agents=('blob8',),
-    )
-    _BLOCKED_FIELDS: ClassVar[frozendict[str, str]] = frozendict(
-        paths='clientRequestPath',
-        countries='clientCountryName',
-        networks='clientASNDescription',
-        sources='source',
-    )
-    # The decoys that answer 200: workers/decoy/src/canary.ts and maze.ts.
-    _BAITS: ClassVar[tuple[str, ...]] = ('/.env', '/backup')
-    _STOPPED: ClassVar[tuple[str, ...]] = (
-        'block',
-        'challenge',
-        'jschallenge',
-        'managed_challenge',
-    )
 
     async def traffic(self, days: int) -> Traffic:
         try:
@@ -66,10 +44,10 @@ class CloudflareAnalytics:
         [total], tops = await asyncio.gather(
             self._sql('SELECT SUM(_sample_interval) AS hits', days),
             asyncio.gather(
-                *(self._top_probes(columns, days) for columns in self._PROBE_COLUMNS.values())
+                *(self._top_probes(columns, days) for columns in PROBE_COLUMNS.values())
             ),
         )
-        rankings = dict(zip(self._PROBE_COLUMNS, tops, strict=True))
+        rankings = dict(zip(PROBE_COLUMNS, tops, strict=True))
         return Probes(total=int(total['hits'] or 0), **rankings)
 
     async def _top_probes(self, columns: tuple[str, ...], days: int) -> list[Tally]:
@@ -112,7 +90,7 @@ class CloudflareAnalytics:
             capped=any(len(day) >= self._MAX_EVENTS for day in listed),
             **{
                 name: self._top(Counter(event[column] or '' for event in events).items())
-                for name, column in self._BLOCKED_FIELDS.items()
+                for name, column in BLOCKED_FIELDS.items()
             },
         )
         return blocked, self._top(visitors.items())
@@ -125,9 +103,9 @@ class CloudflareAnalytics:
             f'datetime_lt: "{(now - timedelta(days=day)).isoformat()}"'
             for day in self._days_ago(days)
         ]
-        stopped = ', '.join(f'"{action}"' for action in self._STOPPED)
-        fields = ' '.join(self._BLOCKED_FIELDS.values())
-        baits = ', '.join(f'{{clientRequestPath_notlike: "{path}%"}}' for path in self._BAITS)
+        stopped = ', '.join(f'"{action}"' for action in STOPPED)
+        fields = ' '.join(BLOCKED_FIELDS.values())
+        baits = ', '.join(f'{{clientRequestPath_notlike: "{path}%"}}' for path in BAITS)
         parts = [
             f'blocked{day}: firewallEventsAdaptive(limit: {self._MAX_EVENTS}, '
             f'filter: {{{span}, action_in: [{stopped}]}}) {{ {fields} }}\n'

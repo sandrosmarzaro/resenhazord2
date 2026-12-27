@@ -1,9 +1,10 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 from bot.application.commands.switchable_commands import Switchable
+from bot.data.platform.panel import MAX_LISTED
 from bot.domain.models.chats.switches import Flag
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.broker.dead_letters import DeadLetters, LetterAction
+from bot.infrastructure.broker.dead_letters import LetterAction
 from bot.infrastructure.platform.platform_supervisor import PlatformStatus
 
 
@@ -16,7 +17,7 @@ class DeadLetterActions(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     # By id, so a command the owner never saw is never touched.
-    actions: dict[str, LetterAction] = Field(min_length=1, max_length=DeadLetters.MAX_LISTED)
+    actions: dict[str, LetterAction] = Field(min_length=1, max_length=MAX_LISTED)
 
 
 class FlagsResponse(BaseModel):

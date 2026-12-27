@@ -10,6 +10,7 @@ from redis.exceptions import RedisError
 
 from bot.application.usage.origins import Origins
 from bot.data.bot.config_defaults import TOGGLABLE_SCOPES
+from bot.data.telemetry.usage_fields import FIELD_SEPARATOR
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.usage.moment import Moment, Origin
@@ -24,7 +25,6 @@ class MomentLog:
 
     # A redelivery (ADR 0001) follows a crash within minutes; a day covers a long outage too.
     SEEN_SECONDS: ClassVar[int] = 86_400
-    _SEPARATOR: ClassVar[str] = '|'
     _RUN: ClassVar[str] = 'run'
     _FAILURE: ClassVar[str] = 'failure'
 
@@ -58,7 +58,7 @@ class MomentLog:
                 return
             origin = await self._origins.of(data)
             fields = (platform, command, origin.country, origin.timezone, ending)
-            await self._pending.add(hour.isoformat(), self._SEPARATOR.join(fields))
+            await self._pending.add(hour.isoformat(), FIELD_SEPARATOR.join(fields))
         except RedisError as error:
             logger.warning('moment_not_counted', error=type(error).__name__)
 
@@ -71,7 +71,7 @@ class MomentLog:
     async def _save(self, hour: str, totals: Mapping[str, int]) -> None:
         endings: dict[tuple[str, ...], Counter[str]] = {}
         for field, count in totals.items():
-            *place, ending = field.split(self._SEPARATOR)
+            *place, ending = field.split(FIELD_SEPARATOR)
             endings.setdefault(tuple(place), Counter())[ending] = count
         await self._store.save(
             [

@@ -7,6 +7,7 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from bot.data.telemetry.usage_fields import FIELD_SEPARATOR
 from bot.domain.models.usage.command_health import CommandHealth
 
 logger = structlog.get_logger()
@@ -19,7 +20,6 @@ class HealthLog:
     HOURS_IN_A_DAY: ClassVar[int] = 24
     MAX_DAYS: ClassVar[int] = 7
     KEPT_SECONDS: ClassVar[int] = (MAX_DAYS + 1) * HOURS_IN_A_DAY * HOUR_SECONDS
-    _SEPARATOR: ClassVar[str] = '|'
 
     def __init__(self, redis: Redis) -> None:
         self._redis = redis
@@ -46,7 +46,7 @@ class HealthLog:
         errors: defaultdict[str, Counter[str]] = defaultdict(Counter)
         for fields in hours:
             for field, count in fields.items():
-                command, _, error = field.decode().partition(self._SEPARATOR)
+                command, _, error = field.decode().partition(FIELD_SEPARATOR)
                 runs[command] += int(count)
                 if error:
                     errors[command][error] += int(count)
@@ -57,7 +57,7 @@ class HealthLog:
         key = self._key(self._hour())
         try:
             async with self._redis.pipeline() as pipeline:
-                pipeline.hincrby(key, f'{command}{self._SEPARATOR}{error}', 1)
+                pipeline.hincrby(key, f'{command}{FIELD_SEPARATOR}{error}', 1)
                 pipeline.expire(key, self.KEPT_SECONDS)
                 await pipeline.execute()
         except RedisError as problem:

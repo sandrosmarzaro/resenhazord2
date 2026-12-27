@@ -32,12 +32,15 @@ class BoosterConfig:
     cell_height: int = 420
 
 
+DEFAULT_BOOSTER = BoosterConfig()
+
+
 async def booster_reply(
     data: CommandData,
     http: HttpPort,
     fetch_items: Callable[[], Awaitable[list[CardItem]]],
     *,
-    config: BoosterConfig,
+    config: BoosterConfig = DEFAULT_BOOSTER,
     upstream: str,
 ) -> list[BotMessage]:
     try:

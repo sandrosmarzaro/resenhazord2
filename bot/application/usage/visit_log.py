@@ -7,6 +7,7 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from bot.data.telemetry.usage_fields import FIELD_SEPARATOR
 from bot.domain.models.usage.moment import Visit, VisitOutcome
 from bot.domain.services.visitor import visitor_of
 from bot.infrastructure.usage.pending_tally import PendingTally
@@ -19,7 +20,6 @@ class VisitLog:
     """What each visitor asks of the chat on the home, to find who abuses it (ADR 0020)."""
 
     KEPT_DAYS: ClassVar[int] = 90
-    _SEPARATOR: ClassVar[str] = '|'
 
     def __init__(self, redis: Redis, store: SqlVisitStore) -> None:
         self._store = store
@@ -29,7 +29,7 @@ class VisitLog:
 
     def record(self, address: str, command: str, outcome: VisitOutcome) -> None:
         """Count in the background, so the visitor never waits for a statistic."""
-        field = self._SEPARATOR.join((visitor_of(address), command, outcome))
+        field = FIELD_SEPARATOR.join((visitor_of(address), command, outcome))
         task = asyncio.create_task(self._count(field))
         self._writing.add(task)
         task.add_done_callback(self._writing.discard)
@@ -49,7 +49,7 @@ class VisitLog:
     async def _save(self, hour: str, totals: Mapping[str, int]) -> None:
         visits = []
         for field, count in totals.items():
-            address, command, outcome = field.split(self._SEPARATOR)
+            address, command, outcome = field.split(FIELD_SEPARATOR)
             moment = datetime.fromisoformat(hour)
             visits.append(Visit(moment, address, command, VisitOutcome(outcome), count))
         await self._store.save(visits)

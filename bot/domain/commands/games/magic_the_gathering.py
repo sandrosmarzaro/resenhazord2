@@ -7,7 +7,7 @@ import structlog
 from bot.data.games.mtg_symbols import replace_mana_symbols
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
-from bot.domain.commands.games.card_booster import BoosterConfig, CardItem, booster_reply
+from bot.domain.commands.games.card_booster import DEFAULT_BOOSTER, CardItem, booster_reply
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
@@ -18,7 +18,6 @@ logger = structlog.get_logger()
 
 
 class MagicTheGatheringCommand(Command):
-    BOOSTER_CONFIG = BoosterConfig()
     API_URL = 'https://api.magicthegathering.io/v1/cards'
     PAGE_SIZE = 100
     MAX_RETRIES = 5
@@ -48,7 +47,6 @@ class MagicTheGatheringCommand(Command):
                     data,
                     self._http,
                     self._fetch_booster_items,
-                    config=self.BOOSTER_CONFIG,
                     upstream=self.config.name,
                 )
 
@@ -127,7 +125,7 @@ class MagicTheGatheringCommand(Command):
 
     async def _fetch_booster_items(self) -> list[CardItem]:
         total_pages = await self._fetch_total_pages()
-        results: list[CardItem | None] = [None] * self.BOOSTER_CONFIG.count
+        results: list[CardItem | None] = [None] * DEFAULT_BOOSTER.count
 
         async def _fetch(index: int) -> None:
             card = await self._fetch_single_card(total_pages)
@@ -137,7 +135,7 @@ class MagicTheGatheringCommand(Command):
             )
 
         async with anyio.create_task_group() as tg:
-            for i in range(self.BOOSTER_CONFIG.count):
+            for i in range(DEFAULT_BOOSTER.count):
                 tg.start_soon(_fetch, i)
 
         return [r for r in results if r is not None]

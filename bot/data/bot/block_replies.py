@@ -1,0 +1,7 @@
+UNSUPPORTED = '🚧 Por enquanto só dá pra bloquear membros em grupos do WhatsApp.'
+NO_TARGET = '❓ Marque quem bloquear ou liberar: *,config bloquear @fulano*.'
+ADMIN_REFUSED = '🙅 Admin não pode ser bloqueado.'
+BLOCKED = '🚫 {mentions} não pode mais usar o bot neste grupo.'
+UNBLOCKED = '✅ {mentions} liberado.'
+LISTED = 'Bloqueados neste grupo: {mentions}'
+NOBODY = 'Ninguém bloqueado neste grupo. ✅'

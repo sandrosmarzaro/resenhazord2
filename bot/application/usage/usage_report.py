@@ -5,7 +5,7 @@ from pydantic import TypeAdapter
 from redis.asyncio import Redis
 
 from bot.application.usage.usage_copy import COPY_SECONDS
-from bot.application.usage.usage_counter import UsageCounter
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.chats.chat_config import ChatKey
 from bot.domain.models.command.config import CommandScope
 from bot.domain.models.usage.traffic import Tally
@@ -48,4 +48,4 @@ class UsageReport:
     def _since(days: int | None) -> date:
         if days is None:
             return date.min
-        return datetime.now(UsageCounter.TIMEZONE).date() - timedelta(days=days - 1)
+        return datetime.now(BR_TIMEZONE).date() - timedelta(days=days - 1)

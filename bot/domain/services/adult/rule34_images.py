@@ -8,6 +8,7 @@ import httpx
 import structlog
 lazy from bs4 import BeautifulSoup, Tag  # type: ignore[syntax]
 
+from bot.data.adult.rule34 import IMAGE_EXTENSIONS, MIN_TAGS, PLACEHOLDER_TAG
 from bot.data.media.browser_headers import BROWSER_HEADERS
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.services.adult.minors_filter import MinorsFilter
@@ -29,7 +30,6 @@ class Rule34Images:
     PAGE_SIZE = 25
     # Inside the 260k pages of 2026, and the archive only grows.
     MAX_PAGE = 200_000
-    IMAGE_EXTENSIONS: ClassVar[tuple[str, ...]] = ('.png', '.jpg', '.jpeg')
     # The gateway hands these URLs to Baileys, which would also read a local path.
     RULE34_CDN_URL: ClassVar[Pattern[str]] = re.compile(
         r'https://[a-z0-9-]+\.rule34\.xxx/[\w/.?=&-]+'
@@ -37,9 +37,6 @@ class Rule34Images:
     PAHEAL_CDN_URL: ClassVar[Pattern[str]] = re.compile(
         r'https://[a-z0-9-]+\.paheal-cdn\.net/[\w/.-]+'
     )
-    # What uploaders leave on a post nobody has tagged yet.
-    PLACEHOLDER_TAG = 'tagme'
-    MIN_TAGS = 3
 
     def __init__(self, http: HttpPort) -> None:
         self._http = http
@@ -106,10 +103,10 @@ class Rule34Images:
         tags = str(post['tags']).lower().split()
         file_name = str(post['file_name']).lower()
         return (
-            len(tags) >= cls.MIN_TAGS
-            and cls.PLACEHOLDER_TAG not in tags
+            len(tags) >= MIN_TAGS
+            and PLACEHOLDER_TAG not in tags
             and not cls._mentions_minors([*tags, file_name])
-            and file_name.endswith(cls.IMAGE_EXTENSIONS)
+            and file_name.endswith(IMAGE_EXTENSIONS)
             and cls.PAHEAL_CDN_URL.fullmatch(str(post['file_url'])) is not None
         )
 

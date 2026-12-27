@@ -2,6 +2,7 @@ import tempfile
 from pathlib import Path
 from typing import ClassVar
 
+from bot.data.media.ffmpeg import FFMPEG_TIMEOUT_SECONDS
 from bot.domain.exceptions import VoiceNoteError
 from bot.domain.models.contents.message import AudioContent, BotMessage, Buffer
 from bot.infrastructure.outside.child_process import run_process
@@ -14,7 +15,6 @@ class VoiceNote:
     MIMETYPE: ClassVar[str] = 'audio/ogg; codecs=opus'
     # Any member can hand ffmpeg a file: cap how much of it is read and how long it runs.
     _MAX_SECONDS: ClassVar[int] = 600
-    _TIMEOUT_SECONDS: ClassVar[float] = 60
     # A crafted "audio" can be an hls or concat playlist that makes ffmpeg fetch URLs
     # or read local files: open only the input file, as one of the audio containers.
     _INPUT_ARGS: ClassVar[tuple[str, ...]] = (
@@ -67,7 +67,7 @@ class VoiceNote:
                 '-i',
                 str(source),
                 *cls._ENCODE_ARGS,
-                timeout_seconds=cls._TIMEOUT_SECONDS,
+                timeout_seconds=FFMPEG_TIMEOUT_SECONDS,
                 error=VoiceNoteError,
             )
         return output

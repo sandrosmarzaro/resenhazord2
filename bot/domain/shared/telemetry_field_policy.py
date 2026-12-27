@@ -1,6 +1,7 @@
 from typing import ClassVar
 from urllib.parse import urlsplit
 
+from bot.data.telemetry.secret_patterns import REDACTED
 from bot.data.telemetry.telemetry_privacy import (
     IDENTITY_FIELDS,
     SAFE_FIELDS,
@@ -28,7 +29,7 @@ class TelemetryFieldPolicy:
     def show(cls, name: str, value: object) -> str | None:
         lowered = name.lower()
         if any(part in lowered for part in SECRET_NAME_PARTS):
-            return TelemetryRedactor.REDACTED
+            return REDACTED
         # An id is hashed whole by its name: a Telegram or Discord id is too short for
         # the text patterns to tell it from any other number.
         if lowered in IDENTITY_FIELDS or lowered.endswith(cls._IDENTITY_SUFFIXES):

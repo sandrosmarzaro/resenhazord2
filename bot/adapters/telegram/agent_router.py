@@ -10,8 +10,8 @@ from bot.adapters.telegram.typing_loop import TypingLoop
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.command_gate import CommandGate
 from bot.application.commands.message_preprocess import preprocess_for_telegram
+from bot.data.agent.agent_replies import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.commands.base import Command
-from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.exceptions import BotError
 from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.bug_report.command_trail import CommandTrail

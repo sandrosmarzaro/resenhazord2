@@ -10,6 +10,7 @@ from bot.adapters.telegram.typing_loop import TypingLoop
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.command_gate import CommandGate
 from bot.domain.commands.base import Command
+from bot.domain.constants import COMMAND_PREFIX
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandScope, Platform
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
@@ -19,7 +20,6 @@ logger = structlog.get_logger()
 
 
 class TelegramUpdateHandler:
-    COMMAND_PREFIX: ClassVar[str] = ','
     GROUP_CHAT_TYPES: ClassVar[frozenset[str]] = frozenset({ChatType.GROUP, ChatType.SUPERGROUP})
     UNKNOWN_COMMAND_MESSAGE: ClassVar[str] = 'Comando nao reconhecido.'
     GROUP_ONLY_MESSAGE: ClassVar[str] = 'Esse comando so funciona em grupos.'
@@ -133,7 +133,7 @@ class TelegramUpdateHandler:
         return name
 
     def _build_command_text(self, command_name: str, message: Message) -> str:
-        base = self._name_map.get(command_name, f'{self.COMMAND_PREFIX}{command_name}')
+        base = self._name_map.get(command_name, f'{COMMAND_PREFIX}{command_name}')
         entity = self._find_command_entity(message.entities)
         rest = ''
         if entity is not None and message.text is not None:

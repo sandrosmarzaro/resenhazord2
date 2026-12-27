@@ -2,12 +2,12 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from typing import ClassVar
-from zoneinfo import ZoneInfo
 
 import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.observability.metrics import (
     record_agent_budget_rejection,
@@ -44,7 +44,6 @@ class TokenBudget:
     continuously. A call is debited after it, when the provider reports its usage, so
     a balance can dip below zero and then blocks until it refills."""
 
-    TIMEZONE: ClassVar[ZoneInfo] = ZoneInfo('America/Sao_Paulo')
     _KEY_PREFIX: ClassVar[str] = 'agent_budget'
     # Refills the bucket up to now, then debits the cost. The key expires when the
     # bucket would be full again, since a missing bucket reads as full.
@@ -80,7 +79,7 @@ return tostring(balance)
             wait = max(wait, (1 - balance) / bucket.per_second)
         if not wait or not self._policy.enforce:
             return None
-        return datetime.fromtimestamp(now + wait, self.TIMEZONE)
+        return datetime.fromtimestamp(now + wait, BR_TIMEZONE)
 
     async def spend(self, data: CommandData, tokens: int) -> None:
         record_agent_tokens(tokens)

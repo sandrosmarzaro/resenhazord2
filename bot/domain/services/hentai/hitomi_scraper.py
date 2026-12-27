@@ -13,10 +13,8 @@ class HitomiScraper:
     RESOURCE_DOMAIN = 'https://ltn.gold-usergeneratedcontent.net'
     TN_DOMAIN = 'https://tn.gold-usergeneratedcontent.net'
     FRONT_DOMAIN = 'https://hitomi.la'
-    REFERER = 'https://hitomi.la/'
     NOZOMI_URL = RESOURCE_DOMAIN + '/n/index-all.nozomi'
     GALLERY_JS_URL = RESOURCE_DOMAIN + '/galleries/{id}.js'
-    GALLERY_JS_PREFIX_LEN = 18  # len('var galleryinfo = ')
     PAGE_SIZE = 25
     INT_SIZE = 4  # 4 bytes per big-endian int32 in nozomi index
 
@@ -24,7 +22,7 @@ class HitomiScraper:
         self._http = http
 
     async def fetch(self) -> HentaiGallery:
-        gallery_headers = {'Referer': self.REFERER}
+        gallery_headers = {'Referer': f'{self.FRONT_DOMAIN}/'}
         nozomi_headers = {**gallery_headers, 'Accept-Encoding': 'identity'}
         page_bytes = self.PAGE_SIZE * self.INT_SIZE - 1
 
@@ -73,7 +71,7 @@ class HitomiScraper:
     async def _retrieve_gallery(self, gallery_id: int, headers: dict[str, str]) -> HentaiGallery:
         url = self.GALLERY_JS_URL.format(id=gallery_id)
         res = await self._http.get(url, headers=headers)
-        raw = json.loads(res.text[self.GALLERY_JS_PREFIX_LEN :])
+        raw = json.loads(res.text.removeprefix('var galleryinfo = '))
 
         artists = [a['artist'] for a in raw.get('artists') or []]
         groups = [g['group'] for g in raw.get('groups') or []]
@@ -96,7 +94,7 @@ class HitomiScraper:
             pages=len(raw.get('files') or []),
             date=date_str,
             cover_url=cover_url,
-            cover_headers={'Referer': self.REFERER},
+            cover_headers={'Referer': f'{self.FRONT_DOMAIN}/'},
             url=f'{self.FRONT_DOMAIN}/galleries/{gallery_id}.html',
         )
 

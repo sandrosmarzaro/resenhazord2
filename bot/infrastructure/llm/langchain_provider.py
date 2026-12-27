@@ -25,14 +25,12 @@ class _Model:
 
 
 class LangChainProvider:
-    PROVIDER_NAME: ClassVar[str] = 'langchain'
     GROQ_MODEL: ClassVar[str] = 'openai/gpt-oss-120b'
     GOOGLE_MODEL: ClassVar[str] = 'gemini-3.6-flash'
     GOOGLE_BASE_URL: ClassVar[str] = 'https://generativelanguage.googleapis.com/v1beta/openai'
     MAX_TOKENS: ClassVar[int] = 500
     # Groq counted about 6,100 tokens for a 33,500-character request.
     CHARS_PER_TOKEN: ClassVar[int] = 5
-    NO_PROVIDERS_MSG: ClassVar[str] = 'No LLM providers configured'
     # The prompt's examples spell commands as text, which models copy instead of calling.
     TOOL_RULE: ClassVar[str] = (
         'Responda SEMPRE chamando uma ferramenta, nunca em texto. Onde os exemplos mostram '
@@ -65,7 +63,8 @@ class LangChainProvider:
 
     async def complete(self, prompt: str, tools: list[dict]) -> LLMResponse:
         if not self._models:
-            raise LLMProviderError(self.NO_PROVIDERS_MSG)
+            message = 'No LLM providers configured'
+            raise LLMProviderError(message)
         failures: list[str] = []
         for model in self._models:
             try:
@@ -108,7 +107,7 @@ class LangChainProvider:
         model_name = message.response_metadata.get('model_name', '')
         return LLMResponse(
             content=message.text,
-            provider=self.PROVIDER_NAME,
+            provider='langchain',
             model=model_name,
             tool_call=self._first_tool_call(message),
             tokens=message.usage_metadata['total_tokens'] if message.usage_metadata else 0,

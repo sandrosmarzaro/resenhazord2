@@ -3,6 +3,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import ClassVar
 
+from bot.data.media.ffmpeg import FFMPEG_TIMEOUT_SECONDS
 from bot.domain.exceptions import StickerVideoError
 from bot.ports.outside.process_port import ProcessPort
 
@@ -10,7 +11,6 @@ from bot.ports.outside.process_port import ProcessPort
 class StickerVideo:
     # An audio sticker plays its animation in a loop for as long as its audio lasts.
     # Rebuild that as an mp4 WhatsApp plays with sound.
-    _TIMEOUT_SECONDS: ClassVar[float] = 60
     # WhatsApp's own audio stickers carry a bit over a minute of audio (60.5s seen).
     _MAX_SECONDS: ClassVar[int] = 65
     # Any member's sticker supplies these files: a crafted one can be an hls or concat
@@ -118,7 +118,7 @@ class StickerVideo:
             '-v',
             'error',
             *args,
-            timeout_seconds=self._TIMEOUT_SECONDS,
+            timeout_seconds=FFMPEG_TIMEOUT_SECONDS,
             error=StickerVideoError,
         )
         return output

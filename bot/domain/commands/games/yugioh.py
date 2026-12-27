@@ -4,7 +4,7 @@ import structlog
 from bot.data.games.yugioh import YGO_ATTRIBUTE_EMOJIS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
-from bot.domain.commands.games.card_booster import BoosterConfig, CardItem, booster_reply
+from bot.domain.commands.games.card_booster import DEFAULT_BOOSTER, CardItem, booster_reply
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.contents.message import BotMessage
@@ -14,7 +14,6 @@ logger = structlog.get_logger()
 
 
 class YugiohCommand(Command):
-    BOOSTER_CONFIG = BoosterConfig()
     API_URL = 'https://db.ygoprodeck.com/api/v7/randomcard.php'
 
     def __init__(self, http: HttpPort) -> None:
@@ -40,7 +39,6 @@ class YugiohCommand(Command):
                 data,
                 self._http,
                 self._fetch_booster_items,
-                config=self.BOOSTER_CONFIG,
                 upstream=self.config.name,
             )
 
@@ -98,7 +96,7 @@ class YugiohCommand(Command):
         return '\n'.join(parts)
 
     async def _fetch_booster_items(self) -> list[CardItem]:
-        results: list[CardItem | None] = [None] * self.BOOSTER_CONFIG.count
+        results: list[CardItem | None] = [None] * DEFAULT_BOOSTER.count
 
         async def _fetch(index: int) -> None:
             response = await self._http.get(self.API_URL)
@@ -110,7 +108,7 @@ class YugiohCommand(Command):
             )
 
         async with anyio.create_task_group() as tg:
-            for i in range(self.BOOSTER_CONFIG.count):
+            for i in range(DEFAULT_BOOSTER.count):
                 tg.start_soon(_fetch, i)
 
         return [r for r in results if r is not None]

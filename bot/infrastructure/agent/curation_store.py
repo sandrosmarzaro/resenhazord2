@@ -1,11 +1,12 @@
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, time
-from typing import ClassVar
 from uuid import UUID
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
+from bot.data.platform.panel import MAX_LISTED
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.agent.curation_item import CurationItem, CurationSource
 from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.infrastructure.agent.curation_tables import AgentExampleRow, CurationItemRow
@@ -13,12 +14,10 @@ from bot.infrastructure.database.database import Database
 
 
 class SqlCurationStore:
-    MAX_LISTED: ClassVar[int] = 100
-
     async def add(self, item: CurationItem) -> None:
         """Keep the item once. A denial also marks the proposal it answers."""
         # The row's own times stop at the day too.
-        midnight = datetime.combine(item.day, time.min, CurationItem.TIMEZONE)
+        midnight = datetime.combine(item.day, time.min, BR_TIMEZONE)
         statement = insert(CurationItemRow).values(
             id=item.id,
             source=item.source,
@@ -44,7 +43,7 @@ class SqlCurationStore:
         query = (
             select(CurationItemRow)
             .order_by(CurationItemRow.day.desc(), CurationItemRow.id)
-            .limit(self.MAX_LISTED)
+            .limit(MAX_LISTED)
         )
         async with Database.session() as session:
             return [self._item(row) for row in await session.scalars(query)]

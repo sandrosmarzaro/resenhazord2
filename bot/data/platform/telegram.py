@@ -1,0 +1,7 @@
+"""What Telegram takes as a command's name and description."""
+
+import re
+
+NAME_PATTERN = re.compile(r'[^a-z0-9_]')
+NAME_MAX_LENGTH = 32
+DESCRIPTION_MAX_LENGTH = 256

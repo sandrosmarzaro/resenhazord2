@@ -2,13 +2,14 @@ import asyncio
 from collections.abc import Mapping
 from datetime import date, datetime
 from typing import ClassVar
-from zoneinfo import ZoneInfo
 
 import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from bot.data.bot.config_defaults import TOGGLABLE_SCOPES
+from bot.data.telemetry.usage_fields import FIELD_SEPARATOR
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.chats.chat_config import ChatKey, ChatType
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Platform
@@ -22,10 +23,8 @@ logger = structlog.get_logger()
 class UsageCounter:
     """Counts each group's commands by day."""
 
-    TIMEZONE: ClassVar[ZoneInfo] = ZoneInfo('America/Sao_Paulo')
     # A redelivery (ADR 0001) follows a crash within minutes; a day covers a long outage too.
     SEEN_SECONDS: ClassVar[int] = 86_400
-    _SEPARATOR: ClassVar[str] = '|'
 
     def __init__(self, redis: Redis, store: SqlUsageStore) -> None:
         self._redis = redis
@@ -51,12 +50,12 @@ class UsageCounter:
         await self._store.save(date.fromisoformat(day), usages)
 
     async def _count(self, command: str, data: CommandData) -> None:
-        chat = self._SEPARATOR.join((data.platform or Platform.WHATSAPP, data.jid))
+        chat = FIELD_SEPARATOR.join((data.platform or Platform.WHATSAPP, data.jid))
         try:
             if data.message_id and not await self._is_first(chat, data.message_id, command):
                 return
-            day = datetime.now(self.TIMEZONE).date().isoformat()
-            await self._pending.add(day, self._SEPARATOR.join((chat, command)))
+            day = datetime.now(BR_TIMEZONE).date().isoformat()
+            await self._pending.add(day, FIELD_SEPARATOR.join((chat, command)))
         except RedisError as error:
             logger.warning('usage_not_counted', error=type(error).__name__)
 
@@ -67,5 +66,5 @@ class UsageCounter:
 
     @classmethod
     def _usage(cls, field: str, count: int) -> Usage:
-        platform, native_id, command = field.split(cls._SEPARATOR)
+        platform, native_id, command = field.split(FIELD_SEPARATOR)
         return Usage(ChatKey(platform, native_id, ChatType.GROUP), command, count)

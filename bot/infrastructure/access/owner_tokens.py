@@ -7,6 +7,7 @@ import jwt
 
 from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.access.session_tokens import InvalidSessionError
+from bot.infrastructure.access.signing import SESSION_ALGORITHM
 
 
 @dataclass(frozen=True)
@@ -16,7 +17,6 @@ class OwnerTokens:
     TTL_SECONDS: ClassVar[int] = 900
     # Member sessions share the secret, so the audience keeps one from passing as the other.
     _AUDIENCE: ClassVar[str] = 'owner'
-    _ALGORITHM: ClassVar[str] = 'HS256'
 
     # Sentry records local variables by their repr.
     secret: bytes = field(repr=False)
@@ -29,14 +29,14 @@ class OwnerTokens:
             'aud': self._AUDIENCE,
             'exp': int(self.clock()) + self.TTL_SECONDS,
         }
-        return jwt.encode(claims, self.secret, algorithm=self._ALGORITHM)
+        return jwt.encode(claims, self.secret, algorithm=SESSION_ALGORITHM)
 
     def read(self, token: str) -> frozenset[OwnerScope]:
         try:
             claims = jwt.decode(
                 token,
                 self.secret,
-                algorithms=[self._ALGORITHM],
+                algorithms=[SESSION_ALGORITHM],
                 audience=self._AUDIENCE,
                 options={'require': ['exp', 'sub', 'scope']},
             )

@@ -5,12 +5,8 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
-from bot.domain.constants import (
-    AGENT_MENU_HINT,
-    BOT_MENTION_TAG,
-    CLARIFY_PREFIX,
-    COMMAND_PREFIX,
-)
+from bot.data.agent.agent_replies import AGENT_MENU_HINT, CLARIFY_PREFIX
+from bot.domain.constants import BOT_MENTION_TAG, COMMAND_PREFIX
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 

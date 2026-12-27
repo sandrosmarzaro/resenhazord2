@@ -6,8 +6,8 @@ from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.example_selector import ExampleSelector
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
 from bot.data.agent.agent_examples import AGENT_EXAMPLES
+from bot.data.agent.agent_replies import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.commands.football.score import ScoreCommand
-from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.models.agent.conversation import Conversation
 from bot.domain.models.agent.llm_response import LLMResponse
 from bot.domain.models.agent.retrieved_example import RetrievedExample

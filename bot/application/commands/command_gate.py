@@ -1,9 +1,10 @@
 from typing import ClassVar, NamedTuple
 
 from bot.application.chats.config_service import ConfigService
+from bot.data.bot.flags import AGENT_FLAG
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
-from bot.domain.constants import AGENT_FLAG, COMMAND_OFF_IN_CHAT
+from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.models.chats.switches import Flag
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandScope, Platform

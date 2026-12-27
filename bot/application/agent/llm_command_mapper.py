@@ -15,7 +15,7 @@ from bot.data.agent.agent_meta_tools import (
     CONFIDENCE_PROPERTY,
     META_TOOL_TEXT,
 )
-from bot.domain.constants import AGENT_MENU_HINT
+from bot.data.agent.agent_replies import AGENT_MENU_HINT
 from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
 from bot.domain.models.agent.llm_response import LLMResponse
 from bot.domain.models.agent.retrieved_example import RetrievedExample

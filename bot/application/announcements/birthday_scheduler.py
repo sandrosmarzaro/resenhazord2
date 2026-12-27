@@ -8,7 +8,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from bot.data.bot.birthday_messages import BIRTHDAY_GREETING, DEFAULT_BIRTHDAY_MESSAGE
-from bot.domain.models.chats.birthday import BIRTHDAY_TIMEZONE
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.shared.jid import strip_jid
 from bot.domain.shared.work import Work
 from bot.ports.platform.whatsapp_port import WhatsAppPort
@@ -34,7 +34,7 @@ class BirthdayScheduler:
         self._whatsapp = whatsapp
         self._redis = redis
         self._calendar = birthday_calendar
-        self._clock = clock or (lambda: datetime.now(BIRTHDAY_TIMEZONE))
+        self._clock = clock or (lambda: datetime.now(BR_TIMEZONE))
 
     async def run(self) -> None:
         # Celebrating on start covers a midnight the core was down for; the

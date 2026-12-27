@@ -1,5 +1,4 @@
 import logging
-import re
 import unicodedata
 from collections.abc import Callable, Coroutine
 from typing import Any, ClassVar
@@ -26,6 +25,7 @@ from bot.adapters.telegram.join_handler import TelegramJoinHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.application.chats.chat_directory import ChatDirectory
 from bot.application.commands.bot_core import BotCore
+from bot.data.platform.telegram import DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH, NAME_PATTERN
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.people.member_session import MemberRole
@@ -41,9 +41,6 @@ UpdateHandle = Callable[[TelegramPort, Update], Coroutine[Any, Any, None]]
 
 
 class TelegramBot:
-    NAME_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'[^a-z0-9_]')
-    NAME_MAX_LENGTH: ClassVar[int] = 32
-    DESCRIPTION_MAX_LENGTH: ClassVar[int] = 256
     MENU_SCOPES: ClassVar[frozenset[CommandScope]] = frozenset(
         {CommandScope.PUBLIC, CommandScope.ADMIN, CommandScope.NSFW}
     )
@@ -160,7 +157,7 @@ class TelegramBot:
         commands = [
             BotCommand(
                 command=self._normalize_name(command.config.name),
-                description=command.menu_description[: self.DESCRIPTION_MAX_LENGTH],
+                description=command.menu_description[:DESCRIPTION_MAX_LENGTH],
             )
             for command in self._registry.get_all()
             if self._is_menu_eligible(command)
@@ -181,5 +178,5 @@ class TelegramBot:
     def _normalize_name(cls, name: str) -> str:
         decomposed = unicodedata.normalize('NFD', name.lower())
         ascii_only = ''.join(c for c in decomposed if unicodedata.category(c) != 'Mn')
-        cleaned = cls.NAME_PATTERN.sub('', ascii_only.replace(' ', '_').replace('-', '_'))
-        return cleaned[: cls.NAME_MAX_LENGTH]
+        cleaned = NAME_PATTERN.sub('', ascii_only.replace(' ', '_').replace('-', '_'))
+        return cleaned[:NAME_MAX_LENGTH]

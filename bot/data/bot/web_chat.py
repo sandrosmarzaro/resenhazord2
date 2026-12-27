@@ -45,3 +45,11 @@ WEB_COMMANDS: frozenset[str] = frozenset(
         'áudio',
     }
 )
+
+MAINTENANCE_TEXT = 'Estou em manutenção e já volto. 🛠️'
+OFF_TEXT = 'Esse comando está desligado por enquanto. 🚧'
+SLOW_TEXT = 'Demorou demais e eu desisti. Tenta de novo! 😴'
+BROKEN_TEXT = 'Deu ruim aqui do meu lado. Tenta outro comando! 😵'
+NO_IMAGE_TEXT = 'A imagem não chegou. 😕'
+NO_AUDIO_TEXT = 'O áudio não chegou. 😕'
+LONG_AUDIO_TEXT = 'Esse áudio é grande demais pra cá. No grupo eu mando inteiro. 🎧'

@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
-from typing import ClassVar, Self
+from typing import Self
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
+from bot.domain.constants import BR_TIMEZONE
 from bot.domain.services.anonymizer import anonymize
 
 
@@ -17,8 +17,6 @@ class CurationSource(StrEnum):
 @dataclass(frozen=True)
 class CurationItem:
     """A request and the command it may mean, waiting for the owner."""
-
-    TIMEZONE: ClassVar[ZoneInfo] = ZoneInfo('America/Sao_Paulo')
 
     id: UUID
     source: CurationSource
@@ -36,4 +34,4 @@ class CurationItem:
 
     @classmethod
     def today(cls) -> date:
-        return datetime.now(cls.TIMEZONE).date()
+        return datetime.now(BR_TIMEZONE).date()

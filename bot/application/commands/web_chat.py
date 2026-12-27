@@ -8,9 +8,19 @@ import structlog
 
 from bot.application.commands.bot_switches import BotSwitches
 from bot.application.commands.command_text import CommandText
-from bot.data.bot.web_chat import WEB, WEB_COMMANDS
+from bot.data.bot.flags import WEB_CHAT_FLAG
+from bot.data.bot.web_chat import (
+    BROKEN_TEXT,
+    LONG_AUDIO_TEXT,
+    MAINTENANCE_TEXT,
+    NO_AUDIO_TEXT,
+    NO_IMAGE_TEXT,
+    OFF_TEXT,
+    SLOW_TEXT,
+    WEB,
+    WEB_COMMANDS,
+)
 from bot.domain.commands.base import Command
-from bot.domain.constants import WEB_CHAT_FLAG
 from bot.domain.exceptions import BotError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandScope
@@ -40,16 +50,6 @@ class WebChat:
     # Not even their names are given away.
     _SECRET: ClassVar[frozenset[CommandScope]] = frozenset(
         {CommandScope.NSFW, CommandScope.DEV, CommandScope.DISABLED}
-    )
-
-    _MAINTENANCE_TEXT: ClassVar[str] = 'Estou em manutenção e já volto. 🛠️'
-    _OFF_TEXT: ClassVar[str] = 'Esse comando está desligado por enquanto. 🚧'
-    _SLOW_TEXT: ClassVar[str] = 'Demorou demais e eu desisti. Tenta de novo! 😴'
-    _BROKEN_TEXT: ClassVar[str] = 'Deu ruim aqui do meu lado. Tenta outro comando! 😵'
-    _NO_IMAGE_TEXT: ClassVar[str] = 'A imagem não chegou. 😕'
-    _NO_AUDIO_TEXT: ClassVar[str] = 'O áudio não chegou. 😕'
-    _LONG_AUDIO_TEXT: ClassVar[str] = (
-        'Esse áudio é grande demais pra cá. No grupo eu mando inteiro. 🎧'
     )
 
     def __init__(
@@ -88,9 +88,9 @@ class WebChat:
     def _off(self, command: Command) -> str | None:
         current = self._switches.current
         if current.maintenance.enabled:
-            return current.maintenance.message or self._MAINTENANCE_TEXT
+            return current.maintenance.message or MAINTENANCE_TEXT
         flag = current.off(command.config.name, WEB)
-        return (flag.reason or self._OFF_TEXT) if flag else None
+        return (flag.reason or OFF_TEXT) if flag else None
 
     async def _run(self, command: Command, data: CommandData) -> tuple[Part, ...]:
         try:
@@ -101,12 +101,12 @@ class WebChat:
         except BotError as error:
             return (Part(error.user_message),)
         except TimeoutError:
-            return (Part(self._SLOW_TEXT),)
+            return (Part(SLOW_TEXT),)
         except Exception as error:  # noqa: BLE001
             # Only the type: an httpx message carries the URL, query secrets and all.
             error_type = type(error).__name__
             logger.warning('web_chat_failed', command=command.config.name, error_type=error_type)
-            return (Part(self._BROKEN_TEXT),)
+            return (Part(BROKEN_TEXT),)
 
     @singledispatchmethod
     async def _part(self, content: object) -> Part:
@@ -122,16 +122,16 @@ class WebChat:
         try:
             return Part(caption, await self._media(content.source, self.IMAGE_MAX_BYTES))
         except httpx.HTTPError, ResponseTooLargeError:
-            return Part(f'{caption}\n\n{self._NO_IMAGE_TEXT}'.strip())
+            return Part(f'{caption}\n\n{NO_IMAGE_TEXT}'.strip())
 
     @_part.register
     async def _audio(self, content: AudioContent) -> Part:
         try:
             return Part(audio=await self._media(content.source, self.AUDIO_MAX_BYTES))
         except ResponseTooLargeError:
-            return Part(self._LONG_AUDIO_TEXT)
+            return Part(LONG_AUDIO_TEXT)
         except httpx.HTTPError:
-            return Part(self._NO_AUDIO_TEXT)
+            return Part(NO_AUDIO_TEXT)
 
     async def _media(self, source: MediaUrl | Buffer, max_bytes: int) -> bytes:
         if not isinstance(source, MediaUrl):

@@ -10,11 +10,6 @@ class YouTubeShorts:
     SEARCH_SIZE: ClassVar[int] = 50
     MAX_DURATION_SECONDS: ClassVar[int] = 60
     SEARCH_TIMEOUT_SECONDS: ClassVar[float] = 60
-    # A flat search result carries no width or height, so the tag is what steers it
-    # toward Shorts and the duration is the only thing checked.
-    SHORTS_TAG: ClassVar[str] = '#shorts'
-    # A logged-out visit to the Shorts page opens the feed, and the web client asks the
-    # sequence endpoint for the shorts that follow. Neither needs an account.
     FEED_URL: ClassVar[str] = 'https://www.youtube.com/shorts/'
     SEQUENCE_URL: ClassVar[str] = 'https://www.youtube.com/youtubei/v1/reel/reel_watch_sequence'
     SEQUENCE_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'"sequenceContinuation":"([^"]+)"')
@@ -22,7 +17,6 @@ class YouTubeShorts:
         'clientName': 'WEB',
         'clientVersion': '2.20261119.01.00',
     }
-    SHORT_URL: ClassVar[str] = 'https://www.youtube.com/shorts/{video_id}'
 
     def __init__(self, http: HttpPort, run_process: ProcessPort) -> None:
         self._http = http
@@ -33,7 +27,7 @@ class YouTubeShorts:
             'yt-dlp',
             '--flat-playlist',
             '--dump-json',
-            f'ytsearch{self.SEARCH_SIZE}:{term} {self.SHORTS_TAG}',
+            f'ytsearch{self.SEARCH_SIZE}:{term} #shorts',
             timeout_seconds=self.SEARCH_TIMEOUT_SECONDS,
             error=RuntimeError,
         )
@@ -58,7 +52,7 @@ class YouTubeShorts:
             msg = 'YouTube Shorts feed came back empty'
             raise RuntimeError(msg)
         return [
-            self.SHORT_URL.format(video_id=entry['command']['reelWatchEndpoint']['videoId'])
+            f'{self.FEED_URL}{entry["command"]["reelWatchEndpoint"]["videoId"]}'
             for entry in entries
         ]
 

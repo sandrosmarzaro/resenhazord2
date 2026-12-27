@@ -7,6 +7,7 @@ from re import Pattern
 from typing import ClassVar
 
 from bot.data.adult.hentai_gallery import HentaiGallery
+from bot.data.adult.hentai_search import SEARCH_QUERY, UNTRANSLATED_LANGUAGE_TAG
 from bot.domain.exceptions import ExternalServiceError
 from bot.ports.outside.http_port import HttpPort
 
@@ -17,12 +18,10 @@ class EHentaiScraper:
     # A bitmask of the categories to hide. Leaves doujinshi, manga, artist CG and game CG,
     # since the others hold real people and non-H.
     HIDDEN_CATEGORIES = 993
-    SEARCH_QUERY = '-lolicon -shotacon -toddlercon'
     # The listing has no random order, so a random gallery id is the page cursor. Both
     # bounds sit inside the id range (past 4.29M in 2026), and it only ever grows.
     MIN_CURSOR = 100_000
     MAX_CURSOR = 4_000_000
-    UNTRANSLATED_LANGUAGE_TAG = 'translated'
     TAG_NAMESPACES: ClassVar[tuple[str, ...]] = ('female', 'male', 'mixed', 'other')
     _GALLERY_LINK: ClassVar[Pattern[str]] = re.compile(r'e-hentai\.org/g/(\d+)/([0-9a-f]+)/')
 
@@ -34,7 +33,7 @@ class EHentaiScraper:
             f'{self.SITE_URL}/',
             params={
                 'f_cats': self.HIDDEN_CATEGORIES,
-                'f_search': self.SEARCH_QUERY,
+                'f_search': SEARCH_QUERY,
                 'next': random.randint(self.MIN_CURSOR, self.MAX_CURSOR),
             },
         )
@@ -59,7 +58,7 @@ class EHentaiScraper:
     @classmethod
     def _parse(cls, data: dict) -> HentaiGallery:
         tags = cls._by_namespace(data['tags'])
-        languages = [name for name in tags['language'] if name != cls.UNTRANSLATED_LANGUAGE_TAG]
+        languages = [name for name in tags['language'] if name != UNTRANSLATED_LANGUAGE_TAG]
         posted = datetime.fromtimestamp(int(data['posted']), tz=UTC)
 
         return HentaiGallery(

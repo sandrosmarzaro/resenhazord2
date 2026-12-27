@@ -2,6 +2,7 @@ import tempfile
 from pathlib import Path
 from typing import ClassVar
 
+from bot.data.media.ffmpeg import FFMPEG_TIMEOUT_SECONDS
 from bot.domain.exceptions import StickerAudioError
 from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
 from bot.ports.outside.process_port import ProcessPort
@@ -10,7 +11,6 @@ from bot.ports.outside.process_port import ProcessPort
 class StickerAudio:
     # A video's soundtrack, cut like its sticker, as the ogg/opus WhatsApp's own audio
     # stickers carry.
-    _TIMEOUT_SECONDS: ClassVar[float] = 60
     _PROBE_ARGS: ClassVar[tuple[str, ...]] = (
         '-select_streams',
         'a:0',
@@ -70,7 +70,7 @@ class StickerAudio:
             '-v',
             'error',
             *args[1:],
-            timeout_seconds=self._TIMEOUT_SECONDS,
+            timeout_seconds=FFMPEG_TIMEOUT_SECONDS,
             error=StickerAudioError,
         )
         return output

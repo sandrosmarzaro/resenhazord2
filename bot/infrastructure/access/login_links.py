@@ -24,9 +24,6 @@ class LoginLinks:
     MAX_TRIES: ClassVar[int] = 5
     TRY_SECONDS: ClassVar[int] = 60
     _TOKEN_BYTES: ClassVar[int] = 32
-    _KEY_PREFIX: ClassVar[str] = 'login'
-    _COUNT_PREFIX: ClassVar[str] = 'login_count'
-    _TRY_PREFIX: ClassVar[str] = 'login_try'
 
     def __init__(self, redis: Redis) -> None:
         self._redis = redis
@@ -39,7 +36,7 @@ class LoginLinks:
         return token
 
     async def admits(self, visitor: str) -> bool:
-        tries = await count_hit(self._redis, f'{self._TRY_PREFIX}:{visitor}', self.TRY_SECONDS)
+        tries = await count_hit(self._redis, f'login_try:{visitor}', self.TRY_SECONDS)
         return tries <= self.MAX_TRIES
 
     async def redeem(self, token: str) -> MemberSession | None:
@@ -50,9 +47,9 @@ class LoginLinks:
         return MemberSession.from_claims(json.loads(stored))
 
     async def _count(self, sub: str) -> None:
-        links = await count_hit(self._redis, f'{self._COUNT_PREFIX}:{sub}', self.LIMIT_SECONDS)
+        links = await count_hit(self._redis, f'login_count:{sub}', self.LIMIT_SECONDS)
         if links > self.MAX_LINKS:
             raise TooManyLinksError
 
     def _key(self, token: str) -> str:
-        return f'{self._KEY_PREFIX}:{token}'
+        return f'login:{token}'

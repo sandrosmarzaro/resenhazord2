@@ -8,8 +8,7 @@ from langchain_core.runnables import RunnableConfig
 from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.example_selector import ExampleSelector
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
-from bot.data.agent.agent_replies import ASK_AGAIN_QUESTION
-from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
+from bot.data.agent.agent_replies import ASK_AGAIN_QUESTION, CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
 from bot.domain.models.agent.conversation import Conversation
 from bot.domain.models.agent.retrieved_example import RetrievedExample
