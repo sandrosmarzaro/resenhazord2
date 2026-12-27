@@ -215,6 +215,22 @@ class TestHitomi:
 
         assert gallery.cover_headers == {'Referer': 'https://hitomi.la/'}
 
+    @pytest.mark.anyio
+    async def test_draws_from_any_page_of_a_long_index(
+        self, nozomi_route, gallery_js_route, mocker
+    ):
+        mocker.patch('bot.domain.services.hentai.hitomi_scraper.random.randint', return_value=60)
+        first = httpx.Response(
+            206, content=_build_nozomi_data(1), headers={'content-range': 'bytes 0-99/400'}
+        )
+        nozomi_route.mock(side_effect=[first, httpx.Response(206, content=_build_nozomi_data(2))])
+        gallery_js_route.mock(return_value=httpx.Response(200, text=MOCK_HITOMI_GALLERY_JS))
+
+        gallery = await wired(HitomiScraper).fetch()
+
+        assert nozomi_route.calls.last.request.headers['range'] == 'bytes=240-339'
+        assert gallery.url == 'https://hitomi.la/galleries/2.html'
+
 
 class TestNhentai:
     @pytest.mark.anyio
