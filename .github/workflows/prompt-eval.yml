@@ -10,7 +10,7 @@ on:
   pull_request:
     paths:
       - bot/data/agent_examples.py
-      - bot/application/example_selector.py
+      - bot/application/agent/example_selector.py
       - tests/eval/**
       - scripts/push_prompt.py
       - scripts/promote_prompt.py

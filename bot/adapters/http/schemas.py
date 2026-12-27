@@ -4,8 +4,8 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from bot.application.chat_settings import CommandState
-from bot.application.switchable_commands import Switchable
+from bot.application.chats.chat_settings import CommandState
+from bot.application.commands.switchable_commands import Switchable
 from bot.domain.models.chat_config import ChatPolicy
 from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock

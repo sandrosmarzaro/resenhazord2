@@ -15,8 +15,8 @@ from bot.adapters.discord.handler import DiscordInteractionHandler
 from bot.adapters.discord.member_standing import group_name, standing
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
-from bot.application.bot_core import BotCore
-from bot.application.chat_directory import ChatDirectory
+from bot.application.chats.chat_directory import ChatDirectory
+from bot.application.commands.bot_core import BotCore
 from bot.domain.models.command.config import Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError

@@ -1,6 +1,6 @@
 import pytest
 
-from bot.application.agent_response import AgentResponseTranslator
+from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.domain.models.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 

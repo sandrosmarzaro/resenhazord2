@@ -1,4 +1,4 @@
-from bot.application.bot_switches import BotSwitches
+from bot.application.commands.bot_switches import BotSwitches
 from bot.data.config_defaults import SCOPE_DEFAULT_ENABLED, TOGGLABLE_SCOPES
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig, ChatPolicy

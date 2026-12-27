@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
-from bot.application.chat_settings import UnknownCommandError
+from bot.application.chats.chat_settings import UnknownCommandError
 from bot.domain.models.command.config import CommandScope
 from bot.domain.models.curation_item import CurationItem, CurationSource
 from bot.domain.models.retrieved_example import RetrievedExample

@@ -1,6 +1,6 @@
 import pytest
 
-from bot.application.command_gate import CommandGate
+from bot.application.commands.command_gate import CommandGate
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandConfig, CommandScope, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData

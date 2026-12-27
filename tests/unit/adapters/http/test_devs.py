@@ -5,8 +5,8 @@ import pytest
 
 from bot.adapters.http.app import app
 from bot.adapters.http.owner_auth import OwnerAuth
-from bot.application.dev_roster import DevRoster
-from bot.application.people import People
+from bot.application.chats.dev_roster import DevRoster
+from bot.application.chats.people import People
 from bot.domain.exceptions import GatewayTimeoutError
 from bot.domain.models.command.config import Platform
 from bot.domain.models.dev import Dev

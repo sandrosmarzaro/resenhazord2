@@ -9,9 +9,9 @@ from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
-from bot.application.curation import Curation
-from bot.application.live_roles import LiveRoles
-from bot.application.member_groups import MemberGroups
+from bot.application.agent.curation import Curation
+from bot.application.chats.live_roles import LiveRoles
+from bot.application.chats.member_groups import MemberGroups
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import ArgType, CommandConfig, CommandScope, Platform
 from bot.domain.models.curation_item import CurationItem, CurationSource

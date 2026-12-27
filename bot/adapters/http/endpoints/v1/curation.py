@@ -10,8 +10,8 @@ from bot.adapters.http.member_auth import chat_key, suggester
 from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.schemas import ApprovalBody, SuggestionBody
 from bot.adapters.http.staff_auth import staff_with
-from bot.application.chat_settings import UnknownCommandError
-from bot.application.curation import Curation
+from bot.application.agent.curation import Curation
+from bot.application.chats.chat_settings import UnknownCommandError
 from bot.domain.models.chat_config import ChatKey
 from bot.domain.models.curation_item import CurationItem
 from bot.domain.models.owner_scope import OwnerScope

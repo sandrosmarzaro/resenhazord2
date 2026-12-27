@@ -2,7 +2,7 @@ import httpx
 import pytest
 import respx
 
-from bot.application.message_preprocess import preprocess_for_telegram, preprocess_messages
+from bot.application.commands.message_preprocess import preprocess_for_telegram, preprocess_messages
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.raw_content import RawContent

@@ -3,10 +3,10 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from bot.application.agent_routing import AgentRouting
-from bot.application.command_gate import CommandGate
-from bot.application.command_text import CommandText
-from bot.application.config_service import ConfigService
+from bot.application.agent.agent_routing import AgentRouting
+from bot.application.chats.config_service import ConfigService
+from bot.application.commands.command_gate import CommandGate
+from bot.application.commands.command_text import CommandText
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import ExternalServiceError
@@ -17,7 +17,7 @@ from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.settings import Settings
 
 if TYPE_CHECKING:
-    from bot.application.throttled_agent import ThrottledAgent
+    from bot.application.agent.throttled_agent import ThrottledAgent
 
 logger = structlog.get_logger()
 

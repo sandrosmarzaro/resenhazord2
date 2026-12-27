@@ -6,8 +6,8 @@ from typing import ClassVar
 import httpx
 import structlog
 
-from bot.application.bot_switches import BotSwitches
-from bot.application.command_text import CommandText
+from bot.application.commands.bot_switches import BotSwitches
+from bot.application.commands.command_text import CommandText
 from bot.data.web_chat import WEB, WEB_COMMANDS
 from bot.domain.commands.base import Command
 from bot.domain.constants import WEB_CHAT_FLAG

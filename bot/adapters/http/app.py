@@ -49,28 +49,28 @@ from bot.adapters.whatsapp.groups import groups as whatsapp_groups
 from bot.adapters.whatsapp.member_standing import group_name as whatsapp_group_name
 from bot.adapters.whatsapp.member_standing import other_id as whatsapp_other_id
 from bot.adapters.whatsapp.member_standing import standing as whatsapp_standing
-from bot.application.announcement_audience import AnnouncementAudience
-from bot.application.announcement_pace import SteadyPace, WhatsAppPace
-from bot.application.announcements import Announcements
-from bot.application.announcer import AnnouncementRoute, Announcer
-from bot.application.birthday_scheduler import BirthdayScheduler
-from bot.application.bot_core import BotCore
-from bot.application.chat_directory import ChatDirectory
-from bot.application.command_handler import CommandHandler
-from bot.application.curation import Curation
-from bot.application.health_log import HealthLog
-from bot.application.member_groups import MemberGroups
-from bot.application.moment_log import MomentLog
-from bot.application.origins import Origins
-from bot.application.people import People
-from bot.application.switchable_commands import SwitchableCommands
-from bot.application.throttled_agent import ThrottledAgent
-from bot.application.traffic_report import TrafficReport
-from bot.application.usage_copy import copy_hourly
-from bot.application.usage_counter import UsageCounter
-from bot.application.usage_report import UsageReport
-from bot.application.visit_log import VisitLog
-from bot.application.web_chat import WebChat
+from bot.application.agent.curation import Curation
+from bot.application.agent.throttled_agent import ThrottledAgent
+from bot.application.announcements.announcement_audience import AnnouncementAudience
+from bot.application.announcements.announcement_pace import SteadyPace, WhatsAppPace
+from bot.application.announcements.announcements import Announcements
+from bot.application.announcements.announcer import AnnouncementRoute, Announcer
+from bot.application.announcements.birthday_scheduler import BirthdayScheduler
+from bot.application.chats.chat_directory import ChatDirectory
+from bot.application.chats.member_groups import MemberGroups
+from bot.application.chats.people import People
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.command_handler import CommandHandler
+from bot.application.commands.switchable_commands import SwitchableCommands
+from bot.application.commands.web_chat import WebChat
+from bot.application.usage.health_log import HealthLog
+from bot.application.usage.moment_log import MomentLog
+from bot.application.usage.origins import Origins
+from bot.application.usage.traffic_report import TrafficReport
+from bot.application.usage.usage_copy import copy_hourly
+from bot.application.usage.usage_counter import UsageCounter
+from bot.application.usage.usage_report import UsageReport
+from bot.application.usage.visit_log import VisitLog
 from bot.composition.agent import example_index
 from bot.composition.commands import register_all_commands, subscriber_store
 from bot.composition.whatsapp import steal_group

@@ -3,11 +3,11 @@ from uuid import UUID
 
 import pytest
 
-from bot.application.bot_switches import BotSwitches
-from bot.application.config_service import ConfigService
-from bot.application.group_names import GroupNames
-from bot.application.live_roles import LiveRoles
-from bot.application.member_groups import MemberGroup, MemberGroups
+from bot.application.chats.config_service import ConfigService
+from bot.application.chats.group_names import GroupNames
+from bot.application.chats.live_roles import LiveRoles
+from bot.application.chats.member_groups import MemberGroup, MemberGroups
+from bot.application.commands.bot_switches import BotSwitches
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig
 from bot.domain.models.command.config import Platform

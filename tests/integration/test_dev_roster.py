@@ -3,7 +3,7 @@ from dataclasses import astuple
 import pytest
 from sqlalchemy import text
 
-from bot.application.dev_roster import DevRoster
+from bot.application.chats.dev_roster import DevRoster
 from bot.domain.models.command.config import Platform
 from bot.domain.models.dev import Dev
 from bot.infrastructure.database.audit_store import SqlAuditStore

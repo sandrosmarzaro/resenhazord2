@@ -1,6 +1,6 @@
 import pytest
 
-from bot.application.throttled_agent import ThrottledAgent
+from bot.application.agent.throttled_agent import ThrottledAgent
 from bot.domain.models.command_data import CommandData
 
 

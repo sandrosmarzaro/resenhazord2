@@ -13,13 +13,13 @@ from starlette.types import Message
 from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.schemas import AnnouncementBody, NewAnnouncement, ScheduleBody
 from bot.adapters.http.staff_auth import Staff, staff, staff_with
-from bot.application.announcement_audience import AudienceUnavailableError
-from bot.application.announcements import (
+from bot.application.announcements.announcement_audience import AudienceUnavailableError
+from bot.application.announcements.announcements import (
     AnnouncementNotSentError,
     Announcements,
     NobodyToTellError,
 )
-from bot.application.announcer import NotShownError
+from bot.application.announcements.announcer import NotShownError
 from bot.domain.models.announcement import Announcement, Attachment, StopReason
 from bot.domain.models.command.config import Platform
 from bot.domain.models.dev import Dev

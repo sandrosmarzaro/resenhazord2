@@ -2,7 +2,7 @@ from typing import ClassVar
 
 import structlog
 
-from bot.application.people import People
+from bot.application.chats.people import People
 from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.moment import Origin

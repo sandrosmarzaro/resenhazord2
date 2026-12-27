@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from bot.adapters.http.staff_auth import staff_with
-from bot.application.health_log import HealthLog
+from bot.application.usage.health_log import HealthLog
 from bot.domain.models.command_health import CommandHealth
 from bot.domain.models.owner_scope import OwnerScope
 

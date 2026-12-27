@@ -8,12 +8,12 @@ from pathlib import Path
 
 from redis.asyncio import Redis
 
-from bot.application.bot_core import BotCore
-from bot.application.bot_switches import BotSwitches
-from bot.application.chat_settings import ChatSettings
-from bot.application.config_service import ConfigService
-from bot.application.group_names import GroupNames
-from bot.application.live_roles import LiveRoles
+from bot.application.chats.chat_settings import ChatSettings
+from bot.application.chats.config_service import ConfigService
+from bot.application.chats.group_names import GroupNames
+from bot.application.chats.live_roles import LiveRoles
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.bot_switches import BotSwitches
 from bot.composition.agent import build_agent_graph, curation_capture
 from bot.composition.container import Container, UnavailableError
 from bot.domain.commands.base import Command

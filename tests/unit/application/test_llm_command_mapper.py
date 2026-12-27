@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.application.agent.llm_command_mapper import LLMCommandMapper
 from bot.domain.commands.rule34 import Rule34Command
 from bot.domain.commands.score import ScoreCommand
 from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
@@ -276,7 +276,9 @@ class TestProviderFailure:
 
     @pytest.mark.anyio
     async def test_failure_alerts_sentry(self, mapper, provider, mocker):
-        capture = mocker.patch('bot.application.llm_command_mapper.sentry_sdk.capture_message')
+        capture = mocker.patch(
+            'bot.application.agent.llm_command_mapper.sentry_sdk.capture_message'
+        )
         provider.complete.side_effect = LLMProviderError('rate limited')
 
         await mapper.map(_data('placar'), [])

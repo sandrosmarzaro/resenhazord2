@@ -9,7 +9,7 @@ from uuid import UUID
 
 import structlog
 
-from bot.application.announcement_pace import Pace, SessionLostError
+from bot.application.announcements.announcement_pace import Pace, SessionLostError
 from bot.domain.models.announcement import (
     Announcement,
     Attachment,

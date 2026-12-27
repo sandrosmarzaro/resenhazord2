@@ -8,13 +8,16 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.endpoints.v1.announcements import FORM_OVERHEAD_BYTES, MAX_ATTACHMENT_BYTES
 from bot.adapters.http.owner_auth import OwnerAuth
-from bot.application.announcement_audience import AnnouncementAudience, AudienceUnavailableError
-from bot.application.announcements import (
+from bot.application.announcements.announcement_audience import (
+    AnnouncementAudience,
+    AudienceUnavailableError,
+)
+from bot.application.announcements.announcements import (
     AnnouncementNotSentError,
     Announcements,
     NobodyToTellError,
 )
-from bot.application.announcer import Announcer, NotShownError
+from bot.application.announcements.announcer import Announcer, NotShownError
 from bot.domain.models.announcement import (
     Announcement,
     Attachment,

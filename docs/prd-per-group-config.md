@@ -100,7 +100,7 @@ NSFW-off and curated mode both fall out of this without special-casing.
 
 ## 7. Enforcement point
 
-`CommandHandler._dispatch` (`bot/application/command_handler.py`) gains a step after
+`CommandHandler._dispatch` (`bot/application/commands/command_handler.py`) gains a step after
 the existing scope checks and before `_run_command`:
 
 ```

@@ -5,9 +5,9 @@ from typing import ClassVar
 
 import structlog
 
-from bot.application.config_service import ConfigService
-from bot.application.group_names import GroupNames
-from bot.application.live_roles import LiveRoles, RoleUnavailableError
+from bot.application.chats.config_service import ConfigService
+from bot.application.chats.group_names import GroupNames
+from bot.application.chats.live_roles import LiveRoles, RoleUnavailableError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.member_session import MemberRole, MemberSession
 

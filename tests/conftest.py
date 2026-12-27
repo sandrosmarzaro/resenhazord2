@@ -9,8 +9,8 @@ from faker import Faker
 from PIL import Image
 from pydantic import BaseModel
 
-from bot.application.bot_core import BotCore
-from bot.application.bot_switches import BotSwitches
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.bot_switches import BotSwitches
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.database.database import Database

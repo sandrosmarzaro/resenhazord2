@@ -3,7 +3,7 @@ from typing import ClassVar
 
 import structlog
 
-from bot.application.chat_directory import ChatDirectory
+from bot.application.chats.chat_directory import ChatDirectory
 from bot.domain.models.command.config import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService

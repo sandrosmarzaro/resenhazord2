@@ -1,6 +1,6 @@
 import pytest
 
-from bot.application.people import People
+from bot.application.chats.people import People
 from bot.domain.exceptions import GatewayTimeoutError
 from bot.domain.models.command.config import Platform
 

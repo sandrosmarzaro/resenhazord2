@@ -8,7 +8,7 @@ from telegram.constants import ChatType, MessageEntityType
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
-from bot.application.bot_core import BotCore
+from bot.application.commands.bot_core import BotCore
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import Category, CommandConfig, CommandScope, Platform
 from bot.domain.models.message import BotMessage

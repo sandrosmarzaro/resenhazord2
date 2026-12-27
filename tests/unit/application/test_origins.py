@@ -1,8 +1,8 @@
 import pytest
 from structlog.testing import capture_logs
 
-from bot.application.origins import Origins
-from bot.application.people import People
+from bot.application.chats.people import People
+from bot.application.usage.origins import Origins
 from bot.domain.models.moment import Origin
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory

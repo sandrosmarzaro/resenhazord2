@@ -1,7 +1,7 @@
 import pytest
 from structlog.testing import capture_logs
 
-from bot.application.group_names import GroupNames
+from bot.application.chats.group_names import GroupNames
 from bot.domain.models.command.config import Platform
 
 

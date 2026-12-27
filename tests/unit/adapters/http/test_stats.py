@@ -8,9 +8,9 @@ from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
-from bot.application.live_roles import LiveRoles
-from bot.application.member_groups import MemberGroups
-from bot.application.usage_report import UsageReport
+from bot.application.chats.live_roles import LiveRoles
+from bot.application.chats.member_groups import MemberGroups
+from bot.application.usage.usage_report import UsageReport
 from bot.domain.commands.d20 import D20Command
 from bot.domain.commands.hentai import HentaiCommand
 from bot.domain.models.chat_config import ChatKey, ChatType
@@ -82,7 +82,7 @@ class TestChat:
     )
     async def test_ranks_the_commands_of_the_sessions_chat(self, store, mocker, query, since):
         # 1 a.m. on the 27th in UTC is still the 26th in Brazil.
-        clock = mocker.patch('bot.application.usage_report.datetime')
+        clock = mocker.patch('bot.application.usage.usage_report.datetime')
         clock.now.side_effect = datetime(2026, 12, 27, 1, tzinfo=UTC).astimezone
 
         response = await _get(f'/v1/stats{query}', member())
@@ -121,7 +121,7 @@ class TestPublic:
 
     @pytest.mark.anyio
     async def test_reads_the_database_once_an_hour(self, store, mocker):
-        clock = mocker.patch('bot.application.usage_report.datetime')
+        clock = mocker.patch('bot.application.usage.usage_report.datetime')
         clock.now.side_effect = datetime(2026, 12, 30, 12, tzinfo=UTC).astimezone
 
         first = await _get('/v1/public/ranking')

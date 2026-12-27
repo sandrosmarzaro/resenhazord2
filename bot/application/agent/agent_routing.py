@@ -15,7 +15,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 
 if TYPE_CHECKING:
-    from bot.application.throttled_agent import ThrottledAgent
+    from bot.application.agent.throttled_agent import ThrottledAgent
 
 logger = structlog.get_logger()
 

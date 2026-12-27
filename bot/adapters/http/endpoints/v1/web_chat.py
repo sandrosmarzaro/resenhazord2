@@ -23,7 +23,7 @@ from bot.adapters.http.web_chat_access import (
     visitor_cookie,
     within_the_checks,
 )
-from bot.application.web_chat import WebChatBusyError
+from bot.application.commands.web_chat import WebChatBusyError
 from bot.domain.models.moment import Origin, VisitOutcome
 
 router = APIRouter(prefix='/v1/public/chat')

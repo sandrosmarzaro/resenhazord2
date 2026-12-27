@@ -3,8 +3,8 @@ from uuid import UUID
 
 import pytest
 
-from bot.application.announcement_pace import Pace, SessionLostError
-from bot.application.announcer import AnnouncementRoute, Announcer, NotShownError
+from bot.application.announcements.announcement_pace import Pace, SessionLostError
+from bot.application.announcements.announcer import AnnouncementRoute, Announcer, NotShownError
 from bot.domain.models.announcement import (
     Announcement,
     Attachment,

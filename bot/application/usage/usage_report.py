@@ -4,8 +4,8 @@ from typing import ClassVar
 from pydantic import TypeAdapter
 from redis.asyncio import Redis
 
-from bot.application.usage_copy import COPY_SECONDS
-from bot.application.usage_counter import UsageCounter
+from bot.application.usage.usage_copy import COPY_SECONDS
+from bot.application.usage.usage_counter import UsageCounter
 from bot.domain.models.chat_config import ChatKey
 from bot.domain.models.command.config import CommandScope
 from bot.domain.models.traffic import Tally

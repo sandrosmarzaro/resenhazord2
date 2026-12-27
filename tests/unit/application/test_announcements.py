@@ -5,13 +5,16 @@ from uuid import UUID
 
 import pytest
 
-from bot.application.announcement_audience import AnnouncementAudience, AudienceUnavailableError
-from bot.application.announcements import (
+from bot.application.announcements.announcement_audience import (
+    AnnouncementAudience,
+    AudienceUnavailableError,
+)
+from bot.application.announcements.announcements import (
     AnnouncementNotSentError,
     Announcements,
     NobodyToTellError,
 )
-from bot.application.announcer import AnnouncementRoute, Announcer
+from bot.application.announcements.announcer import AnnouncementRoute, Announcer
 from bot.domain.models.announcement import Announcement, AnnouncementStatus, Target
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore

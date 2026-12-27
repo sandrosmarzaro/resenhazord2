@@ -6,9 +6,9 @@ from typing import Any, ClassVar, Protocol, TypedDict, cast
 import structlog
 from langchain_core.runnables import RunnableConfig
 
-from bot.application.agent_response import AgentResponseTranslator
-from bot.application.example_selector import ExampleSelector
-from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.application.agent.agent_response import AgentResponseTranslator
+from bot.application.agent.example_selector import ExampleSelector
+from bot.application.agent.llm_command_mapper import LLMCommandMapper
 from bot.data.agent_replies import ASK_AGAIN_QUESTION
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.models.agent_decision import AgentDecision, AgentOutcome

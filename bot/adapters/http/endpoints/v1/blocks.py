@@ -11,7 +11,7 @@ from bot.adapters.http.endpoints.v1.flags import Switches
 from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.schemas import BlockBody, ListedBlock, NamedGroup
 from bot.adapters.http.staff_auth import Staff, staff, staff_with
-from bot.application.people import People
+from bot.application.chats.people import People
 from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.owner_scope import OwnerScope

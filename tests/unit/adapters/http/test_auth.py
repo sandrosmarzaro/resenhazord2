@@ -10,11 +10,11 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.schemas import LoginToken
-from bot.application.bot_switches import BotSwitches
-from bot.application.config_service import ConfigService
-from bot.application.group_names import GroupNames
-from bot.application.live_roles import LiveRoles
-from bot.application.member_groups import MemberGroups
+from bot.application.chats.config_service import ConfigService
+from bot.application.chats.group_names import GroupNames
+from bot.application.chats.live_roles import LiveRoles
+from bot.application.chats.member_groups import MemberGroups
+from bot.application.commands.bot_switches import BotSwitches
 from bot.domain.models.chat_config import ChatConfig
 from bot.domain.models.command.config import Platform
 from bot.domain.models.member_session import MemberRole, MemberSession

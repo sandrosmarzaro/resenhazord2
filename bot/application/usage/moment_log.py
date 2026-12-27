@@ -8,7 +8,7 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from bot.application.origins import Origins
+from bot.application.usage.origins import Origins
 from bot.data.config_defaults import TOGGLABLE_SCOPES
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.command_data import CommandData

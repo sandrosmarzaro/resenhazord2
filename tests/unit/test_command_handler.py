@@ -4,7 +4,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.adapters.broker.command_consumer import CommandConsumer
-from bot.application.command_handler import CommandHandler
+from bot.application.commands.command_handler import CommandHandler
 from bot.domain.commands.base import Command
 from bot.domain.constants import AGENT_MENU_HINT
 from bot.domain.exceptions import BotError, ExternalServiceError
@@ -298,7 +298,7 @@ class TestAgentDetection:
         self, registry, agent, mock_dev_list, mock_config_service, mocker
     ):
         mocker.patch(
-            'bot.application.command_handler.Settings',
+            'bot.application.commands.command_handler.Settings',
             return_value=mocker.MagicMock(
                 resenhazord2_jid='555@s.whatsapp.net',
                 resenha_jid='',

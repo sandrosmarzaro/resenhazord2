@@ -1,6 +1,6 @@
 import pytest
 
-from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.application.agent.llm_command_mapper import LLMCommandMapper
 from bot.composition.agent import build_agent_graph
 from bot.composition.commands import register_all_commands
 from bot.domain.models.command_data import CommandData

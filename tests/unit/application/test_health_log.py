@@ -5,8 +5,8 @@ from fakeredis import FakeAsyncRedis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from structlog.testing import capture_logs
 
-from bot.application import health_log
-from bot.application.health_log import HealthLog
+from bot.application.usage import health_log
+from bot.application.usage.health_log import HealthLog
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_health import CommandHealth
 

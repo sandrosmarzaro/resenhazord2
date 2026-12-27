@@ -6,8 +6,8 @@ from fastapi import FastAPI
 from structlog.testing import capture_logs
 
 from bot.adapters.http import app
-from bot.application.bot_switches import BotSwitches
-from bot.application.people import People
+from bot.application.chats.people import People
+from bot.application.commands.bot_switches import BotSwitches
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.broker.broker import BrokerConnectionError

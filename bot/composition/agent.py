@@ -1,9 +1,9 @@
 """Wires the agent that maps free text to commands."""
 
-from bot.application.agent_response import AgentResponseTranslator
-from bot.application.curation_capture import CurationCapture
-from bot.application.example_selector import ExampleSelector
-from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.application.agent.agent_response import AgentResponseTranslator
+from bot.application.agent.curation_capture import CurationCapture
+from bot.application.agent.example_selector import ExampleSelector
+from bot.application.agent.llm_command_mapper import LLMCommandMapper
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.agent.curation_store import SqlCurationStore
 from bot.infrastructure.agent.token_budget import TokenBudget, TokenBudgetPolicy

@@ -3,8 +3,8 @@ import asyncio
 import httpx
 import pytest
 
-from bot.application.bot_switches import BotSwitches
-from bot.application.web_chat import WebChat, WebChatBusyError
+from bot.application.commands.bot_switches import BotSwitches
+from bot.application.commands.web_chat import WebChat, WebChatBusyError
 from bot.composition.commands import register_all_commands
 from bot.data.web_chat import WEB, WEB_COMMANDS
 from bot.domain.builders.reply import Reply

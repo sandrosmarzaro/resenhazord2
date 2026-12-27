@@ -5,8 +5,8 @@ import pytest
 
 from bot.adapters.http.app import app
 from bot.adapters.http.owner_auth import OwnerAuth
-from bot.application.bot_switches import BotSwitches
-from bot.application.switchable_commands import SwitchableCommands
+from bot.application.commands.bot_switches import BotSwitches
+from bot.application.commands.switchable_commands import SwitchableCommands
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandConfig, CommandScope, Platform
 from bot.domain.models.switches import Flag, Maintenance, Switches

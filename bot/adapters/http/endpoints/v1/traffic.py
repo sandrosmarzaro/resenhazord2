@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from bot.adapters.http.staff_auth import staff_with
-from bot.application.traffic_report import TrafficReport
+from bot.application.usage.traffic_report import TrafficReport
 from bot.domain.models.owner_scope import OwnerScope
 from bot.domain.models.traffic import Traffic
 from bot.infrastructure.usage.cloudflare_analytics import AnalyticsUnavailableError

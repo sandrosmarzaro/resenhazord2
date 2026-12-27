@@ -1,6 +1,6 @@
 from typing import ClassVar, NamedTuple
 
-from bot.application.config_service import ConfigService
+from bot.application.chats.config_service import ConfigService
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.constants import AGENT_FLAG, COMMAND_OFF_IN_CHAT

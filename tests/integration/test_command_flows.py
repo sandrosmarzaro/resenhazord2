@@ -9,9 +9,9 @@ from sqlalchemy import text
 from testcontainers.rabbitmq import RabbitMqContainer
 
 from bot.adapters.broker.command_consumer import CommandConsumer
-from bot.application.bot_core import BotCore
-from bot.application.command_handler import CommandHandler
-from bot.application.throttled_agent import ThrottledAgent
+from bot.application.agent.throttled_agent import ThrottledAgent
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.command_handler import CommandHandler
 from bot.composition.commands import register_all_commands
 from bot.data.fifa_ratings import FIFA_RATINGS_URL
 from bot.domain.commands.add import AddCommand

@@ -6,9 +6,9 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
-from bot.application.moment_log import MomentLog
-from bot.application.origins import Origins
-from bot.application.people import People
+from bot.application.chats.people import People
+from bot.application.usage.moment_log import MomentLog
+from bot.application.usage.origins import Origins
 from bot.domain.models.command.config import CommandConfig, CommandScope
 from bot.domain.models.moment import Moment, Origin
 from bot.infrastructure.usage.moment_store import SqlMomentStore
@@ -26,7 +26,7 @@ def anyio_backend():
 
 @pytest.fixture(autouse=True)
 def clock(mocker):
-    clock = mocker.patch('bot.application.moment_log.datetime', wraps=datetime)
+    clock = mocker.patch('bot.application.usage.moment_log.datetime', wraps=datetime)
     clock.now.return_value = THREE.replace(minute=42, second=7)
     return clock
 

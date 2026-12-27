@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy.exc import SQLAlchemyError
 from structlog.testing import capture_logs
 
-from bot.application.curation import Curation
+from bot.application.agent.curation import Curation
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.agent.curation_store import SqlCurationStore
 
@@ -24,7 +24,7 @@ def store(mocker):
 def sleeps(mocker):
     # Lets the first wait through and stops the loop at the second.
     waits = mocker.AsyncMock(side_effect=[None, asyncio.CancelledError])
-    return mocker.patch('bot.application.curation.asyncio.sleep', waits)
+    return mocker.patch('bot.application.agent.curation.asyncio.sleep', waits)
 
 
 class TestRun:

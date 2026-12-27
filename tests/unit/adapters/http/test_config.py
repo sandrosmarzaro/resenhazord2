@@ -7,9 +7,9 @@ import pytest
 
 from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
-from bot.application.chat_settings import ChatSettings
-from bot.application.live_roles import LiveRoles, RoleUnavailableError
-from bot.application.member_groups import MemberGroups
+from bot.application.chats.chat_settings import ChatSettings
+from bot.application.chats.live_roles import LiveRoles, RoleUnavailableError
+from bot.application.chats.member_groups import MemberGroups
 from bot.domain.commands.d20 import D20Command
 from bot.domain.commands.hentai import HentaiCommand
 from bot.domain.commands.menu import MenuCommand

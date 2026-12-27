@@ -16,7 +16,7 @@ from bot.adapters.broker.reply_ceiling import ReplyCeiling
 from bot.adapters.broker.retry_router import RetryRouter
 from bot.adapters.whatsapp.video_thumbnail import VideoThumbnail
 from bot.adapters.whatsapp.voice_note import VoiceNote
-from bot.application.command_handler import CommandHandler
+from bot.application.commands.command_handler import CommandHandler
 from bot.data.broker_topology import (
     COMMANDS_QUEUE,
     DEAD_LETTER_QUEUE,

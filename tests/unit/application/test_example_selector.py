@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from bot.application.example_selector import ExampleSelector
+from bot.application.agent.example_selector import ExampleSelector
 from bot.data.agent_examples import AGENT_EXAMPLES
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.retrieved_example import RetrievedExample

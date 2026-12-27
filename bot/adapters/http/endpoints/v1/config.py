@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from bot.adapters.http.member_auth import chat_key, live_writer, member_session
 from bot.adapters.http.schemas import ConfigResponse, MemberBody, PolicyBody, SwitchBody
-from bot.application.chat_settings import ChatSettings, UnknownCommandError
+from bot.application.chats.chat_settings import ChatSettings, UnknownCommandError
 from bot.domain.models.chat_config import ChatKey
 from bot.domain.models.member_session import MemberRole, MemberSession
 

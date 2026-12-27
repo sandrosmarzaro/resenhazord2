@@ -2,7 +2,7 @@ from collections.abc import Iterable
 
 import structlog
 
-from bot.application.curation_capture import CurationCapture
+from bot.application.agent.curation_capture import CurationCapture
 from bot.domain.commands.base import Command
 from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
 from bot.domain.models.command_data import CommandData

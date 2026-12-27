@@ -7,8 +7,8 @@ from redis.exceptions import RedisError
 
 from bot.adapters.http.app import app
 from bot.adapters.http.web_chat_access import WebChatAccess
-from bot.application.visit_log import VisitLog
-from bot.application.web_chat import WebChat, WebChatBusyError
+from bot.application.commands.web_chat import WebChat, WebChatBusyError
+from bot.application.usage.visit_log import VisitLog
 from bot.domain.models.moment import Origin, VisitOutcome
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
 from bot.infrastructure.access.turnstile import Turnstile
