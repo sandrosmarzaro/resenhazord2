@@ -1,10 +1,11 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import batched
 from typing import ClassVar
 
 from sqlalchemy import ColumnElement, Integer, cast, extract, func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import Insert, insert
 
 from bot.domain.models.moment import Moment
 from bot.domain.models.traffic import Tally
@@ -22,11 +23,18 @@ class MomentFilter:
 
 class SqlMomentStore:
     TIMEZONE: ClassVar[str] = 'America/Sao_Paulo'
+    # A statement takes 32767 values, and a row has ten.
+    BATCH: ClassVar[int] = 1000
 
     async def save(self, moments: Sequence[Moment]) -> None:
         """Set the hours' totals. Saving the same ones twice changes nothing."""
-        if not moments:
-            return
+        async with Database.session() as session:
+            for batch in batched(moments, self.BATCH, strict=False):
+                await session.execute(self._upsert(batch))
+            await session.commit()
+
+    @staticmethod
+    def _upsert(moments: Sequence[Moment]) -> Insert:
         statement = insert(CommandMomentRow).values(
             [
                 {
@@ -46,13 +54,9 @@ class SqlMomentStore:
             name: func.greatest(CommandMomentRow.__table__.c[name], statement.excluded[name])
             for name in ('runs', 'failures')
         }
-        async with Database.session() as session:
-            await session.execute(
-                statement.on_conflict_do_update(
-                    constraint='uq_command_moment', set_={**greatest, 'updated_at': func.now()}
-                )
-            )
-            await session.commit()
+        return statement.on_conflict_do_update(
+            constraint='uq_command_moment', set_={**greatest, 'updated_at': func.now()}
+        )
 
     async def map(self, wanted: MomentFilter) -> UsageMap:
         total = func.sum(CommandMomentRow.runs)

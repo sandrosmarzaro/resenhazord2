@@ -8,6 +8,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from bot.domain.models.moment import Visit, VisitOutcome
+from bot.domain.services.visitor import visitor_of
 from bot.infrastructure.pending_tally import PendingTally
 from bot.infrastructure.visit_store import SqlVisitStore
 
@@ -15,7 +16,7 @@ logger = structlog.get_logger()
 
 
 class VisitLog:
-    """What each address asks of the chat on the home, to find who abuses it (ADR 0020)."""
+    """What each visitor asks of the chat on the home, to find who abuses it (ADR 0020)."""
 
     KEPT_DAYS: ClassVar[int] = 90
     _SEPARATOR: ClassVar[str] = '|'
@@ -28,13 +29,15 @@ class VisitLog:
 
     def record(self, address: str, command: str, outcome: VisitOutcome) -> None:
         """Count in the background, so the visitor never waits for a statistic."""
-        task = asyncio.create_task(self._count(self._SEPARATOR.join((address, command, outcome))))
+        field = self._SEPARATOR.join((visitor_of(address), command, outcome))
+        task = asyncio.create_task(self._count(field))
         self._writing.add(task)
         task.add_done_callback(self._writing.discard)
 
     async def copy(self) -> None:
-        await self._pending.copy(self._save)
+        # First, so a copy that fails keeps no address for longer.
         await self._store.forget(before=datetime.now(UTC) - timedelta(days=self.KEPT_DAYS))
+        await self._pending.copy(self._save)
 
     async def _count(self, field: str) -> None:
         hour = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)

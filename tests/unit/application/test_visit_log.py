@@ -42,9 +42,9 @@ def log(redis_server, store):
 
 
 @pytest.mark.anyio
-async def test_adds_up_what_each_address_asked(log, store):
-    for _ in range(2):
-        log.record('2001:db8::1', 'd20', VisitOutcome.REPLY)
+async def test_adds_up_what_each_visitor_asked(log, store):
+    for address in ('2001:db8::1', '2001:db8::2'):
+        log.record(address, 'd20', VisitOutcome.REPLY)
     log.record('203.0.113.9', '', VisitOutcome.REFUSED)
     await asyncio.gather(*log._writing)
 
@@ -53,13 +53,18 @@ async def test_adds_up_what_each_address_asked(log, store):
     [call] = store.save.await_args_list
     assert sorted(call.args[0], key=lambda visit: visit.count) == [
         Visit(THREE, '203.0.113.9', '', VisitOutcome.REFUSED, 1),
-        Visit(THREE, '2001:db8::1', 'd20', VisitOutcome.REPLY, 2),
+        Visit(THREE, '2001:db8::/64', 'd20', VisitOutcome.REPLY, 2),
     ]
 
 
 @pytest.mark.anyio
-async def test_forgets_after_ninety_days(log, store):
-    await log.copy()
+async def test_forgets_after_ninety_days_even_when_nothing_can_be_saved(log, store):
+    store.save.side_effect = OSError('down')
+    log.record('203.0.113.9', 'd20', VisitOutcome.REPLY)
+    await asyncio.gather(*log._writing)
+
+    with pytest.raises(OSError, match='down'):
+        await log.copy()
 
     store.forget.assert_awaited_once_with(before=NOW - timedelta(days=90))
 

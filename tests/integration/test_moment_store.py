@@ -98,3 +98,12 @@ class TestVisits:
         await store.forget(before=later)
 
         assert await store.busiest(THREE) == [abuser.model_copy(update={'asked': 5})]
+
+    @pytest.mark.anyio
+    async def test_takes_more_rows_than_one_statement_holds(self):
+        store = SqlVisitStore()
+        crowd = [Visit(THREE, f'visitor {n}', '', VisitOutcome.REFUSED, 1) for n in range(9000)]
+
+        await store.save(crowd)
+
+        assert len(await store.busiest(THREE)) == SqlVisitStore.LISTED
