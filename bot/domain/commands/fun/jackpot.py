@@ -1,7 +1,7 @@
 import random
 from collections import Counter
 
-from bot.data.jackpot import JACKPOT_MESSAGE, LOSS_MESSAGE, PARTIAL_WIN_MESSAGE, SLOT_SYMBOLS
+from bot.data.fun.jackpot import JACKPOT_MESSAGE, LOSS_MESSAGE, PARTIAL_WIN_MESSAGE, SLOT_SYMBOLS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

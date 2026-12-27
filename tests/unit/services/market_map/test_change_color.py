@@ -1,6 +1,6 @@
 import pytest
 
-from bot.data.market_map import CHANGE_COLORS
+from bot.data.info.market_map import CHANGE_COLORS
 from bot.domain.services.market_map.change_color import ChangeColor
 
 

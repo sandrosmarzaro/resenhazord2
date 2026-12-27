@@ -4,7 +4,7 @@ import asyncio
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
-from bot.data.fifa_ratings import (
+from bot.data.football.fifa_ratings import (
     FIFA_CARD_PREFIX,
     FIFA_MEN_GENDER,
     FIFA_PAGE_SIZE,

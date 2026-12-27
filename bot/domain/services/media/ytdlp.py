@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 import anyio
 
-from bot.data.youtube_domains import YOUTUBE_DOMAINS
+from bot.data.media.youtube_domains import YOUTUBE_DOMAINS
 from bot.domain.models.media.download_target import DownloadTarget
 from bot.ports.outside.http_port import HttpPort
 from bot.ports.outside.process_port import ProcessPort

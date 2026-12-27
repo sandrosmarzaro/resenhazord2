@@ -10,8 +10,8 @@ from typing import Any, ClassVar
 
 import structlog
 
-from bot.data.espn_leagues import SCOREBOARD_LEAGUES, ScoreboardLeague
-from bot.data.football import BR_TIMEZONE, LeagueInfo
+from bot.data.football.espn_leagues import SCOREBOARD_LEAGUES, ScoreboardLeague
+from bot.data.football.football import BR_TIMEZONE, LeagueInfo
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import MatchStatus, TmLiveMatch, TmStandingRow
 from bot.ports.outside.http_port import HttpPort

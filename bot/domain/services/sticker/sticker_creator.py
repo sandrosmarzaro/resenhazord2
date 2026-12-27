@@ -2,8 +2,8 @@ import io
 
 from PIL import Image
 
-from bot.data.site import SITE_NAME
-from bot.data.sticker import MAX_ANIMATED_STICKER_BYTES, MAX_STICKER_QUALITY, STICKER_SIZE
+from bot.data.bot.site import SITE_NAME
+from bot.data.media.sticker import MAX_ANIMATED_STICKER_BYTES, MAX_STICKER_QUALITY, STICKER_SIZE
 from bot.domain.services.sticker.animated_webp_encoder import AnimatedWebpEncoder
 from bot.domain.services.sticker.frame_shaper import FrameShaper
 from bot.domain.services.sticker.media_format import MediaFormat

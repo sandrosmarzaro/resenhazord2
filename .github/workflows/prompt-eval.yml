@@ -9,7 +9,7 @@ name: Prompt eval
 on:
   pull_request:
     paths:
-      - bot/data/agent_examples.py
+      - bot/data/agent/agent_examples.py
       - bot/application/agent/example_selector.py
       - tests/eval/**
       - scripts/push_prompt.py

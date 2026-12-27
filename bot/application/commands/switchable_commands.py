@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from bot.data.flags import ALWAYS_ON
+from bot.data.info.flags import ALWAYS_ON
 from bot.domain.constants import AGENT_FLAG, WEB_CHAT_FLAG
 from bot.domain.models.command.config import CommandScope
 from bot.domain.shared.command_registry import CommandRegistry

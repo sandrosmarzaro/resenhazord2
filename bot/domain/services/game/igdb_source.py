@@ -1,7 +1,7 @@
 import random
 from datetime import UTC, datetime
 
-from bot.data.game_info import GameInfo
+from bot.data.games.game_info import GameInfo
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.services.game.game_source import GameSource
 from bot.ports.outside.http_port import HttpPort

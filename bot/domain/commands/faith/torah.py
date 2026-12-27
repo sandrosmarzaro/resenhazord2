@@ -1,7 +1,7 @@
 import random
 import re
 
-from bot.data.torah_books import TORAH_BOOKS, TORAH_BOOKS_IN_PORTUGUESE
+from bot.data.faith.torah_books import TORAH_BOOKS, TORAH_BOOKS_IN_PORTUGUESE
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

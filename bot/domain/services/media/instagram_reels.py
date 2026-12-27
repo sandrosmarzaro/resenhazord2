@@ -1,7 +1,7 @@
 import json
 from typing import ClassVar
 
-from bot.data.browser_headers import BROWSER_HEADERS
+from bot.data.media.browser_headers import BROWSER_HEADERS
 from bot.ports.outside.http_port import HttpPort
 
 

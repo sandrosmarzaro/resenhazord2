@@ -5,7 +5,7 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.hentai_gallery import HentaiGallery
+from bot.data.adult.hentai_gallery import HentaiGallery
 from bot.domain.commands.adult.hentai import HentaiCommand
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.contents.message import Buffer, ImageContent

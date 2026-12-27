@@ -1,7 +1,7 @@
 import math
 from typing import ClassVar
 
-from bot.data.currency import AssetGroup
+from bot.data.info.currency import AssetGroup
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

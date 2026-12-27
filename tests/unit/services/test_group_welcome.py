@@ -1,6 +1,6 @@
 import pytest
 
-from bot.data.welcome_messages import WHATSAPP_WELCOME
+from bot.data.bot.welcome_messages import WHATSAPP_WELCOME
 from bot.domain.services.group.group_welcome import GroupWelcomeService
 
 

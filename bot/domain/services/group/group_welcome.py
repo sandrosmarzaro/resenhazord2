@@ -1,4 +1,4 @@
-from bot.data.welcome_messages import WHATSAPP_WELCOME
+from bot.data.bot.welcome_messages import WHATSAPP_WELCOME
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 

@@ -5,8 +5,8 @@ import httpx
 import structlog
 lazy from bs4 import BeautifulSoup  # type: ignore[syntax]
 
-from bot.data.bicho import ANIMAL_EMOJIS, ARG_TO_DRAW_ID, DRAWS, PRIZE_EMOJIS, REGION_PAGES
-from bot.data.browser_headers import BROWSER_HEADERS
+from bot.data.fun.bicho import ANIMAL_EMOJIS, ARG_TO_DRAW_ID, DRAWS, PRIZE_EMOJIS, REGION_PAGES
+from bot.data.media.browser_headers import BROWSER_HEADERS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

@@ -1,7 +1,7 @@
 import httpx
 import structlog
 
-from bot.data.currency import COINGECKO_IDS, ROBUX, ROBUX_STORE_PACK
+from bot.data.info.currency import COINGECKO_IDS, ROBUX, ROBUX_STORE_PACK
 from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()

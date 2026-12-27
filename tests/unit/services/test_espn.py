@@ -2,8 +2,8 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.espn_leagues import ScoreboardLeague
-from bot.data.football import LEAGUES
+from bot.data.football.espn_leagues import ScoreboardLeague
+from bot.data.football.football import LEAGUES
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import MatchStatus, TmLiveMatch, TmStandingRow
 from bot.domain.services.football.espn import EspnService

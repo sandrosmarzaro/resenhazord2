@@ -1,6 +1,6 @@
 import random
 
-from bot.data.mateus import PROBABILITY_TIERS
+from bot.data.fun.mateus import PROBABILITY_TIERS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

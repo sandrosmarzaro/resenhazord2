@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from typing import ClassVar
 
-from bot.data.sticker import MAX_ANIMATED_STICKER_BYTES, STICKER_FPS_LADDER
+from bot.data.media.sticker import MAX_ANIMATED_STICKER_BYTES, STICKER_FPS_LADDER
 from bot.domain.exceptions import StickerTooLargeError
 from bot.domain.services.sticker.video_clip import VideoClip
 

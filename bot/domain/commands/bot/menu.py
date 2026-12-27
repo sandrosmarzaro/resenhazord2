@@ -1,14 +1,14 @@
 from typing import ClassVar
 
-from bot.data.menu_messages import (
+from bot.data.bot.menu_messages import (
     ALEATORIA_SUBHEADER,
     CATEGORY_HEADERS,
     CATEGORY_ORDER,
     MENU_BIBLIA,
     MENU_GRUPO,
 )
-from bot.data.site import SITE_URL
-from bot.data.web_chat import WEB, WEB_COMMANDS
+from bot.data.bot.site import SITE_URL
+from bot.data.bot.web_chat import WEB, WEB_COMMANDS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

@@ -5,8 +5,8 @@ import pytest
 from bot.composition import agent, commands
 from bot.composition.agent import build_agent_graph
 from bot.composition.commands import register_all_commands
-from bot.data.redgifs_media import RedGifsMedia
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.data.adult.redgifs_media import RedGifsMedia
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.bot.bug_report import BugReportCommand
 from bot.domain.models.command.config import Platform
 from bot.domain.models.media.download_target import DownloadTarget

@@ -4,7 +4,7 @@ from datetime import date
 import httpx
 import pytest
 
-from bot.data.market_map import IBOVESPA, SP500, WEEK
+from bot.data.info.market_map import IBOVESPA, SP500, WEEK
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import Quote
 from bot.domain.services.market_map.tradingview_scanner import TradingViewScanner

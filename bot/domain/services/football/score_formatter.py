@@ -3,9 +3,9 @@
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from bot.data.football import BR_TIMEZONE
-from bot.data.football_league_priority import league_priority
-from bot.data.number_emoji import MAX_EMOJI_SCORE, NUMBER_EMOJI
+from bot.data.bot.number_emoji import MAX_EMOJI_SCORE, NUMBER_EMOJI
+from bot.data.football.football import BR_TIMEZONE
+from bot.data.football.football_league_priority import league_priority
 from bot.domain.models.football import MatchStatus, TmLiveMatch
 
 

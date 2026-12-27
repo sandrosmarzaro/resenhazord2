@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from bot.data.market_map import DAY, IBOVESPA, WEEK
+from bot.data.info.market_map import DAY, IBOVESPA, WEEK
 from bot.domain.models.market_map import MarketSnapshot, MarketTile
 from bot.domain.services.market_map.heatmap_renderer import HeatmapRenderer
 from bot.domain.services.market_map.market_heatmap import MarketHeatmap

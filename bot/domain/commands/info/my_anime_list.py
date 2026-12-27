@@ -1,7 +1,7 @@
 import random
 from typing import ClassVar
 
-from bot.data.anilist import ANILIST_AUTHOR_ROLE_PREFIXES, ANILIST_MEDIA_QUERY
+from bot.data.info.anilist import ANILIST_AUTHOR_ROLE_PREFIXES, ANILIST_MEDIA_QUERY
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

@@ -2,7 +2,7 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.car_brands import FIPE_BRANDS
+from bot.data.info.car_brands import FIPE_BRANDS
 from bot.domain.commands.info.car import CarCommand
 from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from bot.domain.services.car.car_model_name import CarModelName

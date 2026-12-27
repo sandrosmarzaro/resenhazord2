@@ -7,7 +7,7 @@ from typing import ClassVar
 
 from PIL import Image, ImageDraw, ImageFont
 
-from bot.data.market_map import Rgb
+from bot.data.info.market_map import Rgb
 from bot.domain.models.market_map import MarketSnapshot, MarketTile, Rect
 from bot.domain.services.football_field.field_config import FontConfig, load_font
 from bot.domain.services.market_map.change_color import ChangeColor

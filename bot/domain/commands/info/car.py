@@ -3,7 +3,7 @@ import random
 import httpx
 import structlog
 
-from bot.data.car_brands import FIPE_BRANDS
+from bot.data.info.car_brands import FIPE_BRANDS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

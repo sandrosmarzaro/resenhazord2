@@ -2,7 +2,7 @@ import string
 import unicodedata
 from enum import StrEnum
 
-from bot.data.agent_replies import CONFIRM_REPLIES, DENY_REPLIES, EMOJI_MODIFIERS
+from bot.data.agent.agent_replies import CONFIRM_REPLIES, DENY_REPLIES, EMOJI_MODIFIERS
 
 
 class ConfirmationReply(StrEnum):

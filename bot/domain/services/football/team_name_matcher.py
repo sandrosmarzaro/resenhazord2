@@ -7,7 +7,7 @@ from operator import itemgetter
 from typing import ClassVar
 lazy import difflib  # type: ignore[syntax]
 
-from bot.data.football_team_prefixes import CLUB_PREFIXES
+from bot.data.football.football_team_prefixes import CLUB_PREFIXES
 from bot.domain.shared.text import strip_accents
 
 

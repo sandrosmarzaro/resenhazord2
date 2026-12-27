@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from bot.data.market_map import DAY, IBOVESPA, MONTH, SP500, WEEK
+from bot.data.info.market_map import DAY, IBOVESPA, MONTH, SP500, WEEK
 from bot.domain.commands.media.screener import ScreenerCommand
 from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from bot.domain.models.market_map import MarketSnapshot, MarketTile

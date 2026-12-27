@@ -135,18 +135,18 @@
     "bot/application/commands/command_gate.py": 2,
     "bot/application/commands/command_handler.py": 2,
     "bot/application/usage/health_log.py": 2,
-    "bot/data/agent_meta_tools.py": 3,
-    "bot/data/anonymization.py": 2,
-    "bot/data/broker_topology.py": 5,
-    "bot/data/currency.py": 2,
-    "bot/data/discord.py": 2,
-    "bot/data/football_formations.py": 3,
-    "bot/data/horoscope.py": 2,
-    "bot/data/porn_categories.py": 3,
-    "bot/data/sentry_noise.py": 5,
-    "bot/data/sticker.py": 4,
-    "bot/data/telemetry_privacy.py": 4,
-    "bot/data/whatsapp_media.py": 3,
+    "bot/data/adult/porn_categories.py": 3,
+    "bot/data/agent/agent_meta_tools.py": 3,
+    "bot/data/football/football_formations.py": 3,
+    "bot/data/fun/horoscope.py": 2,
+    "bot/data/info/currency.py": 2,
+    "bot/data/media/sticker.py": 4,
+    "bot/data/media/whatsapp_media.py": 3,
+    "bot/data/platform/broker_topology.py": 5,
+    "bot/data/platform/discord.py": 2,
+    "bot/data/telemetry/anonymization.py": 2,
+    "bot/data/telemetry/sentry_noise.py": 5,
+    "bot/data/telemetry/telemetry_privacy.py": 4,
     "bot/domain/commands/adult/porno.py": 2,
     "bot/domain/commands/base.py": 2,
     "bot/domain/commands/bot/dev.py": 2,
@@ -215,8 +215,7 @@
     "bot/settings.py": 5
   },
   "folder_modules": {
-    "bot/adapters/http/endpoints/v1": 20,
-    "bot/data": 66
+    "bot/adapters/http/endpoints/v1": 20
   },
   "loose_modules": {
     "bot/adapters/http": 7

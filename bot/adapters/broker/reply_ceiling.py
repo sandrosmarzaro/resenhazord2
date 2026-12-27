@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 import structlog
 
 from bot.adapters.broker.command_envelope import CommandEnvelope
-from bot.data.whatsapp_media import WHATSAPP_MEDIA_LIMITS
+from bot.data.media.whatsapp_media import WHATSAPP_MEDIA_LIMITS
 from bot.domain.models.contents.media_source import SpooledFile
 from bot.domain.models.contents.message import BotMessage
 from bot.domain.models.contents.text_content import TextContent

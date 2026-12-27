@@ -7,7 +7,7 @@ was decoupled into the LangSmith Prompt Hub ([ADR 0013](./adr/0013-prompt-regist
 ## Model
 
 - **Source of truth for the seed:** `SYSTEM_PROMPT_TEMPLATE` in
-  `bot/data/agent_examples.py`. It is what `scripts/push_prompt.py` publishes and the
+  `bot/data/agent/agent_examples.py`. It is what `scripts/push_prompt.py` publishes and the
   fallback the agent formats when `LANGSMITH_API_KEY` is unset.
 - **Registry:** the LangSmith prompt `resenhazord-agent`. Each push is an immutable
   commit; aliases (`dev`, `prod`) are moving pointers to a commit.
@@ -46,7 +46,7 @@ no duplicate. Both scripts create a tag the hub lacks, so the seed and a first
 promotion need no manual tagging.
 
 The `prompt-eval` GitHub workflow runs the same eval automatically on changes to
-`bot/data/agent_examples.py`, `tests/eval/**`, or the prompt scripts, and on demand
+`bot/data/agent/agent_examples.py`, `tests/eval/**`, or the prompt scripts, and on demand
 (`workflow_dispatch`, input `prompt_tag`). By default it evaluates `prod`, the prompt
 the bot serves, and falls back to `dev` while `prod` is unpublished. Dispatch it with
 `prompt_tag=dev` before promoting. A tag that can't be pulled fails the eval. It needs a
@@ -92,7 +92,7 @@ The steps below are for the prompt eval.
 Each printed line is a `DENIED_CASES` entry for `tests/eval/dataset.py`, and the eval
 fails when the prompt keeps mapping those requests to the denied command. Once you know
 what the user wanted, add the pair to `PROMPT_REGRESSION_CASES` as well, and to
-`bot/data/agent_examples.py` followed by `uv run task index:examples` so retrieval
+`bot/data/agent/agent_examples.py` followed by `uv run task index:examples` so retrieval
 learns it too. A request that keeps getting denied may instead call for a new rule in
 the prompt.
 

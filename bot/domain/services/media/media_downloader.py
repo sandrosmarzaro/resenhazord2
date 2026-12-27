@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from bot.data.download_errors import (
+from bot.data.media.download_errors import (
     FALLBACK_MESSAGE,
     NO_VIDEO_IN_POST,
     NO_VIDEO_IN_TWEET,

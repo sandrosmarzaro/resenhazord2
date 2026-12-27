@@ -6,7 +6,7 @@ import sentry_sdk
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.types import Event, Hint
 
-from bot.data.sentry_noise import (
+from bot.data.telemetry.sentry_noise import (
     ABSORBED_EXCEPTION_NAMES,
     BROKER_REFUSAL_EXCEPTION_NAME,
     BROKER_REFUSAL_MARKER,

@@ -2,7 +2,7 @@ import random
 
 import structlog
 
-from bot.data.clash_royale import RARITY_EMOJIS, TYPE_EMOJIS
+from bot.data.games.clash_royale import RARITY_EMOJIS, TYPE_EMOJIS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.commands.games.card_booster import BoosterConfig, CardItem, booster_reply

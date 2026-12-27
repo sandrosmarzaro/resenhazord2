@@ -96,7 +96,7 @@ through the app's own engine before any platform starts.
 ### Broker topology
 
 Both nodes declare the same topology when the broker connects, from
-`bot/data/broker_topology.py` and `gateway/src/data/BrokerTopology.json` (a unit test
+`bot/data/platform/broker_topology.py` and `gateway/src/data/BrokerTopology.json` (a unit test
 keeps them equal). Two durable topic exchanges are bound to the existing queues:
 
 | Exchange | Binding | Queue |
@@ -248,7 +248,7 @@ call_llm → by outcome
 
 `Conversation` (domain) owns the rules: a pending question expires after
 `RESUME_WINDOW_SECONDS` (3 min), `MAX_ATTEMPTS` is 2, and "sim"/"não" (normalized lists
-in `bot/data/agent_replies.py`) only count while a proposal is pending.
+in `bot/data/agent/agent_replies.py`) only count while a proposal is pending.
 `AgentGraphNodes` is the LangGraph glue; `GraphAgentOrchestrator` owns the edges.
 Checkpointer: `AsyncRedisSaver` (TTL 5 min) when `REDIS_URL` (Redis Cloud — needs
 RediSearch + RedisJSON) is set, else `MemorySaver`; a Redis error reruns the turn on a

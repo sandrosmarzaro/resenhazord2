@@ -6,7 +6,7 @@ import pytest
 from bot.application.commands.bot_switches import BotSwitches
 from bot.application.commands.web_chat import WebChat, WebChatBusyError
 from bot.composition.commands import register_all_commands
-from bot.data.web_chat import WEB, WEB_COMMANDS
+from bot.data.bot.web_chat import WEB, WEB_COMMANDS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.fun.d20 import D20Command
 from bot.domain.commands.games.playing_card import PlayingCardCommand

@@ -7,8 +7,8 @@ import structlog
 
 from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.text_tool_call import read_tool_call
-from bot.data.agent_examples import SYSTEM_PROMPT_TEMPLATE
-from bot.data.agent_meta_tools import (
+from bot.data.agent.agent_examples import SYSTEM_PROMPT_TEMPLATE
+from bot.data.agent.agent_meta_tools import (
     AGENT_META_TOOLS,
     CONFIDENCE_ARG,
     CONFIDENCE_PROPERTY,

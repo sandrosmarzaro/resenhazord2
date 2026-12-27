@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from bot.data.currency import ASSET_GROUPS, ASSET_NAMES, GROUP_NAMES, AssetGroup
+from bot.data.info.currency import ASSET_GROUPS, ASSET_NAMES, GROUP_NAMES, AssetGroup
 from bot.domain.shared.text import strip_accents
 
 

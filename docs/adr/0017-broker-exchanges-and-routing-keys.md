@@ -30,7 +30,7 @@ can add a segment to its key, for example `command.whatsapp.private`, without a
 contract change.
 
 Both nodes declare the whole topology (exchanges, queues with their arguments, bindings)
-when the broker connects, from one data file per node: `bot/data/broker_topology.py`
+when the broker connects, from one data file per node: `bot/data/platform/broker_topology.py`
 and `gateway/src/data/BrokerTopology.json`. A unit test keeps the two equal. Declaring is
 idempotent. The core's robust channel replays the declarations after a reconnect, and the
 gateway connects again on every WhatsApp reconnect and whenever the broker drops it. Each

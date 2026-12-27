@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 import httpx
 import structlog
 
-from bot.data.download_errors import NO_VIDEO_IN_TWEET
+from bot.data.media.download_errors import NO_VIDEO_IN_TWEET
 from bot.domain.services.media.ytdlp import YtDlpService
 from bot.ports.outside.http_port import HttpPort
 

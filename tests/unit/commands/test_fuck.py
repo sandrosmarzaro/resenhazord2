@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.adult.fuck import FuckCommand
 from bot.domain.models.contents.message import Buffer, TextContent, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory

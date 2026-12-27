@@ -1,7 +1,7 @@
 """League standings table from ESPN."""
 
-from bot.data.football import LEAGUE_CODES, LEAGUES, LeagueInfo
-from bot.data.football_zones import (
+from bot.data.football.football import LEAGUE_CODES, LEAGUES, LeagueInfo
+from bot.data.football.football_zones import (
     DEFAULT_ZONE_EMOJI,
     LEAGUE_ZONES,
     MEDAL_EMOJIS,

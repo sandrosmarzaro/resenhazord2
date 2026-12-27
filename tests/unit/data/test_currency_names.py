@@ -1,4 +1,4 @@
-from bot.data.currency import ASSET_GROUPS, ASSET_NAMES, GROUP_NAMES
+from bot.data.info.currency import ASSET_GROUPS, ASSET_NAMES, GROUP_NAMES
 from bot.domain.shared.text import strip_accents
 
 

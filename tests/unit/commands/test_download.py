@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.media.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.command.config import Platform

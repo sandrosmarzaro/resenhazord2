@@ -1,7 +1,7 @@
 from typing import ClassVar
 
-from bot.data.discord import INVITE_PERMISSIONS
-from bot.data.site import SITE_URL
+from bot.data.bot.site import SITE_URL
+from bot.data.platform.discord import INVITE_PERMISSIONS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

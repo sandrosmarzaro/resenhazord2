@@ -2,8 +2,8 @@
 
 import random
 
-from bot.data.football_formations import Formation
-from bot.data.transfermarkt_positions import POSITION_ROLES
+from bot.data.football.football_formations import Formation
+from bot.data.football.transfermarkt_positions import POSITION_ROLES
 from bot.domain.models.football import TmPlayer
 from bot.domain.services.football.lineup_assigner import LineupAssigner
 

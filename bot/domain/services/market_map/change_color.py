@@ -1,6 +1,6 @@
 import math
 
-from bot.data.market_map import CHANGE_COLORS, Rgb
+from bot.data.info.market_map import CHANGE_COLORS, Rgb
 
 
 class ChangeColor:

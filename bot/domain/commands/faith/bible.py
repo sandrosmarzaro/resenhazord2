@@ -6,7 +6,7 @@ from typing import ClassVar
 import httpx
 import structlog
 
-from bot.data.bible import BIBLE_BOOK_NAMES, BIBLE_CHAPTERS
+from bot.data.faith.bible import BIBLE_BOOK_NAMES, BIBLE_CHAPTERS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

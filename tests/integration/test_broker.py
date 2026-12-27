@@ -11,7 +11,7 @@ from aio_pika.robust_queue import RobustQueue
 from testcontainers.rabbitmq import RabbitMqContainer
 
 from bot.adapters.broker.retry_router import RetryRouter
-from bot.data.broker_topology import (
+from bot.data.platform.broker_topology import (
     COMMANDS_EXCHANGE,
     COMMANDS_QUEUE,
     COMMANDS_QUEUE_ARGUMENTS,

@@ -7,7 +7,7 @@ Reads the agent_denied events from Loki through the Grafana instance (a service
 account token with Viewer role). Each line is a DENIED_CASES entry for
 tests/eval/dataset.py. Label the command the user wanted, and the case also
 becomes a PROMPT_REGRESSION_CASES entry and a hand example in
-bot/data/agent_examples.py (then `uv run task index:examples`).
+bot/data/agent/agent_examples.py (then `uv run task index:examples`).
 """
 
 import argparse

@@ -6,7 +6,7 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from bot.data.execution_dictionary import EXECUTION_DICTIONARY
+from bot.data.telemetry.execution_dictionary import EXECUTION_DICTIONARY
 
 logger = structlog.get_logger()
 

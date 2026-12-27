@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from bot.data.game_info import GameInfo
+from bot.data.games.game_info import GameInfo
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

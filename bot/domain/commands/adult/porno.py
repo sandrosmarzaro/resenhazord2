@@ -8,8 +8,8 @@ from typing import ClassVar
 import structlog
 lazy from bs4 import BeautifulSoup  # type: ignore[syntax]
 
-from bot.data.browser_headers import BROWSER_HEADERS
-from bot.data.porn_categories import PORN_CATEGORIES
+from bot.data.adult.porn_categories import PORN_CATEGORIES
+from bot.data.media.browser_headers import BROWSER_HEADERS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import ExternalServiceError

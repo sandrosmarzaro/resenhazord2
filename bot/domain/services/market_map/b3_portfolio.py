@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 
-from bot.data.market_map import (
+from bot.data.info.market_map import (
     B3_PORTFOLIO_QUERY,
     B3_PORTFOLIO_URL,
     B3_SECTORS,

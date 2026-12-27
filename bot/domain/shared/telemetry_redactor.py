@@ -5,7 +5,7 @@ import reprlib
 import secrets
 from typing import ClassVar
 
-from bot.data.telemetry_privacy import PROVIDER_KEY_PREFIXES, SECRET_NAME_PARTS
+from bot.data.telemetry.telemetry_privacy import PROVIDER_KEY_PREFIXES, SECRET_NAME_PARTS
 
 
 class _RedactingRepr(reprlib.Repr):

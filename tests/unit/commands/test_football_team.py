@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from bot.data.football import LEAGUES, MARKET_LEAGUE_CODES
-from bot.data.football_formations import FORMATIONS, specific_roles
+from bot.data.football.football import LEAGUES, MARKET_LEAGUE_CODES
+from bot.data.football.football_formations import FORMATIONS, specific_roles
 from bot.domain.commands.football.football_team import FootballTeamCommand
 from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from bot.domain.models.football import (

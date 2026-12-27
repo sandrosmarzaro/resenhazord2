@@ -6,7 +6,7 @@ import anyio
 import httpx
 import structlog
 
-from bot.data.animal import ANIMAL_EMOJIS, ANIMAL_NAMES, ANIMAL_WIKIPEDIA_TITLES
+from bot.data.fun.animal import ANIMAL_EMOJIS, ANIMAL_NAMES, ANIMAL_WIKIPEDIA_TITLES
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

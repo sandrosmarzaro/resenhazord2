@@ -1,7 +1,7 @@
 import math
 from datetime import UTC, datetime
 
-from bot.data.moon import MOON_PHASES
+from bot.data.fun.moon import MOON_PHASES
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

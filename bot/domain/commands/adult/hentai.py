@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 import httpx
 import structlog
 
-from bot.data.hentai_gallery import HentaiGallery
+from bot.data.adult.hentai_gallery import HentaiGallery
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, ExternalServiceError

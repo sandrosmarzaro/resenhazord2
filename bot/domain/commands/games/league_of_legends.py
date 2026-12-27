@@ -2,7 +2,7 @@ import random
 
 import structlog
 
-from bot.data.league_of_legends import (
+from bot.data.games.league_of_legends import (
     LOL_ITEM_EMOJIS,
     LOL_ROLE_EMOJIS,
     LOL_SPELL_BY_ID,

@@ -7,7 +7,7 @@ import aiohttp
 import discord
 import structlog
 
-from bot.data.discord import AUDIO_EXTENSIONS, BUFFER_EXTENSIONS
+from bot.data.platform.discord import AUDIO_EXTENSIONS, BUFFER_EXTENSIONS
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, MediaUrl

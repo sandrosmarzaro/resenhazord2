@@ -3,7 +3,7 @@ from datetime import timedelta
 import httpx
 import pytest
 
-from bot.data.fifa_ratings import FIFA_RATINGS_URL
+from bot.data.football.fifa_ratings import FIFA_RATINGS_URL
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import FifaPlayer
 from bot.domain.services.football.fifa_ratings import FifaRatings

@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from bot.application.agent.example_selector import ExampleSelector
-from bot.data.agent_examples import AGENT_EXAMPLES
+from bot.data.agent.agent_examples import AGENT_EXAMPLES
 from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.domain.models.command.command_data import CommandData
 from tests.fixtures.fake_example_retriever import FakeExampleRetriever

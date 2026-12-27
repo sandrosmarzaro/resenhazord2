@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from bot.data.market_map import (
+from bot.data.info.market_map import (
     DAY,
     IBOVESPA,
     MARKET_NAMES,

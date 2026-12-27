@@ -6,7 +6,7 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.media.short import ShortCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.contents.message import Buffer, TextContent, VideoContent

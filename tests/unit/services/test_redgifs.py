@@ -3,9 +3,9 @@ import random
 import httpx
 import pytest
 
-from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
-from bot.data.redgifs_media import RedGifsMedia
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.data.adult.redgifs_media import RedGifsMedia
+from bot.data.media.download_errors import FILE_TOO_LARGE_MESSAGE
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.exceptions import (
     DownloadError,
     ExternalServiceError,

@@ -312,27 +312,27 @@ class TestPrivateChat:
 
 class TestCategoryEnum:
     def test_all_categories_have_headers(self):
-        from bot.data.menu_messages import CATEGORY_HEADERS
+        from bot.data.bot.menu_messages import CATEGORY_HEADERS
         from bot.domain.models.command.config import Category
 
         for cat in Category:
             assert cat.value in CATEGORY_HEADERS, f'Category.{cat.name} missing in CATEGORY_HEADERS'
 
     def test_all_categories_in_order(self):
-        from bot.data.menu_messages import CATEGORY_ORDER
+        from bot.data.bot.menu_messages import CATEGORY_ORDER
         from bot.domain.models.command.config import Category
 
         for cat in Category:
             assert cat.value in CATEGORY_ORDER, f'Category.{cat.name} missing in CATEGORY_ORDER'
 
     def test_info_category_header_defined(self):
-        from bot.data.menu_messages import CATEGORY_HEADERS
+        from bot.data.bot.menu_messages import CATEGORY_HEADERS
 
         assert 'info' in CATEGORY_HEADERS
         assert 'INFORMA' in CATEGORY_HEADERS['info']
 
     def test_info_category_in_order(self):
-        from bot.data.menu_messages import CATEGORY_ORDER
+        from bot.data.bot.menu_messages import CATEGORY_ORDER
 
         assert 'info' in CATEGORY_ORDER
 

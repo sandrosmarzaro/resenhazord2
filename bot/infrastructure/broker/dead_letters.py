@@ -9,7 +9,7 @@ from typing import Any, ClassVar, Self
 import aio_pika
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
 
-from bot.data.broker_topology import COMMANDS_QUEUE, DEAD_LETTER_QUEUE
+from bot.data.platform.broker_topology import COMMANDS_QUEUE, DEAD_LETTER_QUEUE
 
 
 class LetterAction(StrEnum):

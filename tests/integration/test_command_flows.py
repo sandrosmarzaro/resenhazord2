@@ -13,7 +13,7 @@ from bot.application.agent.throttled_agent import ThrottledAgent
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.command_handler import CommandHandler
 from bot.composition.commands import register_all_commands
-from bot.data.fifa_ratings import FIFA_RATINGS_URL
+from bot.data.football.fifa_ratings import FIFA_RATINGS_URL
 from bot.domain.commands.group.add import AddCommand
 from bot.domain.commands.group.ban import BanCommand
 from bot.domain.constants import COMMAND_OFF_IN_CHAT

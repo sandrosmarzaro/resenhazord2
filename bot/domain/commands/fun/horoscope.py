@@ -1,4 +1,4 @@
-from bot.data.horoscope import SIGN_LIST_TEXT, SIGN_LOOKUP, SIGNS
+from bot.data.fun.horoscope import SIGN_LIST_TEXT, SIGN_LOOKUP, SIGNS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

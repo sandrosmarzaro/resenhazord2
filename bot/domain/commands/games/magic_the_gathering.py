@@ -4,7 +4,7 @@ import random
 import anyio
 import structlog
 
-from bot.data.mtg_symbols import replace_mana_symbols
+from bot.data.games.mtg_symbols import replace_mana_symbols
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.commands.games.card_booster import BoosterConfig, CardItem, booster_reply

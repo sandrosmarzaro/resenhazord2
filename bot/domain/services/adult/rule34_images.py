@@ -8,7 +8,7 @@ import httpx
 import structlog
 lazy from bs4 import BeautifulSoup, Tag  # type: ignore[syntax]
 
-from bot.data.browser_headers import BROWSER_HEADERS
+from bot.data.media.browser_headers import BROWSER_HEADERS
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.services.adult.minors_filter import MinorsFilter
 from bot.ports.outside.http_port import HttpPort

@@ -1,7 +1,7 @@
 """Build formatted team captions for bot responses."""
 
-from bot.data.football import LeagueInfo
-from bot.data.nationality_flags import nationality_pt
+from bot.data.football.football import LeagueInfo
+from bot.data.football.nationality_flags import nationality_pt
 from bot.domain.models.football import SportsDBTeam, TmSquadStats
 
 

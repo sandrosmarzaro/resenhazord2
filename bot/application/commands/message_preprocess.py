@@ -5,7 +5,7 @@ import anyio
 import httpx
 import structlog
 
-from bot.data.browser_headers import BROWSER_HEADERS
+from bot.data.media.browser_headers import BROWSER_HEADERS
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, MediaUrl

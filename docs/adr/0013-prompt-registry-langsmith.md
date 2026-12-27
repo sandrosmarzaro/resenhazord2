@@ -6,7 +6,7 @@ date: 2026-09-20
 # 0013 — Decouple the agent's system prompt into a LangSmith registry
 
 The agent's system prompt lived as `SYSTEM_PROMPT_TEMPLATE` in
-`bot/data/agent_examples.py`. Every wording change to the inference rules was a
+`bot/data/agent/agent_examples.py`. Every wording change to the inference rules was a
 code change: commit, review, re-deploy of the core node. The prompt is the
 agent's highest-churn, lowest-code-risk surface — it wants a versioned,
 independently-updatable home, not a Python string. Four decisions follow.

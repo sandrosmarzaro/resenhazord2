@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import date
 
-from bot.data.market_map import Market, Period
+from bot.data.info.market_map import Market, Period
 
 
 @dataclass(frozen=True)

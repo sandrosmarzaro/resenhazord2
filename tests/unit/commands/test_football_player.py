@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from bot.data.football import LEAGUES
+from bot.data.football.football import LEAGUES
 from bot.domain.commands.football.football_player import FootballPlayerCommand
 from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from bot.domain.models.football import FifaPlayer, PlayerProfile, TmPlayer

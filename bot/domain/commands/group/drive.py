@@ -2,7 +2,7 @@ import time
 
 import structlog
 
-from bot.data.drive import EXTENSIONS
+from bot.data.media.drive import EXTENSIONS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

@@ -4,8 +4,8 @@ from typing import ClassVar
 import httpx
 import structlog
 
-from bot.data.agent_examples import AGENT_EXAMPLES
-from bot.data.anonymization import PLACEHOLDERS
+from bot.data.agent.agent_examples import AGENT_EXAMPLES
+from bot.data.telemetry.anonymization import PLACEHOLDERS
 from bot.domain.constants import BOT_MENTION_TAG, MAX_USER_INPUT_LENGTH
 from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.domain.models.command.command_data import CommandData

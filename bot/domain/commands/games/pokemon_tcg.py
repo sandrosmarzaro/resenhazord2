@@ -1,7 +1,7 @@
 import anyio
 import structlog
 
-from bot.data.pokemon_type_emojis import POKEMON_TYPE_EMOJIS
+from bot.data.games.pokemon_type_emojis import POKEMON_TYPE_EMOJIS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.commands.games.card_booster import BoosterConfig, CardItem, booster_reply

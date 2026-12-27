@@ -1,7 +1,7 @@
 import pytest
 
-from bot.data.football import LEAGUES
-from bot.data.football_zones import LEAGUE_ZONES
+from bot.data.football.football import LEAGUES
+from bot.data.football.football_zones import LEAGUE_ZONES
 from bot.domain.commands.football.football_standings import FootballStandingsCommand
 from bot.domain.models.command.config import Platform
 from bot.domain.models.contents.message import TextContent

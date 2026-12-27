@@ -9,7 +9,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from bot.application.usage.origins import Origins
-from bot.data.config_defaults import TOGGLABLE_SCOPES
+from bot.data.bot.config_defaults import TOGGLABLE_SCOPES
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.usage.moment import Moment, Origin

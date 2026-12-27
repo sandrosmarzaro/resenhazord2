@@ -6,9 +6,9 @@ from collections.abc import Sequence
 from typing import ClassVar
 lazy from statistics import mean  # type: ignore[syntax]
 
-from bot.data.football import LEAGUES
-from bot.data.football_formations import Formation, specific_roles
-from bot.data.market_dataset import SEASON_FOOTER
+from bot.data.football.football import LEAGUES
+from bot.data.football.football_formations import Formation, specific_roles
+from bot.data.football.market_dataset import SEASON_FOOTER
 from bot.domain.models.football import TmPlayer
 from bot.domain.services.football.fifa_ratings import FifaRatings
 from bot.domain.services.football.lineup_assigner import LineupAssigner

@@ -5,8 +5,8 @@ from typing import Any, ClassVar
 
 import httpx
 
-from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
-from bot.data.redgifs_media import RedGifsMedia
+from bot.data.adult.redgifs_media import RedGifsMedia
+from bot.data.media.download_errors import FILE_TOO_LARGE_MESSAGE
 from bot.domain.exceptions import (
     DownloadError,
     ExternalServiceError,

@@ -38,7 +38,7 @@ agent checkpointer and the inboxes, and every command writes a record, so the re
 stays short.
 
 A record is compressed against the text every record shares (`EXECUTION_DICTIONARY`,
-`bot/data/execution_dictionary.py`), and can only be read with that same text. To change
+`bot/data/telemetry/execution_dictionary.py`), and can only be read with that same text. To change
 it, add a second dictionary and read with both until the old records expire.
 
 The capture is bounded: at most 64 spans and 64 log lines per command, and 1 024
@@ -55,7 +55,7 @@ The repo is public. Every captured field goes through `TelemetryFieldPolicy`
 - An identity name (`chat`, `sender`, `jid`, any `*_id` or `*jid`) is hashed with
   HMAC-SHA256. The key is drawn when the process starts, so a hash can't be reversed
   by enumerating phone numbers, and stays the same for every id in one record.
-- An allowlisted name (`bot/data/telemetry_privacy.py`, `SAFE_FIELDS`: codes, counts,
+- An allowlisted name (`bot/data/telemetry/telemetry_privacy.py`, `SAFE_FIELDS`: codes, counts,
   durations, the upstream host) shows its value, redacted, when the value is a plain
   string, number or bool. Any other object shows its type.
 - Any other name is dropped. A frame argument off the list shows its type, or a

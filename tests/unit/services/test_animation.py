@@ -3,7 +3,7 @@ import io
 import pytest
 from PIL import Image
 
-from bot.data.sticker import STICKER_SIZE
+from bot.data.media.sticker import STICKER_SIZE
 from bot.domain.services.sticker.animation import Animation
 from bot.domain.services.sticker.video_clip import VideoClip
 

@@ -1,7 +1,7 @@
 import re
 from urllib.parse import urlencode
 
-from bot.data.languages import LANGUAGES
+from bot.data.bot.languages import LANGUAGES
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import ValidationError

@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from bot.data.football import LEAGUES
+from bot.data.football.football import LEAGUES
 from bot.domain.models.football import SportsDBTeam
 from bot.domain.services.football.thesportsdb import TheSportsDBService
 from tests.wiring import wired

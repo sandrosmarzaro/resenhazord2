@@ -1,5 +1,5 @@
-from bot.data.car import BRAND_PAGE_SUFFIXES, SPEC_TOKEN, SPEC_WORD_BASE, SPEC_WORD_WIKI
-from bot.data.car_brands import FIPE_BRANDS
+from bot.data.info.car import BRAND_PAGE_SUFFIXES, SPEC_TOKEN, SPEC_WORD_BASE, SPEC_WORD_WIKI
+from bot.data.info.car_brands import FIPE_BRANDS
 
 
 class CarModelName:

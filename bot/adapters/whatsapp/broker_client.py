@@ -13,7 +13,7 @@ import base64
 import json
 from typing import Any, ClassVar
 
-from bot.data.broker_topology import COMMANDS_EXCHANGE
+from bot.data.platform.broker_topology import COMMANDS_EXCHANGE
 from bot.domain.exceptions import GatewayTimeoutError, MediaUnavailableError
 from bot.ports.platform.broker_port import BrokerPort
 

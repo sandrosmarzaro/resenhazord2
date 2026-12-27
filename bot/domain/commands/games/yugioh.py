@@ -1,7 +1,7 @@
 import anyio
 import structlog
 
-from bot.data.yugioh import YGO_ATTRIBUTE_EMOJIS
+from bot.data.games.yugioh import YGO_ATTRIBUTE_EMOJIS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.commands.games.card_booster import BoosterConfig, CardItem, booster_reply

@@ -2,7 +2,7 @@ import random
 
 import structlog
 
-from bot.data.ddd_list import DDD_LIST, EIGHT_DIGIT_PREFIXES
+from bot.data.info.ddd_list import DDD_LIST, EIGHT_DIGIT_PREFIXES
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.constants import ADMIN_ONLY_COMMAND

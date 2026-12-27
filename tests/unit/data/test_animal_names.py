@@ -1,4 +1,4 @@
-from bot.data.animal import ANIMAL_EMOJIS, ANIMAL_NAMES, ANIMAL_WIKIPEDIA_TITLES
+from bot.data.fun.animal import ANIMAL_EMOJIS, ANIMAL_NAMES, ANIMAL_WIKIPEDIA_TITLES
 
 
 def test_every_animal_has_a_name_and_an_emoji():

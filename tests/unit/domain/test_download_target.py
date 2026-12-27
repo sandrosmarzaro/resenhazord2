@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
+from bot.data.media.download_errors import FILE_TOO_LARGE_MESSAGE
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.media.download_target import DownloadTarget
 from bot.infrastructure.outside.media_spool import MediaSpool

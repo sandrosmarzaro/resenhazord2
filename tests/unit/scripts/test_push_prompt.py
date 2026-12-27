@@ -7,7 +7,7 @@ import respx
 from langchain_core.prompts import PromptTemplate
 from langsmith.utils import LangSmithConflictError
 
-from bot.data.agent_examples import SYSTEM_PROMPT_TEMPLATE
+from bot.data.agent.agent_examples import SYSTEM_PROMPT_TEMPLATE
 from bot.settings import Settings
 from scripts.push_prompt import push_prompt
 

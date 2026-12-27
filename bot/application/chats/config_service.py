@@ -1,5 +1,5 @@
 from bot.application.commands.bot_switches import BotSwitches
-from bot.data.config_defaults import SCOPE_DEFAULT_ENABLED, TOGGLABLE_SCOPES
+from bot.data.bot.config_defaults import SCOPE_DEFAULT_ENABLED, TOGGLABLE_SCOPES
 from bot.domain.models.chats.chat_config import ChatConfig, ChatPolicy
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig

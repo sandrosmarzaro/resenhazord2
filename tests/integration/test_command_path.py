@@ -4,7 +4,11 @@ import json
 import pytest
 
 from bot.adapters.broker.command_consumer import CommandConsumer
-from bot.data.broker_topology import COMMANDS_EXCHANGE, REPLIES_QUORUM_QUEUE, WHATSAPP_COMMAND_KEY
+from bot.data.platform.broker_topology import (
+    COMMANDS_EXCHANGE,
+    REPLIES_QUORUM_QUEUE,
+    WHATSAPP_COMMAND_KEY,
+)
 from bot.domain.models.contents.message import BotMessage
 from bot.domain.models.contents.text_content import TextContent
 from bot.infrastructure.broker.broker import RabbitBroker

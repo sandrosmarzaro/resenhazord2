@@ -2,7 +2,7 @@ import random
 
 import structlog
 
-from bot.data.swearings import SWEARINGS
+from bot.data.bot.swearings import SWEARINGS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

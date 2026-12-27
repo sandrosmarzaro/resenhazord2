@@ -1,6 +1,6 @@
 """Assign players to formation slots by role, scarcest-first with group fallback."""
 
-from bot.data.football_formations import (
+from bot.data.football.football_formations import (
     ROLE_GROUPS,
     SCARCITY_ORDER,
     Formation,

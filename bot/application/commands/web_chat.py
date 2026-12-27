@@ -8,7 +8,7 @@ import structlog
 
 from bot.application.commands.bot_switches import BotSwitches
 from bot.application.commands.command_text import CommandText
-from bot.data.web_chat import WEB, WEB_COMMANDS
+from bot.data.bot.web_chat import WEB, WEB_COMMANDS
 from bot.domain.commands.base import Command
 from bot.domain.constants import WEB_CHAT_FLAG
 from bot.domain.exceptions import BotError

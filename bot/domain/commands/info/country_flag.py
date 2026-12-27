@@ -2,7 +2,7 @@ import random
 
 import structlog
 
-from bot.data.country_flag import DRIVING_SIDE_PT, LANGUAGE_PT, REGION_MAP, SUBREGION_PT
+from bot.data.info.country_flag import DRIVING_SIDE_PT, LANGUAGE_PT, REGION_MAP, SUBREGION_PT
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

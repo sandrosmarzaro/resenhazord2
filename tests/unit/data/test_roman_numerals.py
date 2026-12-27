@@ -1,6 +1,6 @@
 import pytest
 
-from bot.data.roman_numerals import to_roman
+from bot.data.fun.roman_numerals import to_roman
 
 
 @pytest.mark.parametrize(

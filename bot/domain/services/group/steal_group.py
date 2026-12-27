@@ -1,6 +1,6 @@
 import structlog
 
-from bot.data.roman_numerals import to_roman
+from bot.data.fun.roman_numerals import to_roman
 from bot.ports.outside.http_port import HttpPort
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 from bot.ports.storage.counter_port import CounterPort

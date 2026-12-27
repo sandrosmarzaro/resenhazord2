@@ -1,4 +1,4 @@
-from bot.data.site import SITE_URL
+from bot.data.bot.site import SITE_URL
 
 WELCOME_TEMPLATE = """👋 {bold}E aí, galera! Sou o Resenhazord2.{bold}
 

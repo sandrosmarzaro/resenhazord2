@@ -7,9 +7,9 @@ from typing import ClassVar
 import httpx
 import structlog
 
-from bot.data.football import LEAGUES, LEAGUES_BY_TM_ID, MARKET_LEAGUE_CODES, LeagueInfo
-from bot.data.football_formations import random_formation
-from bot.data.market_dataset import SEASON_FOOTER
+from bot.data.football.football import LEAGUES, LEAGUES_BY_TM_ID, MARKET_LEAGUE_CODES, LeagueInfo
+from bot.data.football.football_formations import random_formation
+from bot.data.football.market_dataset import SEASON_FOOTER
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData

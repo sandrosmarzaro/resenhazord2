@@ -1,7 +1,12 @@
 from typing import ClassVar
 from urllib.parse import urlsplit
 
-from bot.data.telemetry_privacy import IDENTITY_FIELDS, SAFE_FIELDS, SECRET_NAME_PARTS, URL_FIELDS
+from bot.data.telemetry.telemetry_privacy import (
+    IDENTITY_FIELDS,
+    SAFE_FIELDS,
+    SECRET_NAME_PARTS,
+    URL_FIELDS,
+)
 from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 
 
