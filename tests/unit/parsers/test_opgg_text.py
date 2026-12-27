@@ -20,6 +20,9 @@ class TestValues:
             ('[1, 2]', [1, 2]),
             ("['a', 'b (c), d']", ['a', 'b (c), d']),
             ('[sem aspas]', ['[sem aspas]']),
+            ("'A, B'", 'A, B'),
+            ('"Doran\'s (Ring"', "Doran's (Ring"),
+            ("Kai'Sa", "Kai'Sa"),
         ],
     )
     def test_reads_each_kind(self, argument, value):
@@ -31,6 +34,11 @@ class TestNames:
         parsed = parse_opgg_text('class Build: id\nBuild(1, Runes(2), 3)')
 
         assert parsed == {'build': {'id': 1, 'field_1': {'field_0': 2}, 'field_2': 3}}
+
+    def test_a_quoted_comma_does_not_shift_the_next_field(self):
+        parsed = parse_opgg_text("class Player: name, wins\nPlayer('A, B', 3)")
+
+        assert parsed == {'player': {'name': 'A, B', 'wins': 3}}
 
     def test_a_text_without_a_value_is_empty(self):
         assert parse_opgg_text('class Build: id') == {}
