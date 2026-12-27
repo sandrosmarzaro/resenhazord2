@@ -15,9 +15,9 @@ def parse_draws(html: str) -> list[dict]:
     soup = BeautifulSoup(html, 'html.parser')
     results: list[dict] = []
     for draw_info in DRAWS:
-        block = soup.find(id=f'bloco-{draw_info["id"]}')
-        published = bool(block and block.find(class_='status-publicado'))
-        prizes = _prizes(block) if published and block else []
+        block_id = f'bloco-{draw_info["id"]}'
+        published = soup.select_one(f'#{block_id} .status-publicado') is not None
+        prizes = _prizes(soup.find(id=block_id)) if published else []
         results.append(
             {
                 'id': draw_info['id'],

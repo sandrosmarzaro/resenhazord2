@@ -1,5 +1,3 @@
-from typing import ClassVar
-
 import httpx
 import structlog
 
@@ -10,15 +8,13 @@ logger = structlog.get_logger()
 
 
 class CarImageFinder:
-    _LOOKUP_ERRORS: ClassVar[tuple[type[Exception], ...]] = (httpx.HTTPError, KeyError, ValueError)
-
     def __init__(self, wikimedia_client: WikimediaClient) -> None:
         self._wikimedia_client = wikimedia_client
 
     async def find(self, brand_name: str, model_name: str, *, wiki_only: bool) -> str | None:
         try:
             thumb = await self._find_model_image(brand_name, model_name, wiki_only=wiki_only)
-        except self._LOOKUP_ERRORS:
+        except httpx.HTTPError, KeyError, ValueError:
             logger.warning(
                 'upstream_failed', upstream='wikipedia', brand=brand_name, model=model_name
             )
@@ -27,7 +23,7 @@ class CarImageFinder:
             return thumb
         try:
             return await self._find_brand_logo(brand_name)
-        except self._LOOKUP_ERRORS:
+        except httpx.HTTPError, KeyError, ValueError:
             return None
 
     async def _find_model_image(
