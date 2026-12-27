@@ -71,7 +71,8 @@ export const Video = () => (
 
 /** One drawing by itself, each of its pixels this large. */
 export const Drawing = ({ rows, scale = 5 }: { rows: string[]; scale?: number }) => {
-  const [width, height] = [rows[0]?.length ?? 0, rows.length];
+  const height = rows.length;
+  const width = Math.max(...rows.map((row) => row.length));
   return (
     <svg
       width={width * scale}
