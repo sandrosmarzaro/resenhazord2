@@ -2,6 +2,7 @@ import { Suspense, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Await, Link, useLoaderData, useLocation } from 'react-router';
 import { api } from '../api/client.js';
+import Chat from '../Chat.js';
 import { invites, REPOSITORY } from '../invites.js';
 import { commandName } from '../names.js';
 import Ranking from '../Ranking.js';
@@ -9,7 +10,7 @@ import Showcase from '../Showcase.js';
 import Icon from '../ui/Icon.js';
 import Window from '../ui/Window.js';
 
-type Program = 'invite' | 'ranking' | 'showcase';
+type Program = 'invite' | 'chat' | 'ranking' | 'showcase';
 
 // Not awaited: the invites show at once, and stay when the API is down.
 export function homeLoader() {
@@ -17,11 +18,15 @@ export function homeLoader() {
     ({ data }) => data ?? [],
     () => [],
   );
-  return { ranking };
+  const chat = api.GET('/v1/public/chat').then(
+    ({ data }) => data,
+    () => undefined,
+  );
+  return { ranking, chat };
 }
 
 function Desktop() {
-  const { ranking } = useLoaderData<typeof homeLoader>();
+  const { ranking, chat } = useLoaderData<typeof homeLoader>();
   const [front, setFront] = useState<Program>('invite');
   const [closed, setClosed] = useState<Program[]>([]);
   const dismiss = (program: Program) => setClosed((before) => [...before, program]);
@@ -112,6 +117,24 @@ function Desktop() {
           </div>
         </Window>
       )}
+      <Suspense>
+        <Await resolve={chat}>
+          {(open) =>
+            open &&
+            isOpen('chat') && (
+              <Window
+                title="Fala com o Resenhazord"
+                icon="chat"
+                heading="h2"
+                {...placed('chat')}
+                className="on-desktop talk"
+              >
+                <Chat siteKey={open.site_key} />
+              </Window>
+            )
+          }
+        </Await>
+      </Suspense>
       <Suspense>
         <Await resolve={ranking}>
           {(tallies) =>

@@ -48,5 +48,7 @@ export const flagPlatformName: Record<Schemas['Platform'], string> = {
   telegram: 'Só no Telegram',
 };
 
-// The agent is the one flag that isn't a command.
-export const flagName = (name: string) => (name === 'agent' ? 'A IA' : commandName(name));
+// The flags that aren't commands.
+const otherFlags: Record<string, string> = { agent: 'A IA', 'web-chat': 'O chat do site' };
+
+export const flagName = (name: string) => otherFlags[name] ?? commandName(name);

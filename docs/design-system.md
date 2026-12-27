@@ -40,6 +40,7 @@ They are in `web/src/ui/`.
 | Component | Use |
 |---|---|
 | `Window` | everything with a title bar. The title is the page's heading. With `desktop` it can be dragged, raised and closed |
+| `Marked` | a chat message's `*bold*`, `_italic_` and `~strike~`, never as HTML |
 | `Message` | one thing to say, with an icon: login, errors |
 | `Dialog` | the box with an OK that stops everything to say what went wrong |
 | `Tabs` | views of the same thing |
@@ -58,6 +59,6 @@ The classes that need no component: `button`, `.primary` for the one main action
 ## Limits
 
 - The policy in `web/public/_headers` allows only files from the site itself, so fonts come from
-  npm packages and there are no `data:` addresses.
+  npm packages. The exceptions are Turnstile, and the `data:` images the chat receives.
 - Below 1360 px the windows of the home stack. Below 760 px the sections go above the content.
 - With a finger, the title bar and its buttons grow.

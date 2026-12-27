@@ -124,6 +124,11 @@ class Settings(BaseSettings):
     agent_budget_enforce: bool = False
     owner_jids: str = ''
 
+    # The chat on the home (ADR 0020). It is closed without both, and without redis_url,
+    # web_origin and jwt_secret.
+    turnstile_site_key: str = ''
+    turnstile_secret: str = ''
+
     # ,bug files GitHub issues with this fine-grained token (Issues: write on this repo
     # only). Empty = the command replies it isn't configured. Named apart from
     # GITHUB_TOKEN so a CI runner's own token never turns filing on. Grafana and the
@@ -143,6 +148,10 @@ class Settings(BaseSettings):
     @property
     def panel_ready(self) -> bool:
         return bool(self.redis_url and self.web_origin) and self._signs_sessions
+
+    @property
+    def web_chat_ready(self) -> bool:
+        return bool(self.turnstile_site_key and self.turnstile_secret) and self.panel_ready
 
     @property
     def owner_ready(self) -> bool:

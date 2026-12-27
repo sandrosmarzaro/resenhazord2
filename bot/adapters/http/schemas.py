@@ -12,6 +12,7 @@ from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.member_session import MemberRole
 from bot.domain.models.owner_scope import OwnerScope
 from bot.domain.models.switches import Flag
+from bot.domain.models.web_answer import AnswerKind
 from bot.infrastructure.dead_letters import DeadLetters, LetterAction
 from bot.infrastructure.platform_supervisor import PlatformStatus
 
@@ -192,3 +193,31 @@ class ScheduleBody(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     at: AwareDatetime
+
+
+class WebChatInfo(BaseModel):
+    site_key: str
+
+
+class VisitorCheck(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    # As long as Turnstile makes them.
+    token: str = Field(max_length=2048, repr=False)
+
+
+class WebChatMessage(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    text: str = Field(min_length=1, max_length=200)
+
+
+class ChatPart(BaseModel):
+    text: str
+    # In base64. The browser finds out the format by itself.
+    image: str | None
+
+
+class WebChatAnswer(BaseModel):
+    kind: AnswerKind
+    parts: list[ChatPart]

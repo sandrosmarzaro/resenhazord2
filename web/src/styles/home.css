@@ -142,6 +142,112 @@
   animation-play-state: paused;
 }
 
+.talk:not(.minimized) {
+  height: 580px;
+}
+
+.talk.window .content:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+}
+
+.log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px 12px;
+  overflow-y: auto;
+  background: var(--desk) radial-gradient(var(--dot) 1px, transparent 1.5px) 0 0 / 12px 12px;
+  box-shadow: var(--sunken);
+}
+
+.balloon {
+  position: relative;
+  max-width: 86%;
+  padding: 8px 12px;
+  background: var(--face);
+  box-shadow: var(--raised);
+}
+
+/* The little corner that says who is talking. */
+.balloon::before {
+  position: absolute;
+  bottom: 0;
+  left: -6px;
+  width: 6px;
+  height: 6px;
+  background: inherit;
+  content: '';
+}
+
+.balloon.mine {
+  align-self: flex-end;
+  background: var(--pink-light);
+}
+
+.balloon.mine::before {
+  right: -6px;
+  left: auto;
+}
+
+.balloon p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.balloon img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 2px 0 6px;
+}
+
+.balloon .invites {
+  margin-top: 8px;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 8px 0;
+}
+
+.suggestions button {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+
+.chat form {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+}
+
+.chat input {
+  flex: 1;
+}
+
 .typed {
   overflow: hidden;
   animation: type 1.2s steps(28);
@@ -274,7 +380,6 @@
 
   .on-desktop.maximized {
     inset: 0 !important;
-    width: auto;
   }
 
   .invite {
@@ -284,15 +389,34 @@
   }
 
   .ranking.on-desktop {
-    top: 48px;
-    left: min(1000px, 100% - 330px);
-    width: 320px;
+    top: 480px;
+    left: 640px;
+    width: 326px;
+    max-height: 330px;
+  }
+
+  .ranking.on-desktop > .content {
+    max-height: 296px;
+    overflow-y: auto;
+  }
+
+  .talk:not(.minimized) {
+    top: 24px;
+    left: 980px;
+    width: min(680px, 100% - 984px);
+    height: 786px;
+  }
+
+  .on-desktop.maximized {
+    width: auto;
+    height: auto;
+    max-height: none;
   }
 
   .showcase {
     top: 480px;
     left: 116px;
-    width: 560px;
+    width: 510px;
     height: 330px;
   }
 

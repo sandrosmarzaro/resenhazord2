@@ -9,6 +9,7 @@ from bot.data.menu_messages import (
     MENU_GRUPO,
 )
 from bot.data.site import SITE_URL
+from bot.data.web_chat import WEB, WEB_COMMANDS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import (
     ArgType,
@@ -81,9 +82,14 @@ class MenuCommand(Command):
         return [
             command
             for command in self._registry.get_all()
-            if command.config.category
-            and (not platform or Platform.supports(command.config.platforms, platform))
+            if command.config.category and self._runs_on(command.config, platform)
         ]
+
+    @staticmethod
+    def _runs_on(config: CommandConfig, platform: str | None) -> bool:
+        if platform == WEB:
+            return config.name in WEB_COMMANDS
+        return not platform or Platform.supports(config.platforms, platform)
 
     def _build_menu(self, platform: str | None = None) -> str:
         grouped: dict[str | None, list[Command]] = {}
