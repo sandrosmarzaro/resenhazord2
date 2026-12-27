@@ -6,8 +6,6 @@ from contextlib import suppress
 from importlib import import_module
 from pathlib import Path
 
-from redis.asyncio import Redis
-
 from bot.application.chats.chat_settings import ChatSettings
 from bot.application.chats.config_service import ConfigService
 from bot.application.chats.group_names import GroupNames
@@ -16,6 +14,7 @@ from bot.application.commands.bot_core import BotCore
 from bot.application.commands.bot_switches import BotSwitches
 from bot.composition.agent import build_agent_graph, curation_capture
 from bot.composition.container import Container, UnavailableError
+from bot.composition.redis_client import redis_client
 from bot.domain.commands.base import Command
 from bot.domain.services.config.togglable_commands import TogglableCommands
 from bot.domain.services.group.group_admin import GroupAdminService
@@ -58,7 +57,7 @@ def register_all_commands(
     settings = settings or Settings()
     MongoDBConnection.configure(settings.mongodb_uri, settings.mongodb_db_name)
     Database.configure(settings.database_url)
-    executions = ExecutionStore(_redis(settings))
+    executions = ExecutionStore(redis_client(settings))
     config_store = CachedConfigStore(SqlConfigStore())
     registry = CommandRegistry()
     instances = {
@@ -78,7 +77,7 @@ def register_all_commands(
     return BotCore(
         agent,
         executions,
-        ConfigService(config_store, BotSwitches(SqlSwitchStore(), _redis(settings))),
+        ConfigService(config_store, BotSwitches(SqlSwitchStore(), redis_client(settings))),
         registry,
         LiveRoles(GroupAdminService(config_store, MongoDevList())),
         ChatSettings(config_store, TogglableCommands(registry)),
@@ -105,7 +104,7 @@ def subscriber_store(settings: Settings) -> SqlSubscriberStore | None:
 
 # None turns off a command that needs it, or the part of the command that does.
 def _adapters(settings: Settings) -> dict[type, object]:
-    redis, http = _redis(settings), HttpClient()
+    redis, http = redis_client(settings), HttpClient()
     drive = settings.discord_token and settings.discord_drive_guild_id
     token = settings.github_issues_token
     return {
@@ -144,7 +143,3 @@ def _values(settings: Settings, media_spool: Path | None) -> dict[str, object]:
         'spool': media_spool,
         'nargas_counter': IdempotentCounter('borges', 'nargas'),
     }
-
-
-def _redis(settings: Settings) -> Redis | None:
-    return Redis.from_url(settings.redis_url) if settings.redis_url else None

@@ -1,7 +1,6 @@
 import time
-from collections.abc import Awaitable
-from dataclasses import asdict, dataclass, replace
-from typing import Any, ClassVar, Protocol, TypedDict, cast
+from dataclasses import dataclass, replace
+from typing import Any, ClassVar
 
 import structlog
 from langchain_core.runnables import RunnableConfig
@@ -13,35 +12,22 @@ from bot.data.agent.agent_replies import ASK_AGAIN_QUESTION
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
 from bot.domain.models.agent.conversation import Conversation
-from bot.domain.models.agent.conversation_status import ConversationStatus
 from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
+from bot.infrastructure.llm.agent_turn import (
+    AgentTurnState,
+    Node,
+    ReplyNode,
+    conversation_of,
+    data_of,
+    decision_of,
+    dump,
+    with_context,
+)
 from bot.infrastructure.observability.metrics import record_agent_mapping
 
 logger = structlog.get_logger()
-
-
-class AgentTurnState(TypedDict, total=False, closed=True):
-    # Primitives only: the Redis checkpointer will refuse to deserialize custom types.
-    conversation: dict[str, Any]
-    intent: str
-    examples: list[tuple[str, str, float]]
-    decision: dict[str, Any]
-    result_text: str
-    result_jid: str
-
-
-class Node(Protocol):
-    # Nodes that only read state are sync, and LangGraph runs those in a thread. One that
-    # starts a task is async, to run in the loop.
-    def __call__(
-        self, state: AgentTurnState, config: RunnableConfig
-    ) -> dict[str, Any] | Awaitable[dict[str, Any]]: ...
-
-
-class ReplyNode(Protocol):
-    def __call__(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True)
@@ -105,23 +91,17 @@ class AgentGraphNodes:
             **replies,
         }
 
-    @staticmethod
-    def conversation_of(state: AgentTurnState) -> Conversation:
-        fields = dict(state.get('conversation') or {})
-        status = ConversationStatus(fields.pop('status', ConversationStatus.IDLE))
-        return Conversation(status=status, **fields)
-
     def _route_input(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
-        conversation = self.conversation_of(state).resumed(time.time())
+        conversation = conversation_of(state).resumed(time.time())
         return {
-            'conversation': self._dump(conversation),
-            'intent': str(conversation.intent(self._data(config).text)),
+            'conversation': dump(conversation),
+            'intent': str(conversation.intent(data_of(config).text)),
         }
 
     async def _retrieve_examples(
         self, state: AgentTurnState, config: RunnableConfig
     ) -> dict[str, Any]:
-        data = self._with_context(state, config)
+        data = with_context(state, config)
         examples = await self._selector.select(data.text)
         rows = [(example.text, example.command, example.score) for example in examples]
         direct = self._selector.direct_match(data, examples)
@@ -129,20 +109,20 @@ class AgentGraphNodes:
             return {'examples': rows, 'decision': {}}
         logger.info('agent_direct_match', example=direct.text, score=direct.score)
         decision = AgentDecision(AgentOutcome.DIRECT, command=direct.command)
-        return {'examples': rows, 'decision': self._dump(decision)}
+        return {'examples': rows, 'decision': dump(decision)}
 
     async def _call_llm(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
         examples = [RetrievedExample(*row) for row in state.get('examples', [])]
-        decision = await self._mapper.map(self._with_context(state, config), examples)
-        return {'decision': self._dump(decision)}
+        decision = await self._mapper.map(with_context(state, config), examples)
+        return {'decision': dump(decision)}
 
     def _execute(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
-        decision = self._decision(state)
+        decision = decision_of(state)
         self._feedback.executed(state.get('examples', []), decision.outcome, decision.command)
         return self._finish(decision, self._run(config, decision.command), Conversation())
 
     def _execute_proposed(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
-        command = self.conversation_of(state).proposed_command
+        command = conversation_of(state).proposed_command
         self._feedback.executed(state.get('examples', []), AgentOutcome.CONFIRMED, command)
         result = self._run(config, command)
         return self._finish(AgentDecision(AgentOutcome.CONFIRMED), result, Conversation())
@@ -150,33 +130,33 @@ class AgentGraphNodes:
     # Async with nothing to await: LangGraph runs a plain node in a thread, where the capture
     # couldn't start its background save.
     async def _confirm(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
-        curation_id = self._feedback.proposed(self._data(config), self._decision(state))
+        curation_id = self._feedback.proposed(data_of(config), decision_of(state))
         turn = self._propose(state, config)
         turn['conversation']['curation_id'] = curation_id
         return turn
 
     async def _deny(self, state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
-        self._feedback.denied(self.conversation_of(state), self._data(config).text)
+        self._feedback.denied(conversation_of(state), data_of(config).text)
         return self._ask_again(state, config)
 
     def _reply_node(self, spec: _ReplySpec) -> ReplyNode:
         def reply(state: AgentTurnState, config: RunnableConfig) -> dict[str, Any]:
-            decision = spec.fixed or self._decision(state)
+            decision = spec.fixed or decision_of(state)
             conversation = Conversation()
             if spec.keeps_waiting:
-                conversation = self.conversation_of(state).awaiting(
+                conversation = conversation_of(state).awaiting(
                     decision.text,
                     time.time(),
                     proposed_command=decision.command,
-                    request=self._data(config).text,
+                    request=data_of(config).text,
                 )
-            result = replace(self._data(config), text=f'{spec.prefix}{decision.text}')
+            result = replace(data_of(config), text=f'{spec.prefix}{decision.text}')
             return self._finish(decision, result, conversation)
 
         return reply
 
     def _run(self, config: RunnableConfig, command: str) -> CommandData:
-        return self._translator.translate(self._data(config), command.lstrip(','), '')
+        return self._translator.translate(data_of(config), command.lstrip(','), '')
 
     def _finish(
         self, decision: AgentDecision, result: CommandData, conversation: Conversation
@@ -185,36 +165,5 @@ class AgentGraphNodes:
         return {
             'result_text': result.text,
             'result_jid': result.jid,
-            'conversation': self._dump(conversation),
+            'conversation': dump(conversation),
         }
-
-    @staticmethod
-    def _dump(model: Conversation | AgentDecision) -> dict[str, Any]:
-        # StrEnum members become plain str so the checkpoint holds primitives only.
-        return {
-            key: str(value) if isinstance(value, str) else value
-            for key, value in asdict(model).items()
-        }
-
-    @staticmethod
-    def _decision(state: AgentTurnState) -> AgentDecision:
-        fields = state.get('decision') or {}
-        return AgentDecision(
-            AgentOutcome(fields['outcome']),
-            command=fields.get('command', ''),
-            text=fields.get('text', ''),
-            provider=fields.get('provider', ''),
-            prompt_version=fields.get('prompt_version', ''),
-            confidence=fields.get('confidence'),
-        )
-
-    @staticmethod
-    def _data(config: RunnableConfig) -> CommandData:
-        # data rides the config (ephemeral, never checkpointed); only primitives persist.
-        return cast('CommandData', (config.get('configurable') or {})['data'])
-
-    def _with_context(self, state: AgentTurnState, config: RunnableConfig) -> CommandData:
-        data = self._data(config)
-        # Quote wins: a quoted message already carries the bot's question as context.
-        question = self.conversation_of(state).question
-        return replace(data, quoted_text=data.quoted_text or question or None)

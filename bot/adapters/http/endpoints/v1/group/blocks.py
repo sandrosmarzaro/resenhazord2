@@ -10,7 +10,7 @@ from bot.adapters.http.auth.owner_auth import owner_from_the_panel
 from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
 from bot.adapters.http.endpoints.v1.bot.flags import Switches
 from bot.adapters.http.endpoints.v1.staff.devs import Roster, person_ids
-from bot.adapters.http.schemas import BlockBody, ListedBlock, NamedGroup
+from bot.adapters.http.schemas.group import BlockBody, ListedBlock, NamedGroup
 from bot.application.chats.people import People
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.global_block import BlockKind, GlobalBlock

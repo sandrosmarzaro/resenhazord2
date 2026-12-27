@@ -323,7 +323,7 @@ class TestAccessToken:
         self, command, two_tokens_route, cards_route, mocker
     ):
         data = GroupCommandDataFactory.build(text=', hs')
-        mocker.patch('bot.domain.commands.games.hearthstone.monotonic', side_effect=[0, 86000])
+        mocker.patch('bot.domain.services.game.battlenet_client.monotonic', side_effect=[0, 86000])
         cards_route.mock(side_effect=[*self.card_responses(), *self.card_responses()])
 
         await command.run(data)
@@ -337,7 +337,7 @@ class TestAccessToken:
     ):
         data = GroupCommandDataFactory.build(text=', hs')
         mocker.patch(
-            'bot.domain.commands.games.hearthstone.monotonic', side_effect=[0, 86340, 86340]
+            'bot.domain.services.game.battlenet_client.monotonic', side_effect=[0, 86340, 86340]
         )
         cards_route.mock(side_effect=[*self.card_responses(), *self.card_responses()])
 

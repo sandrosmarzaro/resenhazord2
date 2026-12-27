@@ -11,7 +11,8 @@ from redisvl.exceptions import RedisVLError
 
 from bot.domain.models.agent.agent_decision import AgentOutcome
 from bot.domain.models.agent.conversation import TurnIntent
-from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes, AgentTurnState
+from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
+from bot.infrastructure.llm.agent_turn import AgentTurnState, conversation_of
 
 if TYPE_CHECKING:
     from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -118,7 +119,7 @@ class GraphAgentOrchestrator:
     @classmethod
     def _after_llm(cls, state: AgentTurnState) -> str:
         outcome = state.get('decision', {}).get('outcome', AgentOutcome.UNRESOLVABLE)
-        if outcome == AgentOutcome.CLARIFY and AgentGraphNodes.conversation_of(state).exhausted:
+        if outcome == AgentOutcome.CLARIFY and conversation_of(state).exhausted:
             return 'menu_hint'
         return cls._ROUTES_FROM_LLM[outcome]
 

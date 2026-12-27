@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from bot.adapters.http.auth.owner_auth import owner_from_the_panel
 from bot.adapters.http.auth.staff_auth import staff_with
-from bot.adapters.http.schemas import DeadLetterActions
+from bot.adapters.http.schemas.bot import DeadLetterActions
 from bot.application.chats.group_names import GroupNames
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.owner_scope import OwnerScope

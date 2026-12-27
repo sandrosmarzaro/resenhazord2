@@ -1,11 +1,10 @@
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import datetime
-from typing import Any, ClassVar
+from typing import ClassVar
 from uuid import UUID
 
 from sqlalchemy import delete, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.domain.models.chats.announcement import (
     Announcement,
@@ -15,7 +14,11 @@ from bot.domain.models.chats.announcement import (
     StopReason,
     Target,
 )
-from bot.domain.models.people.audit_entry import Change
+from bot.infrastructure.announcements.announcement_change import (
+    AnnouncementChange,
+    audit,
+    described,
+)
 from bot.infrastructure.announcements.announcement_closing import close_when_done
 from bot.infrastructure.announcements.announcement_reading import read_announcements
 from bot.infrastructure.announcements.announcement_tables import (
@@ -23,7 +26,6 @@ from bot.infrastructure.announcements.announcement_tables import (
     AttachmentRow,
     DeliveryRow,
 )
-from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.database import Database
 
 
@@ -31,7 +33,7 @@ class SqlAnnouncementStore:
     """The announcements. Each change is saved together with its audit entry."""
 
     MAX_LISTED: ClassVar[int] = 50
-    _RETRACTABLE: ClassVar[frozenset[str]] = frozenset(
+    _RETRACTABLE: ClassVar[frozenset[AnnouncementStatus]] = frozenset(
         {AnnouncementStatus.STOPPED, AnnouncementStatus.DONE, AnnouncementStatus.RETRACTED}
     )
 
@@ -52,100 +54,73 @@ class SqlAnnouncementStore:
             row = await session.get(AnnouncementRow, draft.id, with_for_update=True)
             if row and row.status != AnnouncementStatus.DRAFT:
                 return False
-            before = self._described(row) if row else None
+            before = described(row) if row else None
             if row is None:
                 row = AnnouncementRow(id=draft.id, status=draft.status, created_by=actor)
                 session.add(row)
             row.text = draft.text
             row.audience = {'platforms': list(draft.platforms)}
             action = 'announcement.edit' if before else 'announcement.create'
-            await self._audit(session, actor, action, before, self._described(row))
+            await audit(session, actor, action, before, described(row))
             await session.commit()
             return True
 
     async def delete(self, actor: str, announcement_id: UUID) -> bool:
         """False unless it is a draft. A sent one is kept, as its deliveries are."""
-        async with Database.session() as session:
-            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
-            if row is None or row.status != AnnouncementStatus.DRAFT:
+        async with AnnouncementChange.of(announcement_id, AnnouncementStatus.DRAFT) as change:
+            if change is None:
                 return False
-            await self._audit(session, actor, 'announcement.delete', self._described(row), None)
-            await session.delete(row)
-            await session.commit()
+            await audit(change.session, actor, 'announcement.delete', change.before, None)
+            await change.session.delete(change.row)
+            await change.session.commit()
             return True
 
     async def send(self, actor: str, announcement: Announcement, targets: Sequence[Target]) -> bool:
         """Start a draft with these chats. False if it already started."""
-        async with Database.session() as session:
-            row = await session.get(AnnouncementRow, announcement.id, with_for_update=True)
+        async with AnnouncementChange.of(announcement.id, *AnnouncementStatus) as change:
             # Edited since it was read, the chats may be the wrong ones.
-            if row is None or await read_announcements(session, [row]) != [announcement]:
+            if change is None or await read_announcements(change.session, [change.row]) != [
+                announcement
+            ]:
                 return False
-            before = self._described(row)
-            row.status, row.scheduled_for = AnnouncementStatus.SENDING, None
-            session.add_all(
+            change.row.status, change.row.scheduled_for = AnnouncementStatus.SENDING, None
+            change.session.add_all(
                 DeliveryRow(
-                    announcement_id=row.id,
+                    announcement_id=announcement.id,
                     target=target.id,
                     platform=target.platform,
                     status=DeliveryStatus.WAITING,
                 )
                 for target in targets
             )
-            after = self._described(row) | {'chats': len(targets)}
-            await self._audit(session, actor, 'announcement.send', before, after)
-            await session.commit()
-            return True
+            return await change.save(actor, 'announcement.send', chats=len(targets))
 
     async def resume(self, actor: str, announcement_id: UUID) -> bool:
         """Go on with a stopped one, trying again the chats that surely didn't get it."""
-        async with Database.session() as session:
-            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
-            if row is None or row.status != AnnouncementStatus.STOPPED:
+        async with AnnouncementChange.of(announcement_id, AnnouncementStatus.STOPPED) as change:
+            if change is None:
                 return False
-            before = self._described(row)
-            row.status, row.stop_reason = AnnouncementStatus.SENDING, None
-            await session.execute(
-                update(DeliveryRow)
-                .where(
-                    DeliveryRow.announcement_id == row.id,
-                    DeliveryRow.status == DeliveryStatus.FAILED,
-                )
-                .values(status=DeliveryStatus.WAITING, error=None)
-            )
-            # Stopped at its last chat, there may be nothing left.
-            await close_when_done(session, row.id)
-            after = self._described(row)
-            await self._audit(session, actor, 'announcement.resume', before, after)
-            await session.commit()
-            return True
+            change.row.status, change.row.stop_reason = AnnouncementStatus.SENDING, None
+            await self._redo(change, DeliveryStatus.FAILED, DeliveryStatus.WAITING)
+            return await change.save(actor, 'announcement.resume')
 
     async def stop(self, actor: str, announcement_id: UUID, reason: StopReason) -> bool:
-        async with Database.session() as session:
-            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
-            if row is None or row.status != AnnouncementStatus.SENDING:
+        async with AnnouncementChange.of(announcement_id, AnnouncementStatus.SENDING) as change:
+            if change is None:
                 return False
-            before = self._described(row)
-            row.status, row.stop_reason = AnnouncementStatus.STOPPED, reason
-            after = self._described(row) | {'stop_reason': reason}
-            await self._audit(session, actor, 'announcement.stop', before, after)
-            await session.commit()
-            return True
+            change.row.status, change.row.stop_reason = AnnouncementStatus.STOPPED, reason
+            return await change.save(actor, 'announcement.stop', stop_reason=reason)
 
     async def schedule(self, actor: str, announcement_id: UUID, moment: datetime | None) -> bool:
         """Leave a draft to start by itself, or make a scheduled one a draft again."""
-        expected = AnnouncementStatus.DRAFT if moment else AnnouncementStatus.SCHEDULED
-        async with Database.session() as session:
-            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
-            if row is None or row.status != expected:
+        draft, scheduled = AnnouncementStatus.DRAFT, AnnouncementStatus.SCHEDULED
+        async with AnnouncementChange.of(announcement_id, draft if moment else scheduled) as change:
+            if change is None:
                 return False
-            before = self._described(row)
-            row.status = AnnouncementStatus.SCHEDULED if moment else AnnouncementStatus.DRAFT
-            row.scheduled_for = moment
+            change.row.status = scheduled if moment else draft
+            change.row.scheduled_for = moment
             action = 'announcement.schedule' if moment else 'announcement.unschedule'
-            await self._audit(session, actor, action, before, self._described(row))
-            await session.commit()
-            return True
+            return await change.save(actor, action)
 
     async def scheduled(self) -> list[Announcement]:
         """The next to start first."""
@@ -161,56 +136,36 @@ class SqlAnnouncementStore:
         self, actor: str, announcement_id: UUID, attachment: Attachment | None
     ) -> bool:
         """Replace a draft's attachment, or take it off. False once it was sent."""
-        async with Database.session() as session:
-            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
-            if row is None or row.status != AnnouncementStatus.DRAFT:
+        async with AnnouncementChange.of(announcement_id, AnnouncementStatus.DRAFT) as change:
+            if change is None:
                 return False
-            replaced = await session.scalar(
+            change.before['attachment'] = await change.session.scalar(
                 delete(AttachmentRow)
                 .where(AttachmentRow.announcement_id == announcement_id)
                 .returning(AttachmentRow.filename)
             )
             if attachment:
-                session.add(AttachmentRow(announcement_id=announcement_id, **asdict(attachment)))
-            after = self._described(row) | {'attachment': attachment and attachment.filename}
-            before = after | {'attachment': replaced}
-            await self._audit(session, actor, 'announcement.edit', before, after)
-            await session.commit()
-            return True
+                row = AttachmentRow(announcement_id=announcement_id, **asdict(attachment))
+                change.session.add(row)
+            filename = attachment and attachment.filename
+            return await change.save(actor, 'announcement.edit', attachment=filename)
 
     async def retract(self, actor: str, announcement_id: UUID) -> bool:
         """Start deleting it for everyone. Asked again, it retries what was kept."""
-        async with Database.session() as session:
-            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
-            if row is None or row.status not in self._RETRACTABLE:
+        async with AnnouncementChange.of(announcement_id, *self._RETRACTABLE) as change:
+            if change is None:
                 return False
-            before = self._described(row)
-            row.status = AnnouncementStatus.RETRACTING
-            await session.execute(
-                update(DeliveryRow)
-                .where(
-                    DeliveryRow.announcement_id == row.id,
-                    DeliveryRow.status == DeliveryStatus.KEPT,
-                )
-                .values(status=DeliveryStatus.SENT, error=None)
-            )
-            await close_when_done(session, row.id)
-            after = self._described(row)
-            await self._audit(session, actor, 'announcement.retract', before, after)
-            await session.commit()
-            return True
+            change.row.status = AnnouncementStatus.RETRACTING
+            await self._redo(change, DeliveryStatus.KEPT, DeliveryStatus.SENT)
+            return await change.save(actor, 'announcement.retract')
 
     @staticmethod
-    def _described(row: AnnouncementRow) -> dict[str, Any]:
-        at = row.scheduled_for and row.scheduled_for.isoformat()
-        return {'text': row.text, **row.audience, 'status': row.status, 'at': at}
-
-    @staticmethod
-    async def _audit(
-        session: AsyncSession,
-        actor: str,
-        action: str,
-        before: dict[str, Any] | None,
-        after: dict[str, Any] | None,
-    ) -> None:
-        await SqlAuditStore.record(session, Change(actor, action, 'announcement', before, after))
+    async def _redo(change: AnnouncementChange, ended: str, again: str) -> None:
+        announcement = change.row.id
+        await change.session.execute(
+            update(DeliveryRow)
+            .where(DeliveryRow.announcement_id == announcement, DeliveryRow.status == ended)
+            .values(status=again, error=None)
+        )
+        # There may be nothing left to do.
+        await close_when_done(change.session, announcement)

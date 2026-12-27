@@ -27,8 +27,6 @@ type EndListener = Callable[[CommandConfig, CommandData, BaseException | None], 
 
 
 class Command(ABC):
-    # The one span every platform's run goes through: spanmetrics turns its
-    # dimensions into per-command, per-platform latency and error rate.
     _TRACER: ClassVar[Tracer] = trace.get_tracer(__name__)
     _OUTCOME: ClassVar[str] = 'command.outcome'
     _MS_PER_SECOND: ClassVar[int] = 1000
@@ -77,8 +75,7 @@ class Command(ABC):
         }
         started, started_at = time.monotonic(), datetime.now(UTC)
         outcome, error_type, failure = 'success', None, None
-        # Exceptions are classified by hand: the automatic record would put the
-        # message, URL and query secrets included, on a span Tempo keeps unscrubbed.
+        # Classified by hand: the automatic record would store the URL and its secrets.
         with self._TRACER.start_as_current_span(
             'command.run',
             attributes=attributes,
@@ -104,8 +101,6 @@ class Command(ABC):
                 if error_type:
                     span.set_status(StatusCode.ERROR, error_type)
                 duration_ms = round((time.monotonic() - started) * self._MS_PER_SECOND)
-                # The one event per command, same fields on every platform, for an
-                # agent or a dashboard to query without knowing the call sites.
                 logger.info(
                     'command_completed',
                     command=self.config.name,
@@ -148,8 +143,7 @@ class Command(ABC):
         except Exception as error:
             if not is_transient(error):
                 raise
-            # Raised as the error the broker's retry ladder answers. Only the type in
-            # the detail: an httpx message carries the URL, query secrets and all.
+            # Only the type in the detail: an httpx message carries the URL's secrets.
             raise ExternalServiceError(
                 self.UPSTREAM_UNAVAILABLE, detail=type(error).__name__
             ) from error

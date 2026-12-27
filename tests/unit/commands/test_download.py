@@ -10,7 +10,7 @@ from bot.domain.exceptions import DownloadError
 from bot.domain.models.command.config import Platform
 from bot.domain.models.contents.message import Buffer, ImageContent, VideoContent
 from bot.domain.models.media.download_target import DownloadTarget
-from bot.domain.services.media.ytdlp import YtDlpService
+from bot.domain.services.media.ytdlp_photo import YtDlpPhoto
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -447,7 +447,7 @@ class TestImagePost:
     async def test_refuses_image_over_buffer_limit(self, command, image_post, mocker):
         data = GroupCommandDataFactory.build(text=',dl https://instagram.com/p/abc')
         image_post()
-        mocker.patch.object(YtDlpService, 'MAX_BUFFER', len(b'fake-image') - 1)
+        mocker.patch.object(YtDlpPhoto, 'MAX_BUFFER', len(b'fake-image') - 1)
 
         with pytest.raises(DownloadError) as exc_info:
             await command.run(data)
@@ -607,7 +607,7 @@ class TestXPhotoPost:
     @pytest.mark.anyio
     async def test_refuses_a_photo_over_the_buffer_limit(self, command, photo_tweet, mocker):
         photo_tweet()
-        mocker.patch.object(YtDlpService, 'MAX_BUFFER', len(b'photo-0') - 1)
+        mocker.patch.object(YtDlpPhoto, 'MAX_BUFFER', len(b'photo-0') - 1)
         data = self._data()
 
         with pytest.raises(DownloadError) as exc_info:

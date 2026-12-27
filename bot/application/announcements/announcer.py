@@ -1,15 +1,18 @@
 import asyncio
 import contextlib
-import secrets
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from typing import ClassVar
 from uuid import UUID
 
 import structlog
 
-from bot.application.announcements.announcement_pace import Pace, SessionLostError
+from bot.application.announcements.announcement_pace import SessionLostError
+from bot.application.announcements.announcement_route import (
+    AnnouncementRoute,
+    AnnouncementSender,
+    new_message_id,
+)
 from bot.domain.models.chats.announcement import (
     Announcement,
     Attachment,
@@ -25,39 +28,20 @@ from bot.infrastructure.announcements.delivery_store import SqlDeliveryStore
 
 logger = structlog.get_logger()
 
-# Sends to a chat and tells the message's id. A TimeoutError says it may have arrived, and
-# any other error that it surely didn't.
-type AnnouncementSender = Callable[[str, Notice], Awaitable[str]]
-type AnnouncementRetractor = Callable[[str, str], Awaitable[None]]
-
 
 class NotShownError(Exception):
     """Raised when the platform didn't take the test message."""
 
 
-@dataclass(frozen=True)
-class AnnouncementRoute:
-    """How announcements leave on one platform."""
-
-    to_group: AnnouncementSender
-    to_person: AnnouncementSender
-    retract: AnnouncementRetractor
-    pace: Pace
-
-
 class Announcer:
     """Sends the announcements, one chat at a time on each platform (ADR 0019)."""
 
-    # Who the audit names when it stops by itself.
     ACTOR: ClassVar[str] = 'bot'
     MAX_FAILURES: ClassVar[int] = 5
     SEND_SECONDS: ClassVar[int] = 90
     RETRY_SECONDS: ClassVar[int] = 60
     # Deleting isn't what gets a number banned, but all at once would still look odd.
     RETRACT_PAUSE_SECONDS: ClassVar[int] = 3
-    # How WhatsApp Web's own message ids look.
-    _ID_PREFIX: ClassVar[str] = '3EB0'
-    _ID_BYTES: ClassVar[int] = 9
 
     def __init__(
         self,
@@ -73,7 +57,6 @@ class Announcer:
             platform: asyncio.Event() for platform in Platform if platform is not Platform.ALL
         }
         self._failures: defaultdict[Platform, int] = defaultdict(int)
-        # The last one read, since the same goes to every chat.
         self._attachment: tuple[UUID, Attachment | None] | None = None
 
     def register(self, platform: Platform, route: AnnouncementRoute) -> None:
@@ -91,7 +74,7 @@ class Announcer:
             attachment = await self._deliveries.attachment(announcement.id)
             async with asyncio.timeout(self.SEND_SECONDS):
                 await self._platforms[platform].to_person(
-                    person, Notice(announcement.text, self._new_id(), attachment)
+                    person, Notice(announcement.text, new_message_id(), attachment)
                 )
         except Exception as error:
             logger.warning('announcement_test_failed', platform=platform, exc_info=True)
@@ -120,7 +103,6 @@ class Announcer:
 
     async def _work(self, platform: Platform) -> bool:
         """Do one thing. False when there is nothing to do."""
-        # What someone wants gone comes before what is still going out.
         if message := await self._deliveries.next_retraction(platform):
             await self._retract(platform, message)
             return True
@@ -165,7 +147,7 @@ class Announcer:
             return
         # Read first: once claimed, a chat that wasn't reached is never tried again.
         await self._attached(announcement)
-        delivery = await self._deliveries.claim(platform, self._new_id())
+        delivery = await self._deliveries.claim(platform, new_message_id())
         if delivery is None:
             return
         sender = route.to_person if delivery.is_person else route.to_group
@@ -188,8 +170,8 @@ class Announcer:
             refused = delivery.is_person and isinstance(failure, PersonRefusedError)
             logger.warning('announcement_not_delivered', platform=platform, exc_info=True)
         await self._deliveries.finish(delivery, status, message_id=message_id, error=error)
+        # Whoever blocked the bot can't stop it for everyone.
         if refused:
-            # Whoever blocked the bot can't stop it for everyone.
             return
         sent = status is DeliveryStatus.SENT
         self._failures[platform] = 0 if sent else self._failures[platform] + 1
@@ -200,7 +182,3 @@ class Announcer:
     async def _stop(self, announcement: UUID, reason: StopReason) -> None:
         await self._announcements.stop(self.ACTOR, announcement, reason)
         logger.warning('announcement_stopped', reason=reason)
-
-    @classmethod
-    def _new_id(cls) -> str:
-        return cls._ID_PREFIX + secrets.token_hex(cls._ID_BYTES).upper()

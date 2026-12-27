@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from bot.adapters.http.auth.member_auth import chat_key, suggester
 from bot.adapters.http.auth.owner_auth import owner_from_the_panel
 from bot.adapters.http.auth.staff_auth import staff_with
-from bot.adapters.http.schemas import ApprovalBody, SuggestionBody
+from bot.adapters.http.schemas.bot import ApprovalBody, SuggestionBody
 from bot.application.agent.curation import Curation
 from bot.application.chats.chat_settings import UnknownCommandError
 from bot.domain.models.agent.curation_item import CurationItem
