@@ -5,7 +5,6 @@ import structlog
 from bot.data.games.league_of_legends import (
     LOL_ROLE_EMOJIS,
     LOL_SPELL_EMOJIS,
-    LOL_VALID_SPELLS,
 )
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
@@ -85,7 +84,7 @@ class LeagueOfLegendsCommand(Command):
                     valid_spell_names = [
                         name
                         for name, spell in spells_data.items()
-                        if spell['name'] in LOL_VALID_SPELLS
+                        if spell['name'] in LOL_SPELL_EMOJIS
                     ]
                     chosen_spells = random.sample(valid_spell_names, 2)
 

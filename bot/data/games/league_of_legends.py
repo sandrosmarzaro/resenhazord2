@@ -9,21 +9,18 @@ LOL_ROLE_EMOJIS: frozendict[str, str] = frozendict(
     }
 )
 
+# From the "key" of each spell in Data Dragon's summoner.json.
 LOL_SPELL_BY_ID: frozendict[int, str] = frozendict(
     {
-        4: 'Flash',
         1: 'Cleanse',
         3: 'Exhaust',
+        4: 'Flash',
         6: 'Ghost',
         7: 'Heal',
         11: 'Smite',
-        12: 'Ignite',
-        13: 'Teleport',
-        14: 'Mark',
+        12: 'Teleport',
+        14: 'Ignite',
         21: 'Barrier',
-        32: 'Snowball',
-        33: 'Poro',
-        34: 'Tooth',
     }
 )
 
@@ -38,22 +35,8 @@ LOL_SPELL_EMOJIS: frozendict[str, str] = frozendict(
         'Ghost': '👻',
         'Cleanse': '💧',
         'Barrier': '🛡️',
-        'Mark': '🎯',
-        'Dash': '🏃',
     }
 )
-
-LOL_VALID_SPELLS: set[str] = {
-    'Flash',
-    'Ignite',
-    'Teleport',
-    'Smite',
-    'Heal',
-    'Exhaust',
-    'Ghost',
-    'Cleanse',
-    'Barrier',
-}
 
 LOL_ITEM_EMOJIS: frozendict[str, str] = frozendict(
     {
