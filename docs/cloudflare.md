@@ -95,10 +95,12 @@ widget. Until the core has both keys, the home has no chat.
 
 ## What Pages serves
 
-`vite build` writes three pages, and `web/public/_redirects` says which one answers:
+`vite build` writes the pages, and `web/public/_redirects` says which one answers:
 
 - `index.html`: the home, already rendered (`web/src/prerender.tsx`), so crawlers and
   assistants that run no JavaScript read it. The browser draws it again once the script loads.
+- `commands.html` and `commands/`: the list and a page for each command, rendered the same way,
+  and `sitemap.xml` with all of them.
 - `app.html`: an empty shell for `/login`, `/panel` and `/ops`, which stay out of the search. A new
   screen outside these three needs its line in `_redirects`, or it answers 404.
 - `404.html`: the same shell for every other address, answered as not found.

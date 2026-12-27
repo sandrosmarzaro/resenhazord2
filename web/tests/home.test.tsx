@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { open } from './open.js';
@@ -23,6 +23,15 @@ describe('home', () => {
 
     expect(await screen.findByText('Grupo do Discord, como membro.')).toBeTruthy();
     expect(window.location.pathname).toBe('/panel');
+  });
+
+  it.each(['Comandos', 'Ver os comandos'])('leads to the commands from %s', async (name) => {
+    open('/');
+
+    const main = within(await screen.findByRole('main'));
+    await userEvent.click(await main.findByRole('link', { name }));
+
+    expect(await screen.findByRole('heading', { name: 'Todos os comandos do bot' })).toBeTruthy();
   });
 
   it('ranks the most used commands', async () => {

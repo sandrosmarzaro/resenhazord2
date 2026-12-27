@@ -1,13 +1,13 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import html from '../index.html?raw';
-import { renderHome } from '../src/prerender.js';
+import { pages, renderBody, renderHead, renderSitemap } from '../src/prerender.js';
 import { HOME_TITLE } from '../src/useTitle.js';
 import { open } from './open.js';
 
 describe('the home without JavaScript', () => {
   it('says what the bot is and leads to it', async () => {
-    document.body.innerHTML = await renderHome();
+    document.body.innerHTML = await renderBody('/');
     onTestFinished(() => void (document.body.innerHTML = ''));
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
@@ -19,11 +19,11 @@ describe('the home without JavaScript', () => {
   });
 
   it('has no inline style, which the policy refuses', async () => {
-    expect(await renderHome()).not.toContain('style=');
+    expect(await renderBody('/')).not.toContain('style=');
   });
 
   it('does not tell the time of the build', async () => {
-    expect(await renderHome()).toContain('<time class="clock">--:--</time>');
+    expect(await renderBody('/')).toContain('<time class="clock">--:--</time>');
   });
 });
 
@@ -40,5 +40,34 @@ describe('the title of the tab', () => {
 
     await waitFor(() => expect(document.title).not.toBe(HOME_TITLE));
     expect(document.title).toMatch(/ \| Resenhazord$/);
+  });
+});
+
+describe('the pages of the commands', () => {
+  it('say everything without JavaScript', async () => {
+    document.body.innerHTML = await renderBody('/commands/figurinha');
+    onTestFinished(() => void (document.body.innerHTML = ''));
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Fazer figurinha com foto, GIF ou vídeo',
+    );
+    expect(screen.getByText(',figurinha circle')).toBeTruthy();
+  });
+
+  it('are found by their own title and address', () => {
+    const page = pages.find(({ path }) => path === '/commands/figurinha')!;
+
+    const head = renderHead(page);
+
+    expect(head).toContain('<title>Fazer figurinha com foto, GIF ou vídeo | Resenhazord</title>');
+    expect(head).toContain('href="https://resenhazord.smarzaro.dev/commands/figurinha"');
+    expect(head).toContain('"position":3');
+    expect(renderHead(pages[0]!)).not.toContain('"position":3');
+  });
+
+  it('are all in the sitemap, with the home', () => {
+    const addresses = renderSitemap().match(/<loc>/g);
+
+    expect(addresses).toHaveLength(pages.length + 1);
   });
 });

@@ -53,6 +53,10 @@ They are in `web/src/ui/`.
 `Page` (`web/src/Page.tsx`) is a panel screen: a window with the list of sections beside its
 content. A new section is a line in its table.
 
+The command pages (`/commands`) are documents: a window with `.document` and a white sheet to
+read, `.document-body`. The list comes from the bot with `uv run task web:commands`, and the text
+of each one is in `web/src/commands/guides.ts`. A command with no text there fails a test.
+
 The classes that need no component: `button`, `.primary` for the one main action of a screen,
 `.quiet` for one that looks like a link, `.toolbar`, `.checks`, `.rows`, `.cards`, `.lamp`,
 `.meter` and `.terminal`.

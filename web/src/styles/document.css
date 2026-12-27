@@ -1,0 +1,81 @@
+/* A page to read, on a white sheet. */
+.document {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.document.maximized {
+  max-width: none;
+}
+
+.document-body {
+  padding: 20px;
+  background: var(--paper);
+  box-shadow: var(--sunken);
+}
+
+.document-body h1 {
+  margin: 8px 0 12px;
+  font-size: 2rem;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.document-body .lead {
+  font-size: 1.0625rem;
+}
+
+.document-body .group-box {
+  margin-top: 24px;
+}
+
+.document-body .group-box > h2 {
+  background: var(--paper);
+}
+
+.catalog {
+  display: grid;
+  gap: 2px 16px;
+}
+
+.catalog li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 12px;
+}
+
+.catalog a {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  font-family: var(--label);
+}
+
+.examples {
+  margin: 0 0 12px;
+}
+
+.examples div + div {
+  margin-top: 12px;
+}
+
+.examples dd {
+  margin: 2px 0 0;
+  color: var(--light);
+}
+
+@media (max-width: 760px) {
+  .document-body {
+    padding: 14px 10px;
+  }
+
+  .catalog li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 0;
+  }
+
+  .catalog a {
+    min-height: 28px;
+  }
+}

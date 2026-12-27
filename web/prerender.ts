@@ -1,8 +1,18 @@
 import { runnerImport, type Plugin } from 'vite';
 
 const ROOT = '<div id="root"></div>';
+const TITLE = '<title>Resenhazord</title>';
 
-/** Writes the home into index.html, and the page Cloudflare answers unknown addresses with. */
+const load = async () =>
+  (await runnerImport<typeof import('./src/prerender.js')>('./src/prerender.tsx')).module;
+
+const fill = (html: string, body: string) =>
+  html.replace(ROOT, () => `<div id="root">${body}</div>`);
+
+/**
+ * Writes the home and the page of each command ready to read, their sitemap, and the page
+ * Cloudflare answers unknown addresses with.
+ */
 export function prerender(): Plugin {
   return {
     name: 'prerender',
@@ -12,16 +22,24 @@ export function prerender(): Plugin {
       order: 'post',
       async handler(html, { path }) {
         if (path !== '/index.html') return html;
-        const { module } =
-          await runnerImport<typeof import('./src/prerender.js')>('./src/prerender.tsx');
-        const home = await module.renderHome();
-        return html.replace(ROOT, () => `<div id="root">${home}</div>`);
+        const { renderBody } = await load();
+        return fill(html, await renderBody('/'));
       },
     },
-    generateBundle(_options, bundle) {
-      const shell = bundle['app.html'];
-      if (shell?.type !== 'asset') throw new Error('The build has no app.html');
-      this.emitFile({ type: 'asset', fileName: '404.html', source: shell.source });
+    async generateBundle(_options, bundle) {
+      const app = bundle['app.html'];
+      if (app?.type !== 'asset') throw new Error('The build has no app.html');
+      const shell = app.source.toString();
+      const write = (fileName: string, source: string) =>
+        this.emitFile({ type: 'asset', fileName, source });
+
+      const { pages, renderBody, renderHead, renderSitemap } = await load();
+      write('404.html', shell);
+      write('sitemap.xml', renderSitemap());
+      for (const page of pages) {
+        const html = shell.replace(TITLE, () => renderHead(page));
+        write(`${page.path.slice(1)}.html`, fill(html, await renderBody(page.path)));
+      }
     },
   };
 }
