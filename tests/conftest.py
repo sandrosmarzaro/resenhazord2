@@ -4,6 +4,7 @@ from typing import Any
 
 import httpx
 import pytest
+import structlog
 from faker import Faker
 from PIL import Image
 from pydantic import BaseModel
@@ -18,6 +19,14 @@ from bot.infrastructure.mongodb import MongoDBConnection
 from bot.infrastructure.switch_store import SqlSwitchStore
 
 TEST_BOT_JID = '5500000000000@s.whatsapp.net'
+
+# The default draws each traceback with its source, which takes seconds over the files mutmut writes.
+structlog.configure(
+    processors=[
+        *structlog.get_config()['processors'][:-1],
+        structlog.dev.ConsoleRenderer(exception_formatter=structlog.dev.plain_traceback),
+    ]
+)
 
 
 class TestSettings(BaseModel):
