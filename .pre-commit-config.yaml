@@ -48,6 +48,12 @@ repos:
         language: system
         files: ^(bot|tests)/
         pass_filenames: false
+      - id: architecture-gate
+        name: python architecture gate
+        entry: uv run task architecture
+        language: system
+        files: ^(bot|scripts)/
+        pass_filenames: false
       - id: gateway-lint
         name: gateway eslint
         entry: bash -c 'cd gateway && bun lint'
