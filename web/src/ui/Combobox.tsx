@@ -29,6 +29,8 @@ export default function Combobox({ choices, onChange, onChoose, onKeyDown, ...in
     onChoose(choice);
   };
   const press = (event: KeyboardEvent<HTMLInputElement>) => {
+    // The key belongs to the character being composed, as in Japanese.
+    if (event.nativeEvent.isComposing) return;
     const selected = choices[at];
     const keys: Record<string, (() => void) | undefined> = {
       ArrowDown: () => setAt((at + 1) % choices.length),
