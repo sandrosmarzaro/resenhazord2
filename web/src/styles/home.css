@@ -71,7 +71,8 @@
   background: #000 radial-gradient(#3a3a3a 1px, transparent 1.5px) 0 0 / 10px 10px;
   box-shadow: var(--sunken);
   object-fit: contain;
-  object-position: right top;
+  /* The leg stands on the edge of the window. */
+  object-position: right bottom;
 }
 
 .invites {
@@ -256,6 +257,7 @@
   .invite-body img {
     height: 220px;
     object-fit: cover;
+    object-position: right top;
   }
 
   .invites li,
