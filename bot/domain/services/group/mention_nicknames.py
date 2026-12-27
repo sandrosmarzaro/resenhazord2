@@ -27,7 +27,7 @@ class MentionNicknames:
     async def drop(self, chat_jid: str, nickname: str) -> str | None:
         """The name of the list that lost the nickname, or None when it is nobody's."""
         owner = await self._owner(chat_jid, nickname)
-        if owner is None or not await self._nicknames.remove(chat_jid, nickname):
+        if owner is None or not await self._nicknames.remove(chat_jid, owner.name, nickname):
             return None
         return owner.name
 

@@ -49,6 +49,7 @@ class TestMentionNicknameStore:
     async def test_a_removed_one_is_free_again(self):
         await NICKNAMES.add(CHAT, 'lol', 'league')
 
-        assert await NICKNAMES.remove(CHAT, 'league')
-        assert not await NICKNAMES.remove(CHAT, 'league')
+        assert not await NICKNAMES.remove(CHAT, 'cs', 'league')
+        assert await NICKNAMES.remove(CHAT, 'lol', 'league')
+        assert not await NICKNAMES.remove(CHAT, 'lol', 'league')
         assert await NICKNAMES.add(CHAT, 'cs', 'league')

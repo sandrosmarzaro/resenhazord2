@@ -204,13 +204,14 @@ class TestWhoIsMissing:
         assert content.mentions == [SENDER]
 
     @pytest.mark.anyio
-    async def test_a_date_kept_under_the_lid_counts(
-        self, command, birthday_calendar, mock_whatsapp
+    @pytest.mark.parametrize('registered', [BOB, ALICE])
+    async def test_a_date_kept_under_either_id_counts(
+        self, command, birthday_calendar, mock_whatsapp, registered
     ):
         participants = [{'id': BOB, 'phoneNumber': ALICE}]
         mock_whatsapp.group_metadata.return_value = {'participants': participants}
 
-        content = await self._listed(command, birthday_calendar, BOB)
+        content = await self._listed(command, birthday_calendar, registered)
 
         assert content.text.endswith('Todo mundo do grupo já tem data!')
 
@@ -225,6 +226,7 @@ class TestWhoIsMissing:
         content = await self._listed(command, birthday_calendar, SENDER)
 
         assert content.text.endswith('1 do grupo, com o número escondido')
+        assert '5511999990001' not in content.text
 
     @pytest.mark.anyio
     async def test_a_big_group_ends_in_a_count(self, command, birthday_calendar, mock_whatsapp):

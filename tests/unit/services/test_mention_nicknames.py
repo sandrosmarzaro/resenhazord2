@@ -56,7 +56,7 @@ class TestDrop:
         store.remove.return_value = True
 
         assert await nicknames.drop(CHAT, 'league') == 'lol'
-        store.remove.assert_awaited_once_with(CHAT, 'league')
+        store.remove.assert_awaited_once_with(CHAT, 'lol', 'league')
 
     @pytest.mark.anyio
     async def test_the_name_of_a_list_is_no_nickname(self, nicknames, store):

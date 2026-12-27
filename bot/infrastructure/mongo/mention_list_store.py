@@ -81,9 +81,9 @@ class MentionNicknameStore:
         )
         return result.modified_count > 0
 
-    async def remove(self, chat_jid: str, nickname: str) -> bool:
+    async def remove(self, chat_jid: str, name: str, nickname: str) -> bool:
         result = await _lists().update_one(
-            {'_id': chat_jid, 'groups.nicknames': nickname},
-            {'$pull': {'groups.$[].nicknames': nickname}},
+            {'_id': chat_jid, 'groups': {'$elemMatch': {'name': name, 'nicknames': nickname}}},
+            {'$pull': {'groups.$.nicknames': nickname}},
         )
         return result.modified_count > 0
