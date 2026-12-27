@@ -150,6 +150,22 @@ class TestDynamicMenu:
         assert 'status' in text
         assert 'visualização única' in text
 
+    @pytest.mark.parametrize('platform', ['web', 'discord', 'telegram'])
+    @pytest.mark.anyio
+    async def test_leaves_the_media_options_out_where_they_do_not_exist(
+        self, command, registry, platform
+    ):
+        from bot.domain.commands.d20 import D20Command
+
+        registry.register(D20Command())
+        registry.register(command)
+        data = GroupCommandDataFactory.build(text=',menu', platform=platform)
+
+        messages = await command.run(data)
+
+        assert ',d20' in messages[0].content.text
+        assert 'visualização única' not in messages[0].content.text
+
     @pytest.mark.anyio
     async def test_skips_commands_without_category(self, command, registry, mocker):
         from bot.domain.commands.base import CommandConfig

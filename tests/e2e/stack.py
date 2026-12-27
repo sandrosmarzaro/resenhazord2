@@ -1,3 +1,4 @@
+import http
 import http.server
 import os
 import socket
@@ -7,6 +8,7 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from fnmatch import fnmatch
 from functools import partial
 from pathlib import Path
 
@@ -62,15 +64,27 @@ def build_panel(outdir: Path, api_origin: str) -> None:
 
 
 class _Pages(http.server.SimpleHTTPRequestHandler):
-    # As Cloudflare Pages: the files, index.html for any other path, and _headers on all.
+    # As Cloudflare Pages: the files, _redirects, 404.html for the rest, and _headers on all.
     def __init__(self, *args, api_origin: str, **kwargs) -> None:
         self._api_origin = api_origin
         super().__init__(*args, **kwargs)
 
     def do_GET(self) -> None:
-        if not Path(self.translate_path(self.path)).is_file():
-            self.path = '/index.html'
+        root = Path(self.directory)
+        path = self.path.partition('?')[0]
+        if any(fnmatch(path, rule) for rule in self._rules()):
+            self.path = '/app.html'
+        elif path != '/' and not Path(self.translate_path(path)).is_file():
+            self.send_response(http.HTTPStatus.NOT_FOUND)
+            self.send_header('Content-Type', 'text/html')
+            self.end_headers()
+            self.wfile.write((root / '404.html').read_bytes())
+            return
         super().do_GET()
+
+    def _rules(self) -> list[str]:
+        rules = (Path(self.directory) / '_redirects').read_text().splitlines()
+        return [rule.split()[0] for rule in rules]
 
     def end_headers(self) -> None:
         for line in (Path(self.directory) / '_headers').read_text().splitlines():

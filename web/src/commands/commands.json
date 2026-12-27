@@ -1,0 +1,612 @@
+[
+  {
+    "name": "add",
+    "aliases": [],
+    "category": "group",
+    "platforms": [
+      "whatsapp"
+    ],
+    "group_only": true,
+    "in_chat": false
+  },
+  {
+    "name": "adm",
+    "aliases": [],
+    "category": "group",
+    "platforms": [
+      "whatsapp"
+    ],
+    "group_only": true,
+    "in_chat": false
+  },
+  {
+    "name": "alcorão",
+    "aliases": [
+      "quran"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "animal",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "anime",
+    "aliases": [
+      "manga"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "avisos",
+    "aliases": [],
+    "category": "other",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": false
+  },
+  {
+    "name": "ban",
+    "aliases": [],
+    "category": "group",
+    "platforms": [
+      "whatsapp"
+    ],
+    "group_only": true,
+    "in_chat": false
+  },
+  {
+    "name": "bandeira",
+    "aliases": [
+      "flag"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "bicho",
+    "aliases": [],
+    "category": "info",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "borges",
+    "aliases": [],
+    "category": "other",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": false
+  },
+  {
+    "name": "bíblia",
+    "aliases": [
+      "bible"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "carro",
+    "aliases": [
+      "car"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "carta",
+    "aliases": [
+      "card"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "cerveja",
+    "aliases": [
+      "beer"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "comida",
+    "aliases": [
+      "food"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "config",
+    "aliases": [],
+    "category": "group",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": false
+  },
+  {
+    "name": "cr",
+    "aliases": [
+      "clashroyale"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "d20",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "dl",
+    "aliases": [
+      "baixar"
+    ],
+    "category": "download",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": false
+  },
+  {
+    "name": "drive",
+    "aliases": [],
+    "category": "group",
+    "platforms": [
+      "whatsapp"
+    ],
+    "group_only": true,
+    "in_chat": false
+  },
+  {
+    "name": "extrair",
+    "aliases": [
+      "extract"
+    ],
+    "category": "download",
+    "platforms": [
+      "whatsapp"
+    ],
+    "group_only": false,
+    "in_chat": false
+  },
+  {
+    "name": "fato",
+    "aliases": [
+      "fact"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "filme",
+    "aliases": [
+      "série",
+      "movie",
+      "series"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "fipe",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "game",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "grupo",
+    "aliases": [
+      "group"
+    ],
+    "category": "group",
+    "platforms": [
+      "whatsapp"
+    ],
+    "group_only": true,
+    "in_chat": false
+  },
+  {
+    "name": "horóscopo",
+    "aliases": [
+      "horoscope"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "hs",
+    "aliases": [
+      "hearthstone"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "jackpot",
+    "aliases": [
+      "slot",
+      "caçaníqueis",
+      "tigrinho"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "jogador",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "links",
+    "aliases": [
+      "convite",
+      "invite"
+    ],
+    "category": "other",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "lol",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "lua",
+    "aliases": [
+      "moon"
+    ],
+    "category": "info",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "mateus",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "menu",
+    "aliases": [],
+    "category": "other",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "moeda",
+    "aliases": [
+      "currency"
+    ],
+    "category": "info",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "mtg",
+    "aliases": [
+      "magic"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "música",
+    "aliases": [
+      "music"
+    ],
+    "category": "download",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": false
+  },
+  {
+    "name": "niver",
+    "aliases": [
+      "aniversario",
+      "aniversário",
+      "birthday"
+    ],
+    "category": "group",
+    "platforms": [
+      "whatsapp"
+    ],
+    "group_only": true,
+    "in_chat": false
+  },
+  {
+    "name": "oi",
+    "aliases": [
+      "hi"
+    ],
+    "category": "other",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "placar",
+    "aliases": [
+      "score"
+    ],
+    "category": "info",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "pokémon",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "pokémontcg",
+    "aliases": [
+      "ptcg"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "puppy",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "reels",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": false
+  },
+  {
+    "name": "screener",
+    "aliases": [
+      "heatmap",
+      "mapa"
+    ],
+    "category": "info",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "short",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": false
+  },
+  {
+    "name": "status",
+    "aliases": [],
+    "category": "group",
+    "platforms": [
+      "whatsapp"
+    ],
+    "group_only": true,
+    "in_chat": false
+  },
+  {
+    "name": "stic",
+    "aliases": [
+      "fig",
+      "figurinha",
+      "sticker"
+    ],
+    "category": "download",
+    "platforms": [
+      "whatsapp"
+    ],
+    "group_only": false,
+    "in_chat": false
+  },
+  {
+    "name": "tabela",
+    "aliases": [
+      "table"
+    ],
+    "category": "info",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "time",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "torá",
+    "aliases": [
+      "torah"
+    ],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "ygo",
+    "aliases": [],
+    "category": "random",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": true
+  },
+  {
+    "name": "áudio",
+    "aliases": [],
+    "category": "download",
+    "platforms": [
+      "all"
+    ],
+    "group_only": false,
+    "in_chat": false
+  }
+]

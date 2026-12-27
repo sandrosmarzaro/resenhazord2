@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "resenhazord2-core"
-version = "2.35.0"
+version = "2.36.0"
 description = "Python core for Resenhazord2 WhatsApp bot"
 requires-python = ">=3.15"
 dependencies = [
@@ -103,6 +103,7 @@ complexity = "xenon --max-absolute B --max-modules B --max-average B bot/ script
 "check:ts" = "cd gateway && bun lint && bun typecheck && bun format:check"
 "check:web" = "cd web && bun lint && bun typecheck && bun format:check && bun types:check"
 "web:types" = "python -m scripts.export_openapi > web/openapi.json.new && mv web/openapi.json.new web/openapi.json && cd web && bun run types"
+"web:commands" = "python -m scripts.export_commands > web/commands.json.new && mv web/commands.json.new web/src/commands/commands.json"
 "cov:web" = "cd web && bun run test:coverage && cd .. && diff-cover web/coverage/cobertura-coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
 "cov:py" = "pytest && diff-cover coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
 "cov:ts" = "cd gateway && bun run test:coverage && cd .. && diff-cover gateway/coverage/cobertura-coverage.xml --compare-branch=origin/develop --fail-under=100 --branch-coverage"
@@ -140,7 +141,7 @@ exclude = ["tests/"]
 
 [tool.commitizen]
 name = "cz_customize"
-version = "2.35.0"
+version = "2.36.0"
 tag_format = "v$version"
 version_files = ["pyproject.toml:version"]
 changelog_file = "CHANGELOG.md"

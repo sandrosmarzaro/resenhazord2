@@ -1,0 +1,868 @@
+{
+  "alcorão": [
+    {
+      "label": {
+        "pt": "Língua",
+        "en": "Language"
+      },
+      "values": [
+        {
+          "value": "ar",
+          "label": {
+            "pt": "Árabe",
+            "en": "Arabic"
+          }
+        },
+        {
+          "value": "pt",
+          "label": {
+            "pt": "Português",
+            "en": "Portuguese"
+          }
+        }
+      ]
+    }
+  ],
+  "anime": [
+    {
+      "label": {
+        "pt": "Só entre os melhores",
+        "en": "Only from the best"
+      },
+      "hint": "100",
+      "before": "top "
+    }
+  ],
+  "bandeira": [
+    {
+      "label": {
+        "pt": "Detalhes",
+        "en": "Details"
+      },
+      "values": [
+        {
+          "value": "detail",
+          "label": {
+            "pt": "Com detalhes",
+            "en": "With details"
+          }
+        }
+      ]
+    }
+  ],
+  "bicho": [
+    {
+      "label": {
+        "pt": "Estado",
+        "en": "State"
+      },
+      "values": [
+        {
+          "value": "rio",
+          "label": {
+            "pt": "Rio de Janeiro",
+            "en": "Rio de Janeiro"
+          }
+        },
+        {
+          "value": "sp",
+          "label": {
+            "pt": "São Paulo",
+            "en": "São Paulo"
+          }
+        },
+        {
+          "value": "mg",
+          "label": {
+            "pt": "Minas Gerais",
+            "en": "Minas Gerais"
+          }
+        },
+        {
+          "value": "ba",
+          "label": {
+            "pt": "Bahia",
+            "en": "Bahia"
+          }
+        },
+        {
+          "value": "go",
+          "label": {
+            "pt": "Goiás",
+            "en": "Goiás"
+          }
+        },
+        {
+          "value": "ce",
+          "label": {
+            "pt": "Ceará",
+            "en": "Ceará"
+          }
+        }
+      ]
+    }
+  ],
+  "bíblia": [
+    {
+      "label": {
+        "pt": "Trecho",
+        "en": "Verse"
+      },
+      "hint": "João 3:16"
+    }
+  ],
+  "carro": [
+    {
+      "label": {
+        "pt": "Fonte",
+        "en": "Source"
+      },
+      "values": [
+        {
+          "value": "wiki",
+          "label": {
+            "pt": "Wikipédia",
+            "en": "Wikipedia"
+          }
+        }
+      ]
+    }
+  ],
+  "cr": [
+    {
+      "label": {
+        "pt": "Quantas",
+        "en": "How many"
+      },
+      "values": [
+        {
+          "value": "deck",
+          "label": {
+            "pt": "Um deck inteiro",
+            "en": "A whole deck"
+          }
+        }
+      ]
+    }
+  ],
+  "fato": [
+    {
+      "label": {
+        "pt": "De quando",
+        "en": "When"
+      },
+      "values": [
+        {
+          "value": "hoje",
+          "label": {
+            "pt": "De hoje",
+            "en": "Today"
+          }
+        }
+      ]
+    }
+  ],
+  "filme": [
+    {
+      "label": {
+        "pt": "Só entre os melhores",
+        "en": "Only from the best"
+      },
+      "hint": "100",
+      "before": "top "
+    }
+  ],
+  "game": [
+    {
+      "label": {
+        "pt": "Fonte",
+        "en": "Source"
+      },
+      "values": [
+        {
+          "value": "rawg",
+          "label": {
+            "pt": "RAWG",
+            "en": "RAWG"
+          }
+        },
+        {
+          "value": "igdb",
+          "label": {
+            "pt": "IGDB",
+            "en": "IGDB"
+          }
+        }
+      ]
+    }
+  ],
+  "horóscopo": [
+    {
+      "label": {
+        "pt": "Signo",
+        "en": "Sign"
+      },
+      "required": true,
+      "values": [
+        {
+          "value": "áries",
+          "label": {
+            "pt": "Áries",
+            "en": "Aries"
+          }
+        },
+        {
+          "value": "touro",
+          "label": {
+            "pt": "Touro",
+            "en": "Taurus"
+          }
+        },
+        {
+          "value": "gêmeos",
+          "label": {
+            "pt": "Gêmeos",
+            "en": "Gemini"
+          }
+        },
+        {
+          "value": "câncer",
+          "label": {
+            "pt": "Câncer",
+            "en": "Cancer"
+          }
+        },
+        {
+          "value": "leão",
+          "label": {
+            "pt": "Leão",
+            "en": "Leo"
+          }
+        },
+        {
+          "value": "virgem",
+          "label": {
+            "pt": "Virgem",
+            "en": "Virgo"
+          }
+        },
+        {
+          "value": "libra",
+          "label": {
+            "pt": "Libra",
+            "en": "Libra"
+          }
+        },
+        {
+          "value": "escorpião",
+          "label": {
+            "pt": "Escorpião",
+            "en": "Scorpio"
+          }
+        },
+        {
+          "value": "sagitário",
+          "label": {
+            "pt": "Sagitário",
+            "en": "Sagittarius"
+          }
+        },
+        {
+          "value": "capricórnio",
+          "label": {
+            "pt": "Capricórnio",
+            "en": "Capricorn"
+          }
+        },
+        {
+          "value": "aquário",
+          "label": {
+            "pt": "Aquário",
+            "en": "Aquarius"
+          }
+        },
+        {
+          "value": "peixes",
+          "label": {
+            "pt": "Peixes",
+            "en": "Pisces"
+          }
+        }
+      ]
+    }
+  ],
+  "hs": [
+    {
+      "label": {
+        "pt": "Quantas",
+        "en": "How many"
+      },
+      "values": [
+        {
+          "value": "booster",
+          "label": {
+            "pt": "Um pacote de cartas",
+            "en": "A pack of cards"
+          }
+        }
+      ]
+    }
+  ],
+  "jogador": [
+    {
+      "label": {
+        "pt": "Liga",
+        "en": "League"
+      },
+      "values": [
+        {
+          "value": "br",
+          "label": {
+            "pt": "Brasileirão",
+            "en": "Brazil"
+          }
+        },
+        {
+          "value": "pl",
+          "label": {
+            "pt": "Inglês",
+            "en": "England"
+          }
+        },
+        {
+          "value": "la",
+          "label": {
+            "pt": "Espanhol",
+            "en": "Spain"
+          }
+        },
+        {
+          "value": "sa",
+          "label": {
+            "pt": "Italiano",
+            "en": "Italy"
+          }
+        },
+        {
+          "value": "bl",
+          "label": {
+            "pt": "Alemão",
+            "en": "Germany"
+          }
+        },
+        {
+          "value": "l1",
+          "label": {
+            "pt": "Francês",
+            "en": "France"
+          }
+        },
+        {
+          "value": "ar",
+          "label": {
+            "pt": "Argentino",
+            "en": "Argentina"
+          }
+        }
+      ]
+    },
+    {
+      "label": {
+        "pt": "Só entre os melhores",
+        "en": "Only from the best"
+      },
+      "hint": "50",
+      "before": "top "
+    }
+  ],
+  "lol": [
+    {
+      "label": {
+        "pt": "Detalhes",
+        "en": "Details"
+      },
+      "values": [
+        {
+          "value": "build",
+          "label": {
+            "pt": "Com a build",
+            "en": "With the build"
+          }
+        }
+      ]
+    }
+  ],
+  "menu": [
+    {
+      "label": {
+        "pt": "Comando",
+        "en": "Command"
+      },
+      "hint": "placar"
+    }
+  ],
+  "moeda": [
+    {
+      "label": {
+        "pt": "Valor",
+        "en": "Amount"
+      },
+      "hint": "50"
+    },
+    {
+      "label": {
+        "pt": "Moeda",
+        "en": "Currency"
+      },
+      "values": [
+        {
+          "value": "dolar",
+          "label": {
+            "pt": "Dólar",
+            "en": "Dollar"
+          }
+        },
+        {
+          "value": "euro",
+          "label": {
+            "pt": "Euro",
+            "en": "Euro"
+          }
+        },
+        {
+          "value": "libra",
+          "label": {
+            "pt": "Libra",
+            "en": "Pound"
+          }
+        },
+        {
+          "value": "peso",
+          "label": {
+            "pt": "Peso argentino",
+            "en": "Argentine peso"
+          }
+        },
+        {
+          "value": "bitcoin",
+          "label": {
+            "pt": "Bitcoin",
+            "en": "Bitcoin"
+          }
+        },
+        {
+          "value": "ethereum",
+          "label": {
+            "pt": "Ethereum",
+            "en": "Ethereum"
+          }
+        },
+        {
+          "value": "ouro",
+          "label": {
+            "pt": "Ouro",
+            "en": "Gold"
+          }
+        },
+        {
+          "value": "robux",
+          "label": {
+            "pt": "Robux",
+            "en": "Robux"
+          }
+        }
+      ]
+    }
+  ],
+  "mtg": [
+    {
+      "label": {
+        "pt": "Quantas",
+        "en": "How many"
+      },
+      "values": [
+        {
+          "value": "booster",
+          "label": {
+            "pt": "Um pacote de cartas",
+            "en": "A pack of cards"
+          }
+        }
+      ]
+    }
+  ],
+  "placar": [
+    {
+      "label": {
+        "pt": "Quais jogos",
+        "en": "Which matches"
+      },
+      "values": [
+        {
+          "value": "now",
+          "label": {
+            "pt": "Ao vivo",
+            "en": "Live"
+          }
+        },
+        {
+          "value": "next",
+          "label": {
+            "pt": "Próximos",
+            "en": "Next"
+          }
+        },
+        {
+          "value": "past",
+          "label": {
+            "pt": "Encerrados",
+            "en": "Finished"
+          }
+        }
+      ]
+    }
+  ],
+  "pokémon": [
+    {
+      "label": {
+        "pt": "Quantos",
+        "en": "How many"
+      },
+      "values": [
+        {
+          "value": "team",
+          "label": {
+            "pt": "Um time inteiro",
+            "en": "A whole team"
+          }
+        }
+      ]
+    }
+  ],
+  "pokémontcg": [
+    {
+      "label": {
+        "pt": "Quantas",
+        "en": "How many"
+      },
+      "values": [
+        {
+          "value": "booster",
+          "label": {
+            "pt": "Um pacote de cartas",
+            "en": "A pack of cards"
+          }
+        }
+      ]
+    }
+  ],
+  "puppy": [
+    {
+      "label": {
+        "pt": "Bicho",
+        "en": "Animal"
+      },
+      "values": [
+        {
+          "value": "dog",
+          "label": {
+            "pt": "Cachorro",
+            "en": "Dog"
+          }
+        },
+        {
+          "value": "cat",
+          "label": {
+            "pt": "Gato",
+            "en": "Cat"
+          }
+        }
+      ]
+    }
+  ],
+  "screener": [
+    {
+      "label": {
+        "pt": "Bolsa",
+        "en": "Market"
+      },
+      "values": [
+        {
+          "value": "ibovespa",
+          "label": {
+            "pt": "Ibovespa",
+            "en": "Ibovespa"
+          }
+        },
+        {
+          "value": "sp500",
+          "label": {
+            "pt": "S&P 500",
+            "en": "S&P 500"
+          }
+        }
+      ]
+    },
+    {
+      "label": {
+        "pt": "Período",
+        "en": "Period"
+      },
+      "values": [
+        {
+          "value": "dia",
+          "label": {
+            "pt": "Dia",
+            "en": "Day"
+          }
+        },
+        {
+          "value": "semana",
+          "label": {
+            "pt": "Semana",
+            "en": "Week"
+          }
+        },
+        {
+          "value": "mes",
+          "label": {
+            "pt": "Mês",
+            "en": "Month"
+          }
+        },
+        {
+          "value": "ano",
+          "label": {
+            "pt": "Ano",
+            "en": "Year"
+          }
+        }
+      ]
+    }
+  ],
+  "tabela": [
+    {
+      "label": {
+        "pt": "Liga",
+        "en": "League"
+      },
+      "values": [
+        {
+          "value": "br",
+          "label": {
+            "pt": "Brasileirão",
+            "en": "Brazil"
+          }
+        },
+        {
+          "value": "pl",
+          "label": {
+            "pt": "Inglês",
+            "en": "England"
+          }
+        },
+        {
+          "value": "la",
+          "label": {
+            "pt": "Espanhol",
+            "en": "Spain"
+          }
+        },
+        {
+          "value": "sa",
+          "label": {
+            "pt": "Italiano",
+            "en": "Italy"
+          }
+        },
+        {
+          "value": "bl",
+          "label": {
+            "pt": "Alemão",
+            "en": "Germany"
+          }
+        },
+        {
+          "value": "l1",
+          "label": {
+            "pt": "Francês",
+            "en": "France"
+          }
+        },
+        {
+          "value": "ar",
+          "label": {
+            "pt": "Argentino",
+            "en": "Argentina"
+          }
+        },
+        {
+          "value": "uy",
+          "label": {
+            "pt": "Uruguaio",
+            "en": "Uruguay"
+          }
+        },
+        {
+          "value": "ec",
+          "label": {
+            "pt": "Equatoriano",
+            "en": "Ecuador"
+          }
+        }
+      ]
+    },
+    {
+      "label": {
+        "pt": "Zona",
+        "en": "Zone"
+      },
+      "values": [
+        {
+          "value": "g4",
+          "label": {
+            "pt": "Topo da tabela",
+            "en": "Top four"
+          }
+        },
+        {
+          "value": "z4",
+          "label": {
+            "pt": "Rebaixamento",
+            "en": "Relegation"
+          }
+        }
+      ]
+    }
+  ],
+  "time": [
+    {
+      "label": {
+        "pt": "Liga",
+        "en": "League"
+      },
+      "values": [
+        {
+          "value": "br",
+          "label": {
+            "pt": "Brasileirão",
+            "en": "Brazil"
+          }
+        },
+        {
+          "value": "pl",
+          "label": {
+            "pt": "Inglês",
+            "en": "England"
+          }
+        },
+        {
+          "value": "la",
+          "label": {
+            "pt": "Espanhol",
+            "en": "Spain"
+          }
+        },
+        {
+          "value": "sa",
+          "label": {
+            "pt": "Italiano",
+            "en": "Italy"
+          }
+        },
+        {
+          "value": "bl",
+          "label": {
+            "pt": "Alemão",
+            "en": "Germany"
+          }
+        },
+        {
+          "value": "l1",
+          "label": {
+            "pt": "Francês",
+            "en": "France"
+          }
+        },
+        {
+          "value": "ar",
+          "label": {
+            "pt": "Argentino",
+            "en": "Argentina"
+          }
+        }
+      ]
+    },
+    {
+      "label": {
+        "pt": "Só entre os melhores",
+        "en": "Only from the best"
+      },
+      "hint": "50",
+      "before": "top "
+    },
+    {
+      "label": {
+        "pt": "Mostrar",
+        "en": "Show"
+      },
+      "values": [
+        {
+          "value": "full",
+          "label": {
+            "pt": "Escalação completa",
+            "en": "The whole line-up"
+          }
+        }
+      ]
+    }
+  ],
+  "torá": [
+    {
+      "label": {
+        "pt": "Trecho",
+        "en": "Verse"
+      },
+      "hint": "Gênesis 1:1"
+    },
+    {
+      "label": {
+        "pt": "Língua",
+        "en": "Language"
+      },
+      "values": [
+        {
+          "value": "he",
+          "label": {
+            "pt": "Hebraico",
+            "en": "Hebrew"
+          }
+        },
+        {
+          "value": "pt",
+          "label": {
+            "pt": "Português",
+            "en": "Portuguese"
+          }
+        }
+      ]
+    }
+  ],
+  "ygo": [
+    {
+      "label": {
+        "pt": "Quantas",
+        "en": "How many"
+      },
+      "values": [
+        {
+          "value": "booster",
+          "label": {
+            "pt": "Um pacote de cartas",
+            "en": "A pack of cards"
+          }
+        }
+      ]
+    }
+  ]
+}

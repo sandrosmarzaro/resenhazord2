@@ -4,6 +4,8 @@ import Layout from './Layout.js';
 import Announcements, { announcementsLoader } from './pages/Announcements.js';
 import Audit, { auditLoader } from './pages/Audit.js';
 import Chats, { chatsLoader } from './pages/Chats.js';
+import Command from './pages/Command.js';
+import Commands from './pages/Commands.js';
 import Curation, { curationLoader } from './pages/Curation.js';
 import DeadLetters, { deadLettersLoader } from './pages/DeadLetters.js';
 import Flags, { flagsLoader } from './pages/Flags.js';
@@ -39,6 +41,11 @@ export function createPanelRouter() {
             },
             { path: '/panel/stats', Component: Stats, loader: statsLoader },
             { path: '/panel/suggest', Component: Suggest, loader: suggestLoader },
+            { path: '/commands', Component: Commands },
+            { path: '/commands/:slug', Component: Command },
+            { path: '/en', Component: Home, loader: homeLoader },
+            { path: '/en/commands', Component: Commands },
+            { path: '/en/commands/:slug', Component: Command },
             { path: '/login', Component: Login, loader: loginLoader },
             {
               id: ADMINISTRATION,

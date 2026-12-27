@@ -2,6 +2,33 @@
 
 <!-- version list -->
 
+## v2.36.0 (2026-12-27)
+
+### Feat
+
+- **web**: serve the public pages in English too (#701)
+- **chat**: run seventeen more commands on the site
+- **web**: suggest commands and their options in the chat
+- **web**: describe the options of the chat's commands
+- **web**: write the commands in plain text for assistants
+- **web**: give each command a page
+- **web**: take the list of commands from the bot
+- **web**: serve the home already rendered
+
+### Fix
+
+- **web**: keep what was typed in the boxes of a command
+- **web**: open the suggestions again with the arrow
+- **commands**: take the books of the torah in Portuguese
+- **web**: read the commands with the default settings
+- **commands**: explain the media options only on WhatsApp
+- **web**: show a mark inside another
+- **web**: open each page at its top, with the focus in it
+
+### Refactor
+
+- **web**: leave no untested path in the catalog
+
 ## v2.35.0 (2026-12-27)
 
 ### Feat

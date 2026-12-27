@@ -1,4 +1,5 @@
 import type { components } from './api/schema.js';
+import type { Texts } from './language.js';
 
 type Schemas = components['schemas'];
 
@@ -25,13 +26,23 @@ export const statusName: Record<Schemas['PlatformStatus'], string> = {
 };
 
 // In the order the panel lists them.
-export const categoryName: Record<Schemas['Category'], string> = {
-  download: 'Downloads',
-  random: 'Aleatórios',
-  info: 'Informação',
-  group: 'Grupo',
-  other: 'Outros',
+export const categoryNames: Texts<Record<Schemas['Category'], string>> = {
+  pt: {
+    download: 'Downloads',
+    random: 'Aleatórios',
+    info: 'Informação',
+    group: 'Grupo',
+    other: 'Outros',
+  },
+  en: {
+    download: 'Downloads',
+    random: 'Random picks',
+    info: 'Information',
+    group: 'Group',
+    other: 'Others',
+  },
 };
+export const categoryName = categoryNames.pt;
 
 export const commandName = (name: string) => `,${name}`;
 

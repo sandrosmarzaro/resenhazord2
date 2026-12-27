@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import Showcase from '../src/Showcase.js';
 import { turns } from '../src/turns.js';
 
@@ -18,19 +19,19 @@ describe('showcase', () => {
   });
 
   it('plays the examples over and over', () => {
-    render(<Showcase />);
+    render(<Showcase />, { wrapper: MemoryRouter });
 
     expect(asked()).toEqual([STICKER]);
     pass(7);
     expect(asked()).toEqual([STICKER, SCORE]);
 
-    turns.slice(1).forEach(() => pass(7));
+    turns.pt.slice(1).forEach(() => pass(7));
 
     expect(asked().at(-1)).toBe(STICKER);
   });
 
   it('waits while someone points at it', () => {
-    render(<Showcase />);
+    render(<Showcase />, { wrapper: MemoryRouter });
 
     fireEvent.pointerEnter(screen.getByRole('list'));
     pass(60);
@@ -43,7 +44,7 @@ describe('showcase', () => {
 
   it('stands still for who asks for less motion', () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
-    render(<Showcase />);
+    render(<Showcase />, { wrapper: MemoryRouter });
 
     pass(60);
 

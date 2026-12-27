@@ -1,14 +1,51 @@
 import { Suspense, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { Await, Link, useLoaderData, useLocation } from 'react-router';
 import { api } from '../api/client.js';
 import Chat from '../Chat.js';
 import { invites, REPOSITORY } from '../invites.js';
+import { commandsIn, useLanguage } from '../language.js';
 import { commandName } from '../names.js';
 import Ranking from '../Ranking.js';
 import Showcase from '../Showcase.js';
+import { about } from '../site.js';
 import Icon from '../ui/Icon.js';
 import Window from '../ui/Window.js';
+import { useTitle } from '../useTitle.js';
+
+const texts = {
+  pt: {
+    commands: 'Comandos',
+    panel: 'Painel do grupo',
+    administration: 'Administração',
+    code: 'Código no GitHub',
+    status: ['WhatsApp, Discord e Telegram', 'De graça'],
+    title: 'Bota o Resenhazord na resenha',
+    lead: 'Memes, downloads, figurinhas, jogos e mais uns cinquenta comandos no seu grupo.',
+    already: 'Já tem o bot no grupo?',
+    manage: 'Liga e desliga comandos, ensina o bot e vê os mais usados.',
+    enter: 'Entrar no painel',
+    see: 'Ver os comandos',
+    chat: 'Fala com o Resenhazord',
+    ranking: 'Os mais usados do mês',
+    showcase: 'Prompt da resenha',
+  },
+  en: {
+    commands: 'Commands',
+    panel: 'Group panel',
+    administration: 'Administration',
+    code: 'Code on GitHub',
+    status: ['WhatsApp, Discord and Telegram', 'Free'],
+    title: 'Bring Resenhazord to the group chat',
+    lead: 'Memes, downloads, stickers, games and some fifty more commands in your group. The bot itself speaks Brazilian Portuguese.',
+    already: 'Is the bot already in your group?',
+    manage: 'Turn commands on and off, teach the bot and see the most used ones. In Portuguese.',
+    enter: 'Open the panel',
+    see: 'See the commands',
+    chat: 'Talk to Resenhazord',
+    ranking: 'Most used this month',
+    showcase: 'Command prompt',
+  },
+};
 
 type Program = 'invite' | 'chat' | 'ranking' | 'showcase';
 
@@ -26,6 +63,8 @@ export function homeLoader() {
 }
 
 function Desktop() {
+  const language = useLanguage();
+  const say = texts[language];
   const { ranking, chat } = useLoaderData<typeof homeLoader>();
   const [front, setFront] = useState<Program>('invite');
   const [closed, setClosed] = useState<Program[]>([]);
@@ -39,40 +78,32 @@ function Desktop() {
       dismiss: () => dismiss(program),
     },
   });
-  // Opens it if it was closed, and scrolls to it where the windows are stacked.
-  const show = (program: Program) => {
-    flushSync(() => {
-      setClosed((before) => before.filter((one) => one !== program));
-      setFront(program);
-    });
-    document.getElementById(program)?.scrollIntoView({ block: 'nearest' });
-  };
   const isOpen = (program: Program) => !closed.includes(program);
   return (
     <div className="desktop">
       <ul className="shortcuts">
         <li>
-          <button type="button" onClick={() => show('showcase')}>
+          <Link to={commandsIn[language]}>
             <Icon name="terminal" size={40} />
-            <span>Comandos</span>
-          </button>
+            <span>{say.commands}</span>
+          </Link>
         </li>
         <li>
           <Link to="/panel">
             <Icon name="gear" size={40} />
-            <span>Painel do grupo</span>
+            <span>{say.panel}</span>
           </Link>
         </li>
         <li>
           <Link to="/ops">
             <Icon name="flag" size={40} />
-            <span>Administração</span>
+            <span>{say.administration}</span>
           </Link>
         </li>
         <li>
           <a href={REPOSITORY} target="_blank" rel="noreferrer">
             <Icon name="folder" size={40} />
-            <span>Código no GitHub</span>
+            <span>{say.code}</span>
           </a>
         </li>
       </ul>
@@ -81,39 +112,39 @@ function Desktop() {
           title="Resenhazord"
           icon="face"
           heading="strong"
-          status={['WhatsApp, Discord e Telegram', 'De graça']}
+          status={say.status}
           {...placed('invite')}
         >
           <div className="invite-body">
             <div>
-              <h1>Bota o Resenhazord na resenha</h1>
-              <p>Memes, downloads, figurinhas, jogos e mais uns cinquenta comandos no seu grupo.</p>
+              <h1>{say.title}</h1>
+              <p>{say.lead}</p>
               <ul className="invites">
                 {invites.map(({ label, href }) => (
                   <li key={href}>
                     <a className="button primary" href={href} target="_blank" rel="noreferrer">
-                      {label}
+                      {label[language]}
                     </a>
                   </li>
                 ))}
               </ul>
               <div className="group-panel">
-                <Icon name="gear" size={40} />
+                <Icon name="key" size={40} />
                 <div>
-                  <strong>Já tem o bot no grupo?</strong>
-                  <p>Liga e desliga comandos, ensina o bot e vê os mais usados.</p>
+                  <strong>{say.already}</strong>
+                  <p>{say.manage}</p>
                   <div className="buttons">
                     <Link className="button" to="/panel">
-                      Entrar no painel
+                      {say.enter}
                     </Link>
-                    <button type="button" onClick={() => show('showcase')}>
-                      Ver os comandos
-                    </button>
+                    <Link className="button" to={commandsIn[language]}>
+                      {say.see}
+                    </Link>
                   </div>
                 </div>
               </div>
             </div>
-            <img src="/mascot.svg" alt="" />
+            <img src="/mascot.svg" alt="" fetchPriority="high" />
           </div>
         </Window>
       )}
@@ -123,7 +154,7 @@ function Desktop() {
             open &&
             isOpen('chat') && (
               <Window
-                title="Fala com o Resenhazord"
+                title={say.chat}
                 icon="chat"
                 heading="h2"
                 {...placed('chat')}
@@ -140,20 +171,15 @@ function Desktop() {
           {(tallies) =>
             tallies.length > 0 &&
             isOpen('ranking') && (
-              <Window
-                title="Os mais usados do mês"
-                icon="chart"
-                heading="h2"
-                {...placed('ranking')}
-              >
-                <Ranking label="Os mais usados do mês" tallies={tallies} name={commandName} />
+              <Window title={say.ranking} icon="chart" heading="h2" {...placed('ranking')}>
+                <Ranking label={say.ranking} tallies={tallies} name={commandName} />
               </Window>
             )
           }
         </Await>
       </Suspense>
       {isOpen('showcase') && (
-        <Window title="Prompt da resenha" icon="terminal" heading="h2" {...placed('showcase')}>
+        <Window title={say.showcase} icon="terminal" heading="h2" {...placed('showcase')}>
           <Showcase />
         </Window>
       )}
@@ -163,6 +189,7 @@ function Desktop() {
 
 export default function Home() {
   const { key } = useLocation();
+  useTitle(about[useLanguage()].title);
   // Coming back through the taskbar opens again what was closed.
   return <Desktop key={key} />;
 }

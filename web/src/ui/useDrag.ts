@@ -25,5 +25,7 @@ export function useDrag(enabled: boolean) {
     onPointerUp: release,
     onPointerCancel: release,
   };
-  return { translate: `${offset.x}px ${offset.y}px`, handlers };
+  // Unmoved it has no style: the policy refuses one written in the HTML.
+  const moved = offset.x !== 0 || offset.y !== 0;
+  return { translate: moved ? `${offset.x}px ${offset.y}px` : undefined, handlers };
 }

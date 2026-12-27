@@ -1,8 +1,9 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { prerender } from './prerender.js';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), prerender()],
   // The policy in public/_headers refuses data: addresses.
   build: { assetsInlineLimit: 0 },
   // One origin in development, so the session cookie works without CORS.

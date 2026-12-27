@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import Clock from '../src/ui/Clock.js';
 
 describe('clock', () => {
@@ -6,7 +7,7 @@ describe('clock', () => {
   it('tells the time, and keeps telling it', () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 26, 16, 20) });
     onTestFinished(() => void vi.useRealTimers());
-    render(<Clock />);
+    render(<Clock />, { wrapper: MemoryRouter });
     expect(screen.getByText('16:20')).toBeTruthy();
 
     act(() => void vi.advanceTimersByTime(60_000));

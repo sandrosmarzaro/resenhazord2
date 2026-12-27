@@ -217,3 +217,14 @@ TORAH_BOOKS = [
         ],
     },
 ]
+
+# Lowercase and accentless. Sefaria only knows the English names.
+TORAH_BOOKS_IN_PORTUGUESE: frozendict[str, str] = frozendict(
+    {
+        'genesis': 'Genesis',
+        'exodo': 'Exodus',
+        'levitico': 'Leviticus',
+        'numeros': 'Numbers',
+        'deuteronomio': 'Deuteronomy',
+    }
+)

@@ -1,3 +1,5 @@
+from http import HTTPStatus
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -18,6 +20,22 @@ class TestPhone:
         page.get_by_role('link', name='Entrar no painel').click()
 
         expect(page.get_by_role('heading', name='O painel dos seus grupos')).to_be_visible()
+
+
+class TestCrawler:
+    @pytest.fixture
+    def browser_context_args(self, browser_context_args):
+        return {**browser_context_args, 'java_script_enabled': False}
+
+    def test_the_home_reads_without_javascript(self, page: Page, gateway: Gateway):
+        page.goto('/')
+
+        expect(page.get_by_role('heading', name='Bota o Resenhazord na resenha')).to_be_visible()
+
+    def test_an_address_that_does_not_exist_is_not_found(self, page: Page, gateway: Gateway):
+        response = page.goto('/nao-existe')
+
+        assert response.status == HTTPStatus.NOT_FOUND
 
 
 class TestChat:

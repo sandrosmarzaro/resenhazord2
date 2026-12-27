@@ -1,0 +1,5 @@
+/login /app 200
+/panel /app 200
+/panel/* /app 200
+/ops /app 200
+/ops/* /app 200
