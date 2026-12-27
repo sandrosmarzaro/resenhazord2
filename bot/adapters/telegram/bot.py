@@ -2,7 +2,6 @@ import logging
 import re
 import unicodedata
 from collections.abc import Callable, Coroutine
-from functools import partial
 from typing import Any, ClassVar
 
 import sentry_sdk
@@ -20,13 +19,11 @@ from telegram.ext import (
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
-from bot.adapters.telegram.announcements import announce
+from bot.adapters.telegram.announcements import TelegramAnnouncements
 from bot.adapters.telegram.groups import groups
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.join_handler import TelegramJoinHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
-from bot.application.announcement_pace import SteadyPace
-from bot.application.announcer import AnnouncementRoute
 from bot.application.bot_core import BotCore
 from bot.application.chat_directory import ChatDirectory
 from bot.domain.commands.base import Command, CommandScope, Platform
@@ -110,10 +107,8 @@ class TelegramBot:
     async def leave(self, chat: str) -> None:
         await self._app.bot.leave_chat(int(chat))
 
-    def announcement_route(self) -> AnnouncementRoute:
-        # A person's id is the id of their private chat too.
-        send = partial(announce, self._app.bot)
-        return AnnouncementRoute(send, send, SteadyPace())
+    def announcements(self) -> TelegramAnnouncements:
+        return TelegramAnnouncements(self._app.bot)
 
     def _register_handlers(self) -> None:
         callback = self._make_callback(self._handler.handle)

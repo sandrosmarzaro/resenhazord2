@@ -1,13 +1,15 @@
 """Messages from the bot to every group: written, tried, sent and stopped."""
 
+from datetime import UTC, datetime
 from http import HTTPStatus
+from pathlib import PurePath
 from typing import Annotated, Any
 from uuid import UUID, uuid7
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 
 from bot.adapters.http.owner_auth import owner_from_the_panel
-from bot.adapters.http.schemas import AnnouncementBody, NewAnnouncement
+from bot.adapters.http.schemas import AnnouncementBody, NewAnnouncement, ScheduleBody
 from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.announcement_audience import AudienceUnavailableError
 from bot.application.announcements import (
@@ -17,7 +19,7 @@ from bot.application.announcements import (
 )
 from bot.application.announcer import NotShownError
 from bot.domain.commands.base import Platform
-from bot.domain.models.announcement import Announcement, StopReason
+from bot.domain.models.announcement import Announcement, Attachment, StopReason
 from bot.domain.models.dev import Dev
 from bot.domain.models.owner_scope import OwnerScope
 
@@ -38,6 +40,10 @@ FROM_THE_PANEL = [Depends(owner_from_the_panel)]
 NOT_A_DRAFT: dict[int | str, dict[str, Any]] = {
     HTTPStatus.CONFLICT: {'description': 'It is gone or was already sent'}
 }
+
+# What Discord takes from a bot, the smallest limit of the three.
+MAX_ATTACHMENT_BYTES = 10_000_000
+MAX_NAME_LENGTH = 100
 
 router = APIRouter(
     prefix='/v1/announcements', dependencies=[Depends(staff_with(OwnerScope.ANNOUNCEMENTS))]
@@ -111,7 +117,7 @@ async def send_test(
         raise HTTPException(HTTPStatus.CONFLICT)
     try:
         await service.announcer.send_test(
-            contact.platform, contact.id.removeprefix(f'{contact.platform}:'), announcement.text
+            contact.platform, contact.id.removeprefix(f'{contact.platform}:'), announcement
         )
     except NotShownError as error:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE) from error
@@ -147,4 +153,71 @@ async def send(announcement_id: UUID, person: Person, service: Service) -> None:
 )
 async def stop(announcement_id: UUID, person: Person, service: Service) -> None:
     if not await service.store.stop(person.actor, announcement_id, StopReason.PERSON):
+        raise HTTPException(HTTPStatus.CONFLICT)
+
+
+@router.put(
+    '/{announcement_id}/schedule',
+    status_code=HTTPStatus.NO_CONTENT,
+    dependencies=FROM_THE_PANEL,
+    responses=NOT_A_DRAFT | {HTTPStatus.BAD_REQUEST: {'description': 'That moment has passed'}},
+)
+async def schedule(
+    announcement_id: UUID, person: Person, body: ScheduleBody, service: Service
+) -> None:
+    """Leave a draft to start by itself. The chats are chosen when it starts."""
+    if body.at <= datetime.now(UTC):
+        raise HTTPException(HTTPStatus.BAD_REQUEST)
+    if not await service.schedule(person.actor, announcement_id, body.at):
+        raise HTTPException(HTTPStatus.CONFLICT)
+
+
+@router.delete(
+    '/{announcement_id}/schedule',
+    status_code=HTTPStatus.NO_CONTENT,
+    dependencies=FROM_THE_PANEL,
+    responses={HTTPStatus.CONFLICT: {'description': 'It is not scheduled'}},
+)
+async def unschedule(announcement_id: UUID, person: Person, service: Service) -> None:
+    if not await service.schedule(person.actor, announcement_id, None):
+        raise HTTPException(HTTPStatus.CONFLICT)
+
+
+@router.put(
+    '/{announcement_id}/attachment',
+    status_code=HTTPStatus.NO_CONTENT,
+    dependencies=FROM_THE_PANEL,
+    responses=NOT_A_DRAFT
+    | {HTTPStatus.CONTENT_TOO_LARGE: {'description': 'It is over what every platform takes'}},
+)
+async def attach(announcement_id: UUID, person: Person, file: UploadFile, service: Service) -> None:
+    if (file.size or 0) > MAX_ATTACHMENT_BYTES:
+        raise HTTPException(HTTPStatus.CONTENT_TOO_LARGE)
+    name = PurePath(file.filename or 'arquivo').name[-MAX_NAME_LENGTH:]
+    mimetype = file.content_type or 'application/octet-stream'
+    attachment = Attachment.of(name, mimetype, await file.read())
+    if not await service.store.attach(person.actor, announcement_id, attachment):
+        raise HTTPException(HTTPStatus.CONFLICT)
+
+
+@router.delete(
+    '/{announcement_id}/attachment',
+    status_code=HTTPStatus.NO_CONTENT,
+    dependencies=FROM_THE_PANEL,
+    responses=NOT_A_DRAFT,
+)
+async def detach(announcement_id: UUID, person: Person, service: Service) -> None:
+    if not await service.store.attach(person.actor, announcement_id, None):
+        raise HTTPException(HTTPStatus.CONFLICT)
+
+
+@router.post(
+    '/{announcement_id}/retract',
+    status_code=HTTPStatus.NO_CONTENT,
+    dependencies=FROM_THE_PANEL,
+    responses={HTTPStatus.CONFLICT: {'description': 'It has to be sent and not on its way'}},
+)
+async def retract(announcement_id: UUID, person: Person, service: Service) -> None:
+    """Delete it for everyone, wherever the platform still lets."""
+    if not await service.retract(person.actor, announcement_id):
         raise HTTPException(HTTPStatus.CONFLICT)

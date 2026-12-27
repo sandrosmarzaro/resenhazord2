@@ -6,24 +6,50 @@ import pytest
 from bot.application.announcement_pace import Pace, SessionLostError
 from bot.application.announcer import AnnouncementRoute, Announcer, NotShownError
 from bot.domain.commands.base import Platform
-from bot.domain.models.announcement import Delivery, DeliveryStatus, StopReason
+from bot.domain.models.announcement import (
+    Announcement,
+    Attachment,
+    Delivery,
+    DeliveryStatus,
+    StopReason,
+)
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.delivery_store import SqlDeliveryStore
 
 NEWS = UUID(int=7)
+PHOTO = Attachment.of('foto.png', 'image/png', b'png')
+ANNOUNCEMENT = Announcement(NEWS, 'Oi', (Platform.WHATSAPP,))
 
 
 class Rows:
     """The waiting chats, taken one by one until the announcement stops."""
 
+    READS = (
+        'recover',
+        'next_retraction',
+        'next_announcement',
+        'attachment',
+        'claim',
+        'finish',
+    )
+
     def __init__(self, chats):
         self.chats = list(chats)
+        self.unwanted = []
         self.finished = []
         self.stopped = None
         self.empty = asyncio.Event()
 
     async def recover(self, _platform):
         self.empty.clear()
+
+    async def next_retraction(self, _platform):
+        if self.unwanted:
+            return Delivery(UUID(int=2), NEWS, self.unwanted.pop(0), '', '3EB0A')
+        return None
+
+    async def attachment(self, _announcement):
+        return PHOTO
 
     async def next_announcement(self, _platform):
         if self.chats and self.stopped is None:
@@ -65,17 +91,25 @@ def sleep(mocker):
 
 
 @pytest.fixture
-def start(mocker, pace, sender, sleep):
+def retract(mocker):
+    return mocker.AsyncMock()
+
+
+@pytest.fixture
+def start(mocker, pace, sender, retract, sleep):
     running = []
 
     async def start(rows, person=None):
         announcements = mocker.create_autospec(SqlAnnouncementStore, instance=True)
         announcements.stop.side_effect = rows.stop
         deliveries = mocker.create_autospec(SqlDeliveryStore, instance=True)
-        for name in ('recover', 'next_announcement', 'claim', 'finish'):
+        for name in Rows.READS:
             getattr(deliveries, name).side_effect = getattr(rows, name)
+        start.deliveries = deliveries
         announcer = Announcer(announcements, deliveries, sleep)
-        announcer.register(Platform.WHATSAPP, AnnouncementRoute(sender, person or sender, pace))
+        route = AnnouncementRoute(sender, person or sender, retract, pace)
+        announcer.register(Platform.WHATSAPP, route)
+        start.announcer = announcer
         running.append(asyncio.create_task(announcer.run()))
         await asyncio.wait_for(rows.empty.wait(), 2)
         return announcer
@@ -96,20 +130,41 @@ class TestRun:
             ('1@g.us', DeliveryStatus.SENT, 'sent-1', None),
             ('2@g.us', DeliveryStatus.SENT, 'sent-1', None),
         ]
-        chat, text, message_id = sender.await_args_list[0].args
-        assert (chat, text) == ('1@g.us', 'Oi')
-        assert message_id.startswith('3EB0')
+        chat, notice = sender.await_args_list[0].args
+        assert (chat, notice.text, notice.attachment) == ('1@g.us', 'Oi', PHOTO)
+        assert notice.message_id.startswith('3EB0')
+        # The file is the same for every chat, so it is read once.
+        start.deliveries.attachment.assert_awaited_once_with(NEWS)
         assert [call.args for call in sleep.await_args_list] == [(20.0,), (20.0,)]
 
     @pytest.mark.anyio
     async def test_waits_while_the_pace_holds_and_asks_again(self, start, pace, sleep):
-        pace.hold.side_effect = [3600.0, 0]
+        pace.hold.side_effect = [0.01, 0]
         rows = Rows(['1@g.us'])
 
         await start(rows)
 
-        assert [call.args for call in sleep.await_args_list] == [(3600.0,), (20.0,)]
+        assert pace.hold.await_count == 2
         assert len(rows.finished) == 1
+
+    @pytest.mark.anyio
+    async def test_a_change_ends_the_wait_until_tomorrow(self, start, pace, sender):
+        waiting = asyncio.Event()
+
+        async def hold():
+            waiting.set()
+            return 3600.0
+
+        pace.hold.side_effect = hold
+        rows = Rows(['1@g.us'])
+        starting = asyncio.create_task(start(rows))
+        await asyncio.wait_for(waiting.wait(), 2)
+        rows.stopped = ('owner', StopReason.PERSON)
+        start.announcer.wake()
+
+        await asyncio.wait_for(starting, 2)
+
+        sender.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_a_lost_session_stops_it_with_nothing_sent(self, start, pace, sender):
@@ -180,15 +235,36 @@ class TestRun:
         assert len(rows.finished) == 1
 
 
+class TestRetract:
+    @pytest.mark.anyio
+    async def test_deletes_what_was_sent_before_sending_more(self, start, retract, sender, pace):
+        rows = Rows(['3@g.us'])
+        rows.unwanted = ['1@g.us', '2@g.us']
+        retract.side_effect = [None, OSError]
+
+        await start(rows)
+
+        assert [call.args for call in retract.await_args_list] == [
+            ('1@g.us', '3EB0A'),
+            ('2@g.us', '3EB0A'),
+        ]
+        assert [finished[1:] for finished in rows.finished[:2]] == [
+            (DeliveryStatus.RETRACTED, '3EB0A', None),
+            (DeliveryStatus.KEPT, '3EB0A', 'OSError'),
+        ]
+        assert sender.await_args.args[0] == '3@g.us'
+
+
 class TestSendTest:
     @pytest.mark.anyio
     async def test_goes_to_the_person_and_not_to_a_group(self, start, sender, mocker):
         person = mocker.AsyncMock(return_value='1')
         announcer = await start(Rows([]), person)
 
-        await announcer.send_test(Platform.WHATSAPP, '55@s.whatsapp.net', 'Oi')
+        await announcer.send_test(Platform.WHATSAPP, '55@s.whatsapp.net', ANNOUNCEMENT)
 
-        assert person.await_args.args[:2] == ('55@s.whatsapp.net', 'Oi')
+        chat, notice = person.await_args.args
+        assert (chat, notice.text, notice.attachment) == ('55@s.whatsapp.net', 'Oi', PHOTO)
         sender.assert_not_awaited()
 
     @pytest.mark.anyio
@@ -198,4 +274,4 @@ class TestSendTest:
         announcer = await start(Rows([]), person)
 
         with pytest.raises(NotShownError):
-            await announcer.send_test(platform, '55', 'Oi')
+            await announcer.send_test(platform, '55', ANNOUNCEMENT)

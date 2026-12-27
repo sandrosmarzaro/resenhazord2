@@ -2,7 +2,7 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from bot.application.chat_settings import CommandState
 from bot.application.switchable_commands import Switchable
@@ -186,3 +186,9 @@ class AnnouncementBody(BaseModel):
 
 class NewAnnouncement(BaseModel):
     id: UUID
+
+
+class ScheduleBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    at: AwareDatetime

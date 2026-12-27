@@ -2573,6 +2573,330 @@
           }
         }
       }
+    },
+    "/v1/announcements/{announcement_id}/schedule": {
+      "put": {
+        "summary": "Schedule",
+        "description": "Leave a draft to start by itself. The chats are chosen when it starts.",
+        "operationId": "schedule_v1_announcements__announcement_id__schedule_put",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It is gone or was already sent"
+          },
+          "400": {
+            "description": "That moment has passed"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Unschedule",
+        "operationId": "unschedule_v1_announcements__announcement_id__schedule_delete",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It is not scheduled"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/announcements/{announcement_id}/attachment": {
+      "put": {
+        "summary": "Attach",
+        "operationId": "attach_v1_announcements__announcement_id__attachment_put",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_attach_v1_announcements__announcement_id__attachment_put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It is gone or was already sent"
+          },
+          "413": {
+            "description": "It is over what every platform takes"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Detach",
+        "operationId": "detach_v1_announcements__announcement_id__attachment_delete",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It is gone or was already sent"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/announcements/{announcement_id}/retract": {
+      "post": {
+        "summary": "Retract",
+        "description": "Delete it for everyone, wherever the platform still lets.",
+        "operationId": "retract_v1_announcements__announcement_id__retract_post",
+        "security": [
+          {
+            "Owner": []
+          },
+          {
+            "Staff": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "announcement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Announcement Id"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It has to be sent and not on its way"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2620,6 +2944,29 @@
               }
             ],
             "title": "Created At"
+          },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled For"
+          },
+          "attachment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment"
           },
           "deliveries": {
             "additionalProperties": {
@@ -2670,9 +3017,12 @@
         "type": "string",
         "enum": [
           "draft",
+          "scheduled",
           "sending",
           "stopped",
-          "done"
+          "done",
+          "retracting",
+          "retracted"
         ],
         "title": "AnnouncementStatus"
       },
@@ -2796,6 +3146,20 @@
         ],
         "title": "Blocked",
         "description": "What the firewall stopped before it reached anything."
+      },
+      "Body_attach_v1_announcements__announcement_id__attachment_put": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_attach_v1_announcements__announcement_id__attachment_put"
       },
       "Category": {
         "type": "string",
@@ -3144,7 +3508,9 @@
           "sent",
           "failed",
           "unknown",
-          "skipped"
+          "skipped",
+          "retracted",
+          "kept"
         ],
         "title": "DeliveryStatus"
       },
@@ -3716,6 +4082,21 @@
         ],
         "title": "Probes",
         "description": "Who asked for the paths only scanners want (ADR 0018)."
+      },
+      "ScheduleBody": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at"
+        ],
+        "title": "ScheduleBody"
       },
       "StaffEntry": {
         "properties": {

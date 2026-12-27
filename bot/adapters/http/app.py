@@ -40,17 +40,14 @@ from bot.adapters.http.endpoints.v1.whatsapp import router as whatsapp_router
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.adapters.telegram.bot import TelegramBot
-from bot.adapters.whatsapp.announcements import announce as whatsapp_announce
-from bot.adapters.whatsapp.announcements import (
-    announce_to_person as whatsapp_announce_to_person,
-)
+from bot.adapters.whatsapp.announcements import WhatsAppAnnouncements
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
 from bot.adapters.whatsapp.groups import groups as whatsapp_groups
 from bot.adapters.whatsapp.member_standing import group_name as whatsapp_group_name
 from bot.adapters.whatsapp.member_standing import other_id as whatsapp_other_id
 from bot.adapters.whatsapp.member_standing import standing as whatsapp_standing
 from bot.application.announcement_audience import AnnouncementAudience
-from bot.application.announcement_pace import WhatsAppPace
+from bot.application.announcement_pace import SteadyPace, WhatsAppPace
 from bot.application.announcements import Announcements
 from bot.application.announcer import AnnouncementRoute, Announcer
 from bot.application.birthday_scheduler import BirthdayScheduler
@@ -122,7 +119,7 @@ async def _connect_whatsapp(
         )
         core.group_names.register(Platform.WHATSAPP, partial(whatsapp_group_name, whatsapp))
         chats.register(Platform.WHATSAPP, partial(whatsapp_groups, whatsapp), whatsapp.group_leave)
-        announcements.register(Platform.WHATSAPP, _whatsapp_route(whatsapp))
+        announcements.register(Platform.WHATSAPP, _whatsapp_route(whatsapp, media_links))
         handler = CommandHandler(core.registry, _throttled(core.agent), core.config)
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(), media_links=media_links
@@ -139,11 +136,15 @@ async def _connect_whatsapp(
     return partial(_stop_whatsapp, broker, birthdays)
 
 
-def _whatsapp_route(whatsapp: BrokerWhatsAppClient) -> AnnouncementRoute:
+def _whatsapp_route(
+    whatsapp: BrokerWhatsAppClient, media_links: MediaLinks | None
+) -> AnnouncementRoute:
     link = _whatsapp_link()
+    sender = WhatsAppAnnouncements(whatsapp, media_links)
     return AnnouncementRoute(
-        partial(whatsapp_announce, whatsapp),
-        partial(whatsapp_announce_to_person, whatsapp),
+        sender.to_group,
+        sender.to_person,
+        sender.retract,
         WhatsAppPace(
             partial(SqlDeliveryStore().tried_since, Platform.WHATSAPP), link.read if link else None
         ),
@@ -277,7 +278,11 @@ async def _connect_telegram(
     core.roles.register(Platform.TELEGRAM, telegram_bot.standing)
     core.group_names.register(Platform.TELEGRAM, telegram_bot.group_name)
     chats.register(Platform.TELEGRAM, telegram_bot.groups, telegram_bot.leave)
-    announcements.register(Platform.TELEGRAM, telegram_bot.announcement_route())
+    sender = telegram_bot.announcements()
+    announcements.register(
+        Platform.TELEGRAM,
+        AnnouncementRoute(sender.send, sender.send, sender.retract, SteadyPace()),
+    )
     return telegram_bot.stop
 
 
@@ -290,7 +295,12 @@ async def _connect_discord(
     core.roles.register(Platform.DISCORD, discord_bot.standing)
     core.group_names.register(Platform.DISCORD, discord_bot.group_name)
     chats.register(Platform.DISCORD, discord_bot.channels, discord_bot.leave)
-    announcements.register(Platform.DISCORD, discord_bot.announcement_route(), discord_bot.servers)
+    sender = discord_bot.announcements()
+    announcements.register(
+        Platform.DISCORD,
+        AnnouncementRoute(sender.to_group, sender.to_person, sender.retract, SteadyPace()),
+        sender.servers,
+    )
     return discord_bot.stop
 
 
@@ -348,6 +358,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         asyncio.create_task(switches.run()),
         asyncio.create_task(chats.run()),
         asyncio.create_task(announcements.announcer.run()),
+        asyncio.create_task(announcements.run()),
     ]
     if usage:
         background.append(asyncio.create_task(usage.run()))

@@ -1,20 +1,23 @@
 from collections.abc import Sequence
+from dataclasses import asdict
+from datetime import datetime
 from typing import Any, ClassVar
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import (
     Announcement,
     AnnouncementStatus,
+    Attachment,
     DeliveryStatus,
     StopReason,
     Target,
 )
 from bot.domain.models.audit_entry import Change
-from bot.infrastructure.announcement_tables import AnnouncementRow, DeliveryRow
+from bot.infrastructure.announcement_tables import AnnouncementRow, AttachmentRow, DeliveryRow
 from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.delivery_store import SqlDeliveryStore
@@ -24,6 +27,9 @@ class SqlAnnouncementStore:
     """The announcements. Each change is saved together with its audit entry."""
 
     MAX_LISTED: ClassVar[int] = 50
+    _RETRACTABLE: ClassVar[frozenset[str]] = frozenset(
+        {AnnouncementStatus.STOPPED, AnnouncementStatus.DONE, AnnouncementStatus.RETRACTED}
+    )
 
     async def latest(self) -> list[Announcement]:
         # The ids are UUIDv7, so they sort by time.
@@ -68,10 +74,11 @@ class SqlAnnouncementStore:
         """Start a draft with these chats. False if it already started."""
         async with Database.session() as session:
             row = await session.get(AnnouncementRow, announcement.id, with_for_update=True)
+            attachment = await self._attachments(session, [announcement.id])
             # Edited since it was read, the chats may be the wrong ones.
-            if row is None or self._announcement(row, {}) != announcement:
+            if row is None or self._announcement(row, {}, attachment.get(row.id)) != announcement:
                 return False
-            row.status = AnnouncementStatus.SENDING
+            row.status, row.scheduled_for = AnnouncementStatus.SENDING, None
             session.add_all(
                 DeliveryRow(
                     announcement_id=row.id,
@@ -118,6 +125,70 @@ class SqlAnnouncementStore:
             await session.commit()
             return True
 
+    async def schedule(self, actor: str, announcement_id: UUID, moment: datetime | None) -> bool:
+        """Leave a draft to start by itself, or make a scheduled one a draft again."""
+        expected = AnnouncementStatus.DRAFT if moment else AnnouncementStatus.SCHEDULED
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
+            if row is None or row.status != expected:
+                return False
+            row.status = AnnouncementStatus.SCHEDULED if moment else AnnouncementStatus.DRAFT
+            row.scheduled_for = moment
+            action = 'announcement.schedule' if moment else 'announcement.unschedule'
+            after = {'at': moment.isoformat()} if moment else None
+            await self._audit(session, actor, action, self._described(row), after)
+            await session.commit()
+            return True
+
+    async def next_scheduled(self) -> Announcement | None:
+        query = (
+            select(AnnouncementRow)
+            .where(AnnouncementRow.status == AnnouncementStatus.SCHEDULED)
+            .order_by(AnnouncementRow.scheduled_for)
+            .limit(1)
+        )
+        async with Database.session() as session:
+            rows = await self._read(session, list(await session.scalars(query)))
+            return next(iter(rows), None)
+
+    async def attach(
+        self, actor: str, announcement_id: UUID, attachment: Attachment | None
+    ) -> bool:
+        """Replace a draft's attachment, or take it off. False once it was sent."""
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
+            if row is None or row.status != AnnouncementStatus.DRAFT:
+                return False
+            await session.execute(
+                delete(AttachmentRow).where(AttachmentRow.announcement_id == announcement_id)
+            )
+            if attachment:
+                session.add(AttachmentRow(announcement_id=announcement_id, **asdict(attachment)))
+            after = self._described(row) | {'attachment': attachment and attachment.filename}
+            await self._audit(session, actor, 'announcement.edit', self._described(row), after)
+            await session.commit()
+            return True
+
+    async def retract(self, actor: str, announcement_id: UUID) -> bool:
+        """Start deleting it for everyone. Asked again, it retries what was kept."""
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
+            if row is None or row.status not in self._RETRACTABLE:
+                return False
+            row.status = AnnouncementStatus.RETRACTING
+            await session.execute(
+                update(DeliveryRow)
+                .where(
+                    DeliveryRow.announcement_id == row.id,
+                    DeliveryRow.status == DeliveryStatus.KEPT,
+                )
+                .values(status=DeliveryStatus.SENT, error=None)
+            )
+            await SqlDeliveryStore.complete(session, row.id)
+            await self._audit(session, actor, 'announcement.retract', self._described(row), None)
+            await session.commit()
+            return True
+
     @classmethod
     async def _read(
         cls, session: AsyncSession, rows: Sequence[AnnouncementRow]
@@ -130,10 +201,20 @@ class SqlAnnouncementStore:
         )
         for announcement_id, status, count in await session.execute(query):
             counts[announcement_id][DeliveryStatus(status)] = count
-        return [cls._announcement(row, counts[row.id]) for row in rows]
+        files = await cls._attachments(session, list(counts))
+        return [cls._announcement(row, counts[row.id], files.get(row.id)) for row in rows]
 
     @staticmethod
-    def _announcement(row: AnnouncementRow, deliveries: dict[DeliveryStatus, int]) -> Announcement:
+    async def _attachments(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, str]:
+        query = select(AttachmentRow.announcement_id, AttachmentRow.filename).where(
+            AttachmentRow.announcement_id.in_(ids)
+        )
+        return dict((await session.execute(query)).tuples().all())
+
+    @staticmethod
+    def _announcement(
+        row: AnnouncementRow, deliveries: dict[DeliveryStatus, int], attachment: str | None
+    ) -> Announcement:
         return Announcement(
             id=row.id,
             text=row.text,
@@ -141,6 +222,8 @@ class SqlAnnouncementStore:
             status=AnnouncementStatus(row.status),
             stop_reason=StopReason(row.stop_reason) if row.stop_reason else None,
             created_at=row.created_at,
+            scheduled_for=row.scheduled_for,
+            attachment=attachment,
             deliveries=deliveries,
         )
 

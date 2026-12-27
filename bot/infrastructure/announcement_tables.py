@@ -2,12 +2,17 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from bot.domain.commands.base import Platform
-from bot.domain.models.announcement import AnnouncementStatus, DeliveryStatus, StopReason
+from bot.domain.models.announcement import (
+    AnnouncementStatus,
+    AttachmentKind,
+    DeliveryStatus,
+    StopReason,
+)
 from bot.infrastructure.models import Base
 
 
@@ -19,6 +24,20 @@ class AnnouncementRow(Base):
     status: Mapped[AnnouncementStatus] = mapped_column(String(16))
     stop_reason: Mapped[StopReason | None] = mapped_column(String(16))
     created_by: Mapped[str] = mapped_column(Text)
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AttachmentRow(Base):
+    __tablename__ = 'announcement_attachment'
+
+    announcement_id: Mapped[UUID] = mapped_column(
+        ForeignKey('announcement.id', ondelete='CASCADE'), unique=True
+    )
+    kind: Mapped[AttachmentKind] = mapped_column(String(16))
+    filename: Mapped[str] = mapped_column(Text)
+    mimetype: Mapped[str] = mapped_column(Text)
+    # Dropped once every chat got it.
+    data: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class DeliveryRow(Base):

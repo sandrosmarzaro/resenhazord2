@@ -129,7 +129,10 @@ and none if any of its channels turned it off.
 
 **What it holds.** A text, with one optional attachment: image, video, audio or
 document. These are the types all three platforms accept from a bot. Stickers, polls,
-locations and contacts are out. The size limit is the smallest among the chosen platforms.
+locations and contacts are out. The file has up to 10 MB, what Discord takes from a bot, whichever
+the platforms. It waits in Postgres, because the disk of the core is swept every ten minutes and an
+announcement can take days, and it is dropped once every chat got it. WhatsApp shows no text
+under an audio, so there the text goes in a second message.
 
 **Before sending.** The screen shows the message as each platform renders it and how many
 chats get it. **Mandar só pra mim** sends a test. Sending takes a confirmation with the count.
@@ -147,9 +150,11 @@ The gateway confirms no send, so on WhatsApp the core first asks it for the grou
 which only comes back while it is connected. Without that, messages would pile up in the
 queue and leave all at once.
 
-**After.** **Apagar para todos** deletes it wherever the platform still allows.
+**After.** **Apagar para todos** deletes it wherever the platform still allows, and can try
+again the ones that were kept. Telegram allows it for 48 hours.
 
-**Later.** It can be scheduled for a date and time, and cancelled until then.
+**Later.** It can be scheduled for a date and time, and cancelled until then. The chats
+are chosen when it starts. With none left to tell, it becomes a draft again.
 
 ### 6.6 Audit
 
@@ -169,7 +174,7 @@ Plural resources, HTTP verbs, errors declared in `responses=`, and dependencies 
 | Devs | `GET` + `POST /v1/devs`, `DELETE /v1/devs/{id}` |
 | Health | `GET /v1/health/commands?days=` |
 | Chats | `GET /v1/chats`, `POST /v1/chats/import`, `DELETE /v1/chats/{id}` (leave) |
-| Announcements | `GET` + `POST /v1/announcements`, `GET /v1/announcements/reach`, `PUT` + `DELETE /v1/announcements/{id}`, `POST /v1/announcements/{id}/test`, `/send`, `/stop`, `/retract` |
+| Announcements | `GET` + `POST /v1/announcements`, `GET /v1/announcements/reach`, `PUT` + `DELETE /v1/announcements/{id}`, `/{id}/schedule` and `/{id}/attachment`, `POST /v1/announcements/{id}/test`, `/send`, `/stop`, `/retract` |
 | Dev session | `GET /v1/staff/me`, `GET` + `POST /v1/staff/session` |
 | Audit | `GET /v1/audit` |
 
@@ -181,7 +186,9 @@ maintenance        enabled, message                               one row
 global_block       platform, kind (person | group), native_id, alt_id null
                                                                   unique (platform, native_id)
 chat               + name, announcements, last_seen_on, left_at
-announcement       text, media_key null, audience jsonb, status, scheduled_for null, created_by
+announcement       text, audience jsonb, status, scheduled_for null, created_by
+announcement_attachment
+                   announcement_id, kind, filename, mimetype, data null     unique (announcement_id)
 announcement_delivery
                    announcement_id, target, status, message_id, sent_at, error
                                                                   unique (announcement_id, target)

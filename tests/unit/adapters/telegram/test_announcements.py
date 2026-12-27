@@ -2,7 +2,10 @@ import pytest
 from telegram import Bot
 from telegram.error import BadRequest, RetryAfter, TimedOut
 
-from bot.adapters.telegram.announcements import announce
+from bot.adapters.telegram.announcements import TelegramAnnouncements
+from bot.domain.models.announcement import Attachment, Notice
+
+OI = Notice('Oi', '3EB0A')
 
 
 @pytest.fixture
@@ -15,7 +18,7 @@ def bot(mocker):
 class TestAnnounce:
     @pytest.mark.anyio
     async def test_sends_what_whatsapp_formats_as_telegram_shows_it(self, bot):
-        assert await announce(bot, '-1', '*Novidade* <3', '3EB0A') == '9'
+        assert await TelegramAnnouncements(bot).send('-1', Notice('*Novidade* <3', '3EB0A')) == '9'
 
         bot.send_message.assert_awaited_once_with(
             chat_id=-1, text='<b>Novidade</b> &lt;3', parse_mode='HTML'
@@ -28,7 +31,7 @@ class TestAnnounce:
         sleep = mocker.patch('bot.adapters.telegram.announcements.asyncio.sleep')
         bot.send_message.side_effect = [RetryAfter(3), bot.send_message.return_value]
 
-        assert await announce(bot, '-1', 'Oi', '3EB0A') == '9'
+        assert await TelegramAnnouncements(bot).send('-1', OI) == '9'
 
         sleep.assert_awaited_once_with(3)
 
@@ -37,11 +40,40 @@ class TestAnnounce:
         bot.send_message.side_effect = TimedOut
 
         with pytest.raises(TimeoutError):
-            await announce(bot, '-1', 'Oi', '3EB0A')
+            await TelegramAnnouncements(bot).send('-1', OI)
 
     @pytest.mark.anyio
     async def test_a_refusal_did_not(self, bot):
         bot.send_message.side_effect = BadRequest('chat not found')
 
         with pytest.raises(BadRequest):
-            await announce(bot, '-1', 'Oi', '3EB0A')
+            await TelegramAnnouncements(bot).send('-1', OI)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('mimetype', 'kind'),
+        [
+            ('image/png', 'photo'),
+            ('video/mp4', 'video'),
+            ('audio/mpeg', 'audio'),
+            ('application/pdf', 'document'),
+        ],
+    )
+    async def test_sends_the_attachment_with_the_text_under_it(self, bot, mimetype, kind):
+        method = getattr(bot, f'send_{kind}')
+        method.return_value.message_id = 9
+        notice = Notice('*Oi*', '3EB0A', Attachment.of('arquivo', mimetype, b'data'))
+
+        assert await TelegramAnnouncements(bot).send('-1', notice) == '9'
+
+        sent = method.await_args.kwargs
+        assert (sent['chat_id'], sent['caption']) == (-1, '<b>Oi</b>')
+        assert sent[kind].filename == 'arquivo'
+
+
+class TestRetract:
+    @pytest.mark.anyio
+    async def test_deletes_the_message(self, bot):
+        await TelegramAnnouncements(bot).retract('-1', '9')
+
+        bot.delete_message.assert_awaited_once_with(-1, 9)

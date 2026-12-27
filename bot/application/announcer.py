@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import secrets
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
@@ -10,7 +11,14 @@ import structlog
 
 from bot.application.announcement_pace import Pace, SessionLostError
 from bot.domain.commands.base import Platform
-from bot.domain.models.announcement import Delivery, DeliveryStatus, StopReason
+from bot.domain.models.announcement import (
+    Announcement,
+    Attachment,
+    Delivery,
+    DeliveryStatus,
+    Notice,
+    StopReason,
+)
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.delivery_store import SqlDeliveryStore
 
@@ -18,7 +26,8 @@ logger = structlog.get_logger()
 
 # Sends to a chat and tells the message's id. A TimeoutError says it may have arrived, and
 # any other error that it surely didn't.
-type AnnouncementSender = Callable[[str, str, str], Awaitable[str]]
+type AnnouncementSender = Callable[[str, Notice], Awaitable[str]]
+type AnnouncementRetractor = Callable[[str, str], Awaitable[None]]
 
 
 class NotShownError(Exception):
@@ -31,6 +40,7 @@ class AnnouncementRoute:
 
     to_group: AnnouncementSender
     to_person: AnnouncementSender
+    retract: AnnouncementRetractor
     pace: Pace
 
 
@@ -42,6 +52,8 @@ class Announcer:
     MAX_FAILURES: ClassVar[int] = 5
     SEND_SECONDS: ClassVar[int] = 90
     RETRY_SECONDS: ClassVar[int] = 60
+    # Deleting isn't what gets a number banned, but all at once would still look odd.
+    RETRACT_PAUSE_SECONDS: ClassVar[int] = 3
     # How WhatsApp Web's own message ids look.
     _ID_PREFIX: ClassVar[str] = '3EB0'
     _ID_BYTES: ClassVar[int] = 9
@@ -60,6 +72,8 @@ class Announcer:
             platform: asyncio.Event() for platform in Platform if platform is not Platform.ALL
         }
         self._failures: defaultdict[Platform, int] = defaultdict(int)
+        # The last one read, since the same goes to every chat.
+        self._attachment: tuple[UUID, Attachment | None] | None = None
 
     def register(self, platform: Platform, route: AnnouncementRoute) -> None:
         self._platforms[platform] = route
@@ -70,11 +84,14 @@ class Announcer:
         for awake in self._awake.values():
             awake.set()
 
-    async def send_test(self, platform: Platform, person: str, text: str) -> None:
+    async def send_test(self, platform: Platform, person: str, announcement: Announcement) -> None:
         """Show the message to one person, outside the pace and the count of the day."""
         try:
+            attachment = await self._deliveries.attachment(announcement.id)
             async with asyncio.timeout(self.SEND_SECONDS):
-                await self._platforms[platform].to_person(person, text, self._new_id())
+                await self._platforms[platform].to_person(
+                    person, Notice(announcement.text, self._new_id(), attachment)
+                )
         except Exception as error:
             logger.warning('announcement_test_failed', platform=platform, exc_info=True)
             raise NotShownError from error
@@ -92,12 +109,47 @@ class Announcer:
                 continue
             try:
                 await self._deliveries.recover(platform)
-                while announcement := await self._deliveries.next_announcement(platform):
-                    await self._advance(platform, announcement)
+                while await self._work(platform):
+                    pass
             except Exception:
                 logger.warning('announcements_interrupted', platform=platform, exc_info=True)
                 self._awake[platform].set()
                 await self._sleep(self.RETRY_SECONDS)
+
+    async def _work(self, platform: Platform) -> bool:
+        """Do one thing. False when there is nothing to do."""
+        # What someone wants gone comes before what is still going out.
+        if message := await self._deliveries.next_retraction(platform):
+            await self._retract(platform, message)
+            return True
+        if announcement := await self._deliveries.next_announcement(platform):
+            await self._advance(platform, announcement)
+            return True
+        return False
+
+    async def _retract(self, platform: Platform, message: Delivery) -> None:
+        status, error = DeliveryStatus.RETRACTED, None
+        try:
+            async with asyncio.timeout(self.SEND_SECONDS):
+                await self._platforms[platform].retract(message.chat, message.message_id)
+        except Exception as failure:
+            status, error = DeliveryStatus.KEPT, type(failure).__name__
+            logger.warning('announcement_not_retracted', platform=platform, exc_info=True)
+        await self._deliveries.finish(message, status, message_id=message.message_id, error=error)
+        await self._sleep(self.RETRACT_PAUSE_SECONDS)
+
+    async def _rest(self, platform: Platform, seconds: float) -> None:
+        """Wait, or until something changes: a stop, or one to delete."""
+        awake = self._awake[platform]
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(seconds):
+                await awake.wait()
+        awake.clear()
+
+    async def _attached(self, announcement: UUID) -> Attachment | None:
+        if self._attachment is None or self._attachment[0] != announcement:
+            self._attachment = announcement, await self._deliveries.attachment(announcement)
+        return self._attachment[1]
 
     async def _advance(self, platform: Platform, announcement: UUID) -> None:
         route = self._platforms[platform]
@@ -107,8 +159,7 @@ class Announcer:
             await self._stop(announcement, StopReason.SESSION_LOST)
             return
         if hold:
-            # Asked again after it: the announcement may have been stopped meanwhile.
-            await self._sleep(hold)
+            await self._rest(platform, hold)
             return
         delivery = await self._deliveries.claim(platform, self._new_id())
         if delivery is None:
@@ -121,9 +172,10 @@ class Announcer:
     ) -> None:
         message_id, error = delivery.message_id, None
         status = DeliveryStatus.SENT
+        notice = Notice(delivery.text, message_id, await self._attached(delivery.announcement_id))
         try:
             async with asyncio.timeout(self.SEND_SECONDS):
-                message_id = await sender(delivery.chat, delivery.text, message_id)
+                message_id = await sender(delivery.chat, notice)
         except TimeoutError:
             status, error = DeliveryStatus.UNKNOWN, TimeoutError.__name__
         except Exception as failure:

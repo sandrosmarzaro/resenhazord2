@@ -8,6 +8,7 @@ from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import (
     Announcement,
     AnnouncementStatus,
+    Attachment,
     DeliveryStatus,
     StopReason,
 )
@@ -212,3 +213,94 @@ class TestStop:
         assert await announcements.resume('owner', ID)
 
         assert (await announcements.find(ID)).status is AnnouncementStatus.DONE
+
+
+class TestSchedule:
+    @pytest.mark.anyio
+    async def test_waits_for_its_moment_and_can_be_taken_back(self, announcements):
+        later, sooner = datetime(2999, 1, 2, tzinfo=UTC), datetime(2999, 1, 1, tzinfo=UTC)
+        other = Announcement(UUID(int=8), 'Depois', (Platform.WHATSAPP,))
+        await announcements.write('owner', DRAFT)
+        await announcements.write('owner', other)
+        assert await announcements.next_scheduled() is None
+
+        assert await announcements.schedule('owner', other.id, later)
+        assert await announcements.schedule('owner', ID, sooner)
+
+        following = await announcements.next_scheduled()
+        assert (following.id, following.scheduled_for) == (ID, sooner)
+        assert not await announcements.write('owner', DRAFT)
+
+        assert await announcements.schedule('owner', ID, None)
+        assert not await announcements.schedule('owner', ID, None)
+        assert (await announcements.next_scheduled()).id == other.id
+        assert (await announcements.find(ID)).status is AnnouncementStatus.DRAFT
+
+    @pytest.mark.anyio
+    async def test_starts_like_a_draft(self, announcements):
+        await announcements.write('owner', DRAFT)
+        await announcements.schedule('owner', ID, datetime(2999, 1, 1, tzinfo=UTC))
+
+        assert await announcements.send('bot', await announcements.next_scheduled(), [])
+
+        found = await announcements.find(ID)
+        assert (found.status, found.scheduled_for) == (AnnouncementStatus.SENDING, None)
+
+
+class TestAttachment:
+    @pytest.mark.anyio
+    async def test_is_replaced_taken_off_and_kept_until_the_last_chat(
+        self, announcements, deliveries
+    ):
+        photo = Attachment.of('foto.png', 'image/png', b'png')
+        assert not await announcements.attach('owner', ID, photo)
+        await announcements.write('owner', DRAFT)
+        await announcements.attach('owner', ID, Attachment.of('a.pdf', 'application/pdf', b'pdf'))
+        await announcements.attach('owner', ID, None)
+        assert await deliveries.attachment(ID) is None
+        assert await announcements.attach('owner', ID, photo)
+        assert (await announcements.find(ID)).attachment == 'foto.png'
+
+        await start(announcements)
+        await deliver(deliveries)
+        assert await deliveries.attachment(ID) == photo
+        await deliver(deliveries)
+
+        assert (await deliveries.attachment(ID)).data == b''
+        assert (await announcements.find(ID)).attachment == 'foto.png'
+        assert not await announcements.attach('owner', ID, None)
+
+
+class TestRetract:
+    @pytest.mark.anyio
+    async def test_deletes_each_message_and_can_try_the_kept_ones_again(
+        self, announcements, deliveries
+    ):
+        await start(announcements)
+        assert not await announcements.retract('owner', ID)
+        for _ in range(2):
+            await deliver(deliveries)
+        assert await deliveries.next_retraction(Platform.WHATSAPP) is None
+
+        assert await announcements.retract('owner', ID)
+
+        for status in (DeliveryStatus.RETRACTED, DeliveryStatus.KEPT):
+            message = await deliveries.next_retraction(Platform.WHATSAPP)
+            assert message.message_id == 'id'
+            await deliveries.finish(message, status, message_id='id', error=None)
+        found = await announcements.find(ID)
+        assert found.status is AnnouncementStatus.RETRACTED
+        assert found.deliveries == {DeliveryStatus.RETRACTED: 1, DeliveryStatus.KEPT: 1}
+
+        assert await announcements.retract('owner', ID)
+
+        assert (await deliveries.next_retraction(Platform.WHATSAPP)).chat == '2@g.us'
+
+    @pytest.mark.anyio
+    async def test_with_nothing_sent_it_ends_at_once(self, announcements, deliveries):
+        await start(announcements)
+        await announcements.stop('owner', ID, StopReason.PERSON)
+
+        assert await announcements.retract('owner', ID)
+
+        assert (await announcements.find(ID)).status is AnnouncementStatus.RETRACTED

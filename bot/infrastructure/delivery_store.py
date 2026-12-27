@@ -1,12 +1,19 @@
 from datetime import datetime
+from typing import ClassVar
 from uuid import UUID
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.domain.commands.base import Platform
-from bot.domain.models.announcement import AnnouncementStatus, Delivery, DeliveryStatus
-from bot.infrastructure.announcement_tables import AnnouncementRow, DeliveryRow
+from bot.domain.models.announcement import (
+    AnnouncementStatus,
+    Attachment,
+    AttachmentKind,
+    Delivery,
+    DeliveryStatus,
+)
+from bot.infrastructure.announcement_tables import AnnouncementRow, AttachmentRow, DeliveryRow
 from bot.infrastructure.audience_store import SqlAudienceStore
 from bot.infrastructure.config_tables import ChatRow
 from bot.infrastructure.database import Database
@@ -14,6 +21,22 @@ from bot.infrastructure.database import Database
 
 class SqlDeliveryStore:
     """What is left to send. The rows are the queue (ADR 0019)."""
+
+    # By the announcement's state: the deliveries still open, and what it becomes without any.
+    _ENDINGS: ClassVar[
+        frozendict[str, tuple[tuple[DeliveryStatus, ...], AnnouncementStatus | None]]
+    ] = frozendict(
+        {
+            AnnouncementStatus.SENDING: (
+                (DeliveryStatus.WAITING, DeliveryStatus.SENDING),
+                AnnouncementStatus.DONE,
+            ),
+            AnnouncementStatus.RETRACTING: (
+                (DeliveryStatus.SENT, DeliveryStatus.UNKNOWN),
+                AnnouncementStatus.RETRACTED,
+            ),
+        }
+    )
 
     async def next_announcement(self, platform: Platform) -> UUID | None:
         """The oldest announcement being sent with a chat still waiting on this platform."""
@@ -52,6 +75,35 @@ class SqlDeliveryStore:
                 return delivery
             await session.commit()
             return None
+
+    async def next_retraction(self, platform: Platform) -> Delivery | None:
+        """A message to delete. Deleting twice does no harm, so nothing is saved before it."""
+        query = (
+            select(DeliveryRow, ChatRow.native_id)
+            .join(AnnouncementRow, AnnouncementRow.id == DeliveryRow.announcement_id)
+            .join(ChatRow, ChatRow.id == DeliveryRow.target)
+            .where(
+                DeliveryRow.platform == platform,
+                DeliveryRow.status.in_([DeliveryStatus.SENT, DeliveryStatus.UNKNOWN]),
+                AnnouncementRow.status == AnnouncementStatus.RETRACTING,
+            )
+            .order_by(DeliveryRow.id)
+            .limit(1)
+        )
+        async with Database.session() as session:
+            found = (await session.execute(query)).first()
+            if found is None:
+                return None
+            row, chat = found
+            return Delivery(row.id, row.announcement_id, chat, '', row.message_id or '')
+
+    async def attachment(self, announcement_id: UUID) -> Attachment | None:
+        query = select(AttachmentRow).where(AttachmentRow.announcement_id == announcement_id)
+        async with Database.session() as session:
+            row = await session.scalar(query)
+            if row is None:
+                return None
+            return Attachment(AttachmentKind(row.kind), row.filename, row.mimetype, row.data or b'')
 
     async def finish(
         self, delivery: Delivery, status: DeliveryStatus, *, message_id: str, error: str | None
@@ -102,17 +154,26 @@ class SqlDeliveryStore:
             .limit(1)
         )
 
-    @staticmethod
-    async def complete(session: AsyncSession, announcement_id: UUID) -> None:
+    @classmethod
+    async def complete(cls, session: AsyncSession, announcement_id: UUID) -> None:
         """Close the announcement after its last chat."""
         # Locked, or two platforms ending together would each see the other's still open.
         row = await session.get_one(AnnouncementRow, announcement_id, with_for_update=True)
+        open_states, closed = cls._ENDINGS.get(row.status, ((), None))
+        if closed is None:
+            return
         await session.flush()
         left = await session.scalar(
             select(func.count()).where(
                 DeliveryRow.announcement_id == announcement_id,
-                DeliveryRow.status.in_([DeliveryStatus.WAITING, DeliveryStatus.SENDING]),
+                DeliveryRow.status.in_(open_states),
             )
         )
-        if not left and row.status == AnnouncementStatus.SENDING:
-            row.status = AnnouncementStatus.DONE
+        if left:
+            return
+        row.status = closed
+        await session.execute(
+            update(AttachmentRow)
+            .where(AttachmentRow.announcement_id == announcement_id)
+            .values(data=None)
+        )

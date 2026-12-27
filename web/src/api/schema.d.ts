@@ -861,6 +861,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/announcements/{announcement_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Schedule
+         * @description Leave a draft to start by itself. The chats are chosen when it starts.
+         */
+        put: operations["schedule_v1_announcements__announcement_id__schedule_put"];
+        post?: never;
+        /** Unschedule */
+        delete: operations["unschedule_v1_announcements__announcement_id__schedule_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/announcements/{announcement_id}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Attach */
+        put: operations["attach_v1_announcements__announcement_id__attachment_put"];
+        post?: never;
+        /** Detach */
+        delete: operations["detach_v1_announcements__announcement_id__attachment_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/announcements/{announcement_id}/retract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retract
+         * @description Delete it for everyone, wherever the platform still lets.
+         */
+        post: operations["retract_v1_announcements__announcement_id__retract_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -881,6 +940,10 @@ export interface components {
             stop_reason?: components["schemas"]["StopReason"] | null;
             /** Created At */
             created_at?: string | null;
+            /** Scheduled For */
+            scheduled_for?: string | null;
+            /** Attachment */
+            attachment?: string | null;
             /** Deliveries */
             deliveries?: {
                 [key: string]: number;
@@ -897,7 +960,7 @@ export interface components {
          * AnnouncementStatus
          * @enum {string}
          */
-        AnnouncementStatus: "draft" | "sending" | "stopped" | "done";
+        AnnouncementStatus: "draft" | "scheduled" | "sending" | "stopped" | "done" | "retracting" | "retracted";
         /** ApprovalBody */
         ApprovalBody: {
             /** Command */
@@ -941,6 +1004,11 @@ export interface components {
             networks: components["schemas"]["Tally"][];
             /** Sources */
             sources: components["schemas"]["Tally"][];
+        };
+        /** Body_attach_v1_announcements__announcement_id__attachment_put */
+        Body_attach_v1_announcements__announcement_id__attachment_put: {
+            /** File */
+            file: string;
         };
         /**
          * Category
@@ -1074,7 +1142,7 @@ export interface components {
          * DeliveryStatus
          * @enum {string}
          */
-        DeliveryStatus: "waiting" | "sending" | "sent" | "failed" | "unknown" | "skipped";
+        DeliveryStatus: "waiting" | "sending" | "sent" | "failed" | "unknown" | "skipped" | "retracted" | "kept";
         /** Dev */
         Dev: {
             /** Id */
@@ -1303,6 +1371,14 @@ export interface components {
             addresses: components["schemas"]["Tally"][];
             /** User Agents */
             user_agents: components["schemas"]["Tally"][];
+        };
+        /** ScheduleBody */
+        ScheduleBody: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /** StaffEntry */
         StaffEntry: {
@@ -3031,6 +3107,218 @@ export interface operations {
                 content?: never;
             };
             /** @description It is not being sent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedule_v1_announcements__announcement_id__schedule_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                announcement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description That moment has passed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It is gone or was already sent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unschedule_v1_announcements__announcement_id__schedule_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                announcement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It is not scheduled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attach_v1_announcements__announcement_id__attachment_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                announcement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_attach_v1_announcements__announcement_id__attachment_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It is gone or was already sent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It is over what every platform takes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detach_v1_announcements__announcement_id__attachment_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                announcement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It is gone or was already sent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retract_v1_announcements__announcement_id__retract_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path: {
+                announcement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It has to be sent and not on its way */
             409: {
                 headers: {
                     [name: string]: unknown;

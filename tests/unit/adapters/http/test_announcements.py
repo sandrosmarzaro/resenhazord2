@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from http import HTTPStatus
 from uuid import UUID
 
@@ -5,6 +6,7 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
+from bot.adapters.http.endpoints.v1.announcements import MAX_ATTACHMENT_BYTES
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.application.announcement_audience import AnnouncementAudience, AudienceUnavailableError
 from bot.application.announcements import (
@@ -14,7 +16,13 @@ from bot.application.announcements import (
 )
 from bot.application.announcer import Announcer, NotShownError
 from bot.domain.commands.base import Platform
-from bot.domain.models.announcement import Announcement, DeliveryStatus, StopReason
+from bot.domain.models.announcement import (
+    Announcement,
+    Attachment,
+    AttachmentKind,
+    DeliveryStatus,
+    StopReason,
+)
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.owner_tokens import OwnerTokens
 
@@ -32,6 +40,10 @@ WRITES = [
     ('POST', f'{ADDRESS}/test', None),
     ('POST', f'{ADDRESS}/send', None),
     ('POST', f'{ADDRESS}/stop', None),
+    ('POST', f'{ADDRESS}/retract', None),
+    ('PUT', f'{ADDRESS}/schedule', {'at': '2999-01-01T12:00:00Z'}),
+    ('DELETE', f'{ADDRESS}/schedule', None),
+    ('DELETE', f'{ADDRESS}/attachment', None),
 ]
 
 
@@ -89,6 +101,7 @@ class TestWhoGetsIn:
 
         assert response.status_code == HTTPStatus.FORBIDDEN
         service.send.assert_not_awaited()
+        service.retract.assert_not_awaited()
 
 
 class TestRead:
@@ -191,7 +204,7 @@ class TestSendTest:
         response = await owner.post(f'{ADDRESS}/test')
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.announcer.send_test.assert_awaited_once_with(*sent_to, 'Oi')
+        service.announcer.send_test.assert_awaited_once_with(*sent_to, ONE)
 
     @pytest.mark.anyio
     async def test_needs_to_know_who_the_owner_is(self, owner, service, mocker):
@@ -243,3 +256,101 @@ class TestSend:
 
         assert response.status_code == HTTPStatus.NO_CONTENT
         service.store.stop.assert_awaited_once_with('owner', ID, StopReason.PERSON)
+
+
+class TestSchedule:
+    @pytest.mark.anyio
+    async def test_leaves_it_to_start_by_itself(self, owner, service):
+        response = await owner.put(f'{ADDRESS}/schedule', json={'at': '2999-01-01T09:00:00-03:00'})
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        service.schedule.assert_awaited_once_with('owner', ID, datetime(2999, 1, 1, 12, tzinfo=UTC))
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('moment', 'status'),
+        [
+            ('2020-01-01T09:00:00Z', HTTPStatus.BAD_REQUEST),
+            ('2999-01-01T09:00:00', HTTPStatus.UNPROCESSABLE_CONTENT),
+        ],
+    )
+    async def test_refuses_the_past_and_a_moment_without_a_time_zone(
+        self, owner, service, moment, status
+    ):
+        response = await owner.put(f'{ADDRESS}/schedule', json={'at': moment})
+
+        assert response.status_code == status
+        service.schedule.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_is_taken_back(self, owner, service):
+        response = await owner.delete(f'{ADDRESS}/schedule')
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        service.schedule.assert_awaited_once_with('owner', ID, None)
+
+
+class TestAttachment:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('file', 'expected'),
+        [
+            (
+                ('../foto.png', b'png', 'image/png'),
+                Attachment(AttachmentKind.IMAGE, 'foto.png', 'image/png', b'png'),
+            ),
+            (
+                ('manual.pdf', b'pdf', 'application/pdf'),
+                Attachment(AttachmentKind.DOCUMENT, 'manual.pdf', 'application/pdf', b'pdf'),
+            ),
+        ],
+    )
+    async def test_goes_with_the_draft(self, owner, service, file, expected):
+        response = await owner.put(f'{ADDRESS}/attachment', files={'file': file})
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        service.store.attach.assert_awaited_once_with('owner', ID, expected)
+
+    @pytest.mark.anyio
+    async def test_can_not_be_over_what_every_platform_takes(self, owner, service):
+        file = ('video.mp4', bytes(MAX_ATTACHMENT_BYTES + 1), 'video/mp4')
+
+        response = await owner.put(f'{ADDRESS}/attachment', files={'file': file})
+
+        assert response.status_code == HTTPStatus.CONTENT_TOO_LARGE
+        service.store.attach.assert_not_awaited()
+
+    @pytest.mark.anyio
+    async def test_is_taken_off(self, owner, service):
+        response = await owner.delete(f'{ADDRESS}/attachment')
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        service.store.attach.assert_awaited_once_with('owner', ID, None)
+
+
+class TestTooLate:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('method', 'part', 'content'),
+        [
+            ('PUT', 'schedule', {'json': {'at': '2999-01-01T12:00:00Z'}}),
+            ('DELETE', 'schedule', {}),
+            ('PUT', 'attachment', {'files': {'file': ('a.png', b'a', 'image/png')}}),
+            ('DELETE', 'attachment', {}),
+            ('POST', 'retract', {}),
+        ],
+    )
+    async def test_says_so(self, owner, service, method, part, content):
+        service.schedule.return_value = service.retract.return_value = False
+        service.store.attach.return_value = False
+
+        response = await owner.request(method, f'{ADDRESS}/{part}', **content)
+
+        assert response.status_code == HTTPStatus.CONFLICT
+
+    @pytest.mark.anyio
+    async def test_deletes_for_everyone(self, owner, service):
+        response = await owner.post(f'{ADDRESS}/retract')
+
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        service.retract.assert_awaited_once_with('owner', ID)

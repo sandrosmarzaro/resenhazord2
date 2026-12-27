@@ -1,10 +1,18 @@
+import asyncio
+import contextlib
+from datetime import UTC, datetime
+from typing import ClassVar
 from uuid import UUID
+
+import structlog
 
 from bot.application.announcement_audience import AnnouncementAudience, ServerFinder
 from bot.application.announcer import AnnouncementRoute, Announcer
 from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import AnnouncementStatus
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
+
+logger = structlog.get_logger()
 
 
 class AnnouncementNotSentError(Exception):
@@ -18,12 +26,20 @@ class NobodyToTellError(Exception):
 class Announcements:
     """Ties what was written to who gets it and to the task that sends it."""
 
+    RETRY_SECONDS: ClassVar[int] = 60
+    _STARTABLE: ClassVar[frozenset[AnnouncementStatus]] = frozenset(
+        {AnnouncementStatus.DRAFT, AnnouncementStatus.SCHEDULED}
+    )
+
     def __init__(
         self, store: SqlAnnouncementStore, audience: AnnouncementAudience, announcer: Announcer
     ) -> None:
         self.store = store
         self.audience = audience
         self.announcer = announcer
+        # Set at first, to read what was scheduled before a restart.
+        self._changed = asyncio.Event()
+        self._changed.set()
 
     def register(
         self, platform: Platform, route: AnnouncementRoute, servers: ServerFinder | None = None
@@ -37,13 +53,53 @@ class Announcements:
             raise AnnouncementNotSentError
         self.announcer.wake()
 
+    async def schedule(self, actor: str, announcement_id: UUID, moment: datetime | None) -> bool:
+        """Leave a draft to start by itself at a moment, or take that back."""
+        changed = await self.store.schedule(actor, announcement_id, moment)
+        self._changed.set()
+        return changed
+
+    async def retract(self, actor: str, announcement_id: UUID) -> bool:
+        """Delete it for everyone, wherever the platform still lets."""
+        started = await self.store.retract(actor, announcement_id)
+        self.announcer.wake()
+        return started
+
+    async def run(self) -> None:
+        """Start the scheduled ones. Nothing reads the database while there is none."""
+        wait: float | None = None
+        while True:
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(wait):
+                    await self._changed.wait()
+            self._changed.clear()
+            try:
+                wait = await self._start_due()
+            except Exception:
+                logger.warning('announcement_not_started', exc_info=True)
+                wait = self.RETRY_SECONDS
+
+    async def _start_due(self) -> float | None:
+        """Start what is due, and tell the seconds until the next one."""
+        while following := await self.store.next_scheduled():
+            due = following.scheduled_for
+            left = (due - datetime.now(UTC)).total_seconds() if due else 0
+            if left > 0:
+                return left
+            try:
+                await self.send(Announcer.ACTOR, following.id)
+            except NobodyToTellError:
+                logger.warning('announcement_without_audience')
+                await self.store.schedule(Announcer.ACTOR, following.id, None)
+        return None
+
     async def _start(self, actor: str, announcement_id: UUID) -> bool:
         announcement = await self.store.find(announcement_id)
         if announcement is None:
             return False
         if announcement.status is AnnouncementStatus.STOPPED:
             return await self.store.resume(actor, announcement_id)
-        if announcement.status is not AnnouncementStatus.DRAFT:
+        if announcement.status not in self._STARTABLE:
             return False
         targets = await self.audience.of(announcement.platforms)
         if not targets:
