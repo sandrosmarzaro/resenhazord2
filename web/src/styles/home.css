@@ -239,6 +239,7 @@
 }
 
 .chat form {
+  position: relative;
   display: flex;
   gap: 6px;
   padding: 8px;
@@ -246,6 +247,169 @@
 
 .chat input {
   flex: 1;
+}
+
+.burger {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 40px;
+  padding: 0;
+}
+
+/* Three lines: this one, and a shadow of it above and below. */
+.burger i {
+  width: 20px;
+  height: 3px;
+  background: currentcolor;
+  box-shadow:
+    0 -7px currentcolor,
+    0 7px currentcolor;
+}
+
+.talking {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.choices {
+  position: absolute;
+  right: 8px;
+  bottom: 100%;
+  left: 8px;
+  z-index: 1;
+  max-height: 262px;
+  padding: 3px;
+  overflow-y: auto;
+  background: var(--face);
+  box-shadow: var(--raised);
+}
+
+.choices .choice {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.choice {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font: 0.875rem var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice b {
+  min-width: 100px;
+  font: 700 0.9375rem var(--label);
+}
+
+.choice small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.choice[aria-selected='true'],
+.choice:hover {
+  background: var(--pink-dark);
+  color: var(--paper);
+}
+
+.command-list {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, 94%);
+  padding: 3px;
+  background: var(--face);
+  box-shadow: var(--raised);
+}
+
+.command-list .find {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+}
+
+.command-list .found {
+  flex: 1;
+  margin: 0 6px 6px;
+  padding: 4px 2px 8px;
+  overflow-y: auto;
+  background: var(--paper);
+  box-shadow: var(--sunken);
+}
+
+.command-list h3,
+.command-list p {
+  margin: 10px 10px 4px;
+}
+
+.command-list h3 {
+  color: var(--pink-dark);
+  font: 700 0.875rem var(--label);
+}
+
+.command-list .choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  justify-content: flex-start;
+}
+
+.command-list .choice b {
+  width: 100%;
+}
+
+.line {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 8px;
+  background: var(--paper);
+  box-shadow: var(--sunken);
+}
+
+.line strong {
+  padding: 4px 8px;
+  background: var(--pink-dark);
+  color: var(--paper);
+  font: 700 0.9375rem var(--label);
+}
+
+.line ~ button {
+  align-self: flex-end;
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+  border: 1px dashed var(--shade);
+  font: 0.8125rem var(--label);
+}
+
+.slot:focus-within {
+  border: 1px solid var(--pink-dark);
+}
+
+.line input {
+  width: 116px;
+  min-height: 32px;
+  padding: 2px 6px;
+  background: none;
+  box-shadow: none;
+  outline: 0;
 }
 
 .typed {
