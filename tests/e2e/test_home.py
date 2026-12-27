@@ -1,7 +1,7 @@
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.gateway import Gateway
+from tests.e2e.gateway import Gateway, Group
 
 pytestmark = pytest.mark.e2e
 
@@ -18,3 +18,19 @@ class TestPhone:
         page.get_by_role('link', name='Entrar no painel').click()
 
         expect(page.get_by_role('heading', name='O painel dos seus grupos')).to_be_visible()
+
+
+class TestChat:
+    def test_a_visitor_runs_a_command(self, page: Page, group: Group):
+        page.goto('/')
+        chat = page.get_by_role('log', name='Conversa')
+
+        page.get_by_label('Mensagem').fill(',d20')
+        page.get_by_label('Mensagem').press('Enter')
+
+        expect(chat.get_by_text('Aqui está sua rolada')).to_be_visible(timeout=20_000)
+
+        page.get_by_label('Mensagem').fill(',stic')
+        page.get_by_label('Mensagem').press('Enter')
+
+        expect(chat.get_by_role('link', name='WhatsApp')).to_be_visible()

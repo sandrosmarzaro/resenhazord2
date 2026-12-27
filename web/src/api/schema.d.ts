@@ -420,6 +420,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Chat */
+        get: operations["read_chat_v1_public_chat_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/chat/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_v1_public_chat_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/chat/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send */
+        post: operations["send_v1_public_chat_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands": {
         parameters: {
             query?: never;
@@ -961,6 +1012,11 @@ export interface components {
          * @enum {string}
          */
         AnnouncementStatus: "draft" | "scheduled" | "sending" | "stopped" | "done" | "retracting" | "retracted";
+        /**
+         * AnswerKind
+         * @enum {string}
+         */
+        AnswerKind: "reply" | "group_only" | "unknown" | "off";
         /** ApprovalBody */
         ApprovalBody: {
             /** Command */
@@ -1039,6 +1095,13 @@ export interface components {
         ChatImport: {
             /** Failed */
             failed: components["schemas"]["Platform"][];
+        };
+        /** ChatPart */
+        ChatPart: {
+            /** Text */
+            text: string;
+            /** Image */
+            image: string | null;
         };
         /**
          * ChatPolicy
@@ -1437,6 +1500,27 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VisitorCheck */
+        VisitorCheck: {
+            /** Token */
+            token: string;
+        };
+        /** WebChatAnswer */
+        WebChatAnswer: {
+            kind: components["schemas"]["AnswerKind"];
+            /** Parts */
+            parts: components["schemas"]["ChatPart"][];
+        };
+        /** WebChatInfo */
+        WebChatInfo: {
+            /** Site Key */
+            site_key: string;
+        };
+        /** WebChatMessage */
+        WebChatMessage: {
+            /** Text */
+            text: string;
         };
     };
     responses: never;
@@ -2175,6 +2259,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Tally"][];
+                };
+            };
+        };
+    };
+    read_chat_v1_public_chat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebChatInfo"];
+                };
+            };
+        };
+    };
+    start_v1_public_chat_session_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisitorCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_v1_public_chat_messages_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebChatMessage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebChatAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

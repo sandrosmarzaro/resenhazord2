@@ -1093,6 +1093,134 @@
         }
       }
     },
+    "/v1/public/chat": {
+      "get": {
+        "summary": "Read Chat",
+        "operationId": "read_chat_v1_public_chat_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebChatInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/chat/session": {
+      "post": {
+        "summary": "Start",
+        "operationId": "start_v1_public_chat_session_post",
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitorCheck"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/chat/messages": {
+      "post": {
+        "summary": "Send",
+        "operationId": "send_v1_public_chat_messages_post",
+        "security": [
+          {
+            "Visitor": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebChatMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebChatAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands": {
       "get": {
         "summary": "List Commands",
@@ -3028,6 +3156,16 @@
         ],
         "title": "AnnouncementStatus"
       },
+      "AnswerKind": {
+        "type": "string",
+        "enum": [
+          "reply",
+          "group_only",
+          "unknown",
+          "off"
+        ],
+        "title": "AnswerKind"
+      },
       "ApprovalBody": {
         "properties": {
           "command": {
@@ -3240,6 +3378,31 @@
           "failed"
         ],
         "title": "ChatImport"
+      },
+      "ChatPart": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "image"
+        ],
+        "title": "ChatPart"
       },
       "ChatPolicy": {
         "type": "string",
@@ -4265,6 +4428,70 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VisitorCheck": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 2048,
+            "title": "Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "VisitorCheck"
+      },
+      "WebChatAnswer": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AnswerKind"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ChatPart"
+            },
+            "type": "array",
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "parts"
+        ],
+        "title": "WebChatAnswer"
+      },
+      "WebChatInfo": {
+        "properties": {
+          "site_key": {
+            "type": "string",
+            "title": "Site Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "site_key"
+        ],
+        "title": "WebChatInfo"
+      },
+      "WebChatMessage": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "WebChatMessage"
       }
     },
     "securitySchemes": {
@@ -4282,6 +4509,11 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "__Host-member"
+      },
+      "Visitor": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-visitor"
       }
     }
   }

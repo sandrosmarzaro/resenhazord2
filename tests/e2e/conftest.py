@@ -53,6 +53,9 @@ def gateway(base_url, redis, tmp_path_factory) -> Iterator[Gateway]:
             'OWNER_EMAILS': 'owner@panel.test',
             'CF_ACCESS_TEAM_DOMAIN': 'access.test',
             'CF_ACCESS_AUD': 'e2e',
+            # Cloudflare's keys for tests. They let everyone in.
+            'TURNSTILE_SITE_KEY': '1x00000000000000000000AA',
+            'TURNSTILE_SECRET': '1x0000000000000000000000000000000AA',
         }
         with (
             bot_process(workdir, api_port, settings),

@@ -7,6 +7,7 @@ const SCOPES = ['ops', 'curation', 'flags', 'audit', 'blocks', 'devs', 'health',
 export const server = setupServer(
   http.post('*/v1/auth/renew', () => new HttpResponse(null, { status: 204 })),
   http.get('*/v1/public/ranking', () => HttpResponse.json([])),
+  http.get('*/v1/public/chat', () => new HttpResponse(null, { status: 404 })),
   http.get('*/v1/ops/whatsapp', () => new HttpResponse(null, { status: 404 })),
   http.get('*/v1/staff/me', () => HttpResponse.json({ actor: 'owner', scopes: SCOPES })),
   http.get('*/v1/staff/session', () => HttpResponse.json({ allowed: false })),
