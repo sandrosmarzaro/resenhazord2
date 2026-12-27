@@ -25,7 +25,12 @@ from bot.adapters.telegram.join_handler import TelegramJoinHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.application.chats.chat_directory import ChatDirectory
 from bot.application.commands.bot_core import BotCore
-from bot.data.platform.telegram import DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH, NAME_PATTERN
+from bot.data.platform.telegram import (
+    DESCRIPTION_MAX_LENGTH,
+    MAX_COMMANDS,
+    NAME_MAX_LENGTH,
+    NAME_PATTERN,
+)
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.people.member_session import MemberRole
@@ -162,8 +167,10 @@ class TelegramBot:
             for command in self._registry.get_all()
             if self._is_menu_eligible(command)
         ]
+        if left_out := commands[MAX_COMMANDS:]:
+            logger.warning('telegram_commands_left_out', count=len(left_out))
         try:
-            await self._app.bot.set_my_commands(commands)
+            await self._app.bot.set_my_commands(commands[:MAX_COMMANDS])
         except TelegramError as error:
             logger.warning('telegram_set_commands_failed', error=str(error))
 
