@@ -163,10 +163,11 @@ def forbidden_imports(modules: list[Module]) -> Findings:
 
 def _imported_layers(module: Module) -> Iterator[str]:
     for node in ast.walk(module.tree):
-        names = [node.module or ''] if isinstance(node, ast.ImportFrom) else []
-        if isinstance(node, ast.Import):
-            names = [alias.name for alias in node.names]
-        yield from (name.split('.')[1] for name in names if name.startswith('bot.'))
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
+        source = f'{node.module}.' if isinstance(node, ast.ImportFrom) else ''
+        targets = {source + alias.name for alias in node.names}
+        yield from {name.split('.')[1] for name in targets if name.startswith('bot.')}
 
 
 def _code(modules: list[Module]) -> list[Module]:

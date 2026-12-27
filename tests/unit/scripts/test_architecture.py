@@ -79,8 +79,11 @@ class TestRules:
             ),
             (
                 'forbidden_imports',
-                {'domain/a.py': 'from bot.infrastructure.x import y\nimport bot.adapters.z'},
-                {'bot/domain/a.py': 2},
+                {
+                    'domain/a.py': 'from bot.infrastructure.x import y, z\n'
+                    'import bot.adapters.z\nfrom bot import application'
+                },
+                {'bot/domain/a.py': 3},
             ),
         ],
     )
