@@ -1,11 +1,11 @@
 import httpx
 import pytest
 
-from bot.data.game_info import GameInfo
-from bot.domain.commands.game import GameCommand
-from bot.domain.models.message import ImageContent, TextContent
-from bot.domain.services.game.igdb_source import IgdbSource
+from bot.data.games.game_info import GameInfo
+from bot.domain.commands.games.game import GameCommand
+from bot.domain.models.contents.message import ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MOCK_IGDB_TOKEN = {'access_token': 'test-token'}
 
@@ -34,16 +34,10 @@ MOCK_RAWG_RESPONSE = {
 }
 
 
-@pytest.fixture(autouse=True)
-def _reset_igdb_token():
-    IgdbSource.reset_token()
-    yield
-    IgdbSource.reset_token()
-
-
 @pytest.fixture
 def command():
-    return GameCommand(
+    return wired(
+        GameCommand,
         twitch_client_id='test-client-id',
         twitch_client_secret='test-secret',
         rawg_api_key='test-rawg-key',

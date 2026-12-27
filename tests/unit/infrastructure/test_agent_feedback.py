@@ -1,15 +1,16 @@
 import pytest
 
-from bot.application.command_registry import CommandRegistry
-from bot.domain.commands.pokemon import PokemonCommand
+from bot.domain.commands.games.pokemon import PokemonCommand
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
+from tests.wiring import wired
 
 
 class TestRecalls:
     @pytest.fixture
     def feedback(self):
         registry = CommandRegistry()
-        registry.register(PokemonCommand())
+        registry.register(wired(PokemonCommand))
         return AgentFeedback(registry)
 
     def test_an_unaccented_spelling_is_the_same_command(self, feedback):

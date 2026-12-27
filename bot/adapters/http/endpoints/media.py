@@ -7,7 +7,7 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 
-from bot.infrastructure.media_links import MediaLinkError, MediaLinks
+from bot.infrastructure.outside.media_links import MediaLinkError, MediaLinks
 
 logger = structlog.get_logger()
 router = APIRouter()

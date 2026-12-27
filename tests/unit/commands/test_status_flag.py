@@ -1,7 +1,8 @@
 import pytest
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import ArgType, Category, Command, CommandConfig, Flag, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import ArgType, Category, CommandConfig, Flag, Platform
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 

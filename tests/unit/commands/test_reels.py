@@ -3,11 +3,12 @@ import json
 import httpx
 import pytest
 
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.reels import ReelsCommand
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.commands.media.reels import ReelsCommand
 from bot.domain.exceptions import DownloadError
-from bot.domain.models.message import Buffer, VideoContent
+from bot.domain.models.contents.message import Buffer, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 DOWNLOAD_FAILED = 'Não consegui baixar um reels agora, tenta de novo! 😅'
 FEED_URL = 'https://www.instagram.com/reels/'
@@ -52,7 +53,7 @@ def _mp4(*handlers: bytes) -> bytes:
 
 @pytest.fixture
 def command():
-    return ReelsCommand()
+    return wired(ReelsCommand)
 
 
 @pytest.fixture
@@ -128,7 +129,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_downloads_with_the_configured_cookies(self, feed_page, yt_dlp):
-        command = ReelsCommand(cookies_path='/secrets/cookies.txt')
+        command = wired(ReelsCommand, cookies_path='/secrets/cookies.txt')
         data = GroupCommandDataFactory.build(text=',reels')
 
         await command.run(data)
@@ -138,7 +139,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_takes_the_cap_the_platform_set(self, tmp_path, feed_page, yt_dlp):
-        command = ReelsCommand(spool=tmp_path)
+        command = wired(ReelsCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',reels', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
         )
@@ -201,7 +202,7 @@ class TestErrors:
 class TestByReference:
     @pytest.mark.anyio
     async def test_leaves_the_reel_in_the_spool(self, feed_page, yt_dlp, tmp_path):
-        command = ReelsCommand(spool=tmp_path)
+        command = wired(ReelsCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',reels', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
         )

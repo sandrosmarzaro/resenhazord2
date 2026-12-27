@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from bot.domain.commands.d20 import D20Command
-from bot.domain.models.message import TextContent
+from bot.domain.commands.fun.d20 import D20Command
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 
@@ -93,7 +93,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_randint_called_with_1_and_20(self, command, mocker):
-        mock_randint = mocker.patch('bot.domain.commands.d20.random.randint', return_value=10)
+        mock_randint = mocker.patch('bot.domain.commands.fun.d20.random.randint', return_value=10)
         data = GroupCommandDataFactory.build(text=', d20')
 
         await command.run(data)

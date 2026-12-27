@@ -2,11 +2,12 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.espn_leagues import ScoreboardLeague
-from bot.data.football import LEAGUES
+from bot.data.football.espn_leagues import ScoreboardLeague
+from bot.data.football.football import LEAGUES
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import MatchStatus, TmLiveMatch, TmStandingRow
-from bot.domain.services.espn import EspnService
+from bot.domain.services.football.espn import EspnService
+from tests.wiring import wired
 
 _STANDINGS_URL = 'https://site.web.api.espn.com/apis/v2/sports/soccer/bra.1/standings'
 _SCOREBOARD_URL = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard'
@@ -44,7 +45,7 @@ class TestFetchStandings:
             )
         )
 
-        rows = await EspnService.fetch_standings(LEAGUES['br'])
+        rows = await wired(EspnService).fetch_standings(LEAGUES['br'])
 
         assert rows == [
             TmStandingRow(
@@ -82,7 +83,7 @@ class TestFetchStandings:
             )
         )
 
-        rows = await EspnService.fetch_standings(LEAGUES['br'])
+        rows = await wired(EspnService).fetch_standings(LEAGUES['br'])
 
         assert [(row.rank, row.team) for row in rows] == [(1, 'River'), (2, 'Boca'), (3, 'Lanus')]
 
@@ -94,7 +95,7 @@ class TestFetchStandings:
             )
         )
 
-        rows = await EspnService.fetch_standings(LEAGUES['br'])
+        rows = await wired(EspnService).fetch_standings(LEAGUES['br'])
 
         assert [(row.rank, row.team) for row in rows] == [
             (1, 'Valle'),
@@ -106,7 +107,7 @@ class TestFetchStandings:
     async def test_league_without_standings_returns_empty(self, respx_mock):
         respx_mock.get(_STANDINGS_URL).mock(return_value=httpx.Response(200, json={}))
 
-        rows = await EspnService.fetch_standings(LEAGUES['br'])
+        rows = await wired(EspnService).fetch_standings(LEAGUES['br'])
 
         assert rows == []
 
@@ -116,7 +117,7 @@ class TestFetchStandings:
             return_value=_standings([_entry('Flamengo', 1, 67)])
         )
 
-        rows = await EspnService.fetch_standings(LEAGUES['br'], EspnService.FIRST_STAGE)
+        rows = await wired(EspnService).fetch_standings(LEAGUES['br'], EspnService.FIRST_STAGE)
 
         assert [row.team for row in rows] == ['Flamengo']
 
@@ -160,13 +161,13 @@ class TestFetchScoreboard:
     @pytest.fixture
     def leagues(self, mocker):
         league = ScoreboardLeague(slug='bra.1', name='Brasileirão', flag='🇧🇷')
-        mocker.patch('bot.domain.services.espn.SCOREBOARD_LEAGUES', (league,))
+        mocker.patch('bot.domain.services.football.espn.SCOREBOARD_LEAGUES', (league,))
 
     @pytest.fixture
     def quiet_league_route(self, respx_mock, leagues, mocker):
         quiet = ScoreboardLeague(slug='eng.1', name='Premier League', flag='🏴')
         mocker.patch(
-            'bot.domain.services.espn.SCOREBOARD_LEAGUES',
+            'bot.domain.services.football.espn.SCOREBOARD_LEAGUES',
             (ScoreboardLeague(slug='bra.1', name='Brasileirão', flag='🇧🇷'), quiet),
         )
         return respx_mock.get(_SCOREBOARD_URL.replace('bra.1', 'eng.1')).mock(
@@ -181,7 +182,7 @@ class TestFetchScoreboard:
     async def test_maps_live_event(self, scoreboard_route):
         scoreboard_route.mock(return_value=_scoreboard(_event('in')))
 
-        matches = await EspnService.fetch_scoreboard()
+        matches = await wired(EspnService).fetch_scoreboard()
 
         assert matches == [
             TmLiveMatch(
@@ -214,7 +215,7 @@ class TestFetchScoreboard:
     ):
         scoreboard_route.mock(return_value=_scoreboard(_event(state, status_name=status_name)))
 
-        matches = await EspnService.fetch_scoreboard()
+        matches = await wired(EspnService).fetch_scoreboard()
 
         assert (matches[0].status, matches[0].match_time) == (status, match_time)
 
@@ -222,7 +223,7 @@ class TestFetchScoreboard:
     async def test_scheduled_event_has_no_score(self, scoreboard_route):
         scoreboard_route.mock(return_value=_scoreboard(_event('pre')))
 
-        matches = await EspnService.fetch_scoreboard()
+        matches = await wired(EspnService).fetch_scoreboard()
 
         assert (matches[0].home_score, matches[0].away_score) == (None, None)
 
@@ -232,7 +233,7 @@ class TestFetchScoreboard:
         scoreboard_route.mock(side_effect=[httpx.Response(200), _scoreboard(_event('in'))])
 
         with capture_logs() as logs:
-            matches = await EspnService.fetch_scoreboard()
+            matches = await wired(EspnService).fetch_scoreboard()
 
         assert len(matches) == 1
         assert logs == []
@@ -249,7 +250,7 @@ class TestFetchScoreboard:
         )
 
         with capture_logs() as logs:
-            matches = await EspnService.fetch_scoreboard()
+            matches = await wired(EspnService).fetch_scoreboard()
 
         assert matches == []
         assert logs[0]['event'] == 'upstream_failed'
@@ -259,7 +260,7 @@ class TestFetchScoreboard:
     async def test_failing_league_is_skipped(self, scoreboard_route, quiet_league_route):
         scoreboard_route.mock(return_value=httpx.Response(500))
 
-        matches = await EspnService.fetch_scoreboard()
+        matches = await wired(EspnService).fetch_scoreboard()
 
         assert matches == []
 
@@ -267,8 +268,9 @@ class TestFetchScoreboard:
     @pytest.mark.parametrize('status', [403, 500])
     async def test_every_league_failing_is_an_external_error(self, scoreboard_route, status):
         scoreboard_route.mock(return_value=httpx.Response(status))
+        espn = wired(EspnService)
 
         with pytest.raises(ExternalServiceError) as failure:
-            await EspnService.fetch_scoreboard()
+            await espn.fetch_scoreboard()
 
         assert failure.value.user_message == EspnService.UNAVAILABLE_MESSAGE

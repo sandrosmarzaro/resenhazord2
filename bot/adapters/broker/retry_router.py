@@ -3,10 +3,10 @@ from typing import Any, ClassVar
 
 import structlog
 
-from bot.data.broker_topology import DEFAULT_EXCHANGE, RETRY_LADDER
+from bot.data.platform.broker_topology import DEFAULT_EXCHANGE, RETRY_LADDER
 from bot.domain.exceptions import DownloadError, ExternalServiceError
-from bot.infrastructure.metrics import record_dlq, record_retry
-from bot.ports.broker_port import BrokerPort
+from bot.infrastructure.observability.metrics import record_dlq, record_retry
+from bot.ports.platform.broker_port import BrokerPort
 
 logger = structlog.get_logger()
 
@@ -26,16 +26,11 @@ class RetryRouter:
         if attempt < self._max_attempts(error):
             logger.warning('command_retry_scheduled', attempts=attempt, error=str(error))
             record_retry()
-            # Published with a confirm before the consumer acks, so a broker hiccup between
-            # the two redelivers the command instead of losing it (#524). A rejection
-            # dead-lettered it at-most-once.
+            # Confirmed before the ack, so a broker hiccup can't lose the command (#524).
             retry = json.dumps({**envelope, 'attempt': attempt + 1}).encode()
             await self._broker.publish(DEFAULT_EXCHANGE, RETRY_LADDER[attempt - 1], retry)
             return True
-        # A permanently-failed download (blocked/private/unsupported URL) is an
-        # expected user outcome already answered with a friendly reply, not an
-        # incident — log it below Sentry's error capture. A non-download error
-        # exhausting the full ladder is a real outage and stays at error level.
+        # A download that keeps failing was already answered, so it isn't an error for Sentry.
         log = logger.warning if isinstance(error, DownloadError) else logger.error
         log('command_retries_exhausted', attempts=attempt, error=str(error))
         record_dlq()

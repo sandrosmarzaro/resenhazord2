@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "resenhazord2-core"
-version = "2.36.0"
+version = "2.37.0"
 description = "Python core for Resenhazord2 WhatsApp bot"
 requires-python = ">=3.15"
 dependencies = [
@@ -99,7 +99,9 @@ format = "ruff format ."
 "format:check" = "ruff format --check ."
 typecheck = "zuban check"
 complexity = "xenon --max-absolute B --max-modules B --max-average B bot/ scripts/"
-"check:py" = "task lint && task format:check && task typecheck && task complexity"
+architecture = "python -m scripts.architecture"
+"architecture:update" = "python -m scripts.architecture --update"
+"check:py" = "task lint && task format:check && task typecheck && task complexity && task architecture"
 "check:ts" = "cd gateway && bun lint && bun typecheck && bun format:check"
 "check:web" = "cd web && bun lint && bun typecheck && bun format:check && bun types:check"
 "web:types" = "python -m scripts.export_openapi > web/openapi.json.new && mv web/openapi.json.new web/openapi.json && cd web && bun run types"
@@ -141,7 +143,7 @@ exclude = ["tests/"]
 
 [tool.commitizen]
 name = "cz_customize"
-version = "2.36.0"
+version = "2.37.0"
 tag_format = "v$version"
 version_files = ["pyproject.toml:version"]
 changelog_file = "CHANGELOG.md"

@@ -5,7 +5,7 @@ import aio_pika
 import pytest
 from testcontainers.rabbitmq import RabbitMqContainer
 
-from bot.data.broker_topology import (
+from bot.data.platform.broker_topology import (
     COMMANDS_QUEUE,
     COMMANDS_QUEUE_ARGUMENTS,
     EXCLUSIVE_COMMANDS_QUEUE,

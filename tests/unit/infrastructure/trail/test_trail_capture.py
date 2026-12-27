@@ -3,11 +3,11 @@ import structlog
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.trace import StatusCode
 
-from bot.domain.commands.base import Platform
-from bot.infrastructure.command_trail import CommandTrail
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
-from bot.infrastructure.trail_capture import TrailLogProcessor, TrailSpanProcessor
+from bot.domain.models.command.config import Platform
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
+from bot.infrastructure.bug_report.command_trail import CommandTrail
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.trail_capture import TrailLogProcessor, TrailSpanProcessor
 from tests.factories.command_data import GroupCommandDataFactory
 
 

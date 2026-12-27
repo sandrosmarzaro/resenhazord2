@@ -7,8 +7,7 @@ class StickerContent:
     data: bytes
     pack: str = ''
     author: str = ''
-    # WhatsApp audio stickers: ogg/opus played over the animation. Other platforms
-    # drop it.
+    # Only WhatsApp plays it.
     audio: bytes | None = None
     type: str = 'sticker'
 

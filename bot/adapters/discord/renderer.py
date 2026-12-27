@@ -7,15 +7,15 @@ import aiohttp
 import discord
 import structlog
 
-from bot.data.discord import AUDIO_EXTENSIONS, BUFFER_EXTENSIONS
+from bot.data.platform.discord import AUDIO_EXTENSIONS, BUFFER_EXTENSIONS
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, MediaUrl
+from bot.domain.models.contents.message import BotMessage, MessageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import BotMessage, MessageContent
 
 logger = structlog.get_logger()
 
@@ -90,10 +90,7 @@ class DiscordResponseRenderer:
                 ext = BUFFER_EXTENSIONS.get(content.type, 'mp4')
                 file = discord.File(io.BytesIO(data), filename=f'video.{ext}')
             case spooled:
-                # discord.py opens the file here and streams it on upload, so the core never
-                # holds the video (#462). The spool entry goes at once: the open handle keeps
-                # it readable, and the disk frees it once discord.py closes the handle, sent
-                # or not.
+                # The open handle keeps the file readable until discord.py closes it (#462).
                 file = discord.File(spooled.path, filename='video.mp4')
                 spooled.path.unlink()
         return DiscordReply(text=content.caption or None, file=file)
@@ -109,7 +106,6 @@ class DiscordResponseRenderer:
 
     async def _render_audio_async(self, content: AudioContent, url: str) -> DiscordReply:
         # The host only: a TTS URL carries the user's text in its query string (#502).
-        # A provider's broken URL still reaches aiohttp, which refuses it into the fallback.
         try:
             host = urlsplit(url).hostname
         except ValueError:

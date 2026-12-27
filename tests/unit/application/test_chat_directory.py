@@ -3,10 +3,10 @@ from uuid import UUID
 
 import pytest
 
-from bot.application.chat_directory import ChatDirectory, ChatUnavailableError
-from bot.domain.commands.base import Platform
-from bot.domain.models.known_chat import KnownChat
-from bot.infrastructure.chat_store import SqlChatStore
+from bot.application.chats.chat_directory import ChatDirectory, ChatUnavailableError
+from bot.domain.models.chats.known_chat import KnownChat
+from bot.domain.models.command.config import Platform
+from bot.infrastructure.database.chat_store import SqlChatStore
 
 CHAT = KnownChat(UUID(int=1), Platform.TELEGRAM, '-1', 'Bola')
 
@@ -106,7 +106,7 @@ class TestRun:
     async def test_refreshes_a_platform_once_connected_and_then_when_due(
         self, directory, store, lister, mocker
     ):
-        now = mocker.patch('bot.application.chat_directory.monotonic', return_value=1.0)
+        now = mocker.patch('bot.application.chats.chat_directory.monotonic', return_value=1.0)
         ticks: asyncio.Queue[None] = asyncio.Queue()
         slept: asyncio.Queue[None] = asyncio.Queue()
 
@@ -114,7 +114,7 @@ class TestRun:
             slept.put_nowait(None)
             await ticks.get()
 
-        mocker.patch('bot.application.chat_directory.asyncio.sleep', tick)
+        mocker.patch('bot.application.chats.chat_directory.asyncio.sleep', tick)
         running = asyncio.create_task(directory.run())
         await slept.get()
         assert lister.await_count == 1
@@ -144,7 +144,7 @@ class TestRun:
             await asyncio.Event().wait()
 
         lister.side_effect = connect_another
-        mocker.patch('bot.application.chat_directory.asyncio.sleep', sleep_forever)
+        mocker.patch('bot.application.chats.chat_directory.asyncio.sleep', sleep_forever)
 
         running = asyncio.create_task(directory.run())
         await asyncio.wait(

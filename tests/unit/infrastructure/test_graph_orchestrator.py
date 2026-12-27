@@ -2,22 +2,23 @@ from datetime import UTC, datetime
 
 import pytest
 
-from bot.application.agent_response import AgentResponseTranslator
-from bot.application.command_registry import CommandRegistry
-from bot.application.example_selector import ExampleSelector
-from bot.application.llm_command_mapper import LLMCommandMapper
-from bot.data.agent_examples import AGENT_EXAMPLES
-from bot.domain.commands.score import ScoreCommand
-from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.conversation import Conversation
-from bot.domain.models.llm_response import LLMResponse
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.application.agent.agent_response import AgentResponseTranslator
+from bot.application.agent.example_selector import ExampleSelector
+from bot.application.agent.llm_command_mapper import LLMCommandMapper
+from bot.data.agent.agent_examples import AGENT_EXAMPLES
+from bot.data.agent.agent_replies import CLARIFY_PREFIX, SUGGEST_PREFIX
+from bot.domain.commands.football.score import ScoreCommand
+from bot.domain.models.agent.conversation import Conversation
+from bot.domain.models.agent.llm_response import LLMResponse
+from bot.domain.models.agent.retrieved_example import RetrievedExample
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
-from bot.ports.llm_provider_port import LLMProviderError
+from bot.ports.agent.llm_provider_port import LLMProviderError
 from tests.fixtures.fake_example_retriever import FakeExampleRetriever
+from tests.wiring import wired
 
 _NODES_MODULE = 'bot.infrastructure.llm.agent_graph_nodes'
 _FEEDBACK_MODULE = 'bot.infrastructure.llm.agent_feedback'
@@ -204,7 +205,7 @@ class TestRetrievalRecall:
     @pytest.fixture
     def registry(self):
         registry = CommandRegistry()
-        registry.register(ScoreCommand())
+        registry.register(wired(ScoreCommand))
         return registry
 
     @pytest.mark.anyio

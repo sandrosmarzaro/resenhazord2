@@ -12,23 +12,22 @@ resenhazord2/
       broker/                    RabbitMQ command + group-event consumers
       http/                      FastAPI app (/health, /v1/ops/platforms) + lifespan
       whatsapp/broker_client.py  WhatsAppPort over the broker (wa_actions/wa_rpc)
-    application/
-      command_handler.py         Dispatches a parsed command
-      command_registry.py        Singleton list of registered Command instances
-      register_commands.py       Wires every command into the registry at startup
-    data/                        Lookup tables, emoji maps, static datasets, broker topology
+    composition/                 Builds the objects: the commands, their dependencies and the agent
+    application/                 Uses the domain to answer: commands, agent, announcements, chats, usage
+    data/                        Lookup tables, emoji maps and static datasets
     domain/
       builders/reply.py          Fluent Reply.to(data).text(...) API
-      commands/                  command implementations (base.py + subclasses)
+      commands/                  Command implementations (base.py + one file each)
       models/                    CommandData, BotMessage, content types
       parsers/command_parser.py  Regex + tokenizer generated from CommandConfig
       services/                  Shared business logic used by commands
-    infrastructure/
-      logging.py                 structlog + stdlib unified config
-      sentry.py                  sentry_sdk.init with FastApiIntegration
-      http_client.py             Singleton httpx client with retries
-      platform_supervisor.py     Connects each chat platform in isolation, with retry
-    ports/                       Protocols the domain depends on (DiscordPort, TelegramPort, ...)
+      shared/                    Used across the domain: command registry, reply flags, privacy, JIDs
+    infrastructure/              Databases, Redis, Mongo, broker, HTTP, telemetry and access tokens
+    ports/                       Protocols the domain depends on
+      agent/                     LLM, prompts, examples, token budget
+      platform/                  WhatsApp, Discord, Telegram and the broker
+      outside/                   HTTP, downloads and child processes
+      storage/                   Stores
     main.py                      uvicorn entry point: init structlog, Sentry, OTel
     settings.py                  pydantic-settings from .env
   gateway/                       Bun + TypeScript — WhatsApp adapter only
@@ -45,6 +44,11 @@ resenhazord2/
   docs/
   tests/                         pytest + anyio
 ```
+
+Inside each layer the folders are subjects, and the same subject keeps its name across layers:
+`football` holds commands, services and data, and `announcements` holds the use case and its
+tables. A new file goes in its subject's folder. `uv run task architecture` fails when a folder
+passes 12 modules, or keeps more than 3 loose files next to subfolders.
 
 ## Message Flow
 
@@ -91,7 +95,7 @@ through the app's own engine before any platform starts.
 ### Broker topology
 
 Both nodes declare the same topology when the broker connects, from
-`bot/data/broker_topology.py` and `gateway/src/data/BrokerTopology.json` (a unit test
+`bot/data/platform/broker_topology.py` and `gateway/src/data/BrokerTopology.json` (a unit test
 keeps them equal). Two durable topic exchanges are bound to the existing queues:
 
 | Exchange | Binding | Queue |
@@ -159,7 +163,7 @@ CommandData ──▶ CommandRegistry.get_strategy(text) ──▶ Command.run(d
                                                        ├─ checks group_only
                                                        ├─ parser.parse(text)
                                                        ├─ execute(data, parsed)
-                                                       └─ _apply_flags (dm, show)
+                                                       └─ apply_flags (dm, show)
                                                           │
                                                           ▼
                                                     list[BotMessage]
@@ -189,7 +193,7 @@ Every command extends `Command` (`bot/domain/commands/base.py`):
 the config for `matches()`, and tokenizes the text for `parse()`. Diacritics in
 names / flags / options are replaced with `.` so `,pokémon` and `,pokemon` both match.
 
-`CommandRegistry` (`bot/application/command_registry.py`) is the list of
+`CommandRegistry` (`bot/domain/shared/command_registry.py`) is the list of
 registered `Command` instances and selects the first match. `register_all_commands`
 builds the one the bot uses.
 
@@ -198,7 +202,7 @@ builds the one the bot uses.
 `@`-mentions and DMs route to an LLM agent that maps natural language to a command. Design:
 [prd-agentic-command-mapping.md](prd-agentic-command-mapping.md) + ADRs 0007–0011.
 
-Three ports (`bot/ports/`) keep the frameworks out of the domain:
+Three ports (`bot/ports/agent/`) keep the frameworks out of the domain:
 
 - **`LLMProviderPort`** → `LangChainProvider` (Groq, then Gemini, `bind_tools`).
   When both fail, their SDK errors become one `LLMProviderError`.
@@ -243,7 +247,7 @@ call_llm → by outcome
 
 `Conversation` (domain) owns the rules: a pending question expires after
 `RESUME_WINDOW_SECONDS` (3 min), `MAX_ATTEMPTS` is 2, and "sim"/"não" (normalized lists
-in `bot/data/agent_replies.py`) only count while a proposal is pending.
+in `bot/data/agent/agent_replies.py`) only count while a proposal is pending.
 `AgentGraphNodes` is the LangGraph glue; `GraphAgentOrchestrator` owns the edges.
 Checkpointer: `AsyncRedisSaver` (TTL 5 min) when `REDIS_URL` (Redis Cloud — needs
 RediSearch + RedisJSON) is set, else `MemorySaver`; a Redis error reruns the turn on a
@@ -253,7 +257,13 @@ conversation per 10 min).
 
 ## Ports & Adapters
 
-Python ports live under `bot/ports/` and `bot/adapters/whatsapp/port.py`:
+Python ports live under `bot/ports/`. A command or a domain service asks for a port in its
+constructor and `bot/composition` hands it the adapter, so the domain imports no
+infrastructure:
+
+- **`HttpPort`**, **`DownloadPort`** and **`ProcessPort`**: what reaches the network or runs a
+  binary. In a unit test, `wired(SomeCommand)` (`tests/wiring.py`) builds the class with the
+  real client, and `respx` answers in place of the network.
 
 - **`WhatsAppPort`** — operations the WhatsApp gateway exposes: `send_message`,
   `group_metadata`, `group_participants_update`, `on_whatsapp`,
@@ -348,7 +358,7 @@ Reply.to(data).video_buffer(buffer, gif_playback=True)
 - `sticker(data, pack='', author='')`
 - `raw(content)` for arbitrary payloads
 
-Media methods default to `view_once=True`. The base `Command._apply_flags` flips
+Media methods default to `view_once=True`. `apply_flags` (`bot/domain/shared/reply_flags.py`) flips
 `view_once` to `False` when the user passes the `show` flag.
 
 ## CommandConfig
@@ -392,7 +402,7 @@ interfaces automatically.
 
 ## Adding a New Command
 
-1. Create `bot/domain/commands/foo.py` extending `Command`.
+1. Create `bot/domain/commands/<subject>/foo.py` extending `Command`.
 2. Define `config: CommandConfig` with `name`, optional `aliases`, `flags`,
    `options`, `args`, and `platforms`.
 3. Implement `execute(data, parsed)` using `parsed.flags`, `parsed.options`,
@@ -400,16 +410,19 @@ interfaces automatically.
 4. Build responses via `Reply.to(data)` (media defaults to `view_once=True`).
 5. If the command needs WhatsApp operations, read `self.whatsapp` — it's injected
    by `CommandRegistry.set_whatsapp` at startup.
-6. Register in `bot/application/register_commands.py`.
+6. There is nothing to register: `bot/composition/commands.py` finds every `Command` under
+   `bot/domain/commands/` and gives its constructor what it asks for, by type or by the name
+   of a setting. A new outside service gets one line in `_adapters`, and `None` there turns
+   off the commands that need it.
 7. Write `tests/unit/commands/test_foo.py` using `GroupCommandDataFactory` /
    `PrivateCommandDataFactory` and the shared `mocker`-based fixtures. See
    [.claude/rules/testing.md](../.claude/rules/testing.md).
 
 ## Key Types
 
-- **`CommandData`** (`bot/domain/models/command_data.py`) — platform-agnostic
+- **`CommandData`** (`bot/domain/models/command/command_data.py`) — platform-agnostic
   command payload: text, jid, participant, media fields, `is_group`, etc.
-- **`BotMessage`** (`bot/domain/models/message.py`) — response with content,
+- **`BotMessage`** (`bot/domain/models/contents/message.py`) — response with content,
   `quoted_message_id`, `expiration`.
 - **`CommandConfig`** — declarative config (above).
 - **`ParsedCommand`** — parser output: `command_name`, `flags: set[str]`,

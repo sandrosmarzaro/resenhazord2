@@ -3,12 +3,13 @@ from datetime import date
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.market_map import DAY, IBOVESPA, MARKET_MAP_UNAVAILABLE, SP500
+from bot.data.info.market_map import DAY, IBOVESPA, MARKET_MAP_UNAVAILABLE, SP500
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import B3Paper, MarketScan, MarketTile, Quote
 from bot.domain.services.market_map.b3_portfolio import B3Portfolio
 from bot.domain.services.market_map.market_snapshots import MarketSnapshots
 from bot.domain.services.market_map.tradingview_scanner import TradingViewScanner
+from tests.wiring import wired
 
 SESSION = date(2026, 12, 2)
 
@@ -48,7 +49,7 @@ class TestIbovespa:
         scanner.return_value = _scan(_quote('VALE3', 2.5))
         portfolio.return_value = (B3Paper('VALE3', 'VALE', 'Materiais Básicos', 9.8),)
 
-        snapshot = await MarketSnapshots.take(IBOVESPA, DAY)
+        snapshot = await wired(MarketSnapshots).take(IBOVESPA, DAY)
 
         assert snapshot.tiles == (MarketTile('VALE3', 'VALE', 'Materiais Básicos', 9.8, 2.5),)
         portfolio.assert_called_once_with('IBOV')
@@ -63,7 +64,7 @@ class TestIbovespa:
             B3Paper('PETR4', 'PETROBRAS', 'Petróleo e Gás', 7.5),
         )
 
-        snapshot = await MarketSnapshots.take(IBOVESPA, DAY)
+        snapshot = await wired(MarketSnapshots).take(IBOVESPA, DAY)
 
         assert snapshot.tiles == (MarketTile('PETR4', 'PETROBRAS', 'Petróleo e Gás', 12.25, 2.0),)
 
@@ -76,7 +77,7 @@ class TestIbovespa:
             B3Paper('CPLE3', 'COPEL', 'Utilidade Pública', 1.1),
         )
 
-        snapshot = await MarketSnapshots.take(IBOVESPA, DAY)
+        snapshot = await wired(MarketSnapshots).take(IBOVESPA, DAY)
 
         assert snapshot.missing == ('CPLE3', 'SANB11')
 
@@ -89,7 +90,7 @@ class TestIbovespa:
         )
 
         with capture_logs() as logs:
-            await MarketSnapshots.take(IBOVESPA, DAY)
+            await wired(MarketSnapshots).take(IBOVESPA, DAY)
 
         assert logs == [
             {
@@ -107,7 +108,7 @@ class TestIbovespa:
         portfolio.return_value = (B3Paper('VALE3', 'VALE', 'Materiais Básicos', 9.8),)
 
         with capture_logs() as logs:
-            await MarketSnapshots.take(IBOVESPA, DAY)
+            await wired(MarketSnapshots).take(IBOVESPA, DAY)
 
         assert logs == []
 
@@ -117,7 +118,7 @@ class TestSp500:
     async def test_sizes_by_market_cap_in_a_portuguese_sector(self, scanner):
         scanner.return_value = _scan(_quote('JPM', 0.7, market_cap=8e11))
 
-        snapshot = await MarketSnapshots.take(SP500, DAY)
+        snapshot = await wired(MarketSnapshots).take(SP500, DAY)
 
         assert snapshot.tiles == (MarketTile('JPM', 'JPM', 'Finanças', 8e11, 0.7),)
 
@@ -125,7 +126,7 @@ class TestSp500:
     async def test_keeps_an_unknown_sector_in_english(self, scanner):
         scanner.return_value = _scan(_quote('XYZ', 0.7, sector='Space'))
 
-        snapshot = await MarketSnapshots.take(SP500, DAY)
+        snapshot = await wired(MarketSnapshots).take(SP500, DAY)
 
         assert snapshot.tiles[0].sector == 'Space'
 
@@ -165,7 +166,7 @@ class TestSp500:
             ),
         )
 
-        snapshot = await MarketSnapshots.take(SP500, DAY)
+        snapshot = await wired(MarketSnapshots).take(SP500, DAY)
 
         assert sorted((tile.ticker, tile.weight, tile.change) for tile in snapshot.tiles) == [
             ('FOXA', 36573981587.08, 0.4),
@@ -181,7 +182,7 @@ class TestSp500:
             _quote('HONA', 0.1, market_cap=None),
         )
 
-        snapshot = await MarketSnapshots.take(SP500, DAY)
+        snapshot = await wired(MarketSnapshots).take(SP500, DAY)
 
         assert snapshot.missing == ('HONA', 'NEWCO')
 
@@ -191,7 +192,7 @@ class TestSnapshot:
     async def test_carries_the_index_and_its_session(self, scanner):
         scanner.return_value = _scan(_quote('AAPL', 0.3))
 
-        snapshot = await MarketSnapshots.take(SP500, DAY)
+        snapshot = await wired(MarketSnapshots).take(SP500, DAY)
 
         assert (snapshot.index_change, snapshot.live, snapshot.session) == (-1.15, True, SESSION)
 
@@ -202,7 +203,7 @@ class TestSnapshot:
             _quote('NVDA', 4.2, market_cap=2.0),
             _quote('TSLA', -3.1, market_cap=3.0),
         )
-        snapshot = await MarketSnapshots.take(SP500, DAY)
+        snapshot = await wired(MarketSnapshots).take(SP500, DAY)
 
         rise, fall = snapshot.extremes()
 
@@ -211,8 +212,9 @@ class TestSnapshot:
     @pytest.mark.anyio
     async def test_refuses_a_scan_with_nothing_to_draw(self, scanner):
         scanner.return_value = _scan(_quote('AAPL', None))
+        snapshots = wired(MarketSnapshots)
 
         with pytest.raises(ExternalServiceError) as raised:
-            await MarketSnapshots.take(SP500, DAY)
+            await snapshots.take(SP500, DAY)
 
         assert raised.value.user_message == MARKET_MAP_UNAVAILABLE

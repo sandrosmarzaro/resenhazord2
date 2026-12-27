@@ -6,10 +6,10 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from structlog.testing import capture_logs
 
-from bot.application.bot_switches import BotSwitches
-from bot.domain.commands.base import Platform
-from bot.domain.models.switches import Flag, Switches
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.application.commands.bot_switches import BotSwitches
+from bot.domain.models.chats.switches import Flag, Switches
+from bot.domain.models.command.config import Platform
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 from tests.factories.command_data import GroupCommandDataFactory
 
 OFF = Flag('short', enabled=False)
@@ -86,14 +86,16 @@ class TestRun:
     @pytest.fixture
     def run_for(self, switches, mocker):
         async def _run_for(seconds: int) -> None:
-            clock = mocker.patch('bot.application.bot_switches.monotonic', return_value=0.0)
+            clock = mocker.patch(
+                'bot.application.commands.bot_switches.monotonic', return_value=0.0
+            )
 
             async def sleep(waited: float) -> None:
                 clock.return_value += waited
                 if clock.return_value > seconds:
                     raise asyncio.CancelledError
 
-            mocker.patch('bot.application.bot_switches.asyncio.sleep', sleep)
+            mocker.patch('bot.application.commands.bot_switches.asyncio.sleep', sleep)
             with pytest.raises(asyncio.CancelledError):
                 await switches.run()
 

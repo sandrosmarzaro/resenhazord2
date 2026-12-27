@@ -2,10 +2,11 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.commands.league_of_legends import LeagueOfLegendsCommand
-from bot.domain.models.message import ImageContent, TextContent
-from bot.infrastructure.opgg_client import OpggClient, OpggMcpError
+from bot.domain.commands.games.league_of_legends import LeagueOfLegendsCommand
+from bot.domain.models.contents.message import ImageContent, TextContent
+from bot.domain.services.game.opgg_client import OpggClient, OpggMcpError
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 VERSIONS_URL = 'https://ddragon.leagueoflegends.com/api/versions.json'
 
@@ -25,7 +26,7 @@ MOCK_CHAMPIONS = {
 
 @pytest.fixture
 def command():
-    return LeagueOfLegendsCommand(OpggClient('https://mcp-api.op.gg/mcp'))
+    return wired(LeagueOfLegendsCommand, opgg_mcp_url='https://mcp-api.op.gg/mcp')
 
 
 class TestMatches:
@@ -114,3 +115,21 @@ class TestBuildUnavailable:
 
         assert isinstance(messages[0].content, ImageContent)
         assert [log['upstream'] for log in logs if log['event'] == 'upstream_failed'] == ['op.gg']
+
+
+class TestBuild:
+    @pytest.mark.anyio
+    async def test_shows_the_build_in_place_of_random_spells(self, command, respx_mock, mocker):
+        data = GroupCommandDataFactory.build(text=', lol build')
+        respx_mock.get(VERSIONS_URL).mock(return_value=httpx.Response(200, json=['14.1.1']))
+        respx_mock.get(url__startswith='https://ddragon.leagueoflegends.com/cdn/').mock(
+            return_value=httpx.Response(200, json=MOCK_CHAMPIONS)
+        )
+        analysis = {'lolgetchampionanalysis': {'data': {'summoner_spells': {'ids': [4, 12]}}}}
+        mocker.patch.object(OpggClient, 'get_champion_analysis', return_value=analysis)
+
+        messages = await command.run(data)
+
+        assert messages[0].content.caption.endswith(
+            '\n\n🧙‍♂️ ✨ Flash  🌀 Teleport\n\n> A vastayan with fox-like features.'
+        )

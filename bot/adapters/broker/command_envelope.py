@@ -3,11 +3,11 @@ import secrets
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from bot.adapters.http.schemas import CommandPayload
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.base import Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.adapters.broker.command_payload import CommandPayload
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.command.config import Platform
+from bot.domain.models.contents.message import BotMessage
 
 
 class CommandEnvelope:
@@ -59,9 +59,7 @@ class CommandEnvelope:
     @classmethod
     def _serialize(cls, message: BotMessage, url: str | None) -> dict[str, Any]:
         payload = message.to_dict()
-        # The core names each chat reply, so the record of the command that made it is
-        # found again when a dev quotes it with ,bug. A status leaves the chat, so it
-        # gets none. An older gateway ignores the field and Baileys names it instead.
+        # Named by the core, so ,bug finds its record. A status leaves the chat and gets none.
         if not message.group_status:
             payload['message_id'] = (
                 cls._MESSAGE_ID_PREFIX + secrets.token_hex(cls._MESSAGE_ID_BYTES).upper()
@@ -69,7 +67,5 @@ class CommandEnvelope:
         if url:
             payload['content']['url'] = url
         elif (buffer := message.content.buffer) is not None:
-            # Small media rides base64-inline in the reply JSON (the WS path sent it as a
-            # separate binary frame); the gateway decodes it back in ReplyDeserializer.
             payload['content']['buffer_b64'] = base64.b64encode(buffer).decode()
         return payload

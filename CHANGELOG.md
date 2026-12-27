@@ -2,6 +2,53 @@
 
 <!-- version list -->
 
+## v2.37.0 (2026-12-27)
+
+### Feat
+
+- **mention**: give a list other names with ,grupo alias
+- **birthday**: list who has no birthday without mentioning them
+- **ci**: check sizes, folders and import direction against a shrinking debt (#707)
+- **ci**: check sizes, folders and import direction against a shrinking debt
+- **chat**: play speech and song previews on the site (#706)
+
+### Fix
+
+- **telemetry**: never show a part of a hidden value
+- **telemetry**: hide the secret after a value that swallows its name
+- **telemetry**: scan for secrets in one pass with no recursion
+- **telemetry**: hide a secret past a quote inside it
+- **mention**: take a nickname only from the list that was read
+- **lol**: name Teleport and Ignite by Riot's own ids
+- **birthday**: keep a number that the group hides out of the list
+- **sticker**: end the video of an audio sticker with its audio
+- **lol**: read quoted commas and tool failures from OP.GG
+- **commands**: refuse a repeated name before changing the registry
+- **ci**: see a layer imported from the bot package itself
+- **web**: space the windows of the home and explain the traffic rankings (#704)
+
+### Refactor
+
+- **core**: keep comments to one line and explain the pitfalls in a doc
+- **core**: keep texts and tables in data and share the repeated constants
+- **commands**: split the classes over 150 lines
+- **announcements**: split the schemas, the upload and the store
+- **broker**: split the consumer, the broker and the agent nodes
+- **http**: keep only the routes in app.py
+- **http**: group the endpoints and the sign-in by subject
+- **data**: give each subject its folder
+- **domain**: give each subject its folder
+- **application**: give each subject its folder
+- **infrastructure**: give each subject its folder
+- **domain**: reach the databases through ports
+- **domain**: group the ports by subject and split the OP.GG parser
+- **domain**: receive HTTP and child processes through ports
+- **commands**: find and wire every command by itself
+
+### Perf
+
+- **commands**: find a name by its spelling in one step
+
 ## v2.36.0 (2026-12-27)
 
 ### Feat

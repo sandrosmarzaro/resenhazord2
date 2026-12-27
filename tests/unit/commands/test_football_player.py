@@ -2,14 +2,15 @@ from dataclasses import replace
 
 import pytest
 
-from bot.data.football import LEAGUES
-from bot.domain.commands.football_player import FootballPlayerCommand
+from bot.data.football.football import LEAGUES
+from bot.domain.commands.football.football_player import FootballPlayerCommand
+from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from bot.domain.models.football import FifaPlayer, PlayerProfile, TmPlayer
-from bot.domain.models.message import Buffer, ImageContent, TextContent
-from bot.domain.services.fifa_ratings import FifaRatings
-from bot.domain.services.market_dataset import MarketDataset
-from bot.infrastructure.http_client import HttpClient
+from bot.domain.services.football.fifa_ratings import FifaRatings
+from bot.domain.services.football.market_dataset import MarketDataset
+from bot.infrastructure.outside.http_client import HttpClient
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
+from tests.wiring import wired
 
 _PHOTO = 'https://img.a.transfermarkt.technology/portrait/header/28003.jpg'
 
@@ -35,7 +36,7 @@ def _make_player(name: str = 'Lionel Messi', profile: PlayerProfile | None = Non
 
 @pytest.fixture
 def command():
-    return FootballPlayerCommand()
+    return wired(FootballPlayerCommand)
 
 
 @pytest.fixture
@@ -59,7 +60,8 @@ def dataset(mocker, photo):
 @pytest.fixture
 def pick_first(mocker):
     return mocker.patch(
-        'bot.domain.commands.football_player.random.choice', side_effect=lambda pool: pool[0]
+        'bot.domain.commands.football.football_player.random.choice',
+        side_effect=lambda pool: pool[0],
     )
 
 

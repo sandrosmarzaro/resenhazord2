@@ -3,13 +3,13 @@ from dataclasses import astuple
 import pytest
 from sqlalchemy import text
 
-from bot.application.dev_roster import DevRoster
-from bot.domain.commands.base import Platform
-from bot.domain.models.dev import Dev
-from bot.infrastructure.audit_store import SqlAuditStore
-from bot.infrastructure.database import Database
-from bot.infrastructure.models import Base
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.application.chats.dev_roster import DevRoster
+from bot.domain.models.command.config import Platform
+from bot.domain.models.people.dev import Dev
+from bot.infrastructure.database.audit_store import SqlAuditStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 IDS = ['5511@s.whatsapp.net', '77@lid']
 DEV = Dev('5511@s.whatsapp.net', Platform.WHATSAPP)

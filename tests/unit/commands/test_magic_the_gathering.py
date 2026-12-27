@@ -1,9 +1,10 @@
 import httpx
 import pytest
 
-from bot.domain.commands.magic_the_gathering import MagicTheGatheringCommand
-from bot.domain.models.message import Buffer, ImageContent, TextContent
+from bot.domain.commands.games.magic_the_gathering import MagicTheGatheringCommand
+from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MOCK_CARD = {
     'name': 'Lightning Bolt',
@@ -28,7 +29,7 @@ MOCK_CREATURE = {
 
 @pytest.fixture
 def command():
-    return MagicTheGatheringCommand()
+    return wired(MagicTheGatheringCommand)
 
 
 @pytest.fixture
@@ -205,7 +206,7 @@ class TestBooster:
             return_value=httpx.Response(200, content=b'fake-image')
         )
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         messages = await command.run(data)
@@ -233,7 +234,7 @@ class TestBooster:
             return_value=httpx.Response(200, content=b'fake-image')
         )
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         messages = await command.run(data)

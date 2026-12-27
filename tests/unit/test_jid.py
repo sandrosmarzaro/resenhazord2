@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.jid import normalize_jid, strip_jid
+from bot.domain.shared.jid import normalize_jid, strip_jid
 
 
 class TestStripJid:

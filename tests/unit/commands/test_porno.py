@@ -4,12 +4,13 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.porno import PornoCommand
-from bot.domain.models.message import Buffer, ImageContent, TextContent, VideoContent
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.commands.adult.porno import PornoCommand
+from bot.domain.models.contents.message import Buffer, ImageContent, TextContent, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
-FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
+FFMPEG = 'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec'
 AUTH_URL = 'https://api.redgifs.com/v2/auth/temporary'
 SEARCH_URL = 'https://api.redgifs.com/v2/gifs/search'
 VIDEO_URL = 'https://media.redgifs.com/Clip-mobile.mp4'
@@ -17,7 +18,7 @@ VIDEO_URL = 'https://media.redgifs.com/Clip-mobile.mp4'
 
 @pytest.fixture
 def command():
-    return PornoCommand()
+    return wired(PornoCommand)
 
 
 class TestMatches:
@@ -174,7 +175,7 @@ class TestCategory:
 class TestByReference:
     @pytest.fixture
     def command(self, tmp_path):
-        return PornoCommand(spool=tmp_path)
+        return wired(PornoCommand, spool=tmp_path)
 
     @pytest.fixture
     def ffmpeg(self, mocker):

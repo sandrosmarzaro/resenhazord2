@@ -1,7 +1,7 @@
 from factory import Factory, LazyAttribute, LazyFunction, Sequence
 from faker import Faker
 
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
 
 fake = Faker(['pt_BR', 'en_US'])
 

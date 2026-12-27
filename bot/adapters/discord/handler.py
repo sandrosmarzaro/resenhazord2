@@ -6,21 +6,22 @@ import structlog
 from bot.adapters.discord.member_standing import is_admin
 from bot.adapters.discord.nsfw_channel import nsfw_channel_rejection
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
-from bot.application.bot_core import BotCore
-from bot.application.command_gate import CommandGate
-from bot.application.message_preprocess import preprocess_messages
-from bot.domain.commands.base import Command, CommandConfig, OptionDef, Platform
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.command_gate import CommandGate
+from bot.application.commands.message_preprocess import preprocess_messages
+from bot.domain.commands.base import Command
+from bot.domain.constants import COMMAND_PREFIX
 from bot.domain.exceptions import BotError
-from bot.domain.models.command_data import CommandData
-from bot.domain.services.dev_list import DevListService
-from bot.infrastructure.command_trail import CommandTrail
-from bot.ports.discord_port import DiscordPort
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.command.config import CommandConfig, OptionDef, Platform
+from bot.infrastructure.bug_report.command_trail import CommandTrail
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.ports.platform.discord_port import DiscordPort
 
 logger = structlog.get_logger()
 
 
 class DiscordInteractionHandler:
-    COMMAND_PREFIX = ','
     ERROR_MESSAGE = 'Ocorreu um erro ao executar o comando.'
     EMPTY_MESSAGE = 'Sem resposta do bot.'
 
@@ -28,12 +29,12 @@ class DiscordInteractionHandler:
         self,
         core: BotCore,
         renderer: DiscordResponseRenderer | None = None,
-        dev_list: DevListService | None = None,
+        dev_list: MongoDevList | None = None,
     ) -> None:
         self._registry = core.registry
         self._executions = core.executions
         self._renderer = renderer or DiscordResponseRenderer()
-        self._gate = CommandGate(dev_list or DevListService(), core.config)
+        self._gate = CommandGate(dev_list or MongoDevList(), core.config)
         self._name_map: dict[str, str] = {}
 
     def register_name(self, discord_name: str, registry_text: str) -> None:
@@ -73,8 +74,7 @@ class DiscordInteractionHandler:
         await self._run_and_reply(port, strategy, data, command_name)
 
     async def _run_and_reply(self, port: DiscordPort, strategy, data, command_name: str) -> None:
-        # The trail spans the run and every followup, so the record is stored under the
-        # ids of the messages a dev can later point ,bug at.
+        # Open until the last followup, so ,bug finds the record by any of the messages.
         async with CommandTrail.open(data, self._executions):
             try:
                 messages = await strategy.run(data)
@@ -101,7 +101,7 @@ class DiscordInteractionHandler:
         CommandTrail.remember(message_id, reply.text or embed_text or 'file')
 
     def _build_command_text(self, command_name: str, kwargs: dict) -> str:
-        registry_prefix = self._name_map.get(command_name, f'{self.COMMAND_PREFIX}{command_name}')
+        registry_prefix = self._name_map.get(command_name, f'{COMMAND_PREFIX}{command_name}')
         parts = [registry_prefix]
         name = registry_prefix.lstrip(', ')
         strategy = self._registry.get_by_name(name)

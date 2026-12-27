@@ -4,12 +4,13 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bot.domain.commands.sticker import StickerCommand
+from bot.domain.commands.media.sticker import StickerCommand
 from bot.domain.exceptions import DownloadError, StickerAudioError
-from bot.domain.models.download_target import DownloadTarget
+from bot.domain.models.media.download_target import DownloadTarget
 from bot.domain.services.sticker.sticker_audio import StickerAudio
-from bot.domain.services.sticker_creator import StickerCreator
+from bot.domain.services.sticker.sticker_creator import StickerCreator
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MESSAGE_ID = 'MSG_42'
 LINK = 'https://x.com/fulano/status/123'
@@ -17,7 +18,7 @@ LINK = 'https://x.com/fulano/status/123'
 
 @pytest.fixture
 def command(mock_whatsapp):
-    cmd = StickerCommand()
+    cmd = wired(StickerCommand)
     cmd._whatsapp = mock_whatsapp
     return cmd
 
@@ -98,7 +99,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker-data',
         )
 
@@ -119,7 +120,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'new-sticker',
         )
 
@@ -140,7 +141,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker-data',
         )
 
@@ -159,7 +160,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker-data',
         )
 
@@ -178,7 +179,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -196,7 +197,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'webp-sticker',
         )
 
@@ -217,7 +218,7 @@ class TestStickerCreation:
             media_buffer=b'proactive-image',
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker-data',
         )
 
@@ -239,7 +240,7 @@ class TestPackAuthor:
             message_id=MESSAGE_ID,
         )
         mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -258,7 +259,7 @@ class TestPackAuthor:
             message_id=MESSAGE_ID,
         )
         mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -277,7 +278,7 @@ class TestPackAuthor:
             message_id=MESSAGE_ID,
         )
         mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -309,7 +310,7 @@ class TestQualityReduction:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -327,7 +328,7 @@ class TestQualityReduction:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -454,7 +455,8 @@ class FakeYtDlp:
         self.clip = (self.CLIP, b'', 0)
         self.thumbnail = (b'', b'', 1)
         self.exec = mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=self._run
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
+            side_effect=self._run,
         )
 
     def clip_args(self) -> tuple:
@@ -541,7 +543,7 @@ class TestLink:
 
     @pytest.mark.anyio
     async def test_passes_the_cookies(self, yt_dlp):
-        command = StickerCommand(cookies_path='/secrets/cookies.txt')
+        command = wired(StickerCommand, cookies_path='/secrets/cookies.txt')
 
         await command.run(GroupCommandDataFactory.build(text=f',stic {LINK}'))
 

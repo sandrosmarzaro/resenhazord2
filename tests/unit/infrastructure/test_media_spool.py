@@ -6,8 +6,8 @@ import uuid
 import pytest
 from structlog.testing import capture_logs
 
-from bot.infrastructure.media_links import MediaLinks
-from bot.infrastructure.media_spool import MediaSpool
+from bot.infrastructure.outside.media_links import MediaLinks
+from bot.infrastructure.outside.media_spool import MediaSpool
 
 NOW = 1_800_000_000.0
 STALE = NOW - MediaLinks.TTL_SECONDS - 1

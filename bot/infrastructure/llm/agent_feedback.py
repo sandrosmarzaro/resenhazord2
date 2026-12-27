@@ -2,13 +2,13 @@ from collections.abc import Iterable
 
 import structlog
 
-from bot.application.command_registry import CommandRegistry
-from bot.application.curation_capture import CurationCapture
+from bot.application.agent.curation_capture import CurationCapture
 from bot.domain.commands.base import Command
-from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.conversation import Conversation
-from bot.infrastructure.metrics import record_agent_retrieval
+from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
+from bot.domain.models.agent.conversation import Conversation
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.shared.command_registry import CommandRegistry
+from bot.infrastructure.observability.metrics import record_agent_retrieval
 
 logger = structlog.get_logger()
 
@@ -25,8 +25,6 @@ class AgentFeedback:
         return self._capture.proposed(data, decision) if self._capture else ''
 
     def denied(self, conversation: Conversation, reply: str) -> None:
-        # One event holding the wrong mapping and its context: the raw material for
-        # new retrieval examples and eval cases.
         logger.info(
             'agent_denied',
             request=conversation.request,
@@ -39,16 +37,14 @@ class AgentFeedback:
     def executed(
         self, examples: list[tuple[str, str, float]], outcome: AgentOutcome, command: str
     ) -> None:
-        # A direct match is the top example by definition, and the static fallback
-        # (score 0) was never retrieved: neither says anything about recall.
+        # Neither the direct match nor the static fallback says anything about recall.
         if outcome == AgentOutcome.DIRECT or any(score == 0 for *_, score in examples):
             return
         hit = self.recalls([example_command for _, example_command, _ in examples], command)
         record_agent_retrieval(outcome, hit=hit)
 
     def recalls(self, example_commands: Iterable[str], command: str) -> bool:
-        # Examples spell commands as users do (',score' for ',placar', ',pokemon' for
-        # ',pokémon'), so both sides resolve through the same routing the bot uses.
+        # Examples use aliases, so both sides resolve through the bot's own routing.
         target = self._resolve(command)
         return target is not None and any(
             self._resolve(example) is target for example in example_commands

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from bot.application.text_tool_call import read_tool_call
+from bot.application.agent.text_tool_call import read_tool_call
 
 _TOOLS = frozenset({'placar', 'clarify'})
 

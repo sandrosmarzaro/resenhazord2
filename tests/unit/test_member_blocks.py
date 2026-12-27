@@ -1,8 +1,8 @@
 import pytest
 
-from bot.application.member_blocks import MemberBlocks
-from bot.domain.models.blocked_member import BlockedMember
-from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatType
+from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatType
+from bot.domain.models.people.blocked_member import BlockedMember
+from bot.domain.services.config.member_blocks import MemberBlocks
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 PN = '5527900000003@s.whatsapp.net'

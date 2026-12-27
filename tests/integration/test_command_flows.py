@@ -9,21 +9,21 @@ from sqlalchemy import text
 from testcontainers.rabbitmq import RabbitMqContainer
 
 from bot.adapters.broker.command_consumer import CommandConsumer
-from bot.application.bot_core import BotCore
-from bot.application.command_handler import CommandHandler
-from bot.application.register_commands import register_all_commands
-from bot.application.throttled_agent import ThrottledAgent
-from bot.data.fifa_ratings import FIFA_RATINGS_URL
-from bot.domain.commands.add import AddCommand
-from bot.domain.commands.ban import BanCommand
+from bot.application.agent.throttled_agent import ThrottledAgent
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.command_handler import CommandHandler
+from bot.composition.commands import register_all_commands
+from bot.data.football.fifa_ratings import FIFA_RATINGS_URL
+from bot.domain.commands.group.add import AddCommand
+from bot.domain.commands.group.ban import BanCommand
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
-from bot.domain.services.ytdlp import YtDlpService
-from bot.infrastructure.broker import RabbitBroker
-from bot.infrastructure.command_inbox import RedisCommandInbox
-from bot.infrastructure.database import Database
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.models import Base
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.domain.services.media.ytdlp import YtDlpService
+from bot.infrastructure.broker.broker import RabbitBroker
+from bot.infrastructure.broker.command_inbox import RedisCommandInbox
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.settings import Settings
 from tests.fixtures.short_ladder import short_ladder
 from tests.integration.command_flow_harness import (
@@ -49,6 +49,7 @@ RETRY_TTL_MS = 100
 ADMIN_ONLY = 'Só admin pode usar esse comando. 🙅'
 DEV_ONLY = 'Esse comando é apenas para desenvolvedores. 🛠️'
 CREATED = 'Grupo *futebol* criado com sucesso! 🎉'
+EVERYONE_HAS_A_DATE = '🎉 Todo mundo do grupo já tem data!'
 SKIPPED = frozenset({'command_redelivery_skipped', 'command_duplicate_skipped'})
 HANG_SECONDS = 5
 ADMIN_LID = '200000000000002@lid'
@@ -104,7 +105,7 @@ async def stores(settings, mongo_uri, postgres_url, redis_url):
 @pytest.fixture
 def core(settings, mock_whatsapp, mocker) -> BotCore:
     # The agent graph is the LLM, an external service; nothing here routes to it.
-    mocker.patch('bot.application.register_commands.build_agent_graph')
+    mocker.patch('bot.composition.commands.build_agent_graph')
     core = register_all_commands(settings)
     core.registry.set_whatsapp(mock_whatsapp)
     return core
@@ -610,6 +611,15 @@ class TestMentionLists:
         assert texts(reply) == ['@5527900000003']
 
     @pytest.mark.anyio
+    async def test_a_nickname_calls_the_same_list(self, bot):
+        await bot.send(',grupo create lol', sender=MEMBER_JID)
+        await bot.send(',grupo alias lol league')
+
+        reply = await bot.send(',grupo league')
+
+        assert texts(reply) == ['@5527900000003']
+
+    @pytest.mark.anyio
     async def test_the_same_creation_twice_at_once_creates_one_list(self, bot):
         first = bot.envelope(',grupo create futebol', sender=MEMBER_JID)
         second = bot.envelope(',grupo create futebol', sender=OTHER_JID)
@@ -630,7 +640,9 @@ class TestBirthdays:
 
         emptied = await bot.send(',niver')
 
-        assert texts(listed) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 21/02 @5527900000003']
+        assert texts(listed) == [
+            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 21/02 @5527900000003\n\n{EVERYONE_HAS_A_DATE}'
+        ]
         assert texts(emptied) == ['Ninguém cadastrou aniversário ainda 🎈']
 
     @pytest.mark.anyio
@@ -655,7 +667,9 @@ class TestBirthdays:
 
         reply = await bot.send(',niver')
 
-        assert texts(reply) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 22/02 @5527900000003']
+        assert texts(reply) == [
+            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 22/02 @5527900000003\n\n{EVERYONE_HAS_A_DATE}'
+        ]
 
     @pytest.mark.anyio
     async def test_a_birthday_stays_in_its_own_chat(self, bot):
@@ -673,7 +687,9 @@ class TestBirthdays:
 
         emptied = await bot.send(',niver')
 
-        assert texts(listed) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 01/12 @5527900000004']
+        assert texts(listed) == [
+            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 01/12 @5527900000004\n\n{EVERYONE_HAS_A_DATE}'
+        ]
         assert texts(emptied) == ['Ninguém cadastrou aniversário ainda 🎈']
 
 

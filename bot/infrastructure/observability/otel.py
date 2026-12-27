@@ -1,0 +1,139 @@
+"""OpenTelemetry -> Grafana Cloud (LGTM) initialization.
+
+Guarded on the OTLP endpoint the way Sentry is guarded on its DSN: an empty
+endpoint installs no providers, so every OTel call stays a no-op. Traces,
+metrics, and logs share one OTLP/HTTP endpoint and auth header; the HTTP
+exporter needs the per-signal path (`/v1/traces` etc.) spelled out when the
+endpoint is passed explicitly rather than read from the environment.
+"""
+
+import copy
+import logging
+import re
+from typing import TYPE_CHECKING, cast
+
+import httpx
+import structlog
+from opentelemetry import metrics, trace
+from opentelemetry._logs import set_logger_provider
+from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.instrumentation.aio_pika import AioPikaInstrumentor
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor, RequestInfo
+from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.trace import Span
+
+from bot.infrastructure.bug_report.trail_capture import TrailSpanProcessor
+from bot.infrastructure.observability.runtime_metrics import register_process_gauges
+from bot.infrastructure.observability.self_time import SelfTimeProcessor
+from bot.settings import Settings
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+
+logger = structlog.get_logger()
+
+_NAMESPACE = 'resenhazord2'
+_NODE = 'core'
+_TELEGRAM_BOT_TOKEN = re.compile(r'/bot\d+:[\w-]+')
+
+
+def init_otel(settings: Settings, app: 'FastAPI') -> None:
+    endpoint = settings.otel_exporter_otlp_endpoint.rstrip('/')
+    if not endpoint:
+        return
+
+    headers = _parse_headers(settings.otel_exporter_otlp_headers)
+    resource = Resource.create(
+        {
+            'service.name': settings.otel_service_name,
+            'service.namespace': _NAMESPACE,
+            'deployment.environment': _NODE,
+        }
+    )
+
+    meter_provider = _init_metrics(endpoint, headers, resource)
+    _init_traces(endpoint, headers, resource, meter_provider)
+    _init_logs(endpoint, headers, resource)
+    _instrument(app)
+    logger.info('otel_initialized', endpoint=endpoint, service=settings.otel_service_name)
+
+
+def _instrument(app: 'FastAPI') -> None:
+    # FastAPI by instance: the app is built at import, before a global patch.
+    FastAPIInstrumentor.instrument_app(app)
+    HTTPXClientInstrumentor().instrument(  # type: ignore[union-attr]
+        request_hook=_annotate_request, async_request_hook=_annotate_request_async
+    )
+    AioPikaInstrumentor().instrument()  # type: ignore[union-attr]
+
+
+def _annotate_request(span: Span, request: RequestInfo) -> None:
+    # http.url is one series per query string, so the host names the upstream.
+    url = cast('httpx.URL', request.url)
+    span.set_attribute('server.address', url.host)
+    # The Telegram Bot API carries the bot's token in the URL path.
+    redacted, count = _TELEGRAM_BOT_TOKEN.subn('/bot<redacted>', str(request.url))
+    if count:
+        span.set_attribute('http.url', redacted)
+
+
+async def _annotate_request_async(span: Span, request: RequestInfo) -> None:
+    _annotate_request(span, request)
+
+
+def _init_traces(
+    endpoint: str, headers: dict[str, str], resource: Resource, meter_provider: MeterProvider
+) -> None:
+    provider = TracerProvider(resource=resource)
+    exporter = OTLPSpanExporter(endpoint=f'{endpoint}/v1/traces', headers=headers)
+    provider.add_span_processor(SelfTimeProcessor(meter_provider.get_meter(__name__)))
+    provider.add_span_processor(TrailSpanProcessor())
+    provider.add_span_processor(BatchSpanProcessor(exporter))
+    trace.set_tracer_provider(provider)
+
+
+def _init_metrics(endpoint: str, headers: dict[str, str], resource: Resource) -> MeterProvider:
+    exporter = OTLPMetricExporter(endpoint=f'{endpoint}/v1/metrics', headers=headers)
+    reader = PeriodicExportingMetricReader(exporter)
+    provider = MeterProvider(resource=resource, metric_readers=[reader])
+    metrics.set_meter_provider(provider)
+    register_process_gauges(provider.get_meter(__name__))
+    return provider
+
+
+def _init_logs(endpoint: str, headers: dict[str, str], resource: Resource) -> None:
+    provider = LoggerProvider(resource=resource)
+    exporter = OTLPLogExporter(endpoint=f'{endpoint}/v1/logs', headers=headers)
+    provider.add_log_record_processor(BatchLogRecordProcessor(exporter))
+    set_logger_provider(provider)
+    # Each log goes to Loki with the active trace's id.
+    handler = LoggingHandler(logger_provider=provider)
+    handler.addFilter(_without_structlog_internals)
+    logging.getLogger().addHandler(handler)
+
+
+def _without_structlog_internals(record: logging.LogRecord) -> logging.LogRecord:
+    # A copy without structlog's own fields, which OTel can't encode and the console still needs.
+    exported = copy.copy(record)
+    for name in ('_logger', '_name'):
+        vars(exported).pop(name, None)
+    return exported
+
+
+def _parse_headers(raw: str) -> dict[str, str]:
+    # Pairs of key=value with commas, as in OTEL_EXPORTER_OTLP_HEADERS.
+    headers: dict[str, str] = {}
+    for pair in raw.split(','):
+        key, sep, value = pair.partition('=')
+        if sep and key.strip():
+            headers[key.strip()] = value.strip()
+    return headers

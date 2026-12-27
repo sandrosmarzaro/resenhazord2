@@ -1,9 +1,10 @@
 import httpx
 import pytest
 
-from bot.data.football import LEAGUES
+from bot.data.football.football import LEAGUES
 from bot.domain.models.football import SportsDBTeam
-from bot.domain.services.thesportsdb import TheSportsDBService
+from bot.domain.services.football.thesportsdb import TheSportsDBService
+from tests.wiring import wired
 
 _BASE_URL = 'https://www.thesportsdb.com/api/v1/json/123'
 _LEAGUE = LEAGUES['pl']
@@ -39,7 +40,7 @@ class TestSearchTeam:
             return_value=httpx.Response(200, json={'teams': [_MOCK_TEAM_JSON]})
         )
 
-        team = await TheSportsDBService.search_team('Manchester City')
+        team = await wired(TheSportsDBService).search_team('Manchester City')
 
         assert team == expected_team
 
@@ -49,7 +50,7 @@ class TestSearchTeam:
             return_value=httpx.Response(200, json={'teams': None})
         )
 
-        team = await TheSportsDBService.search_team('Unknown')
+        team = await wired(TheSportsDBService).search_team('Unknown')
 
         assert team is None
 
@@ -59,6 +60,6 @@ class TestSearchTeam:
             return_value=httpx.Response(200, json={'teams': []})
         )
 
-        team = await TheSportsDBService.search_team('Nonexistent')
+        team = await wired(TheSportsDBService).search_team('Nonexistent')
 
         assert team is None

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from bot.data.bug_report import BUG_REPORT_LABELS, EXTERNAL_API_LABEL
+from bot.data.telemetry.bug_report import BUG_REPORT_LABELS, EXTERNAL_API_LABEL
 from bot.domain.services.bug_report.bug_report_body import BugReportBody
 from bot.domain.services.bug_report.telemetry_links import TelemetryLinks
 

@@ -26,7 +26,7 @@ Before writing a pattern's classes, use the feature:
 | Strategy, Command, a class with one method | a function, a `Callable` parameter, `functools.partial` |
 | Abstract Factory, Factory Method, Prototype | pass the class or a callable (`parse_float=Decimal`); a dict of classes or `partial`s |
 | Builder | keyword arguments with defaults; `dataclasses.replace` for a changed copy |
-| Singleton (`__new__`, `_instance`, `get_instance`) | one instance built in the composition root (`bot/adapters/http/app.py`, `bot/application/register_commands.py`) and injected |
+| Singleton (`__new__`, `_instance`, `get_instance`) | one instance built in the composition root (`bot/composition/`) and injected |
 | Visitor, `isinstance` switches | a method on each type, or `functools.singledispatch` |
 | Iterator | a generator, or `__iter__` |
 | Observer | a list of callables |
@@ -100,7 +100,7 @@ changes together in one place and say why in the PR.
   money- or state-meaningful) must either be made replay-safe or gate on the
   `CommandData.message_id` idempotency key (a short-TTL Redis `SET` inbox). Don't
   add a `$inc`-style counter without one: use `IdempotentCounter`
-  (`bot/infrastructure/idempotent_counter.py`), keyed by `message_id` or another
+  (`bot/infrastructure/mongo/idempotent_counter.py`), keyed by `message_id` or another
   natural key, as `,borges` and the steal-group colony counter do.
 
 ## Logging
@@ -127,3 +127,23 @@ changes together in one place and say why in the PR.
 
 See CLAUDE.md Code Philosophy for the canonical numbers (≤ 3 public methods / ≤ 7
 attributes / ≤ 150 LOC per class, ≤ 4 params per function).
+
+## Architecture gate
+
+`uv run task architecture` fails when `bot/` breaks one of these. The numbers live at the top of
+`scripts/architecture.py`.
+
+- A file has at most 200 lines, a class 150 lines and 3 public methods. Tables in `bot/data/`
+  have no size limit.
+- A file has at most 7 constants, and a constant with the same name and value appears in at most
+  2 files. An `Enum` is not counted.
+- A folder has at most 12 modules, and at most 3 when it also has subfolders.
+- A comment takes one line, only where someone would break something without it. A longer reason goes
+  to [docs/pitfalls.md](../../docs/pitfalls.md), and a decision to an ADR.
+- `domain`, `ports` and `data` import nothing from `application`, `infrastructure` or `adapters`.
+  `application` imports nothing from `infrastructure` or `adapters`, and `infrastructure` nothing
+  from `application` or `adapters`.
+
+What already broke a rule is in `scripts/architecture.json`. That debt only shrinks: a new
+violation fails, and a smaller one has to be recorded with `uv run task architecture:update`,
+which refuses to grow the total. Never raise a number in that file by hand.

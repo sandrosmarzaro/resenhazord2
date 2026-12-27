@@ -12,8 +12,8 @@ from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from bot.domain.models.llm_response import LLMResponse
-from bot.ports.llm_provider_port import LLMProviderError
+from bot.domain.models.agent.llm_response import LLMResponse
+from bot.ports.agent.llm_provider_port import LLMProviderError
 
 logger = structlog.get_logger()
 
@@ -25,14 +25,12 @@ class _Model:
 
 
 class LangChainProvider:
-    PROVIDER_NAME: ClassVar[str] = 'langchain'
     GROQ_MODEL: ClassVar[str] = 'openai/gpt-oss-120b'
     GOOGLE_MODEL: ClassVar[str] = 'gemini-3.6-flash'
     GOOGLE_BASE_URL: ClassVar[str] = 'https://generativelanguage.googleapis.com/v1beta/openai'
     MAX_TOKENS: ClassVar[int] = 500
     # Groq counted about 6,100 tokens for a 33,500-character request.
     CHARS_PER_TOKEN: ClassVar[int] = 5
-    NO_PROVIDERS_MSG: ClassVar[str] = 'No LLM providers configured'
     # The prompt's examples spell commands as text, which models copy instead of calling.
     TOOL_RULE: ClassVar[str] = (
         'Responda SEMPRE chamando uma ferramenta, nunca em texto. Onde os exemplos mostram '
@@ -45,8 +43,6 @@ class LangChainProvider:
 
     @classmethod
     def from_credentials(cls, groq_key: str, google_key: str) -> 'LangChainProvider':
-        # Gemini rides its OpenAI-compatible endpoint through ChatOpenAI + a custom
-        # base_url. Keys are wrapped in SecretStr.
         models: list[_Model] = []
         if groq_key:
             groq_chat = ChatGroq(
@@ -65,7 +61,8 @@ class LangChainProvider:
 
     async def complete(self, prompt: str, tools: list[dict]) -> LLMResponse:
         if not self._models:
-            raise LLMProviderError(self.NO_PROVIDERS_MSG)
+            message = 'No LLM providers configured'
+            raise LLMProviderError(message)
         failures: list[str] = []
         for model in self._models:
             try:
@@ -83,8 +80,7 @@ class LangChainProvider:
         try:
             return await forced.ainvoke([SystemMessage(content=cls.TOOL_RULE), request])
         except groq.BadRequestError as error:
-            # Groq refuses a text answer to a forced call, but hands the text back. A second
-            # call would not fit its free tokens per minute.
+            # Groq hands back the text it refused, and a second call wouldn't fit the free tokens.
             text = cls._refused_text(error)
             if not text:
                 raise
@@ -108,7 +104,7 @@ class LangChainProvider:
         model_name = message.response_metadata.get('model_name', '')
         return LLMResponse(
             content=message.text,
-            provider=self.PROVIDER_NAME,
+            provider='langchain',
             model=model_name,
             tool_call=self._first_tool_call(message),
             tokens=message.usage_metadata['total_tokens'] if message.usage_metadata else 0,

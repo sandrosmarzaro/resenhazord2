@@ -1,8 +1,8 @@
 import base64
 from pathlib import Path
 
+from bot.domain.models.contents.message import Buffer, MediaUrl, SpooledFile
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import Buffer, MediaUrl, SpooledFile
 
 THUMBNAIL = b'\xff\xd8jpeg'
 

@@ -1,11 +1,11 @@
 import pytest
 
-from bot.domain.services.minors_filter import MinorsFilter
+from bot.domain.services.adult.minors_filter import MinorsFilter
 
 
 @pytest.fixture
 def dropped(mocker):
-    return mocker.patch('bot.infrastructure.metrics._minors_dropped')
+    return mocker.patch('bot.domain.shared.compliance_metrics._minors_dropped')
 
 
 class TestFlags:

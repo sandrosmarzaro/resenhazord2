@@ -1,9 +1,10 @@
 import httpx
 import pytest
 
-from bot.domain.commands.meal_recipes import MealRecipesCommand
-from bot.domain.models.message import ImageContent, TextContent
+from bot.domain.commands.info.meal_recipes import MealRecipesCommand
+from bot.domain.models.contents.message import ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MEAL_API_URL = 'https://www.themealdb.com/api/json/v1/1/random.php'
 TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/t'
@@ -11,7 +12,7 @@ TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/t'
 
 @pytest.fixture
 def command():
-    return MealRecipesCommand()
+    return wired(MealRecipesCommand)
 
 
 def _mock_meal(**overrides):

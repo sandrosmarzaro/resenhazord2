@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from bot.domain.commands.base import Platform
-from bot.infrastructure.platform_supervisor import (
+from bot.domain.models.command.config import Platform
+from bot.infrastructure.platform.platform_supervisor import (
     PlatformAuthenticationError,
     PlatformStatus,
     PlatformSupervisor,
@@ -22,7 +22,8 @@ def anyio_backend():
 @pytest.fixture
 def instant_backoff(mocker):
     return mocker.patch(
-        'bot.infrastructure.platform_supervisor.asyncio.sleep', new_callable=mocker.AsyncMock
+        'bot.infrastructure.platform.platform_supervisor.asyncio.sleep',
+        new_callable=mocker.AsyncMock,
     )
 
 

@@ -9,11 +9,7 @@ class Settings(BaseSettings):
     # Sentry
     sentry_dsn: str | None = None
 
-    # OpenTelemetry -> Grafana Cloud (LGTM). Empty endpoint disables all export
-    # (init_otel is a no-op), the way sentry_dsn gates Sentry. Read through here
-    # rather than the SDK's implicit env lookup so it behaves the same under
-    # docker env_file and a local .env (pydantic loads .env into Settings, not
-    # os.environ).
+    # Empty turns the export off.
     otel_exporter_otlp_endpoint: str = ''
     otel_exporter_otlp_headers: str = ''
     otel_service_name: str = 'bot'
@@ -22,9 +18,7 @@ class Settings(BaseSettings):
     mongodb_uri: str = 'mongodb://localhost:27017/resenhazord2'
     mongodb_db_name: str = 'resenhazord2'
 
-    # Postgres — per-group command config (core node only).
-    # Injected from the environment (.env locally, compose in prod); empty until
-    # set, so no connection string or credential lives in the source.
+    # Postgres, on the core node only.
     database_url: str = ''
 
     # Redis
@@ -48,43 +42,29 @@ class Settings(BaseSettings):
     telegram_token: str = ''
     telegram_bot_username: str = ''
 
-    # Reply media by reference (#437). With both set, media over a megabyte is spooled
-    # here and the gateway fetches it from MEDIA_BASE_URL (the core's private address,
-    # e.g. http://10.0.0.2:8000) by a link signed with MEDIA_URL_SECRET (32+ chars).
-    # Unset, media keeps riding inline in the reply, under the 24 MiB ceiling.
+    # Both set, large media goes to the gateway as a signed link (#437).
     media_base_url: str = ''
     media_url_secret: str = ''
-    # Where reply media is downloaded, links on or off: Discord and Telegram upload from
-    # it too. Empty: resenhazord-media (0700) in the system temp directory, the same on
-    # every start so the sweep reclaims what a crash left. A symlink or a directory that
-    # is not the bot's own and private there gets a fresh directory for that run.
+    # Empty: a private folder in the system's temp directory.
     media_spool_dir: str = ''
 
-    # Web panel (ADR 0014). JWT_SECRET (32+ chars) signs the sessions and WEB_ORIGIN is
-    # the front's origin, the only one allowed to write. With either unset, or no
-    # REDIS_URL, the panel's routes answer 404.
+    # Web panel (ADR 0014): closed with any of these or REDIS_URL unset.
     jwt_secret: str = ''
     web_origin: str = ''
-    # The owner's side of the panel, behind Cloudflare Access. It works without Redis.
-    # OWNER_EMAILS is comma-separated; CF_ACCESS_TEAM_DOMAIN is team.cloudflareaccess.com.
+    # The owner's side of the panel, behind Cloudflare Access.
     owner_emails: str = ''
     cf_access_team_domain: str = ''
     cf_access_aud: str = ''
-    # What the owner sees of the site's traffic (ADR 0018). The token only reads analytics.
-    # With any of them unset, or no REDIS_URL, /v1/ops/traffic answers 404.
+    # What the owner sees of the site's traffic (ADR 0018).
     cloudflare_analytics_token: str = ''
     cloudflare_account_id: str = ''
     cloudflare_zone_id: str = ''
 
-    # Who asked for the announcements in private (ADR 0019). The first key is a Fernet one and
-    # the second has 32+ chars. With either unset, ,avisos on says it isn't available.
-    # Change both together, after emptying the subscriber table: with only the second one
-    # changed, the bot would go on writing to people whose ,avisos off it can no longer match.
+    # Change both together, after emptying the subscriber table (ADR 0019).
     contact_encryption_key: str = ''
     contact_hash_key: str = ''
 
-    # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
-    # Empty = no auth; path is in-container, mounted as a secret on the core node.
+    # A Netscape cookies file, for sources behind a login.
     ytdlp_cookies: str = ''
 
     bnet_id: str = ''
@@ -109,30 +89,22 @@ class Settings(BaseSettings):
     upstash_vector_rest_url: str = ''
     upstash_vector_rest_token: str = ''
 
-    # LangSmith Prompt Hub (registry-only: versioned system prompt pulled at
-    # runtime, no tracing). Empty api key disables the pull the way otel_endpoint
-    # gates OTel: the agent falls back to the in-code SYSTEM_PROMPT_TEMPLATE.
+    # Without the key, the prompt is the one in the code.
     langsmith_api_key: str = ''
     langsmith_prompt_name: str = 'resenhazord-agent'
     langsmith_prompt_tag: str = 'prod'
 
-    # Agent token budget: a day's LLM tokens per sender and per group, refilled
-    # continuously (needs redis_url). While enforce is off it only counts the calls
-    # it would refuse. The owners (comma-separated JIDs) are exempt.
+    # Per sender and per group. Without enforce it only counts what it would refuse.
     agent_tokens_per_day_user: int = 150_000
     agent_tokens_per_day_group: int = 750_000
     agent_budget_enforce: bool = False
     owner_jids: str = ''
 
-    # The chat on the home (ADR 0020). It is closed without both, and without redis_url,
-    # web_origin and jwt_secret.
+    # The chat on the home (ADR 0020).
     turnstile_site_key: str = ''
     turnstile_secret: str = ''
 
-    # ,bug files GitHub issues with this fine-grained token (Issues: write on this repo
-    # only). Empty = the command replies it isn't configured. Named apart from
-    # GITHUB_TOKEN so a CI runner's own token never turns filing on. Grafana and the
-    # Sentry org only add links to the issue; empty leaves the link out.
+    # Named apart from GITHUB_TOKEN, so CI's own token never turns ,bug on.
     github_issues_token: str = ''
     github_repository: str = 'sandrosmarzaro/resenhazord2'
     grafana_url: str = ''

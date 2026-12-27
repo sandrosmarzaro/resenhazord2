@@ -1,22 +1,23 @@
 import pytest
 
-from bot.application.command_registry import CommandRegistry
-from bot.domain.commands.audio import AudioCommand
-from bot.domain.commands.base import ArgType, CommandConfig, OptionDef
-from bot.domain.commands.currency import CurrencyCommand
-from bot.domain.commands.football_player import FootballPlayerCommand
-from bot.domain.commands.football_standings import FootballStandingsCommand
-from bot.domain.commands.football_team import FootballTeamCommand
-from bot.domain.commands.game import GameCommand
-from bot.domain.commands.lottery import LotteryCommand
-from bot.domain.commands.menu import MenuCommand
-from bot.domain.commands.movie_series import MovieSeriesCommand
-from bot.domain.commands.my_anime_list import MyAnimeListCommand
-from bot.domain.commands.puppy import PuppyCommand
-from bot.domain.commands.quran import QuranCommand
-from bot.domain.commands.sticker import StickerCommand
-from bot.domain.commands.torah import TorahCommand
+from bot.domain.commands.bot.menu import MenuCommand
+from bot.domain.commands.faith.quran import QuranCommand
+from bot.domain.commands.faith.torah import TorahCommand
+from bot.domain.commands.football.football_player import FootballPlayerCommand
+from bot.domain.commands.football.football_standings import FootballStandingsCommand
+from bot.domain.commands.football.football_team import FootballTeamCommand
+from bot.domain.commands.fun.lottery import LotteryCommand
+from bot.domain.commands.fun.puppy import PuppyCommand
+from bot.domain.commands.games.game import GameCommand
+from bot.domain.commands.info.currency import CurrencyCommand
+from bot.domain.commands.info.movie_series import MovieSeriesCommand
+from bot.domain.commands.info.my_anime_list import MyAnimeListCommand
+from bot.domain.commands.media.audio import AudioCommand
+from bot.domain.commands.media.sticker import StickerCommand
+from bot.domain.models.command.config import ArgType, CommandConfig, OptionDef
 from bot.domain.parsers.command_parser import CommandParser
+from bot.domain.shared.command_registry import CommandRegistry
+from tests.wiring import wired
 
 
 class TestSimpleCommand:
@@ -420,39 +421,39 @@ class TestCommandsWithOptions:
         ('command', 'text', 'options', 'rest'),
         [
             (
-                StickerCommand(),
+                wired(StickerCommand),
                 ',stic https://example.org/video.mp4 crop',
                 {'type': 'crop'},
                 'https://example.org/video.mp4',
             ),
             (
-                StickerCommand(),
+                wired(StickerCommand),
                 ',stic crop https://example.org/video.mp4',
                 {'type': 'crop'},
                 'https://example.org/video.mp4',
             ),
             (
-                StickerCommand(),
+                wired(StickerCommand),
                 ',stic https://example.org/video.mp4 circle 50% 5s',
                 {'type': 'circle', 'quality': '50%', 'duration': '5s'},
                 'https://example.org/video.mp4',
             ),
-            (StickerCommand(), ',stic type crop', {'type': 'crop'}, ''),
-            (TorahCommand(), ',torá Genesis 1:1 pt', {'lang': 'pt'}, 'Genesis 1:1'),
-            (LotteryCommand(), ',bicho rio ppt', {'regiao': 'rio'}, 'ppt'),
-            (CurrencyCommand(), ',moeda 100 dólar', {}, '100 dólar'),
+            (wired(StickerCommand), ',stic type crop', {'type': 'crop'}, ''),
+            (wired(TorahCommand), ',torá Genesis 1:1 pt', {'lang': 'pt'}, 'Genesis 1:1'),
+            (wired(LotteryCommand), ',bicho rio ppt', {'regiao': 'rio'}, 'ppt'),
+            (wired(CurrencyCommand), ',moeda 100 dólar', {}, '100 dólar'),
             (AudioCommand(), ',áudio pt-BR olá mundo', {'lang': 'pt-BR'}, 'olá mundo'),
-            (MyAnimeListCommand(), ',anime top 5', {'top': 'top 5'}, ''),
-            (MyAnimeListCommand(), ',manga pop 10', {'pop': 'pop 10'}, ''),
-            (MovieSeriesCommand(), ',filme top 5', {'top': 'top 5'}, ''),
-            (MovieSeriesCommand(), ',série pop', {'pop': 'pop'}, ''),
-            (FootballPlayerCommand(), ',jogador top 3 br', {'top': 'top 3', 'liga': 'br'}, ''),
-            (FootballTeamCommand(), ',time pl top 10', {'liga': 'pl', 'top': 'top 10'}, ''),
-            (FootballStandingsCommand(), ',tabela br', {'liga': 'br'}, ''),
-            (GameCommand(), ',game igdb', {'source': 'igdb'}, ''),
+            (wired(MyAnimeListCommand), ',anime top 5', {'top': 'top 5'}, ''),
+            (wired(MyAnimeListCommand), ',manga pop 10', {'pop': 'pop 10'}, ''),
+            (wired(MovieSeriesCommand), ',filme top 5', {'top': 'top 5'}, ''),
+            (wired(MovieSeriesCommand), ',série pop', {'pop': 'pop'}, ''),
+            (wired(FootballPlayerCommand), ',jogador top 3 br', {'top': 'top 3', 'liga': 'br'}, ''),
+            (wired(FootballTeamCommand), ',time pl top 10', {'liga': 'pl', 'top': 'top 10'}, ''),
+            (wired(FootballStandingsCommand), ',tabela br', {'liga': 'br'}, ''),
+            (wired(GameCommand), ',game igdb', {'source': 'igdb'}, ''),
             (MenuCommand(CommandRegistry()), ',menu grupo', {'section': 'grupo'}, ''),
-            (PuppyCommand(), ',puppy cat', {'tipo': 'cat'}, ''),
-            (QuranCommand(), ',alcorão ar', {'lang': 'ar'}, ''),
+            (wired(PuppyCommand), ',puppy cat', {'tipo': 'cat'}, ''),
+            (wired(QuranCommand), ',alcorão ar', {'lang': 'ar'}, ''),
         ],
     )
     def test_parses_options_and_keeps_the_rest(self, command, text, options, rest):

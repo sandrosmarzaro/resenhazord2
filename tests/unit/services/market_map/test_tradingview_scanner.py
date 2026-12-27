@@ -4,10 +4,11 @@ from datetime import date
 import httpx
 import pytest
 
-from bot.data.market_map import IBOVESPA, SP500, WEEK
+from bot.data.info.market_map import IBOVESPA, SP500, WEEK
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import Quote
 from bot.domain.services.market_map.tradingview_scanner import TradingViewScanner
+from tests.wiring import wired
 
 BRAZIL_URL = 'https://scanner.tradingview.com/brazil/scan'
 # 2026-12-02 10:00 in São Paulo, the open of the daily bar.
@@ -41,7 +42,7 @@ class TestScan:
     async def test_reads_the_index_change(self, respx_mock):
         respx_mock.post(BRAZIL_URL).mock(return_value=_scan(INDEX_ROW, PETR4_ROW))
 
-        scan = await TradingViewScanner.scan(IBOVESPA, WEEK)
+        scan = await wired(TradingViewScanner).scan(IBOVESPA, WEEK)
 
         assert (scan.index_change, scan.live, scan.session) == (-1.15, True, date(2026, 12, 2))
 
@@ -49,7 +50,7 @@ class TestScan:
     async def test_reads_each_paper(self, respx_mock):
         respx_mock.post(BRAZIL_URL).mock(return_value=_scan(INDEX_ROW, PETR4_ROW))
 
-        scan = await TradingViewScanner.scan(IBOVESPA, WEEK)
+        scan = await wired(TradingViewScanner).scan(IBOVESPA, WEEK)
 
         assert scan.quotes == {
             'PETR4': Quote(
@@ -61,7 +62,7 @@ class TestScan:
     async def test_counts_a_paper_without_trades_as_untraded(self, respx_mock):
         respx_mock.post(BRAZIL_URL).mock(return_value=_scan(INDEX_ROW, SANB11_ROW))
 
-        scan = await TradingViewScanner.scan(IBOVESPA, WEEK)
+        scan = await wired(TradingViewScanner).scan(IBOVESPA, WEEK)
 
         assert scan.quotes['SANB11'].traded == 0
 
@@ -73,7 +74,7 @@ class TestScan:
             )
         )
 
-        await TradingViewScanner.scan(SP500, WEEK)
+        await wired(TradingViewScanner).scan(SP500, WEEK)
 
         body = json.loads(route.calls.last.request.content)
         assert body['symbols'] == {'tickers': ['SP:SPX'], 'symbolset': ['SYML:SP;SPX']}
@@ -98,7 +99,7 @@ class TestScan:
             return_value=_scan(_row('SP:SPX', None, None, None, 'market', 0, 'S&P 500', 0.4), paper)
         )
 
-        scan = await TradingViewScanner.scan(SP500, WEEK)
+        scan = await wired(TradingViewScanner).scan(SP500, WEEK)
 
         assert scan.quotes['GOOGL'].company == company
 
@@ -109,7 +110,7 @@ class TestScan:
         )
         respx_mock.post(BRAZIL_URL).mock(return_value=_scan(closed))
 
-        scan = await TradingViewScanner.scan(IBOVESPA, WEEK)
+        scan = await wired(TradingViewScanner).scan(IBOVESPA, WEEK)
 
         assert scan.live is False
 
@@ -118,13 +119,15 @@ class TestErrors:
     @pytest.mark.anyio
     async def test_a_refused_scan_is_an_upstream_failure(self, respx_mock):
         respx_mock.post(BRAZIL_URL).mock(return_value=httpx.Response(403))
+        scanner = wired(TradingViewScanner)
 
         with pytest.raises(ExternalServiceError):
-            await TradingViewScanner.scan(IBOVESPA, WEEK)
+            await scanner.scan(IBOVESPA, WEEK)
 
     @pytest.mark.anyio
     async def test_a_scan_without_the_index_is_an_upstream_failure(self, respx_mock):
         respx_mock.post(BRAZIL_URL).mock(return_value=_scan(PETR4_ROW))
+        scanner = wired(TradingViewScanner)
 
         with pytest.raises(ExternalServiceError):
-            await TradingViewScanner.scan(IBOVESPA, WEEK)
+            await scanner.scan(IBOVESPA, WEEK)

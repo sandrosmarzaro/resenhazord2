@@ -5,18 +5,22 @@ from uuid import UUID
 
 import pytest
 
-from bot.application.announcement_audience import AnnouncementAudience, AudienceUnavailableError
-from bot.application.announcements import (
+from bot.application.announcements.announcement_audience import (
+    AnnouncementAudience,
+    AudienceUnavailableError,
+)
+from bot.application.announcements.announcement_route import AnnouncementRoute
+from bot.application.announcements.announcements import (
     AnnouncementNotSentError,
     Announcements,
     NobodyToTellError,
 )
-from bot.application.announcer import AnnouncementRoute, Announcer
-from bot.domain.commands.base import Platform
-from bot.domain.models.announcement import Announcement, AnnouncementStatus, Target
-from bot.infrastructure.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.audience_store import SqlAudienceStore
-from bot.infrastructure.subscriber_store import SqlSubscriberStore
+from bot.application.announcements.announcer import Announcer
+from bot.domain.models.chats.announcement import Announcement, AnnouncementStatus, Target
+from bot.domain.models.command.config import Platform
+from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
+from bot.infrastructure.announcements.audience_store import SqlAudienceStore
+from bot.infrastructure.announcements.subscriber_store import SqlSubscriberStore
 
 ID = UUID(int=7)
 DRAFT = Announcement(ID, 'Oi', (Platform.WHATSAPP, Platform.DISCORD))
@@ -283,7 +287,7 @@ class TestSchedule:
 
     @pytest.mark.anyio
     async def test_what_could_not_start_is_tried_again(self, start, store, groups, mocker):
-        mocker.patch.object(Announcements, 'RETRY_SECONDS', 0.01)
+        mocker.patch.object(Announcer, 'RETRY_SECONDS', 0.01)
         due = scheduled(timedelta(seconds=-1))
         groups.groups.side_effect = [OSError, GROUPS[Platform.WHATSAPP]]
 
@@ -293,7 +297,7 @@ class TestSchedule:
 
     @pytest.mark.anyio
     async def test_tries_again_after_the_database_comes_back(self, start, store, mocker):
-        mocker.patch.object(Announcements, 'RETRY_SECONDS', 0.01)
+        mocker.patch.object(Announcer, 'RETRY_SECONDS', 0.01)
         due = scheduled(timedelta(seconds=-1))
 
         await start(self.happens(store.send), OSError(), [due])

@@ -6,13 +6,13 @@ from typing import Any, ClassVar
 import structlog
 
 from bot.adapters.broker.command_envelope import CommandEnvelope
-from bot.data.whatsapp_media import WHATSAPP_MEDIA_LIMITS
+from bot.data.media.whatsapp_media import WHATSAPP_MEDIA_LIMITS
 from bot.domain.models.contents.media_source import SpooledFile
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import BotMessage
-from bot.infrastructure.media_links import MediaLinks
-from bot.infrastructure.trace_propagation import inject_trace_context
+from bot.infrastructure.broker.trace_propagation import inject_trace_context
+from bot.infrastructure.outside.media_links import MediaLinks
 
 logger = structlog.get_logger()
 
@@ -24,9 +24,7 @@ class ReplyCeiling:
     gateway fetches, and the ceiling is WhatsApp's for its type. Inline, the whole reply
     must fit MAX_BYTES."""
 
-    # The gateway holds a reply about four times over while it sends it, and a 47 MiB one
-    # took it past its 384 MiB limit in a loop (#437). Its ReplyConsumer.MAX_REPLY_BYTES
-    # parks anything larger, so the two must stay equal.
+    # Equal to the gateway's ReplyConsumer.MAX_REPLY_BYTES, which parks anything larger (#437).
     MAX_BYTES: ClassVar[int] = 24 * 1024 * 1024
     # Smaller media rides inline: a fetch costs more than its base64.
     REFERENCE_FROM_BYTES: ClassVar[int] = 1024 * 1024
@@ -52,8 +50,7 @@ class ReplyCeiling:
         logger.warning('reply_too_large', bytes=len(body), limit=cls.MAX_BYTES)
         return cls._notice(envelope_id, messages)
 
-    # A status copy carries its chat copy's media inline a second time. The chat copy
-    # alone may fit, and it keeps the links already published.
+    # A status copy repeats its chat copy's media, and the chat copy alone may fit.
     @classmethod
     def _chat_only(
         cls, envelope_id: str, messages: list[BotMessage], urls: list[str | None]

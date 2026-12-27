@@ -7,12 +7,12 @@ from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, MediaUrl
+from bot.domain.models.contents.message import BotMessage, MessageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import BotMessage, MessageContent
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 logger = structlog.get_logger()
 

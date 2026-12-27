@@ -2,11 +2,12 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.car_brands import FIPE_BRANDS
-from bot.domain.commands.car import CarCommand
-from bot.domain.models.message import Buffer, ImageContent, TextContent
-from bot.domain.services.car_model_name import CarModelName
+from bot.data.info.car_brands import FIPE_BRANDS
+from bot.domain.commands.info.car import CarCommand
+from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
+from bot.domain.services.car.car_model_name import CarModelName
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
+from tests.wiring import wired
 
 MOCK_MODELS = {
     'modelos': [
@@ -43,7 +44,7 @@ MOCK_WIKI_RESPONSE = {
 
 @pytest.fixture
 def command():
-    return CarCommand()
+    return wired(CarCommand)
 
 
 @pytest.fixture
@@ -160,7 +161,7 @@ class TestWikipedia:
     @pytest.mark.anyio
     async def test_brand_only_article_uses_brand_logo(self, command, respx_mock, mocker):
         mocker.patch(
-            'bot.domain.commands.car.random.choice',
+            'bot.domain.commands.info.car.random.choice',
             side_effect=[
                 next(b for b in FIPE_BRANDS if b.name == 'Acura'),
                 MOCK_MODELS['modelos'][0],
@@ -263,7 +264,7 @@ class TestBrandDetection:
     @pytest.mark.anyio
     async def test_cross_brand_page_rejected_uses_brand_logo(self, command, respx_mock, mocker):
         mocker.patch(
-            'bot.domain.commands.car.random.choice',
+            'bot.domain.commands.info.car.random.choice',
             side_effect=[
                 next(b for b in FIPE_BRANDS if b.name == 'Jeep'),
                 MOCK_MODELS['modelos'][0],
@@ -411,7 +412,7 @@ class TestYearRetryLogic:
     @pytest.mark.anyio
     async def test_fallback_caption_when_all_years_fail(self, command, respx_mock, mocker):
         mocker.patch(
-            'bot.domain.commands.car.random.choice',
+            'bot.domain.commands.info.car.random.choice',
             side_effect=[FIPE_BRANDS[0], MOCK_MODELS['modelos'][0]],
         )
         respx_mock.get(url__regex=r'.*/fipe/api/v1/carros/marcas/\d+/modelos$').mock(
@@ -581,9 +582,9 @@ EMPTY_PAGES = {'query': {'pages': {'1': {}}}}
 @pytest.fixture
 def audi_golf(mocker):
     mocker.patch(
-        'bot.domain.commands.car.random.choice', side_effect=[AUDI, MOCK_MODELS['modelos'][0]]
+        'bot.domain.commands.info.car.random.choice', side_effect=[AUDI, MOCK_MODELS['modelos'][0]]
     )
-    mocker.patch('bot.domain.commands.car.random.shuffle')
+    mocker.patch('bot.domain.commands.info.car.random.shuffle')
 
 
 @pytest.fixture

@@ -33,6 +33,8 @@ The domain sends no email. Before it does, add the sender's SPF and DKIM records
 | Tunnel `resenhazord-core` | Networking > Tunnels | `resenhazord-api.smarzaro.dev`, path `^/v1/`, to `http://bot:8000`. Every other request gets the tunnel's 404 |
 | DNS record `resenhazord-api` | DNS > Records | proxied, to the tunnel |
 | DNS record `@` | DNS > Records | `AAAA` to `100::`, proxied. The address discards traffic; the record exists because a Worker only runs on a host that has one |
+| DNS record `resenhazord`, `TXT` | DNS > Records | `google-site-verification=...`. Google Search Console loses the site without it |
+| DNS record `<code>.resenhazord`, `CNAME` | DNS > Records | to `verify.bing.com`, not proxied. Bing Webmaster Tools loses the site without it |
 | Pages project `resenhazord` | Workers & Pages | Direct Upload, custom domain `resenhazord.smarzaro.dev` |
 
 The custom rules all have the action **Block**. `API` stands for

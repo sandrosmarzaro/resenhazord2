@@ -2,7 +2,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from bot.domain.services.score_formatter import format_date_label, is_within_upcoming_window
+from bot.domain.services.football.score_formatter import (
+    format_date_label,
+    is_within_upcoming_window,
+)
 
 _UPCOMING_WINDOW_HOURS = 6
 
@@ -10,7 +13,7 @@ _UPCOMING_WINDOW_HOURS = 6
 @pytest.fixture
 def evening_in_brazil(mocker):
     instant = datetime(2026, 10, 24, 23, 0, tzinfo=UTC)
-    clock = mocker.patch('bot.domain.services.score_formatter.datetime', wraps=datetime)
+    clock = mocker.patch('bot.domain.services.football.score_formatter.datetime', wraps=datetime)
     clock.now.side_effect = instant.astimezone
 
 

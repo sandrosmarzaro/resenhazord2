@@ -9,8 +9,10 @@ from discord import app_commands
 
 from bot.adapters.discord.adapter import DiscordInteractionAdapter
 from bot.adapters.discord.handler import DiscordInteractionHandler
-from bot.application.command_registry import CommandRegistry
-from bot.domain.commands.base import ArgType, Command, CommandConfig, Flag, Platform
+from bot.data.platform.discord import MAX_COMMANDS
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import ArgType, CommandConfig, Flag, Platform
+from bot.domain.shared.command_registry import CommandRegistry
 
 logger = structlog.get_logger()
 
@@ -34,9 +36,14 @@ class DiscordSlashRegistrar:
         self._registry = registry
 
     def register_all(self) -> None:
-        for command in self._registry.get_all():
-            if not Platform.supports(command.config.platforms, Platform.DISCORD):
-                continue
+        commands = [
+            command
+            for command in self._registry.get_all()
+            if Platform.supports(command.config.platforms, Platform.DISCORD)
+        ]
+        if left_out := commands[MAX_COMMANDS:]:
+            logger.warning('discord_commands_left_out', count=len(left_out))
+        for command in commands[:MAX_COMMANDS]:
             self._register(command)
             logger.info('discord_command_registered', name=command.config.name)
 

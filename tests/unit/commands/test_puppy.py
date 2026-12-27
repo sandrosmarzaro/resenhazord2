@@ -1,9 +1,10 @@
 import httpx
 import pytest
 
-from bot.domain.commands.puppy import PuppyCommand
-from bot.domain.models.message import Buffer, ImageContent, TextContent
+from bot.domain.commands.fun.puppy import PuppyCommand
+from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 DOG_API_URL = 'https://dog.ceo/api/breeds/image/random'
 CAT_API_URL = 'https://cataas.com/cat?json=true'
@@ -11,7 +12,7 @@ CAT_API_URL = 'https://cataas.com/cat?json=true'
 
 @pytest.fixture
 def command():
-    return PuppyCommand()
+    return wired(PuppyCommand)
 
 
 class TestMatches:
@@ -99,7 +100,7 @@ class TestRun:
         respx_mock.get(url__startswith='https://images.dog.ceo/').mock(
             return_value=httpx.Response(200, content=b'fake-image')
         )
-        mocker.patch('bot.domain.commands.puppy.random.choice', return_value='dog')
+        mocker.patch('bot.domain.commands.fun.puppy.random.choice', return_value='dog')
         messages = await command.run(data)
 
         assert len(messages) == 1

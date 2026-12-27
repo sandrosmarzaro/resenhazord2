@@ -58,7 +58,7 @@ RECORD = {
 FAILURE = {
     'type': 'ExternalServiceError',
     'message': 'Sem cotação agora',
-    'stack': 'ExternalServiceError\n  bot/domain/commands/currency.py:42 in execute',
+    'stack': 'ExternalServiceError\n  bot/domain/commands/info/currency.py:42 in execute',
     'frame': {'function': 'CurrencyCommand.execute', 'line': 42, 'arguments': {'page': '2'}},
 }
 

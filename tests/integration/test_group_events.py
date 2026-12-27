@@ -4,8 +4,8 @@ import json
 import pytest
 
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
-from bot.data.broker_topology import EVENTS_EXCHANGE
-from bot.infrastructure.broker import RabbitBroker
+from bot.data.platform.broker_topology import EVENTS_EXCHANGE
+from bot.infrastructure.broker.broker import RabbitBroker
 
 
 class TestGroupEventsOverBroker:

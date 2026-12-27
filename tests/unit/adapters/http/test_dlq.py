@@ -6,9 +6,9 @@ import pytest
 from aio_pika.exceptions import AMQPConnectionError
 
 from bot.adapters.http.app import app
-from bot.application.group_names import GroupNames
-from bot.infrastructure.dead_letters import DeadLetter, DeadLetters, LetterAction
-from bot.infrastructure.owner_tokens import OwnerTokens
+from bot.application.chats.group_names import GroupNames
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.broker.dead_letters import DeadLetter, DeadLetters, LetterAction
 
 SECRET = b's' * 32
 ORIGIN = 'https://panel.test'

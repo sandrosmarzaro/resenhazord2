@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.models.confirmation_reply import ConfirmationReply
+from bot.domain.models.agent.confirmation_reply import ConfirmationReply
 
 
 class TestClassify:

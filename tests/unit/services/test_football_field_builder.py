@@ -3,7 +3,7 @@ import io
 import pytest
 from PIL import Image
 
-from bot.data.football_formations import FORMATIONS
+from bot.data.football.football_formations import FORMATIONS
 from bot.domain.services.football_field.build_field import build_card_field, build_football_field
 from bot.domain.services.football_field.field_config import field_xy
 from bot.domain.services.football_field.player_renderer import shorten_name

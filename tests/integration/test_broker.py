@@ -11,7 +11,7 @@ from aio_pika.robust_queue import RobustQueue
 from testcontainers.rabbitmq import RabbitMqContainer
 
 from bot.adapters.broker.retry_router import RetryRouter
-from bot.data.broker_topology import (
+from bot.data.platform.broker_topology import (
     COMMANDS_EXCHANGE,
     COMMANDS_QUEUE,
     COMMANDS_QUEUE_ARGUMENTS,
@@ -25,9 +25,9 @@ from bot.data.broker_topology import (
     WHATSAPP_REPLY_KEY,
 )
 from bot.domain.exceptions import ExternalServiceError
-from bot.infrastructure.broker import BrokerConnectionError, RabbitBroker
-from bot.infrastructure.broker_topology import BrokerTopology
-from bot.ports.broker_port import Delivery
+from bot.infrastructure.broker.broker import BrokerConnectionError, RabbitBroker
+from bot.infrastructure.broker.broker_topology import BrokerTopology
+from bot.ports.platform.broker_port import Delivery
 from tests.fixtures.short_ladder import short_ladder
 
 # What the nodes declared before the exchanges existed (ADR 0004): the topology must

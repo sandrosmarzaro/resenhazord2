@@ -1,10 +1,11 @@
 import pytest
 
-from bot.application.command_registry import CommandRegistry
-from bot.domain.commands.base import Command, CommandConfig, CommandScope
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.commands.base import Command
+from bot.domain.models.agent.retrieved_example import RetrievedExample
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.command.config import CommandConfig, CommandScope
+from bot.domain.models.contents.message import BotMessage
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.example_bank import build_example_bank
 
 

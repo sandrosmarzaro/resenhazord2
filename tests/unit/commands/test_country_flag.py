@@ -1,24 +1,17 @@
 import httpx
 import pytest
 
-from bot.domain.commands.country_flag import CountryFlagCommand
-from bot.domain.models.message import ImageContent, TextContent
-from bot.infrastructure.restcountries_client import RestCountriesClient
+from bot.domain.commands.info.country_flag import CountryFlagCommand
+from bot.domain.models.contents.message import ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 V5_LIST_URL = 'https://api.restcountries.com/countries/v5'
 
 
 @pytest.fixture
 def command():
-    return CountryFlagCommand(api_key='rc_live_test')
-
-
-@pytest.fixture(autouse=True)
-def reset_cache():
-    RestCountriesClient.reset_cache()
-    yield
-    RestCountriesClient.reset_cache()
+    return wired(CountryFlagCommand, restcountries_api_key='rc_live_test')
 
 
 def _mock_country(**overrides):

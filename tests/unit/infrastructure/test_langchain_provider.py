@@ -6,7 +6,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from bot.infrastructure.llm.langchain_provider import LangChainProvider, _Model
-from bot.ports.llm_provider_port import LLMProviderError
+from bot.ports.agent.llm_provider_port import LLMProviderError
 
 _GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
 _GOOGLE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'

@@ -1,4 +1,4 @@
-from bot.domain.models.blocked_member import BlockedMember
+from bot.domain.models.people.blocked_member import BlockedMember
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 PN = '5527900000003@s.whatsapp.net'

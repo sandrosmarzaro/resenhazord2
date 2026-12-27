@@ -7,7 +7,7 @@ Runs inside the core bot container, which reaches the edge broker:
 
 import asyncio
 
-from bot.infrastructure.dead_letters import DeadLetters, LetterAction
+from bot.infrastructure.broker.dead_letters import DeadLetters, LetterAction
 from bot.settings import Settings
 
 

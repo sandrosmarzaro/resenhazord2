@@ -3,21 +3,22 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from bot.domain.commands.base import Platform
-from bot.domain.commands.score import (
+from bot.domain.commands.football.score import (
     ScoreCommand,
     _apply_soft_cap,
     _format_date_label,
     _score_emoji,
 )
+from bot.domain.models.command.config import Platform
+from bot.domain.models.contents.message import TextContent
 from bot.domain.models.football import MatchStatus, TmLiveMatch
-from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return ScoreCommand()
+    return wired(ScoreCommand)
 
 
 def _make_match(  # noqa: PLR0913
@@ -80,7 +81,7 @@ class TestFormatDateLabel:
         from datetime import datetime as datetime_cls
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime_cls(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
         assert _format_date_label(match_time) == expected
@@ -96,7 +97,7 @@ class TestFormatDateLabel:
         from datetime import datetime as datetime_cls
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime_cls(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
         assert _format_date_label(match_time) == expected
@@ -114,7 +115,7 @@ class TestConfig:
         assert 'score' in command.config.aliases
 
     def test_category(self, command):
-        from bot.domain.commands.base import Category
+        from bot.domain.models.command.config import Category
 
         assert command.config.category == Category.INFORMATION
 
@@ -136,7 +137,7 @@ class TestExecute:
         data = GroupCommandDataFactory.build(text='/placar')
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=[],
         ):
@@ -166,7 +167,7 @@ class TestExecute:
         ]
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -187,7 +188,7 @@ class TestExecute:
         ]
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -213,12 +214,12 @@ class TestExecute:
         ]
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -237,7 +238,7 @@ class TestExecute:
         ]
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -264,12 +265,12 @@ class TestExecute:
         ]
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -296,12 +297,12 @@ class TestExecute:
         ]
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -326,12 +327,12 @@ class TestExecute:
         ]
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -411,7 +412,7 @@ class TestApplySoftCap:
 
 class TestResolveFlags:
     def test_no_flags_defaults_to_all_true(self, command):
-        from bot.domain.commands.base import ParsedCommand
+        from bot.domain.models.command.config import ParsedCommand
 
         parsed = ParsedCommand(command_name='placar', flags=set(), options={}, rest='')
         show_past, show_now, show_next = command._resolve_flags(parsed)
@@ -420,7 +421,7 @@ class TestResolveFlags:
         assert show_next is True
 
     def test_past_flag_only(self, command):
-        from bot.domain.commands.base import ParsedCommand
+        from bot.domain.models.command.config import ParsedCommand
 
         parsed = ParsedCommand(command_name='placar', flags={'past'}, options={}, rest='')
         show_past, show_now, show_next = command._resolve_flags(parsed)
@@ -429,7 +430,7 @@ class TestResolveFlags:
         assert show_next is False
 
     def test_all_flags_set(self, command):
-        from bot.domain.commands.base import ParsedCommand
+        from bot.domain.models.command.config import ParsedCommand
 
         parsed = ParsedCommand(
             command_name='placar',

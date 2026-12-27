@@ -124,13 +124,13 @@ function Options({ busy, command, onPick, onSend }: Props & { command: CommandPa
       <div className="line" ref={line}>
         <strong>{commandName(command.name)}</strong>
         {options.map((option, index) => (
-          <div key={option.label.pt} className="slot">
+          <div key={option.label.pt} className={option.long ? 'slot long' : 'slot'}>
             <label htmlFor={`${id}${index}`}>{option.label[language]}</label>
             <Combobox
               id={`${id}${index}`}
               placeholder={option.hint ?? (option.required ? say.required : say.optional)}
               required={option.required}
-              maxLength={40}
+              maxLength={option.long ? 150 : 40}
               value={typed[index]!}
               choices={choicesFor(option, typed[index]!, language)}
               onChange={(value) => fill(index, value)}

@@ -1,7 +1,7 @@
 import pytest
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.config import ConfigCommand
+from bot.domain.commands.group.config import ConfigCommand
 from tests.factories.command_data import GroupCommandDataFactory
 
 

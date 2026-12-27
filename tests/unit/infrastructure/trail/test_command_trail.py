@@ -2,11 +2,11 @@ import pytest
 import sentry_sdk
 from fakeredis.aioredis import FakeRedis
 
-from bot.domain.commands.base import Platform
-from bot.infrastructure.command_trail import CommandTrail
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.telemetry_buffer import TelemetryBuffer
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
+from bot.domain.models.command.config import Platform
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
+from bot.infrastructure.bug_report.command_trail import CommandTrail
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.telemetry_buffer import TelemetryBuffer
 from tests.factories.command_data import GroupCommandDataFactory
 
 

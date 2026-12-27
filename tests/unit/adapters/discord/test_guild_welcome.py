@@ -1,9 +1,9 @@
 import pytest
 
 from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
-from bot.application.chat_directory import ChatDirectory
-from bot.data.welcome_messages import DISCORD_WELCOME
-from bot.domain.commands.base import Platform
+from bot.application.chats.chat_directory import ChatDirectory
+from bot.data.bot.welcome_messages import DISCORD_WELCOME
+from bot.domain.models.command.config import Platform
 
 
 def _channel(mocker, *, writable: bool):

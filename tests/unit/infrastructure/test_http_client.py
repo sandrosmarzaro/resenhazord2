@@ -3,7 +3,7 @@ import httpx
 import pytest
 import respx
 
-from bot.infrastructure.http_client import HttpClient, ResponseTooLargeError
+from bot.infrastructure.outside.http_client import HttpClient, ResponseTooLargeError
 
 
 @pytest.fixture(autouse=True)

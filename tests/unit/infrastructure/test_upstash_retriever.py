@@ -4,9 +4,9 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
-from bot.ports.example_index_port import ExampleIndexError
+from bot.ports.agent.example_index_port import ExampleIndexError
 
 _INDEX_URL = 'https://index.upstash.io'
 

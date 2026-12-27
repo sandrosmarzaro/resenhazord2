@@ -1,8 +1,8 @@
 import pytest
 
-from bot.domain.commands.announcements import AnnouncementsCommand
-from bot.domain.commands.base import Platform
-from bot.infrastructure.subscriber_store import SqlSubscriberStore
+from bot.domain.commands.bot.announcements import AnnouncementsCommand
+from bot.domain.models.command.config import Platform
+from bot.infrastructure.announcements.subscriber_store import SqlSubscriberStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 NUMBER = '5511999990000@s.whatsapp.net'

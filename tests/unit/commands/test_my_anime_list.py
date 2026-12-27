@@ -3,14 +3,15 @@ import json
 import httpx
 import pytest
 
-from bot.domain.commands.my_anime_list import MyAnimeListCommand
-from bot.domain.models.message import ImageContent
+from bot.domain.commands.info.my_anime_list import MyAnimeListCommand
+from bot.domain.models.contents.message import ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return MyAnimeListCommand()
+    return wired(MyAnimeListCommand)
 
 
 def _anime_item(**overrides):
@@ -200,7 +201,7 @@ class TestRun:
         data = GroupCommandDataFactory.build(text=text)
         anilist_route.mock(return_value=_page(_anime_item()))
         mock_randint = mocker.patch(
-            'bot.domain.commands.my_anime_list.random.randint', return_value=1
+            'bot.domain.commands.info.my_anime_list.random.randint', return_value=1
         )
 
         await command.run(data)

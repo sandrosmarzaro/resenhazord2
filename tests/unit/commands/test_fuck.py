@@ -1,15 +1,16 @@
 import httpx
 import pytest
 
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.fuck import FuckCommand
-from bot.domain.models.message import Buffer, TextContent, VideoContent
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.commands.adult.fuck import FuckCommand
+from bot.domain.models.contents.message import Buffer, TextContent, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return FuckCommand()
+    return wired(FuckCommand)
 
 
 class TestMatches:
@@ -99,7 +100,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_leaves_the_video_in_the_spool_with_a_platform_cap(self, search_route, tmp_path):
-        command = FuckCommand(spool=tmp_path)
+        command = wired(FuckCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=', fuck @123',
             mentioned_jids=['123@s.whatsapp.net'],

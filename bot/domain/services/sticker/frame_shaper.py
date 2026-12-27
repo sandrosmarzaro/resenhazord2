@@ -1,6 +1,6 @@
 from PIL import Image, ImageDraw, ImageOps
 
-from bot.data.sticker import STICKER_SIZE
+from bot.data.media.sticker import STICKER_SIZE
 
 
 class FrameShaper:

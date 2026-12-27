@@ -5,27 +5,27 @@ import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import text
 
-from bot.domain.commands.base import Platform
-from bot.domain.models.announcement import (
+from bot.domain.models.chats.announcement import (
     Announcement,
     AnnouncementStatus,
     Attachment,
     DeliveryStatus,
     StopReason,
 )
-from bot.domain.models.chat_config import ChatKey, ChatPolicy, ChatType
-from bot.domain.models.global_block import BlockKind, GlobalBlock
-from bot.infrastructure.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.audience_store import SqlAudienceStore
-from bot.infrastructure.audit_store import SqlAuditStore
-from bot.infrastructure.block_store import SqlBlockStore
-from bot.infrastructure.chat_store import SqlChatStore
-from bot.infrastructure.config_store import SqlConfigStore
-from bot.infrastructure.contact_cipher import ContactCipher
-from bot.infrastructure.database import Database
-from bot.infrastructure.delivery_store import SqlDeliveryStore
-from bot.infrastructure.models import Base
-from bot.infrastructure.subscriber_store import SqlSubscriberStore
+from bot.domain.models.chats.chat_config import ChatKey, ChatPolicy, ChatType
+from bot.domain.models.command.config import Platform
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
+from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
+from bot.infrastructure.announcements.audience_store import SqlAudienceStore
+from bot.infrastructure.announcements.contact_cipher import ContactCipher
+from bot.infrastructure.announcements.delivery_store import SqlDeliveryStore
+from bot.infrastructure.announcements.subscriber_store import SqlSubscriberStore
+from bot.infrastructure.database.audit_store import SqlAuditStore
+from bot.infrastructure.database.block_store import SqlBlockStore
+from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.infrastructure.database.config_store import SqlConfigStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
 
 ID = UUID(int=7)
 DRAFT = Announcement(ID, 'Oi', (Platform.WHATSAPP,))

@@ -4,7 +4,8 @@ import httpx
 import pytest
 
 from bot.domain.exceptions import ExternalServiceError
-from bot.infrastructure.github_issues import FiledIssue, GitHubIssues
+from bot.domain.models.filed_issue import FiledIssue
+from bot.infrastructure.bug_report.github_issues import GitHubIssues
 
 ISSUES_URL = 'https://api.github.com/repos/owner/repo/issues'
 

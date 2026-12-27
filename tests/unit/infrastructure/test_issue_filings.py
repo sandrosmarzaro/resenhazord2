@@ -1,7 +1,8 @@
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from bot.infrastructure.issue_filings import IssueFilings
+from bot.domain.models.filed_issue import FILING_IN_PROGRESS
+from bot.infrastructure.bug_report.issue_filings import IssueFilings
 
 KEY = 'whatsapp:g@g.us:MSG-1'
 URL = 'https://github.com/owner/repo/issues/432'
@@ -26,7 +27,7 @@ class TestClaim:
     async def test_a_second_claim_sees_the_filing_in_progress(self, filings):
         await filings.claim(KEY)
 
-        assert await filings.claim(KEY) == IssueFilings.IN_PROGRESS
+        assert await filings.claim(KEY) == FILING_IN_PROGRESS
 
     @pytest.mark.anyio
     async def test_a_settled_filing_hands_back_its_issue(self, filings):

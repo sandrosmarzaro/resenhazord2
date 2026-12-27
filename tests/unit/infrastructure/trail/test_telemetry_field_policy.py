@@ -1,20 +1,21 @@
 import pytest
 
-from bot.infrastructure.telemetry_field_policy import TelemetryFieldPolicy
-from bot.infrastructure.telemetry_redactor import TelemetryRedactor
+from bot.data.telemetry.secret_patterns import REDACTED
+from bot.domain.shared.telemetry_field_policy import TelemetryFieldPolicy
+from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 
 
 class TestSecrets:
     @pytest.mark.parametrize('name', ['api_key', 'x-auth-token', 'db_pwd', 'client_secret'])
     def test_a_secret_name_hides_its_value(self, name):
-        assert TelemetryFieldPolicy.show(name, 'abc123') == TelemetryRedactor.REDACTED
+        assert TelemetryFieldPolicy.show(name, 'abc123') == REDACTED
 
     def test_a_secret_name_wins_over_the_allowlist(self, mocker):
         mocker.patch(
-            'bot.infrastructure.telemetry_field_policy.SAFE_FIELDS', frozenset({'status_token'})
+            'bot.domain.shared.telemetry_field_policy.SAFE_FIELDS', frozenset({'status_token'})
         )
 
-        assert TelemetryFieldPolicy.show('status_token', 'abc') == TelemetryRedactor.REDACTED
+        assert TelemetryFieldPolicy.show('status_token', 'abc') == REDACTED
 
 
 class TestIdentities:

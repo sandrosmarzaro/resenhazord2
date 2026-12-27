@@ -2,9 +2,9 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from bot.domain.commands.audio import AudioCommand
+from bot.domain.commands.media.audio import AudioCommand
 from bot.domain.exceptions import ValidationError
-from bot.domain.models.message import AudioContent, TextContent
+from bot.domain.models.contents.message import AudioContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 

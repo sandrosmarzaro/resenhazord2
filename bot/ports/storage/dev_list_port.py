@@ -1,0 +1,13 @@
+from typing import Protocol
+
+
+class DevCheckPort(Protocol):
+    async def is_dev(self, jid: str) -> bool: ...
+
+
+class DevListPort(Protocol):
+    async def add(self, jids: list[str]) -> bool: ...
+
+    async def remove(self, jids: list[str]) -> bool: ...
+
+    async def list_all(self) -> list[str]: ...

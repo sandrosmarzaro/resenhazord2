@@ -27,7 +27,8 @@ The chat's own switch is a flag, stored as the agent's is.
 no WebSocket and no queue: the listed commands answer in seconds, and a visitor who leaves loses
 nothing.
 
-Images come inside the answer, up to 3 MB. The core downloads those a command gives by address,
+Images come inside the answer, up to 3 MB, and audio up to 1 MB: speech and the previews of songs
+fit, and whole songs stay in the groups. The core downloads those a command gives by address,
 so the visitor's browser talks only to us and the content policy stays closed. The front
 turns the WhatsApp marks (`*bold*`) into elements and never into HTML.
 

@@ -3,7 +3,9 @@ from typing import ClassVar
 import httpx
 import pytest
 
-from bot.domain.services.steal_group import StealGroupService
+from bot.composition.whatsapp import steal_group
+from bot.domain.services.group.steal_group import StealGroupService
+from bot.settings import Settings
 
 
 def _group_event(action='promote', participants=None):
@@ -30,7 +32,10 @@ def _metadata(*, participants=None, owner='someone_else@s.whatsapp.net'):
 
 @pytest.fixture
 def service(mock_whatsapp):
-    return StealGroupService(mock_whatsapp, 'bot@s.whatsapp.net', 'resenha@g.us')
+    return steal_group(
+        mock_whatsapp,
+        Settings.model_construct(resenhazord2_jid='bot@s.whatsapp.net', resenha_jid='resenha@g.us'),
+    )
 
 
 @pytest.fixture
@@ -121,7 +126,7 @@ class TestStealExecution:
     @pytest.mark.anyio
     async def test_counts_each_group_once(self, service, mock_whatsapp, loremflickr_route, mocker):
         mock_whatsapp.group_metadata.return_value = _metadata()
-        increment = mocker.patch.object(service.COLONY_COUNTER, 'increment', return_value=1)
+        increment = mocker.patch.object(service._colonies, 'increment', return_value=1)
 
         await service.run(_group_event())
 

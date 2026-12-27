@@ -4,14 +4,15 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.owner_auth import OwnerAuth
-from bot.application.bot_switches import BotSwitches
-from bot.application.command_registry import CommandRegistry
-from bot.application.switchable_commands import SwitchableCommands
-from bot.domain.commands.base import Command, CommandConfig, CommandScope, Platform
-from bot.domain.models.switches import Flag, Maintenance, Switches
-from bot.infrastructure.owner_tokens import OwnerTokens
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.adapters.http.auth.owner_auth import OwnerAuth
+from bot.application.commands.bot_switches import BotSwitches
+from bot.application.commands.switchable_commands import SwitchableCommands
+from bot.domain.commands.base import Command
+from bot.domain.models.chats.switches import Flag, Maintenance, Switches
+from bot.domain.models.command.config import CommandConfig, CommandScope, Platform
+from bot.domain.shared.command_registry import CommandRegistry
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 
 ORIGIN = 'https://panel.test'
 OFF = Flag('short', enabled=False, platform=Platform.DISCORD, reason='YouTube fora do ar.')

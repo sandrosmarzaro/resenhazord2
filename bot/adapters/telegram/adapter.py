@@ -6,8 +6,8 @@ from typing import Any, ClassVar
 from telegram import Bot, ChatMemberRestricted, InputFile, ReactionTypeEmoji
 from telegram.constants import ChatAction, ChatMemberStatus, ParseMode
 
-from bot.domain.models.member_session import MemberRole
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound
+from bot.domain.models.people.member_session import MemberRole
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 
 class TelegramBotAdapter:
@@ -84,8 +84,7 @@ class TelegramBotAdapter:
         if outbound.path is None:
             yield cls._resolve_media(outbound)
             return
-        # httpx streams the open handle, so the core never holds the video (#462). The
-        # spool entry goes at once: the handle keeps it readable until the upload ends.
+        # The open handle keeps the file readable until the upload ends (#462).
         with outbound.path.open('rb') as file:
             outbound.path.unlink()
             yield InputFile(file, filename=outbound.filename, read_file_handle=False)

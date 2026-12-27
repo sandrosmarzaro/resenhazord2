@@ -4,20 +4,14 @@ import structlog
 from langsmith import Client
 from langsmith.utils import LangSmithError
 
-from bot.domain.models.system_prompt import SystemPrompt
-from bot.ports.prompt_registry_port import PromptRegistryError
+from bot.domain.models.agent.system_prompt import SystemPrompt
+from bot.ports.agent.prompt_registry_port import PromptRegistryError
 
 logger = structlog.get_logger()
 
 
 class LangSmithPromptRegistry:
-    # Registry-only use of LangSmith: pull the versioned system prompt at runtime,
-    # no tracing. The SDK caches pulls stale-while-revalidate (TTL 300s, refresh
-    # 60s), so a hub edit propagates within minutes without a re-deploy. A pull
-    # failure is a boundary error; the agent degrades to "IA indisponível" rather
-    # than shipping a stale vendored copy.
-    # LangSmith stamps the pulled prompt's metadata with its commit hash under
-    # this key; it is the version dimension the agent reports to Grafana.
+    # LangSmith stamps the prompt's commit under this key, the version that Grafana shows.
     _COMMIT_HASH_KEY: ClassVar[str] = 'lc_hub_commit_hash'
 
     def __init__(self, client: Client, prompt_identifier: str) -> None:

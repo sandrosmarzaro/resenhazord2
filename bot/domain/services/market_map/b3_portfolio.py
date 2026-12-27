@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 
-from bot.data.market_map import (
+from bot.data.info.market_map import (
     B3_PORTFOLIO_QUERY,
     B3_PORTFOLIO_URL,
     B3_SECTORS,
@@ -12,18 +12,20 @@ from bot.data.market_map import (
 )
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import B3Paper
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 
 class B3Portfolio:
-    @classmethod
-    async def papers(cls, index: str) -> tuple[B3Paper, ...]:
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+
+    async def papers(self, index: str) -> tuple[B3Paper, ...]:
         query = json.dumps({**B3_PORTFOLIO_QUERY, 'index': index})
         url = B3_PORTFOLIO_URL.format(query=base64.b64encode(query.encode()).decode())
         try:
-            response = await HttpClient.get(url)
+            response = await self._http.get(url)
             response.raise_for_status()
-            return tuple(cls._paper(result) for result in response.json()['results'])
+            return tuple(self._paper(result) for result in response.json()['results'])
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
             raise ExternalServiceError(MARKET_MAP_UNAVAILABLE, detail=repr(error)) from error
 

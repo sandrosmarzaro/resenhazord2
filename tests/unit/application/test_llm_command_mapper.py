@@ -2,18 +2,19 @@ from datetime import UTC, datetime
 
 import pytest
 
-from bot.application.command_registry import CommandRegistry
-from bot.application.llm_command_mapper import LLMCommandMapper
-from bot.domain.commands.rule34 import Rule34Command
-from bot.domain.commands.score import ScoreCommand
-from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.llm_response import LLMResponse
-from bot.domain.models.retrieved_example import RetrievedExample
-from bot.domain.models.system_prompt import SystemPrompt
+from bot.application.agent.llm_command_mapper import LLMCommandMapper
+from bot.domain.commands.adult.rule34 import Rule34Command
+from bot.domain.commands.football.score import ScoreCommand
+from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
+from bot.domain.models.agent.llm_response import LLMResponse
+from bot.domain.models.agent.retrieved_example import RetrievedExample
+from bot.domain.models.agent.system_prompt import SystemPrompt
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.langchain_provider import LangChainProvider
-from bot.ports.llm_provider_port import LLMProviderError
-from bot.ports.prompt_registry_port import PromptRegistryError
+from bot.ports.agent.llm_provider_port import LLMProviderError
+from bot.ports.agent.prompt_registry_port import PromptRegistryError
+from tests.wiring import wired
 
 _EXAMPLE = RetrievedExample(text='mostrar placar dos jogos', command=',score --now', score=0.9)
 
@@ -35,7 +36,7 @@ def provider(mocker):
 @pytest.fixture
 def mapper(provider) -> LLMCommandMapper:
     registry = CommandRegistry()
-    registry.register(ScoreCommand())
+    registry.register(wired(ScoreCommand))
     return LLMCommandMapper(registry, provider)
 
 
@@ -153,7 +154,7 @@ class TestToolCalls:
     @pytest.mark.anyio
     async def test_nsfw_commands_are_offered(self, provider):
         registry = CommandRegistry()
-        registry.register(Rule34Command())
+        registry.register(wired(Rule34Command))
 
         await LLMCommandMapper(registry, provider).map(_data('rule 34'), [])
 
@@ -275,7 +276,9 @@ class TestProviderFailure:
 
     @pytest.mark.anyio
     async def test_failure_alerts_sentry(self, mapper, provider, mocker):
-        capture = mocker.patch('bot.application.llm_command_mapper.sentry_sdk.capture_message')
+        capture = mocker.patch(
+            'bot.application.agent.llm_command_mapper.sentry_sdk.capture_message'
+        )
         provider.complete.side_effect = LLMProviderError('rate limited')
 
         await mapper.map(_data('placar'), [])

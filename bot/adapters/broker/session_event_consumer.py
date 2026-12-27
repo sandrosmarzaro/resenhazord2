@@ -3,10 +3,10 @@ from typing import ClassVar
 
 import structlog
 
-from bot.data.broker_topology import WHATSAPP_SESSION_QUEUE
-from bot.domain.models.link_state import LinkState, LinkStatus
-from bot.infrastructure.whatsapp_link import WhatsAppLink
-from bot.ports.broker_port import BrokerPort, Delivery
+from bot.data.platform.broker_topology import WHATSAPP_SESSION_QUEUE
+from bot.domain.models.chats.link_state import LinkState, LinkStatus
+from bot.infrastructure.platform.whatsapp_link import WhatsAppLink
+from bot.ports.platform.broker_port import BrokerPort, Delivery
 
 logger = structlog.get_logger()
 

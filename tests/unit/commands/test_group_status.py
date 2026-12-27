@@ -1,8 +1,13 @@
 import pytest
 
-from bot.domain.commands.group_status import GroupStatusCommand
-from bot.domain.models.message import AudioContent, Buffer, ImageContent, TextContent, VideoContent
-from bot.domain.services.voice_note import VoiceNote
+from bot.domain.commands.group.group_status import GroupStatusCommand
+from bot.domain.models.contents.message import (
+    AudioContent,
+    Buffer,
+    ImageContent,
+    TextContent,
+    VideoContent,
+)
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 
@@ -82,15 +87,11 @@ class TestMedia:
         assert message.content == VideoContent(Buffer(b'media'), view_once=False)
 
     @pytest.mark.anyio
-    async def test_posts_the_quoted_audio_as_an_opus_voice_note(self, command, mock_subprocess):
-        mock_subprocess(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
-            calls=[(b'ogg', b'', 0)],
-        )
-
+    async def test_posts_the_quoted_audio(self, command):
         [message] = await command.run(quoting('audio'))
 
-        assert message.content == AudioContent(Buffer(b'ogg'), mimetype=VoiceNote.MIMETYPE)
+        assert isinstance(message.content, AudioContent)
+        assert (message.content.source, message.group_status) == (Buffer(b'media'), True)
 
 
 class TestRefusals:

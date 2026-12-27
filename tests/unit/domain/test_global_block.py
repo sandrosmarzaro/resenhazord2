@@ -2,8 +2,8 @@ from uuid import UUID
 
 import pytest
 
-from bot.domain.commands.base import Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
+from bot.domain.models.command.config import Platform
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 PHONE, LID, GROUP = '5511999990000@s.whatsapp.net', '123@lid', '1@g.us'

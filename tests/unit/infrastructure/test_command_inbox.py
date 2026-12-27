@@ -1,7 +1,7 @@
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from bot.infrastructure.command_inbox import RedisCommandInbox
+from bot.infrastructure.broker.command_inbox import RedisCommandInbox
 
 
 @pytest.fixture

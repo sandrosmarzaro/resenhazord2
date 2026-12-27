@@ -4,8 +4,11 @@ from http import HTTPStatus
 import httpx
 import pytest
 
-from bot.domain.models.traffic import Tally
-from bot.infrastructure.cloudflare_analytics import AnalyticsUnavailableError, CloudflareAnalytics
+from bot.domain.models.usage.traffic import Tally
+from bot.infrastructure.usage.cloudflare_analytics import (
+    AnalyticsUnavailableError,
+    CloudflareAnalytics,
+)
 
 SQL_URL = 'https://api.cloudflare.com/client/v4/accounts/account/analytics_engine/sql'
 GRAPHQL_URL = 'https://api.cloudflare.com/client/v4/graphql'

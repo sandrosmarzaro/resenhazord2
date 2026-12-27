@@ -4,9 +4,10 @@ import httpx
 import pytest
 from PIL import Image
 
-from bot.domain.commands.yugioh import YugiohCommand
-from bot.domain.models.message import Buffer, ImageContent
+from bot.domain.commands.games.yugioh import YugiohCommand
+from bot.domain.models.contents.message import Buffer, ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 YGO_API_URL = 'https://db.ygoprodeck.com/api/v7/randomcard.php'
 
@@ -174,7 +175,7 @@ class TestBooster:
             return_value=httpx.Response(200, content=b'fake-image')
         )
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         messages = await command.run(data)
@@ -191,7 +192,7 @@ class TestBooster:
             return_value=httpx.Response(200, content=b'fake-image')
         )
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         messages = await command.run(data)
@@ -208,7 +209,7 @@ class TestBooster:
             return_value=httpx.Response(200, content=b'fake-image')
         )
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         messages = await command.run(data)
@@ -223,7 +224,7 @@ class TestBooster:
             return_value=httpx.Response(200, content=b'fake-image')
         )
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         messages = await command.run(data)
@@ -233,4 +234,4 @@ class TestBooster:
 
 @pytest.fixture
 def command():
-    return YugiohCommand()
+    return wired(YugiohCommand)

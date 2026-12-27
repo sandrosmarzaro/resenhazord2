@@ -3,14 +3,15 @@ from typing import ClassVar
 import httpx
 import pytest
 
-from bot.domain.commands.animal import AnimalCommand
-from bot.domain.models.message import Buffer, ImageContent, TextContent
+from bot.domain.commands.fun.animal import AnimalCommand
+from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return AnimalCommand()
+    return wired(AnimalCommand)
 
 
 class TestMatches:
@@ -52,7 +53,7 @@ class TestRun:
     async def test_caption_contains_emoji_name_fact(
         self, command, wiki_route, image_route, translate_route, mocker
     ):
-        mocker.patch('bot.domain.commands.animal.random.choice', return_value='panda')
+        mocker.patch('bot.domain.commands.fun.animal.random.choice', return_value='panda')
         translate_route.mock(
             return_value=httpx.Response(200, json=[[['urso gigante da China.', 'original']]])
         )
@@ -68,7 +69,7 @@ class TestRun:
     async def test_caption_shows_portuguese_name(
         self, command, wiki_route, image_route, translate_route, mocker
     ):
-        mocker.patch('bot.domain.commands.animal.random.choice', return_value='red_panda')
+        mocker.patch('bot.domain.commands.fun.animal.random.choice', return_value='red_panda')
         data = GroupCommandDataFactory.build(text=',animal')
         wiki_route.mock(return_value=httpx.Response(200, json=self.MOCK_WIKIPEDIA_RESPONSE))
         messages = await command.run(data)
@@ -141,7 +142,7 @@ class TestRateLimit:
     async def test_retries_on_429_with_retry_after(
         self, command, wiki_route, image_route, translate_route, mocker
     ):
-        mocker.patch('bot.domain.commands.animal.anyio.sleep')
+        mocker.patch('bot.domain.commands.fun.animal.anyio.sleep')
         data = GroupCommandDataFactory.build(text=',animal')
         wiki_route.mock(
             side_effect=[
@@ -159,7 +160,7 @@ class TestRateLimit:
     async def test_defaults_to_60s_wait_when_no_retry_after(
         self, command, wiki_route, image_route, translate_route, mocker
     ):
-        sleep_mock = mocker.patch('bot.domain.commands.animal.anyio.sleep')
+        sleep_mock = mocker.patch('bot.domain.commands.fun.animal.anyio.sleep')
         data = GroupCommandDataFactory.build(text=',animal')
         wiki_route.mock(
             side_effect=[
@@ -175,7 +176,7 @@ class TestRateLimit:
     async def test_replies_with_error_when_all_retries_rate_limited(
         self, command, wiki_route, mocker
     ):
-        mocker.patch('bot.domain.commands.animal.anyio.sleep')
+        mocker.patch('bot.domain.commands.fun.animal.anyio.sleep')
         data = GroupCommandDataFactory.build(text=',animal')
         wiki_route.mock(return_value=httpx.Response(429, headers={'retry-after': '30'}))
         messages = await command.run(data)
@@ -184,7 +185,7 @@ class TestRateLimit:
 
     @pytest.mark.anyio
     async def test_sleeps_only_between_attempts(self, command, wiki_route, mocker):
-        sleep_mock = mocker.patch('bot.domain.commands.animal.anyio.sleep')
+        sleep_mock = mocker.patch('bot.domain.commands.fun.animal.anyio.sleep')
         data = GroupCommandDataFactory.build(text=',animal')
         wiki_route.mock(return_value=httpx.Response(429, headers={'retry-after': '30'}))
         await command.run(data)

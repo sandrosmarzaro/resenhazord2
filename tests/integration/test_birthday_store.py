@@ -2,10 +2,9 @@ from datetime import date
 
 import pytest
 
-from bot.domain.models.birthday import Birthday
-from bot.domain.services.birthday_book import BirthdayBook
-from bot.domain.services.birthday_calendar import BirthdayCalendar
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.domain.models.chats.birthday import Birthday
+from bot.infrastructure.mongo.birthday_store import BirthdayBook, BirthdayCalendar
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 CHAT_JID = '120363044041082732@g.us'
 OTHER_CHAT_JID = '120363000000000000@g.us'

@@ -4,10 +4,11 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.commands.currency import CurrencyCommand
+from bot.domain.commands.info.currency import CurrencyCommand
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.message import TextContent
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MOCK_RATES = {
     'base': 'USD',
@@ -41,7 +42,7 @@ METAL_COUNT = 3
 
 @pytest.fixture
 def command():
-    return CurrencyCommand()
+    return wired(CurrencyCommand)
 
 
 class TestMatches:

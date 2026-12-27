@@ -6,9 +6,9 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
-from bot.domain.commands.base import Platform
-from bot.infrastructure.command_trail import CommandTrail
-from bot.infrastructure.execution_store import ExecutionStore
+from bot.domain.models.command.config import Platform
+from bot.infrastructure.bug_report.command_trail import CommandTrail
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from tests.factories.command_data import GroupCommandDataFactory
 
 RECORD = {'execution': {'command': 'moeda', 'outcome': 'success'}}

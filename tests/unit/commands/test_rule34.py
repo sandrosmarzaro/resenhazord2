@@ -2,10 +2,11 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.commands.rule34 import Rule34Command
+from bot.domain.commands.adult.rule34 import Rule34Command
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.message import ImageContent
+from bot.domain.models.contents.message import ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 RANDOM_PAGE_URL = 'https://rule34.xxx/index.php?page=post&s=random'
 RULE34_IMAGE_URL = 'https://us.rule34.xxx//samples/1234/sample_abc.jpg?5678'
@@ -22,7 +23,7 @@ def _own(logs: list[dict]) -> list[dict]:
 
 @pytest.fixture
 def command():
-    return Rule34Command()
+    return wired(Rule34Command)
 
 
 class TestMatches:
@@ -234,7 +235,7 @@ class TestPahealFallback:
     @pytest.mark.anyio
     async def test_asks_for_a_page_of_posts(self, command, posts_route, mocker):
         data = GroupCommandDataFactory.build(text=',rule 34')
-        mocker.patch('bot.domain.services.rule34_images.random.randint', return_value=1234)
+        mocker.patch('bot.domain.services.adult.rule34_images.random.randint', return_value=1234)
         posts_route.mock(return_value=_posts(_post()))
 
         await command.run(data)

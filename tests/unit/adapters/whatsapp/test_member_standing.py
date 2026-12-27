@@ -1,7 +1,7 @@
 import pytest
 
 from bot.adapters.whatsapp.member_standing import group_name, other_id, standing
-from bot.domain.models.member_session import MemberRole
+from bot.domain.models.people.member_session import MemberRole
 
 GROUP = '120363@g.us'
 PHONE = '5511999990000@s.whatsapp.net'

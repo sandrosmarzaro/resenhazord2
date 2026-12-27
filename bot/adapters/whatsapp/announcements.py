@@ -2,10 +2,10 @@ import time
 from collections.abc import Callable
 from typing import ClassVar
 
-from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.domain.exceptions import MediaUnavailableError
-from bot.domain.models.announcement import Attachment, AttachmentKind, Notice
-from bot.infrastructure.media_links import MediaLinks
+from bot.domain.models.chats.announcement import Attachment, AttachmentKind, Notice
+from bot.infrastructure.outside.media_links import MediaLinks
+from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 
 class WhatsAppAnnouncements:
@@ -65,8 +65,7 @@ class WhatsAppAnnouncements:
             await self._whatsapp.send_message(chat, {'delete': key})
 
     async def _ask_if_connected(self) -> None:
-        # A send answers nothing, and would wait in the queue while the gateway is away, to
-        # leave all at once later. Whether the bot's own number exists, only WhatsApp answers.
+        # A question, since a send would wait in the queue while the gateway is away.
         await self._whatsapp.on_whatsapp([self._me])
 
     async def _link_to(self, attachment: Attachment) -> str:

@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.agent.retrieved_example import RetrievedExample
 
 
 class FakeExampleRetriever:

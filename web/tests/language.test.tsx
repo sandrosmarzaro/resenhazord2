@@ -8,7 +8,7 @@ const browser = (language: string) => {
   const asked = vi.spyOn(navigator, 'language', 'get').mockReturnValue(language);
   onTestFinished(() => asked.mockRestore());
 };
-const picker = (name = 'Idioma: português') => screen.findByRole('button', { name });
+const picker = (name = 'PT, idioma: português') => screen.findByRole('button', { name });
 const offer = () => screen.queryByText(/This site is also in English|Este site também existe/);
 
 beforeEach(() => {
@@ -135,7 +135,7 @@ describe('the first visit', () => {
     browser('en-US');
     open('/en/commands');
 
-    await picker('Language: English');
+    await picker('EN, language: English');
     expect(offer()).toBeNull();
   });
 });

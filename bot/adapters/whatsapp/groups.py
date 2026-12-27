@@ -1,5 +1,5 @@
-from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.domain.exceptions import GatewayTimeoutError
+from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 
 async def groups(whatsapp: WhatsAppPort, known: list[str]) -> dict[str, str]:

@@ -15,11 +15,11 @@ from bot.adapters.discord.handler import DiscordInteractionHandler
 from bot.adapters.discord.member_standing import group_name, standing
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
-from bot.application.bot_core import BotCore
-from bot.application.chat_directory import ChatDirectory
-from bot.domain.commands.base import Platform
-from bot.domain.models.member_session import MemberRole
-from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
+from bot.application.chats.chat_directory import ChatDirectory
+from bot.application.commands.bot_core import BotCore
+from bot.domain.models.command.config import Platform
+from bot.domain.models.people.member_session import MemberRole
+from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 
 logger = structlog.get_logger()
 
@@ -79,8 +79,7 @@ class DiscordBot:
         return DiscordAnnouncements(self._client)
 
     async def _stay_connected(self) -> None:
-        # connect() reconnects on its own once a session exists, but dies when the
-        # first handshake fails: discord.py then reads ws.sequence while ws is None.
+        # discord.py reconnects by itself, but dies when the first handshake fails.
         delay = self.RECONNECT_INITIAL_DELAY_SECS
         while True:
             try:
@@ -166,8 +165,7 @@ class DiscordBot:
 
     @staticmethod
     async def _clear_guild_commands(tree: app_commands.CommandTree, guild: discord.Guild) -> None:
-        # Commands were once synced per guild too. The tree holds no guild commands, so
-        # this overwrites those stale duplicates with nothing.
+        # Overwrites with nothing the commands once synced per guild.
         try:
             await tree.sync(guild=guild)
         except discord.Forbidden:

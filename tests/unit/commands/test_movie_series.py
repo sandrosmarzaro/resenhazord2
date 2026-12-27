@@ -1,9 +1,10 @@
 import httpx
 import pytest
 
-from bot.domain.commands.movie_series import MovieSeriesCommand
-from bot.domain.models.message import ImageContent
+from bot.domain.commands.info.movie_series import MovieSeriesCommand
+from bot.domain.models.contents.message import ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 OMDB_ALL_RATINGS = {
     'Response': 'True',
@@ -17,12 +18,12 @@ OMDB_ALL_RATINGS = {
 
 @pytest.fixture
 def command():
-    return MovieSeriesCommand(tmdb_api_key='test-tmdb-key', omdb_api_key='test-omdb-key')
+    return wired(MovieSeriesCommand, tmdb_api_key='test-tmdb-key', omdb_api_key='test-omdb-key')
 
 
 @pytest.fixture
 def command_no_omdb():
-    return MovieSeriesCommand(tmdb_api_key='test-tmdb-key')
+    return wired(MovieSeriesCommand, tmdb_api_key='test-tmdb-key')
 
 
 class TestMatches:
@@ -113,6 +114,22 @@ class TestRun:
         assert '1999' in caption
 
     @pytest.mark.anyio
+    async def test_a_title_that_tmdb_knows_little_of_has_a_short_caption(
+        self, command_no_omdb, respx_mock
+    ):
+        item = self._movie_item(vote_average=0, release_date='', overview='', genre_ids=[])
+        respx_mock.get(url__regex=r'.*themoviedb\.org/3/movie/popular.*').respond(
+            json={'results': [item]}
+        )
+        respx_mock.get(url__startswith='https://api.themoviedb.org/3/genre/').respond(
+            json={'genres': []}
+        )
+
+        [message] = await command_no_omdb.run(GroupCommandDataFactory.build(text=', filme'))
+
+        assert message.content.caption == '*The Matrix*'
+
+    @pytest.mark.anyio
     async def test_tv_returns_image(self, command, respx_mock):
         data = GroupCommandDataFactory.build(text=', série')
         respx_mock.get(url__regex=r'.*themoviedb\.org/3/tv/popular.*').mock(
@@ -165,7 +182,7 @@ class TestRun:
         )
         self._mock_omdb(respx_mock)
         mock_randint = mocker.patch(
-            'bot.domain.commands.movie_series.random.randint', return_value=1
+            'bot.domain.commands.info.movie_series.random.randint', return_value=1
         )
 
         await command.run(data)
@@ -187,7 +204,7 @@ class TestRun:
         )
         self._mock_omdb(respx_mock)
         mock_randint = mocker.patch(
-            'bot.domain.commands.movie_series.random.randint', return_value=1
+            'bot.domain.commands.info.movie_series.random.randint', return_value=1
         )
 
         await command.run(GroupCommandDataFactory.build(text=text))

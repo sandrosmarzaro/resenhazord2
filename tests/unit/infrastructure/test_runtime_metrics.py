@@ -5,8 +5,12 @@ import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
-from bot.infrastructure.metrics import track_in_flight
-from bot.infrastructure.runtime_metrics import HostGauges, LoopLagMonitor, register_process_gauges
+from bot.infrastructure.observability.metrics import track_in_flight
+from bot.infrastructure.observability.runtime_metrics import (
+    HostGauges,
+    LoopLagMonitor,
+    register_process_gauges,
+)
 
 BLOCK_SECONDS = 0.05
 TICK_SECONDS = 0.01

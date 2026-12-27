@@ -3,19 +3,19 @@ import asyncio
 import httpx
 import pytest
 
-from bot.application.bot_switches import BotSwitches
-from bot.application.register_commands import register_all_commands
-from bot.application.web_chat import WebChat, WebChatBusyError
-from bot.data.web_chat import WEB, WEB_COMMANDS
+from bot.application.commands.bot_switches import BotSwitches
+from bot.application.commands.web_chat import WebChat, WebChatBusyError
+from bot.composition.commands import register_all_commands
+from bot.data.bot.web_chat import WEB, WEB_COMMANDS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import CommandScope, Platform
-from bot.domain.commands.d20 import D20Command
-from bot.domain.commands.playing_card import PlayingCardCommand
+from bot.domain.commands.fun.d20 import D20Command
+from bot.domain.commands.games.playing_card import PlayingCardCommand
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.moment import Origin
-from bot.domain.models.switches import Flag, Maintenance, Switches
-from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
-from bot.infrastructure.http_client import ResponseTooLargeError
+from bot.domain.models.chats.switches import Flag, Maintenance, Switches
+from bot.domain.models.command.config import CommandScope, Platform
+from bot.domain.models.contents.web_answer import AnswerKind, Part, WebAnswer
+from bot.domain.models.usage.moment import Origin
+from bot.infrastructure.outside.http_client import ResponseTooLargeError
 from tests.factories.command_data import PrivateCommandDataFactory
 
 DATA = PrivateCommandDataFactory(jid=WEB, sender_jid=WEB, platform=WEB)
@@ -105,7 +105,35 @@ class TestAnswer:
         )
 
     @pytest.mark.anyio
-    @pytest.mark.parametrize('text', [',stic', ',dl https://x.test', ',adm', ',áudio oi'])
+    async def test_brings_the_audio_itself(self, chat, d20, fetch):
+        d20.return_value = [Reply.to(DATA).audio('https://songs.test/a.mp3')]
+        fetch.return_value = b'mp3'
+
+        assert (await chat.answer(',d20', NOWHERE)).parts == (Part(audio=b'mp3'),)
+        fetch.assert_awaited_once_with('https://songs.test/a.mp3', WebChat.AUDIO_MAX_BYTES)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ('failure', 'text'),
+        [
+            (httpx.ConnectError(''), 'O áudio não chegou. 😕'),
+            (
+                ResponseTooLargeError(3),
+                'Esse áudio é grande demais pra cá. No grupo eu mando inteiro. 🎧',
+            ),
+        ],
+    )
+    async def test_says_why_the_audio_does_not_come(self, chat, d20, fetch, failure, text):
+        d20.return_value = [
+            Reply.to(DATA).text('A capa'),
+            Reply.to(DATA).audio('https://songs.test/a.mp3'),
+        ]
+        fetch.side_effect = failure
+
+        assert (await chat.answer(',d20', NOWHERE)).parts == (Part('A capa'), Part(text))
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('text', [',stic', ',dl https://x.test', ',adm'])
     async def test_leaves_the_rest_to_the_groups(self, chat, registry, text):
         name = registry.get_strategy(text).config.name
 
@@ -180,8 +208,8 @@ class TestFailures:
         assert (await chat.answer(',d20', NOWHERE)).parts == (Part(text),)
 
     @pytest.mark.anyio
-    async def test_apologizes_for_what_a_browser_can_not_show(self, chat, d20):
-        d20.return_value = [Reply.to(DATA).audio('https://x.test/a.mp3')]
+    async def test_apologizes_for_what_the_chat_can_not_show(self, chat, d20):
+        d20.return_value = [Reply.to(DATA).sticker(b'webp')]
 
         assert 'Deu ruim' in (await chat.answer(',d20', NOWHERE)).parts[0].text
 

@@ -58,16 +58,6 @@ known-first-party = ["bot"]
 "scripts/sentry_issues.py" = [
     "T201", # prints the issues for the sentry-issues workflow to file
 ]
-"bot/domain/parsers/command_parser.py" = [
-    "TC004",   # TYPE_CHECKING imports needed to break circular dependency with commands.base
-    "PLC0415", # local imports needed to break circular dependency
-]
-"bot/domain/parsers/command_parser_regex.py" = [
-    "PLC0415", # ArgType lazy import breaks circular dependency with commands.base
-]
-"bot/application/agent_executor.py" = [
-    "PLR0911", # run() dispatches LLM response types — early-return pattern
-]
 "tests/**" = [
     "ANN",     # no annotation enforcement in tests
     "ARG",     # unused arguments in test fixtures/params

@@ -1,13 +1,14 @@
 import pytest
 
-from bot.data.football import LEAGUES
-from bot.data.football_zones import LEAGUE_ZONES
-from bot.domain.commands.base import Platform
-from bot.domain.commands.football_standings import FootballStandingsCommand
+from bot.data.football.football import LEAGUES
+from bot.data.football.football_zones import LEAGUE_ZONES
+from bot.domain.commands.football.football_standings import FootballStandingsCommand
+from bot.domain.models.command.config import Platform
+from bot.domain.models.contents.message import TextContent
 from bot.domain.models.football import TmStandingRow
-from bot.domain.models.message import TextContent
-from bot.domain.services.espn import EspnService
+from bot.domain.services.football.espn import EspnService
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 _LEAGUE = LEAGUES['br']
 _ZONES = LEAGUE_ZONES['br']
@@ -59,7 +60,7 @@ _MOCK_STANDINGS = [
 
 @pytest.fixture
 def command():
-    return FootballStandingsCommand()
+    return wired(FootballStandingsCommand)
 
 
 class TestConfig:
@@ -70,7 +71,7 @@ class TestConfig:
         assert 'table' in command.config.aliases
 
     def test_category(self, command):
-        from bot.domain.commands.base import Category
+        from bot.domain.models.command.config import Category
 
         assert command.config.category == Category.INFORMATION
 

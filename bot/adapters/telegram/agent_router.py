@@ -7,16 +7,16 @@ from telegram.error import Forbidden
 
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.adapters.telegram.typing_loop import TypingLoop
-from bot.application.bot_core import BotCore
-from bot.application.command_gate import CommandGate
-from bot.application.message_preprocess import preprocess_for_telegram
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.command_gate import CommandGate
+from bot.application.commands.message_preprocess import preprocess_for_telegram
+from bot.data.agent.agent_replies import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.commands.base import Command
-from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.exceptions import BotError
-from bot.domain.models.command_data import CommandData
-from bot.domain.services.dev_list import DevListService
-from bot.infrastructure.command_trail import CommandTrail
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
+from bot.domain.models.command.command_data import CommandData
+from bot.infrastructure.bug_report.command_trail import CommandTrail
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 
 logger = structlog.get_logger()
 
@@ -36,13 +36,13 @@ class TelegramAgentRouter:
         self,
         renderer: TelegramResponseRenderer,
         core: BotCore,
-        dev_list: DevListService | None = None,
+        dev_list: MongoDevList | None = None,
     ) -> None:
         self._renderer = renderer
         self._agent = core.agent
         self._registry = core.registry
         self._executions = core.executions
-        self._gate = CommandGate(dev_list or DevListService(), core.config)
+        self._gate = CommandGate(dev_list or MongoDevList(), core.config)
 
     async def route(
         self,
@@ -68,8 +68,7 @@ class TelegramAgentRouter:
             if strategy is None:
                 await self._reply_text(port, chat.id, self.UNKNOWN_COMMAND_MESSAGE)
                 return
-            # The agent's pick passes the same checks as a typed command. An empty
-            # rejection is a blocked member, who gets no reply at all.
+            # An empty rejection is a blocked member, who gets no reply at all.
             rejection = await self._gate.rejection_text(strategy, result)
             if rejection:
                 await self._reply_text(port, chat.id, rejection)
@@ -84,8 +83,7 @@ class TelegramAgentRouter:
         chat_id: int,
         command_name: str,
     ) -> None:
-        # The trail spans the run and every reply, so the record is stored under the
-        # ids of the messages a dev can later answer with /bug.
+        # Open until the last reply, so /bug finds the record by any of the messages.
         async with CommandTrail.open(data, self._executions):
             try:
                 messages = await strategy.run(data)

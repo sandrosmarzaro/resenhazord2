@@ -13,9 +13,9 @@ import base64
 import json
 from typing import Any, ClassVar
 
-from bot.data.broker_topology import COMMANDS_EXCHANGE
+from bot.data.platform.broker_topology import COMMANDS_EXCHANGE
 from bot.domain.exceptions import GatewayTimeoutError, MediaUnavailableError
-from bot.ports.broker_port import BrokerPort
+from bot.ports.platform.broker_port import BrokerPort
 
 
 class BrokerWhatsAppClient:
@@ -40,18 +40,14 @@ class BrokerWhatsAppClient:
         await self._publish('group_leave', jid=jid)
 
     async def download_media(self, message_id: str, source: str) -> bytes:
-        # The gateway downloads media up front and inlines it on the command
-        # (Command._get_media prefers it), so this is only reached when that download
-        # already failed, e.g. expired media.
-        # Asking the gateway again can't succeed; tell the user instead.
+        # The gateway already failed to download it, so asking again can't succeed.
         raise MediaUnavailableError(
             self.MEDIA_UNAVAILABLE_MESSAGE, detail=f'media not inlined: {message_id}/{source}'
         )
 
     async def _rpc(self, method: str, **data: Any) -> dict:
         request = json.dumps({'method': method, **data}).encode()
-        # A reply that never comes (gateway restarting, reply lost across a reconnect)
-        # takes the retry route, so the command runs again once the gateway is back.
+        # A reply that never comes takes the retry route, and the command runs again later.
         try:
             async with asyncio.timeout(self.RPC_TIMEOUT_SECONDS):
                 reply = await self._broker.rpc_call(

@@ -1,7 +1,7 @@
 import pytest
 
-from bot.domain.commands.base import Platform
-from bot.domain.models.switches import Flag, Switches
+from bot.domain.models.chats.switches import Flag, Switches
+from bot.domain.models.command.config import Platform
 
 EVERYWHERE = Flag('short', enabled=False, reason='YouTube fora do ar.')
 ON_DISCORD = Flag('short', enabled=False, platform=Platform.DISCORD)

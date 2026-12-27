@@ -7,19 +7,20 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.discord.handler import DiscordInteractionHandler
-from bot.application.message_preprocess import preprocess_messages
-from bot.domain.commands.base import ArgType, Command, CommandConfig, CommandScope, OptionDef
+from bot.application.commands.message_preprocess import preprocess_messages
+from bot.domain.commands.base import Command
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
+from bot.domain.models.command.config import ArgType, CommandConfig, CommandScope, OptionDef
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
+from bot.domain.models.contents.message import BotMessage, Buffer, MediaUrl
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage, Buffer, MediaUrl
-from bot.domain.services.dev_list import DevListService
-from bot.infrastructure.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 if TYPE_CHECKING:
-    from bot.domain.models.command_data import CommandData
+    from bot.domain.models.command.command_data import CommandData
 
 
 def make_interaction(
@@ -123,7 +124,7 @@ class TestHandle:
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
         mocker.patch(
-            'bot.application.message_preprocess.HttpClient.get', return_value=mock_response
+            'bot.application.commands.message_preprocess.HttpClient.get', return_value=mock_response
         )
 
         await handler.handle(port, interaction)
@@ -381,7 +382,7 @@ class TestNsfwAndGroupOnly:
 
     @pytest.mark.anyio
     async def test_nsfw_in_sfw_channel_counts_a_rejection(self, handler, port, mocker, registry):
-        rejections = mocker.patch('bot.infrastructure.metrics._rejections')
+        rejections = mocker.patch('bot.infrastructure.observability.metrics._rejections')
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
         interaction.channel.is_nsfw.return_value = False
@@ -458,7 +459,7 @@ class TestPreprocessMessages:
         mock_response = mocker.MagicMock()
         mock_response.content = b'audio-bytes'
         mocker.patch(
-            'bot.application.message_preprocess.HttpClient.get',
+            'bot.application.commands.message_preprocess.HttpClient.get',
             return_value=mock_response,
         )
         messages = [
@@ -480,7 +481,7 @@ class TestPreprocessMessages:
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
         mocker.patch(
-            'bot.application.message_preprocess.HttpClient.get',
+            'bot.application.commands.message_preprocess.HttpClient.get',
             return_value=mock_response,
         )
         messages = [
@@ -505,7 +506,7 @@ class TestPreprocessMessages:
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
         mocker.patch(
-            'bot.application.message_preprocess.HttpClient.get',
+            'bot.application.commands.message_preprocess.HttpClient.get',
             return_value=mock_response,
         )
         messages = [
@@ -521,7 +522,7 @@ class TestPreprocessMessages:
 
     @pytest.mark.anyio
     async def test_text_content_passes_through(self, mocker):
-        mocker.patch('bot.application.message_preprocess.HttpClient.get')
+        mocker.patch('bot.application.commands.message_preprocess.HttpClient.get')
         messages = [BotMessage(jid=self.JID, content=TextContent(text='hello'))]
 
         result = await preprocess_messages(messages)
@@ -531,7 +532,7 @@ class TestPreprocessMessages:
     @pytest.mark.anyio
     async def test_audio_download_failure_falls_back_to_original(self, mocker):
         mocker.patch(
-            'bot.application.message_preprocess.HttpClient.get',
+            'bot.application.commands.message_preprocess.HttpClient.get',
             side_effect=httpx.ConnectError('network error'),
         )
         original = BotMessage(
@@ -631,7 +632,7 @@ class TestScopeGating:
 
     @pytest.mark.anyio
     async def test_refuses_a_dev_command_to_a_non_dev(self, handler, port, mocker, registry):
-        mocker.patch.object(DevListService, 'is_dev', mocker.AsyncMock(return_value=False))
+        mocker.patch.object(MongoDevList, 'is_dev', mocker.AsyncMock(return_value=False))
         strategy = make_strategy(mocker, [])
         strategy.config.scope = CommandScope.DEV
         registry.get_strategy.return_value = strategy
@@ -662,7 +663,7 @@ class TestScopeGating:
             )
         )
         mocker.patch(
-            'bot.infrastructure.mongodb.MongoDBConnection.collection', return_value=collection
+            'bot.infrastructure.mongo.mongodb.MongoDBConnection.collection', return_value=collection
         )
         strategy = make_strategy(mocker, [BotMessage(jid='111', content=TextContent(text='devs'))])
         strategy.config.scope = CommandScope.DEV

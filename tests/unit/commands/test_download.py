@@ -4,21 +4,22 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.base import Platform
-from bot.domain.commands.download import DownloadCommand
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.commands.media.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
-from bot.domain.models.download_target import DownloadTarget
-from bot.domain.models.message import Buffer, ImageContent, VideoContent
-from bot.domain.services.ytdlp import YtDlpService
+from bot.domain.models.command.config import Platform
+from bot.domain.models.contents.message import Buffer, ImageContent, VideoContent
+from bot.domain.models.media.download_target import DownloadTarget
+from bot.domain.services.media.ytdlp_photo import YtDlpPhoto
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 DISCORD_GUILD_CAP = 25 * DownloadTarget.MIB
 
 
 @pytest.fixture
 def command():
-    return DownloadCommand()
+    return wired(DownloadCommand)
 
 
 class TestMatches:
@@ -148,7 +149,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_takes_the_cap_the_platform_set(self, tmp_path, mock_ytdlp):
-        command = DownloadCommand(spool=tmp_path)
+        command = wired(DownloadCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',dl https://x.com/i/status/123', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
         )
@@ -169,7 +170,7 @@ class TestRun:
     async def test_leaves_the_video_in_the_spool_unread(
         self, tmp_path, mock_ytdlp, mocker, platform, cap
     ):
-        command = DownloadCommand(spool=tmp_path)
+        command = wired(DownloadCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',dl https://x.com/i/status/123', platform=platform, reply_media_max_bytes=cap
         )
@@ -183,7 +184,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_keeps_the_inline_cap_when_the_platform_sets_none(self, tmp_path, mock_ytdlp):
-        command = DownloadCommand(spool=tmp_path)
+        command = wired(DownloadCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(text=',dl https://x.com/i/status/123')
         mock_exec = mock_ytdlp(
             calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
@@ -269,7 +270,7 @@ class TestSilentVideo:
 class TestByReference:
     @pytest.fixture
     def command(self, tmp_path):
-        return DownloadCommand(spool=tmp_path)
+        return wired(DownloadCommand, spool=tmp_path)
 
     def _data(
         self, text: str = ',dl https://x.com/a/status/1', cap: int = WHATSAPP_VIDEO_MAX_BYTES
@@ -446,7 +447,7 @@ class TestImagePost:
     async def test_refuses_image_over_buffer_limit(self, command, image_post, mocker):
         data = GroupCommandDataFactory.build(text=',dl https://instagram.com/p/abc')
         image_post()
-        mocker.patch.object(YtDlpService, 'MAX_BUFFER', len(b'fake-image') - 1)
+        mocker.patch.object(YtDlpPhoto, 'MAX_BUFFER', len(b'fake-image') - 1)
 
         with pytest.raises(DownloadError) as exc_info:
             await command.run(data)
@@ -606,7 +607,7 @@ class TestXPhotoPost:
     @pytest.mark.anyio
     async def test_refuses_a_photo_over_the_buffer_limit(self, command, photo_tweet, mocker):
         photo_tweet()
-        mocker.patch.object(YtDlpService, 'MAX_BUFFER', len(b'photo-0') - 1)
+        mocker.patch.object(YtDlpPhoto, 'MAX_BUFFER', len(b'photo-0') - 1)
         data = self._data()
 
         with pytest.raises(DownloadError) as exc_info:
@@ -623,7 +624,8 @@ class FakeYouTube:
         self._mocker = mocker
         self.video = _mp4(b'vide', b'soun')
         self.exec = mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=self._run
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
+            side_effect=self._run,
         )
 
     def download_args(self) -> tuple:
@@ -687,7 +689,7 @@ class TestYouTube:
 
     @pytest.mark.anyio
     async def test_passes_cookies_to_the_merge(self, youtube):
-        command = DownloadCommand(cookies_path='/secrets/cookies.txt')
+        command = wired(DownloadCommand, cookies_path='/secrets/cookies.txt')
         data = GroupCommandDataFactory.build(text=',dl https://youtu.be/abc')
 
         await command.run(data)
@@ -717,7 +719,7 @@ class TestYouTube:
 class TestCookies:
     @pytest.mark.anyio
     async def test_passes_cookies_to_both_subprocesses(self, mock_ytdlp):
-        command = DownloadCommand(cookies_path='/secrets/cookies.txt')
+        command = wired(DownloadCommand, cookies_path='/secrets/cookies.txt')
         data = GroupCommandDataFactory.build(text=',dl https://instagram.com/reel/abc')
         mock_exec = mock_ytdlp(
             calls=[
@@ -862,7 +864,7 @@ class TestErrors:
     async def test_subprocess_exception(self, command, mocker):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
         mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
             side_effect=FileNotFoundError('yt-dlp not found'),
         )
 

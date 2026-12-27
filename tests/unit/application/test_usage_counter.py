@@ -6,11 +6,11 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
-from bot.application.usage_counter import UsageCounter
-from bot.domain.commands.base import CommandConfig, CommandScope
-from bot.domain.models.chat_config import ChatKey, ChatType
-from bot.domain.models.usage import Usage
-from bot.infrastructure.usage_store import SqlUsageStore
+from bot.application.usage.usage_counter import UsageCounter
+from bot.domain.models.chats.chat_config import ChatKey, ChatType
+from bot.domain.models.command.config import CommandConfig, CommandScope
+from bot.domain.models.usage.usage import Usage
+from bot.infrastructure.usage.usage_store import SqlUsageStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 D20 = CommandConfig(name='d20')
@@ -121,7 +121,7 @@ class TestCount:
 class TestCopy:
     @pytest.mark.anyio
     async def test_dates_by_the_day_in_brazil(self, counter, store, mocker):
-        clock = mocker.patch('bot.application.usage_counter.datetime')
+        clock = mocker.patch('bot.application.usage.usage_counter.datetime')
         clock.now.side_effect = datetime(2026, 12, 27, 2, tzinfo=UTC).astimezone
         counter.record(D20, message())
         await settle(counter)

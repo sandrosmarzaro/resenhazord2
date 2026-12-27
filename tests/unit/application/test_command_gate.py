@@ -1,10 +1,11 @@
 import pytest
 
-from bot.application.command_gate import CommandGate
-from bot.domain.commands.base import Command, CommandConfig, CommandScope, ParsedCommand, Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
-from bot.domain.models.switches import Flag, Maintenance, Switches
+from bot.application.commands.command_gate import CommandGate
+from bot.domain.commands.base import Command
+from bot.domain.models.chats.switches import Flag, Maintenance, Switches
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.command.config import CommandConfig, CommandScope, ParsedCommand, Platform
+from bot.domain.models.contents.message import BotMessage
 from tests.factories.command_data import GroupCommandDataFactory
 
 
@@ -27,7 +28,7 @@ class _Scoped(Command):
 
 @pytest.fixture
 def rejections(mocker):
-    return mocker.patch('bot.infrastructure.metrics._rejections')
+    return mocker.patch('bot.infrastructure.observability.metrics._rejections')
 
 
 @pytest.fixture

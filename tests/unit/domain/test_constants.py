@@ -1,8 +1,4 @@
-from bot.domain.constants import (
-    AGENT_MENU_HINT,
-    CLARIFY_PREFIX,
-    SUGGEST_PREFIX,
-)
+from bot.data.agent.agent_replies import AGENT_MENU_HINT, CLARIFY_PREFIX, SUGGEST_PREFIX
 
 
 class TestConstants:

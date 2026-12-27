@@ -1,7 +1,7 @@
 import pytest
 
-from bot.application.example_selector import ExampleSelector
-from bot.application.register_commands import register_all_commands
+from bot.application.agent.example_selector import ExampleSelector
+from bot.composition.commands import register_all_commands
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
 from bot.settings import Settings

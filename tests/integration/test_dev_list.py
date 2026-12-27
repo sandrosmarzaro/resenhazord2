@@ -1,7 +1,7 @@
 import pytest
 
-from bot.domain.services.dev_list import DevListService
-from bot.infrastructure.mongodb import MongoDBConnection
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 PHONE = '5527900000003@s.whatsapp.net'
 LID = '123456789012345@lid'
@@ -11,15 +11,15 @@ LID = '123456789012345@lid'
 async def service(mongo_uri):
     MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, 'dev_list_test')
-    await MongoDBConnection.collection(DevListService.COLLECTION).delete_many({})
+    await MongoDBConnection.collection(MongoDevList.COLLECTION).delete_many({})
 
-    yield DevListService()
+    yield MongoDevList()
 
     await MongoDBConnection.close()
 
 
 async def store_legacy(*jids: str) -> None:
-    collection = MongoDBConnection.collection(DevListService.COLLECTION)
+    collection = MongoDBConnection.collection(MongoDevList.COLLECTION)
     await collection.insert_many([{'_id': jid} for jid in jids])
 
 

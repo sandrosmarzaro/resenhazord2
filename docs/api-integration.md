@@ -43,5 +43,5 @@
 11. **Let a transient failure through** — `Command.run` turns a 5xx, timeout or connect
     error into `ExternalServiceError`. The broker then runs the command again 5 s and
     30 s later, and only sends the user that error's message when the last run fails. A command that catches upstream failures to
-    answer a fallback re-raises when `is_transient(error)` (`bot/domain/transient_errors.py`)
+    answer a fallback re-raises when `is_transient(error)` (`bot/domain/shared/transient_errors.py`)
     is true, and keeps the fallback for 4xx and empty results.

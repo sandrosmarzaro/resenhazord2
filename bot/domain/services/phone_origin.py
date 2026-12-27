@@ -1,7 +1,7 @@
 import phonenumbers
 from phonenumbers import timezone
 
-from bot.domain.models.moment import Origin
+from bot.domain.models.usage.moment import Origin
 
 
 def phone_origin(number: str) -> Origin:

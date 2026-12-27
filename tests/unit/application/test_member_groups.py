@@ -3,19 +3,20 @@ from uuid import UUID
 
 import pytest
 
-from bot.application.bot_switches import BotSwitches
-from bot.application.config_service import ConfigService
-from bot.application.group_names import GroupNames
-from bot.application.live_roles import LiveRoles
-from bot.application.member_groups import MemberGroup, MemberGroups
-from bot.domain.commands.base import Platform
-from bot.domain.models.blocked_member import BlockedMember
-from bot.domain.models.chat_config import ChatConfig
-from bot.domain.models.global_block import BlockKind, GlobalBlock
-from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.domain.models.switches import Switches
-from bot.domain.services.group_admin import GroupAdminService
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.application.chats.config_service import ConfigService
+from bot.application.chats.group_names import GroupNames
+from bot.application.chats.live_roles import LiveRoles
+from bot.application.chats.member_groups import MemberGroup, MemberGroups
+from bot.application.commands.bot_switches import BotSwitches
+from bot.domain.models.chats.chat_config import ChatConfig
+from bot.domain.models.chats.switches import Switches
+from bot.domain.models.command.config import Platform
+from bot.domain.models.people.blocked_member import BlockedMember
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
+from bot.domain.models.people.member_session import MemberRole, MemberSession
+from bot.domain.services.group.group_admin import GroupAdminService
+from bot.infrastructure.database.switch_store import SqlSwitchStore
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 PERSON = MemberSession(sub='telegram:42', chat='telegram:', role=MemberRole.MEMBER, login_at=0)
 
@@ -45,7 +46,7 @@ def store(mocker, configs):
 
 @pytest.fixture
 def roles(store):
-    return LiveRoles(GroupAdminService(store))
+    return LiveRoles(GroupAdminService(store, MongoDevList()))
 
 
 @pytest.fixture

@@ -4,7 +4,8 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.services.translator import Translator
+from bot.domain.services.outside.translator import Translator
+from tests.wiring import wired
 
 
 class TestToPt:
@@ -20,7 +21,7 @@ class TestToPt:
             return_value=httpx.Response(200, json=['Hoje é um ótimo dia.'])
         )
 
-        result = await Translator.to_pt('Today is a great day.')
+        result = await wired(Translator).to_pt('Today is a great day.')
 
         assert result == 'Hoje é um ótimo dia.'
 
@@ -29,7 +30,7 @@ class TestToPt:
         respx_mock.get(url__startswith=self.DICTIONARY_URL).mock(return_value=httpx.Response(500))
         respx_mock.get(url__startswith=self.WEB_URL).mock(return_value=httpx.Response(429))
 
-        result = await Translator.to_pt('Hello')
+        result = await wired(Translator).to_pt('Hello')
 
         assert result == 'Hello'
 
@@ -40,7 +41,7 @@ class TestToPt:
         )
         respx_mock.get(url__startswith=self.WEB_URL).mock(return_value=httpx.Response(200, json=[]))
 
-        result = await Translator.to_pt('Hello')
+        result = await wired(Translator).to_pt('Hello')
 
         assert result == 'Hello'
 
@@ -50,7 +51,7 @@ class TestToPt:
         respx_mock.get(url__startswith=self.DICTIONARY_URL).mock(return_value=captcha)
         respx_mock.get(url__startswith=self.WEB_URL).mock(return_value=captcha)
 
-        result = await Translator.to_pt('Hello')
+        result = await wired(Translator).to_pt('Hello')
 
         assert result == 'Hello'
 
@@ -61,7 +62,7 @@ class TestToPt:
             return_value=httpx.Response(200, json=self.WEB_TRANSLATION)
         )
 
-        result = await Translator.to_pt('Today is a great day.')
+        result = await wired(Translator).to_pt('Today is a great day.')
 
         assert result == 'Hoje é um ótimo dia.'
 
@@ -73,7 +74,7 @@ class TestToPt:
         )
 
         with capture_logs() as logs:
-            await Translator.to_pt('Hello')
+            await wired(Translator).to_pt('Hello')
 
         assert [log['upstream'] for log in logs if log['event'] == 'upstream_failed'] == [
             'google-dictionary'
@@ -89,7 +90,7 @@ class TestToPt:
             return_value=httpx.Response(200, json=multi_segment)
         )
 
-        result = await Translator.to_pt('First sentence. Second sentence.')
+        result = await wired(Translator).to_pt('First sentence. Second sentence.')
 
         assert result == 'Primeira frase. Segunda frase.'
 
@@ -104,7 +105,9 @@ class TestTranslate:
             return_value=httpx.Response(200, json=['Hoy es un gran día.'])
         )
 
-        result = await Translator.translate('Today is a great day.', source='en', target='es')
+        result = await wired(Translator).translate(
+            'Today is a great day.', source='en', target='es'
+        )
 
         assert result == 'Hoy es un gran día.'
         assert route.calls[0].request.url.params['tl'] == 'es'
@@ -116,6 +119,6 @@ class TestTranslate:
             return_value=httpx.Response(200, json=[[['Hoy es un gran día.', '']]])
         )
 
-        await Translator.translate('Today is a great day.', source='en', target='es')
+        await wired(Translator).translate('Today is a great day.', source='en', target='es')
 
         assert route.calls[0].request.url.params['tl'] == 'es'

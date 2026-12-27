@@ -9,14 +9,14 @@ from faker import Faker
 from PIL import Image
 from pydantic import BaseModel
 
-from bot.application.bot_core import BotCore
-from bot.application.bot_switches import BotSwitches
-from bot.application.command_registry import CommandRegistry
-from bot.infrastructure.database import Database
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.http_client import HttpClient
-from bot.infrastructure.mongodb import MongoDBConnection
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.bot_switches import BotSwitches
+from bot.domain.shared.command_registry import CommandRegistry
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.switch_store import SqlSwitchStore
+from bot.infrastructure.mongo.mongodb import MongoDBConnection
+from bot.infrastructure.outside.http_client import HttpClient
 
 TEST_BOT_JID = '5500000000000@s.whatsapp.net'
 
@@ -103,7 +103,7 @@ def mock_mongodb_collection(mocker):
     def _factory(collection_name: str):
         collection = mocker.AsyncMock()
         mocker.patch(
-            'bot.infrastructure.mongodb.MongoDBConnection.collection',
+            'bot.infrastructure.mongo.mongodb.MongoDBConnection.collection',
             return_value=collection,
         )
         return collection
@@ -148,7 +148,8 @@ def mock_ytdlp(mocker):
             return process
 
         return mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=_run
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
+            side_effect=_run,
         )
 
     return _factory
@@ -256,7 +257,7 @@ def hitomi_cover_route(respx_mock):
 
 @pytest.fixture
 def ban_command_instance(mock_whatsapp):
-    from bot.domain.commands.ban import BanCommand
+    from bot.domain.commands.group.ban import BanCommand
 
     return BanCommand(bot_jid=TEST_BOT_JID, whatsapp=mock_whatsapp)
 
@@ -277,7 +278,7 @@ def pillow_threads(mocker):
 
 @pytest.fixture
 def fake_remux(mocker):
-    from bot.domain.services.mp4_remux import Mp4Remux
+    from bot.domain.services.media.mp4_remux import Mp4Remux
 
     # ffmpeg's part: the remuxed mp4 lands at the target path.
     def remux(_source: Path, target: Path) -> None:

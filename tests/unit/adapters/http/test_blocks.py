@@ -5,19 +5,19 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.adapters.http.endpoints.v1 import blocks
-from bot.adapters.http.owner_auth import OwnerAuth
-from bot.application.bot_switches import BotSwitches
-from bot.application.dev_roster import DevRoster
-from bot.application.group_names import GroupNames
-from bot.application.people import People
-from bot.domain.commands.base import Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
-from bot.domain.models.switches import Switches
-from bot.infrastructure.block_store import SqlBlockStore
-from bot.infrastructure.chat_store import SqlChatStore
-from bot.infrastructure.owner_tokens import OwnerTokens
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.adapters.http.auth.owner_auth import OwnerAuth
+from bot.adapters.http.endpoints.v1.group import blocks
+from bot.application.chats.dev_roster import DevRoster
+from bot.application.chats.group_names import GroupNames
+from bot.application.chats.people import People
+from bot.application.commands.bot_switches import BotSwitches
+from bot.domain.models.chats.switches import Switches
+from bot.domain.models.command.config import Platform
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.database.block_store import SqlBlockStore
+from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 
 ORIGIN = 'https://panel.test'
 TOKENS = OwnerTokens(b's' * 32)

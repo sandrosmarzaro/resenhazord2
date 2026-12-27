@@ -14,15 +14,23 @@ from structlog.testing import capture_logs
 
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.base import Command, CommandConfig, Platform
+from bot.adapters.whatsapp.voice_note import VoiceNote
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError, ValidationError
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.command.config import CommandConfig, Platform
+from bot.domain.models.contents.message import (
+    AudioContent,
+    BotMessage,
+    Buffer,
+    ImageContent,
+    VideoContent,
+)
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage, Buffer, ImageContent, VideoContent
-from bot.infrastructure.command_inbox import RedisCommandInbox
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.media_links import MediaLinks
+from bot.infrastructure.broker.command_inbox import RedisCommandInbox
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.outside.media_links import MediaLinks
 from tests.fixtures.mock_broker import MockBrokerPort
 
 COMMANDS = CommandConsumer.COMMANDS_QUEUE
@@ -114,6 +122,24 @@ class TestDispatch:
         assert reply == {'id': 'corr-1', 'messages': [message.to_dict()]}
 
     @pytest.mark.anyio
+    async def test_a_status_audio_goes_out_as_a_voice_note(self, mocker, mock_subprocess):
+        mock_subprocess(
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
+            calls=[(b'ogg', b'', 0)],
+        )
+        broker = MockBrokerPort()
+        audio = AudioContent(Buffer(b'mp3'))
+        handler = mocker.AsyncMock()
+        handler.handle.return_value = [BotMessage(jid='g@g.us', content=audio, group_status=True)]
+        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+
+        await broker.deliver(COMMANDS, _envelope('status'))
+
+        [reply] = json.loads(broker.published[0][2])['messages']
+        assert reply['content']['mimetype'] == VoiceNote.MIMETYPE
+        assert base64.b64encode(b'ogg').decode() in json.dumps(reply)
+
+    @pytest.mark.anyio
     async def test_tags_the_reply_with_the_command_correlation_id(self, mocker):
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
@@ -187,7 +213,7 @@ class TestMediaReply:
         process = mocker.AsyncMock(returncode=0)
         process.communicate.return_value = (b'jpeg', b'')
         mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
             return_value=process,
         )
         handler = mocker.AsyncMock()
@@ -538,7 +564,7 @@ class TestMetrics:
     @pytest.mark.anyio
     async def test_scheduled_retry_tags_external_outcome_and_counts_retry(self, mocker):
         span = self._span(mocker)
-        retries = mocker.patch('bot.infrastructure.metrics._retries')
+        retries = mocker.patch('bot.infrastructure.observability.metrics._retries')
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('api down')
@@ -552,7 +578,7 @@ class TestMetrics:
     @pytest.mark.anyio
     async def test_counts_the_delivery_in_flight_until_it_is_answered(self, mocker):
         self._span(mocker)
-        in_flight = mocker.patch('bot.infrastructure.metrics._in_flight')
+        in_flight = mocker.patch('bot.infrastructure.observability.metrics._in_flight')
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.return_value = []
@@ -565,7 +591,7 @@ class TestMetrics:
     @pytest.mark.anyio
     async def test_exhausted_retries_count_dlq(self, mocker):
         self._span(mocker)
-        dlq = mocker.patch('bot.infrastructure.metrics._dlq')
+        dlq = mocker.patch('bot.infrastructure.observability.metrics._dlq')
         broker = MockBrokerPort()
         handler = mocker.AsyncMock()
         handler.handle.side_effect = ExternalServiceError('still down')
@@ -878,7 +904,7 @@ class TestExclusiveQueue:
 
     @pytest.mark.anyio
     async def test_times_how_long_the_moved_command_waited_for_its_turn(self, mocker):
-        lane_wait = mocker.patch('bot.infrastructure.metrics._lane_wait')
+        lane_wait = mocker.patch('bot.infrastructure.observability.metrics._lane_wait')
         clock = mocker.patch('bot.adapters.broker.command_consumer.time')
         clock.time.side_effect = [100.0, 102.5]
         broker, _ = await self._consumer(_LaneCommand(exclusive=True))
@@ -890,7 +916,7 @@ class TestExclusiveQueue:
 
     @pytest.mark.anyio
     async def test_other_commands_never_wait_for_a_turn(self, mocker):
-        lane_wait = mocker.patch('bot.infrastructure.metrics._lane_wait')
+        lane_wait = mocker.patch('bot.infrastructure.observability.metrics._lane_wait')
         broker, _ = await self._consumer(_LaneCommand(exclusive=False))
 
         await broker.deliver(COMMANDS, _envelope('ping'))

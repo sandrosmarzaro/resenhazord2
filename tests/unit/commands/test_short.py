@@ -6,11 +6,12 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.short import ShortCommand
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.commands.media.short import ShortCommand
 from bot.domain.exceptions import DownloadError
-from bot.domain.models.message import Buffer, TextContent, VideoContent
+from bot.domain.models.contents.message import Buffer, TextContent, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MERGED_FORMAT = 'bv*[vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]'
 DOWNLOAD_FAILED = 'Não consegui baixar um short agora, tenta de novo! 😅'
@@ -84,7 +85,7 @@ def _mp4(*handlers: bytes) -> bytes:
 
 @pytest.fixture
 def command():
-    return ShortCommand()
+    return wired(ShortCommand)
 
 
 class FakeYtDlp:
@@ -173,7 +174,7 @@ class TestConfig:
 class TestRun:
     @pytest.mark.anyio
     async def test_downloads_with_the_configured_cookies(self, yt_dlp):
-        command = ShortCommand(cookies_path='/secrets/cookies.txt')
+        command = wired(ShortCommand, cookies_path='/secrets/cookies.txt')
         data = GroupCommandDataFactory.build(text=',short gato caindo')
 
         await command.run(data)
@@ -231,7 +232,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_takes_the_cap_the_platform_set(self, tmp_path, yt_dlp):
-        command = ShortCommand(spool=tmp_path)
+        command = wired(ShortCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',short gato', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
         )
@@ -417,7 +418,7 @@ class TestDeadline:
 class TestByReference:
     @pytest.mark.anyio
     async def test_leaves_the_short_in_the_spool(self, yt_dlp, tmp_path):
-        command = ShortCommand(spool=tmp_path)
+        command = wired(ShortCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',short gato', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
         )

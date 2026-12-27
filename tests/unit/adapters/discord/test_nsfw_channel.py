@@ -2,7 +2,7 @@ import discord
 import pytest
 
 from bot.adapters.discord.nsfw_channel import nsfw_channel_rejection
-from bot.domain.commands.base import CommandScope, Platform
+from bot.domain.models.command.config import CommandScope, Platform
 from tests.unit.adapters.telegram.conftest import FakeCommand
 
 

@@ -88,6 +88,7 @@ Prefer Claude slash commands and task runners over memorizing script names.
 | Python quality gate | `uv run task check:py` |
 | Gateway quality gate | `uv run task check:ts` |
 | Complexity gate | `uv run task complexity` |
+| Architecture gate, then record a smaller debt | `uv run task architecture`, `uv run task architecture:update` |
 | Web quality gate | `uv run task check:web` |
 | Web tests | `uv run task test:web` |
 | Decoy Worker gate and tests | `uv run task check:decoy`, `uv run task test:decoy` |
@@ -104,7 +105,8 @@ Individual task definitions live in `pyproject.toml` under `[tool.taskipy.tasks]
 and `gateway/package.json` under `"scripts"`.
 
 **Git hooks** (pre-commit, pre-push): ruff lint + format, gitleaks secret scan,
-large-file check, merge-conflict check, xenon complexity gate, eslint, `tsc --noEmit`, prettier check.
+large-file check, merge-conflict check, xenon complexity gate,
+architecture gate, eslint, `tsc --noEmit`, prettier check.
 
 ## Architecture
 

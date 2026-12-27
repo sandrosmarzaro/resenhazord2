@@ -7,20 +7,21 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.http.app import app
-from bot.adapters.http.member_auth import MemberAuth
-from bot.application.command_registry import CommandRegistry
-from bot.application.live_roles import LiveRoles
-from bot.application.member_groups import MemberGroups
-from bot.application.usage_report import UsageReport
-from bot.domain.commands.d20 import D20Command
-from bot.domain.commands.hentai import HentaiCommand
-from bot.domain.models.chat_config import ChatKey, ChatType
-from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.domain.models.traffic import Tally
-from bot.infrastructure.login_links import LoginLinks
-from bot.infrastructure.session_tokens import SessionTokens
-from bot.infrastructure.usage_store import SqlUsageStore
-from bot.infrastructure.write_limit import WriteLimit
+from bot.adapters.http.auth.member_auth import MemberAuth
+from bot.application.chats.live_roles import LiveRoles
+from bot.application.chats.member_groups import MemberGroups
+from bot.application.usage.usage_report import UsageReport
+from bot.domain.commands.adult.hentai import HentaiCommand
+from bot.domain.commands.fun.d20 import D20Command
+from bot.domain.models.chats.chat_config import ChatKey, ChatType
+from bot.domain.models.people.member_session import MemberRole, MemberSession
+from bot.domain.models.usage.traffic import Tally
+from bot.domain.shared.command_registry import CommandRegistry
+from bot.infrastructure.access.login_links import LoginLinks
+from bot.infrastructure.access.session_tokens import SessionTokens
+from bot.infrastructure.access.write_limit import WriteLimit
+from bot.infrastructure.usage.usage_store import SqlUsageStore
+from tests.wiring import wired
 
 TOKENS = SessionTokens(b's' * 32)
 CHAT = ChatKey('whatsapp', '1@g.us', ChatType.GROUP)
@@ -42,7 +43,7 @@ def store(mocker):
 def panel(mocker, store):
     registry = CommandRegistry()
     registry.register(D20Command())
-    registry.register(HentaiCommand())
+    registry.register(wired(HentaiCommand))
     redis = FakeRedis()
     app.state.member_auth = MemberAuth(
         TOKENS,
@@ -81,7 +82,7 @@ class TestChat:
     )
     async def test_ranks_the_commands_of_the_sessions_chat(self, store, mocker, query, since):
         # 1 a.m. on the 27th in UTC is still the 26th in Brazil.
-        clock = mocker.patch('bot.application.usage_report.datetime')
+        clock = mocker.patch('bot.application.usage.usage_report.datetime')
         clock.now.side_effect = datetime(2026, 12, 27, 1, tzinfo=UTC).astimezone
 
         response = await _get(f'/v1/stats{query}', member())
@@ -120,7 +121,7 @@ class TestPublic:
 
     @pytest.mark.anyio
     async def test_reads_the_database_once_an_hour(self, store, mocker):
-        clock = mocker.patch('bot.application.usage_report.datetime')
+        clock = mocker.patch('bot.application.usage.usage_report.datetime')
         clock.now.side_effect = datetime(2026, 12, 30, 12, tzinfo=UTC).astimezone
 
         first = await _get('/v1/public/ranking')

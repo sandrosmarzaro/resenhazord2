@@ -2,9 +2,10 @@ import random
 from datetime import UTC, datetime
 from typing import ClassVar
 
-from bot.data.hentai_gallery import HentaiGallery
+from bot.data.adult.hentai_gallery import HentaiGallery
+from bot.data.adult.hentai_search import SEARCH_QUERY, UNTRANSLATED_LANGUAGE_TAG
 from bot.domain.exceptions import ExternalServiceError
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 
 class NhentaiScraper:
@@ -13,36 +14,35 @@ class NhentaiScraper:
     SEARCH_URL = SITE_URL + '/api/v2/search'
     GALLERY_URL = SITE_URL + '/api/v2/galleries/{id}'
     COVER_DOMAIN = 'https://t.nhentai.net'
-    SEARCH_QUERY = '-lolicon -shotacon -toddlercon'
     # The API docs ask for a User-Agent that identifies the app.
     HEADERS: ClassVar[frozendict[str, str]] = frozendict(
         {'User-Agent': 'Resenhazord2 (https://github.com/sandrosmarzaro/resenhazord2)'}
     )
-    UNTRANSLATED_LANGUAGE_TAG = 'translated'
 
-    @classmethod
-    async def fetch(cls) -> HentaiGallery:
-        page = random.randint(1, cls.MAX_PAGE)
-        results = await cls._search(page)
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+
+    async def fetch(self) -> HentaiGallery:
+        page = random.randint(1, self.MAX_PAGE)
+        results = await self._search(page)
         if not results and page > 1:
-            results = await cls._search(1)
+            results = await self._search(1)
 
         if not results:
             msg = 'nhentai returned no galleries'
             raise ExternalServiceError(msg)
 
-        response = await HttpClient.get(
-            cls.GALLERY_URL.format(id=random.choice(results)['id']), headers=cls.HEADERS
+        response = await self._http.get(
+            self.GALLERY_URL.format(id=random.choice(results)['id']), headers=self.HEADERS
         )
         response.raise_for_status()
-        return cls._parse(response.json())
+        return self._parse(response.json())
 
-    @classmethod
-    async def _search(cls, page: int) -> list[dict]:
-        response = await HttpClient.get(
-            cls.SEARCH_URL,
-            params={'query': cls.SEARCH_QUERY, 'page': page},
-            headers=cls.HEADERS,
+    async def _search(self, page: int) -> list[dict]:
+        response = await self._http.get(
+            self.SEARCH_URL,
+            params={'query': SEARCH_QUERY, 'page': page},
+            headers=self.HEADERS,
         )
         response.raise_for_status()
         return response.json().get('result', [])
@@ -51,9 +51,7 @@ class NhentaiScraper:
     def _parse(cls, data: dict) -> HentaiGallery:
         tags = data['tags']
         languages = [
-            name
-            for name in cls._filter_tags(tags, 'language')
-            if name != cls.UNTRANSLATED_LANGUAGE_TAG
+            name for name in cls._filter_tags(tags, 'language') if name != UNTRANSLATED_LANGUAGE_TAG
         ]
         categories = cls._filter_tags(tags, 'category')
         title = data['title']

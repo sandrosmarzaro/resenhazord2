@@ -5,19 +5,17 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
-from bot.data.sticker import COVER_STICKER_TYPES, VIDEO_ALPHA_MASKS
+from bot.data.media.sticker import COVER_STICKER_TYPES, VIDEO_ALPHA_MASKS
 from bot.domain.services.sticker.frame_rate_ladder import EncodePlan, FrameRateLadder
 from bot.domain.services.sticker.video_clip import VideoClip
-from bot.infrastructure.child_process import run_process
+from bot.ports.outside.process_port import ProcessPort
 
 
 class VideoStickerEncoder:
     MAX_VIDEO_DURATION: ClassVar[int] = 10
-    # Frames spread over the clip that a sticker's size is measured on: libwebp encodes
-    # each frame whole, so 20 of them predict the full encode within about 1%.
+    # libwebp encodes each frame whole, so 20 of them predict the size within about 1%.
     SAMPLE_FRAMES: ClassVar[int] = 20
-    # Any member can hand over the video: a crafted one can be an hls or concat
-    # playlist that makes ffmpeg fetch URLs or read local files.
+    # Only the input file: a crafted video can be a playlist that fetches URLs or reads local files.
     INPUT_ARGS: ClassVar[tuple[str, ...]] = (
         '-protocol_whitelist',
         'file',
@@ -44,7 +42,8 @@ class VideoStickerEncoder:
     # One run, of the several a sticker takes, on the core's 1/8 OCPU.
     _TIMEOUT_SECONDS: ClassVar[float] = 120
 
-    def __init__(self, seconds: int = MAX_VIDEO_DURATION) -> None:
+    def __init__(self, run_process: ProcessPort, seconds: int = MAX_VIDEO_DURATION) -> None:
+        self._run_process = run_process
         self._seconds = seconds
 
     async def encode(
@@ -65,18 +64,16 @@ class VideoStickerEncoder:
         )
         return VideoClip.from_probe(json.loads(stdout), self._seconds)
 
-    # Shaped once into a lossless file, so each quality the ladder tries encodes only
-    # the sample instead of decoding the whole video again.
-    @classmethod
-    async def _sample(cls, source: Path, filter_graph: str) -> Path:
+    # Lossless, so each quality tried encodes only the sample.
+    async def _sample(self, source: Path, filter_graph: str) -> Path:
         sample = source.with_name('sample.mkv')
-        await cls._run(
-            *cls._FFMPEG,
-            *cls._read(source),
+        await self._run(
+            *self._FFMPEG,
+            *self._read(source),
             '-vf',
             filter_graph,
             '-frames:v',
-            str(cls.SAMPLE_FRAMES),
+            str(self.SAMPLE_FRAMES),
             '-an',
             '-c:v',
             'ffv1',
@@ -84,21 +81,20 @@ class VideoStickerEncoder:
         )
         return sample
 
-    @classmethod
-    async def _frame_bytes(cls, sample: Path, quality: int) -> int:
+    async def _frame_bytes(self, sample: Path, quality: int) -> int:
         output = sample.with_name(f'sample-{quality}.webp')
-        await cls._run(
-            *cls._FFMPEG,
+        await self._run(
+            *self._FFMPEG,
             '-i',
             str(sample),
             '-vcodec',
             'libwebp',
             '-quality',
             str(quality),
-            *cls._WEBP_ARGS,
+            *self._WEBP_ARGS,
             str(output),
         )
-        return len(output.read_bytes()) // cls.SAMPLE_FRAMES
+        return len(output.read_bytes()) // self.SAMPLE_FRAMES
 
     async def _encode_clip(
         self, source: Path, filter_graph: Callable[[float], str], plan: EncodePlan
@@ -126,10 +122,9 @@ class VideoStickerEncoder:
     def _read(cls, source: Path) -> tuple[str, ...]:
         return (*cls.INPUT_ARGS, '-i', str(source))
 
-    @classmethod
-    async def _run(cls, *args: str) -> bytes:
-        output, _ = await run_process(
-            *args, timeout_seconds=cls._TIMEOUT_SECONDS, error=RuntimeError
+    async def _run(self, *args: str) -> bytes:
+        output, _ = await self._run_process(
+            *args, timeout_seconds=self._TIMEOUT_SECONDS, error=RuntimeError
         )
         return output
 
@@ -146,6 +141,5 @@ class VideoStickerEncoder:
             )
         mask = VIDEO_ALPHA_MASKS.get(sticker_type)
         shape = f",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='{mask}'" if mask else ''
-        # fps first: the frames it drops are never converted or scaled, which halves the
-        # sample's time on the core node.
+        # fps first: the frames it drops are never converted, which halves the time on the core.
         return f'fps={fps:g},format=rgba,{fit}{shape},scale=512:512:flags=neighbor'

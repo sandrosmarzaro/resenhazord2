@@ -89,7 +89,7 @@ sum by (platform, chat_type) (increase(traces_span_metrics_calls_total{span_name
 ### Self time vs total
 A span's total (spanmetrics) includes every call it awaited, so adding a parent's latency to
 its child's counts the same wait twice. `SelfTimeProcessor`
-([`bot/infrastructure/self_time.py`](../bot/infrastructure/self_time.py)) records
+([`bot/infrastructure/observability/self_time.py`](../bot/infrastructure/observability/self_time.py)) records
 `span.self_time`: the duration minus the **union** of the awaited children's intervals.
 Concurrent children (task groups, `gather`) overlap, so two 500ms fetches in parallel take
 500ms off the parent, not 1s. The span with the large self time is where the wait is.
@@ -99,7 +99,7 @@ Concurrent children (task groups, `gather`) overlap, so two 500ms fetches in par
 - `io` is the default, any awaited span. A parent's own `io` self time is the uninstrumented
   part: Mongo and Redis calls (no client spans yet) plus whatever it runs on the event loop.
 - `cpu` comes from `Work.cpu`, which runs a blocking function on a worker thread
-  ([`bot/infrastructure/work.py`](../bot/infrastructure/work.py)).
+  ([`bot/domain/shared/work.py`](../bot/domain/shared/work.py)).
 - `fire_and_forget` comes from `Work.detached`, for unawaited work such as the birthday
   scheduler. It starts its own trace, linked to whatever spawned it, so it never lands on a
   request's latency or self time.
@@ -115,7 +115,7 @@ Two views of each third party. The httpx spans give the transport side per host:
 error ratio and latency. `upstream_failures_total` counts the failures a command caught
 and logged as `upstream_failed`, including the ones a fallback answered, so a dead primary
 behind a working fallback still shows up. A structlog processor in
-[`bot/infrastructure/logging.py`](../bot/infrastructure/logging.py) does the counting, so
+[`bot/infrastructure/observability/logging.py`](../bot/infrastructure/observability/logging.py) does the counting, so
 the call sites stay as they are.
 ```promql
 sum by (server_address) (increase(traces_span_metrics_calls_total{span_kind="SPAN_KIND_CLIENT", status_code="STATUS_CODE_ERROR"}[$__range]))
@@ -124,7 +124,7 @@ sum by (upstream) (increase(upstream_failures_total[1h]))
 
 ### Saturation
 The node exporter sees the VM, these see the bot
-([`bot/infrastructure/runtime_metrics.py`](../bot/infrastructure/runtime_metrics.py)).
+([`bot/infrastructure/observability/runtime_metrics.py`](../bot/infrastructure/observability/runtime_metrics.py)).
 Loop lag is the one that explains a slow command with no slow span: CPU left on the event
 loop delays everything else by the same amount. In flight pinned at 4 means the consumer is
 saturated and the `commands.quorum` queue grows toward its 100 cap.

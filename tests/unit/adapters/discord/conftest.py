@@ -1,6 +1,7 @@
 import pytest
 
-from bot.domain.commands.base import Command, CommandConfig
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import CommandConfig
 
 
 @pytest.fixture
