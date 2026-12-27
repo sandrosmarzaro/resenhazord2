@@ -86,19 +86,30 @@ class TelemetryRedactor:
             rest = head + (f'{mark}{REDACTED}' if found else '')
         return scheme + rest
 
-    @staticmethod
-    def _hide_named_values(text: str) -> str:
+    @classmethod
+    def _hide_named_values(cls, text: str) -> str:
         shown, end = [], 0
         while name := NAME_PATTERN.search(text, end):
             shown.append(text[end : name.end()])
             # A value that isn't hidden is scanned next, since it can hold a secret pair.
             end = name.end()
-            secret = any(part in name[1].lower() for part in SECRET_NAME_PARTS)
-            if secret and (value := VALUE_PATTERN.prefixmatch(text, end)):
+            if cls._is_secret(name) and (value := VALUE_PATTERN.prefixmatch(text, end)):
                 quote = value[0][0] if value[0][0] in '"\'' else ''
                 shown.append(f'{quote}{REDACTED}{quote}')
-                end = value.end()
+                end = cls._end_of_secret(text, value)
         return ''.join([*shown, text[end:]])
+
+    # In `"token:" password="x"` the value of token swallows the name of the next secret.
+    @classmethod
+    def _end_of_secret(cls, text: str, value: re.Match[str]) -> int:
+        content_end = value.end() - (value[0][-1] in '"\'')
+        names = NAME_PATTERN.finditer(text, value.start(), content_end)
+        swallowed = (one.start() for one in names if one.end() == content_end)
+        return next(swallowed, value.end())
+
+    @staticmethod
+    def _is_secret(name: re.Match[str]) -> bool:
+        return any(part in name[1].lower() for part in SECRET_NAME_PARTS)
 
     @classmethod
     def _hash_identity(cls, match: re.Match[str]) -> str:
