@@ -69,9 +69,13 @@ class MenuCommand(Command):
         command = next((one for one in self._listed(platform) if self._answers_to(one, name)), None)
         if command is None:
             return f'Não conheço o comando *,{name}* 🤔\nManda *,menu* pra ver todos.'
-        # Discord and Telegram have none of these flags.
-        only_whatsapp = platform in {None, Platform.WHATSAPP}
-        return self._format_entry(command, frozenset() if only_whatsapp else self.COMMON_FLAGS)
+        hidden = frozenset() if self._takes_flags(platform) else self.COMMON_FLAGS
+        return self._format_entry(command, hidden)
+
+    @staticmethod
+    def _takes_flags(platform: str | None) -> bool:
+        # Only WhatsApp has the common flags.
+        return platform in {None, Platform.WHATSAPP}
 
     @staticmethod
     def _answers_to(command: Command, name: str) -> bool:
@@ -106,7 +110,7 @@ class MenuCommand(Command):
                 continue
 
             header = CATEGORY_HEADERS[category]
-            if category == Category.RANDOM:
+            if category == Category.RANDOM and self._takes_flags(platform):
                 header += ALEATORIA_SUBHEADER
 
             entries = [self._format_entry(cmd, self.COMMON_FLAGS) for cmd in cmds]
