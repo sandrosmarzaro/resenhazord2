@@ -8,10 +8,10 @@ import structlog
 
 from bot.data.bible import BIBLE_BOOK_NAMES, BIBLE_CHAPTERS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     ParsedCommand,
     Platform,

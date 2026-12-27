@@ -1,12 +1,10 @@
 {
   "file_lines": {
     "bot/adapters/broker/command_consumer.py": 225,
-    "bot/adapters/http/app.py": 455,
+    "bot/adapters/http/app.py": 452,
     "bot/adapters/http/endpoints/v1/announcements.py": 260,
     "bot/adapters/http/schemas.py": 228,
     "bot/application/announcer.py": 206,
-    "bot/application/register_commands.py": 302,
-    "bot/domain/commands/base.py": 287,
     "bot/infrastructure/announcement_store.py": 251,
     "bot/infrastructure/broker.py": 204,
     "bot/infrastructure/llm/agent_graph_nodes.py": 220,
@@ -226,7 +224,7 @@
   },
   "folder_modules": {
     "bot/adapters/http/endpoints/v1": 20,
-    "bot/application": 42,
+    "bot/application": 41,
     "bot/data": 66,
     "bot/domain/commands": 63,
     "bot/domain/models": 33,
@@ -258,7 +256,6 @@
     "bot/application/message_preprocess.py": 1,
     "bot/application/moment_log.py": 2,
     "bot/application/people.py": 1,
-    "bot/application/register_commands.py": 20,
     "bot/application/traffic_report.py": 1,
     "bot/application/usage_counter.py": 2,
     "bot/application/usage_report.py": 1,

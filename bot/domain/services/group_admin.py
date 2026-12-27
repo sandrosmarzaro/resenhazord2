@@ -1,8 +1,8 @@
 import structlog
 
 from bot.adapters.whatsapp.port import WhatsAppPort
-from bot.domain.commands.base import Platform
 from bot.domain.dev_key import DevKey
+from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.member_session import MemberRole
 from bot.domain.services.dev_list import DevListService

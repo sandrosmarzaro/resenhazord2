@@ -6,9 +6,10 @@ from structlog.testing import capture_logs
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.application.command_handler import CommandHandler
 from bot.application.command_registry import CommandRegistry
-from bot.domain.commands.base import Command, CommandConfig, CommandScope, ParsedCommand
+from bot.domain.commands.base import Command
 from bot.domain.constants import AGENT_MENU_HINT
 from bot.domain.exceptions import BotError, ExternalServiceError
+from bot.domain.models.command.config import CommandConfig, CommandScope, ParsedCommand
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage

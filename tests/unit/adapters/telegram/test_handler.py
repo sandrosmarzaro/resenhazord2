@@ -5,9 +5,9 @@ from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.application.command_gate import CommandGate
-from bot.domain.commands.base import CommandScope, Platform
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
+from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage
 from bot.domain.models.switches import Flag, Switches

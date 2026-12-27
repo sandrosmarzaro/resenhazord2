@@ -2,8 +2,8 @@ from dataclasses import dataclass
 
 from bot.application.command_registry import CommandRegistry
 from bot.data.flags import ALWAYS_ON
-from bot.domain.commands.base import CommandScope
 from bot.domain.constants import AGENT_FLAG, WEB_CHAT_FLAG
+from bot.domain.models.command.config import CommandScope
 
 
 @dataclass(frozen=True)

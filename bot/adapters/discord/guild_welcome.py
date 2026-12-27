@@ -4,7 +4,7 @@ import structlog
 from bot.adapters.discord.channels import writable_channel
 from bot.application.chat_directory import ChatDirectory
 from bot.data.welcome_messages import DISCORD_WELCOME
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 
 logger = structlog.get_logger()
 

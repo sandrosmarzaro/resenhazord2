@@ -8,8 +8,8 @@ from telegram.ext import ChatMemberHandler
 
 from bot.adapters.telegram.bot import TelegramBot
 from bot.application.command_registry import CommandRegistry
-from bot.domain.commands.base import CommandScope, Platform
 from bot.domain.models.announcement import Notice
+from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 from tests.unit.adapters.telegram.conftest import FakeCommand

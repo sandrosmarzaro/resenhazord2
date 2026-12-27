@@ -11,17 +11,17 @@ lazy from bs4 import BeautifulSoup  # type: ignore[syntax]
 from bot.data.browser_headers import BROWSER_HEADERS
 from bot.data.porn_categories import PORN_CATEGORIES
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.exceptions import ExternalServiceError
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     CommandScope,
     Flag,
     ParsedCommand,
     Platform,
 )
-from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import BotMessage

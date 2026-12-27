@@ -3,17 +3,17 @@ from urllib.parse import urlencode
 
 from bot.data.languages import LANGUAGES
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.exceptions import ValidationError
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     Flag,
     OptionDef,
     ParsedCommand,
     Platform,
 )
-from bot.domain.exceptions import ValidationError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 

@@ -3,7 +3,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.application.command_registry import CommandRegistry
-from bot.application.register_commands import register_all_commands
+from bot.composition.commands import register_all_commands
 from bot.settings import Settings
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -106,7 +106,7 @@ def settings() -> Settings:
 @pytest.fixture
 def registry(mocker, mock_whatsapp, settings) -> CommandRegistry:
     # The agent graph is not under test and would dial Redis and the LLM providers.
-    mocker.patch('bot.application.register_commands.build_agent_graph')
+    mocker.patch('bot.composition.commands.build_agent_graph')
     registry = register_all_commands(settings).registry
     registry.set_whatsapp(mock_whatsapp)
     return registry

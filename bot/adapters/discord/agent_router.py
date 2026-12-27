@@ -8,8 +8,8 @@ from bot.adapters.discord.nsfw_channel import nsfw_channel_rejection
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
 from bot.application.bot_core import BotCore
 from bot.application.command_gate import CommandGate
-from bot.domain.commands.base import Platform
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
+from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
 

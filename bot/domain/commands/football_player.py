@@ -8,9 +8,9 @@ from bot.data.market_dataset import SEASON_FOOTER
 from bot.data.nationality_flags import nationality_flag, nationality_pt
 from bot.data.transfermarkt_positions import FOOT_LABELS, POSITION_LABELS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     Category,
-    Command,
     CommandConfig,
     Flag,
     OptionDef,

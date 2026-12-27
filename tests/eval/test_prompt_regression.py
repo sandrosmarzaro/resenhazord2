@@ -2,7 +2,8 @@ import pytest
 
 from bot.application.command_registry import CommandRegistry
 from bot.application.llm_command_mapper import LLMCommandMapper
-from bot.application.register_commands import build_agent_graph, register_all_commands
+from bot.composition.agent import build_agent_graph
+from bot.composition.commands import register_all_commands
 from bot.domain.models.command_data import CommandData
 from bot.infrastructure.llm.langsmith_prompt_registry import LangSmithPromptRegistry
 from bot.ports.prompt_registry_port import PromptRegistryError

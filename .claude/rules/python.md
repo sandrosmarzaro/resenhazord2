@@ -26,7 +26,7 @@ Before writing a pattern's classes, use the feature:
 | Strategy, Command, a class with one method | a function, a `Callable` parameter, `functools.partial` |
 | Abstract Factory, Factory Method, Prototype | pass the class or a callable (`parse_float=Decimal`); a dict of classes or `partial`s |
 | Builder | keyword arguments with defaults; `dataclasses.replace` for a changed copy |
-| Singleton (`__new__`, `_instance`, `get_instance`) | one instance built in the composition root (`bot/adapters/http/app.py`, `bot/application/register_commands.py`) and injected |
+| Singleton (`__new__`, `_instance`, `get_instance`) | one instance built in the composition root (`bot/composition/`) and injected |
 | Visitor, `isinstance` switches | a method on each type, or `functools.singledispatch` |
 | Iterator | a generator, or `__iter__` |
 | Observer | a list of callables |

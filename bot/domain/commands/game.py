@@ -4,9 +4,9 @@ import structlog
 
 from bot.data.game_info import GameInfo
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     Category,
-    Command,
     CommandConfig,
     Flag,
     OptionDef,

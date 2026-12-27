@@ -1,4 +1,4 @@
-from bot.domain.commands.base import Category, CommandScope
+from bot.domain.models.command.config import Category, CommandScope
 
 TOGGLABLE_SCOPES: frozenset[CommandScope] = frozenset({CommandScope.PUBLIC, CommandScope.NSFW})
 

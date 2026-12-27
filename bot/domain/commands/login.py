@@ -2,15 +2,15 @@ import time
 from collections.abc import Callable
 from typing import ClassVar
 
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.dev_key import DevKey
+from bot.domain.models.command.config import (
     Category,
-    Command,
     CommandConfig,
     CommandScope,
     ParsedCommand,
     Platform,
 )
-from bot.domain.dev_key import DevKey
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.models.message import BotMessage, TextContent
@@ -28,13 +28,13 @@ class LoginCommand(Command):
         self,
         admin: GroupAdminService,
         links: LoginLinks,
-        origin: str,
+        web_origin: str,
         clock: Callable[[], float] = time.time,
     ) -> None:
         super().__init__()
         self._admin = admin
         self._links = links
-        self._origin = origin
+        self._origin = web_origin
         self._clock = clock
 
     @property

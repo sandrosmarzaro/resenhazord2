@@ -1,27 +1,23 @@
 """Tokenises command text against a CommandConfig regex into a ParsedCommand."""
 
 import re
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
+from bot.domain.models.command.config import CommandConfig, OptionDef, ParsedCommand
 from bot.domain.parsers.command_parser_regex import CommandParserRegex
-
-if TYPE_CHECKING:
-    from bot.domain.commands.base import CommandConfig, OptionDef, ParsedCommand
 
 
 class CommandParser:
     LEADING_COMMA: ClassVar[re.Pattern[str]] = re.compile(r'^\s*,\s*')
 
-    def __init__(self, config: 'CommandConfig') -> None:
+    def __init__(self, config: CommandConfig) -> None:
         self._config = config
         self._regex = CommandParserRegex.build(config)
 
     def matches(self, text: str) -> bool:
         return self._regex.search(text) is not None
 
-    def parse(self, text: str) -> 'ParsedCommand':
-        from bot.domain.commands.base import ParsedCommand
-
+    def parse(self, text: str) -> ParsedCommand:
         remaining = self.LEADING_COMMA.sub('', text)
         command_name, remaining = self._consume_command_name(remaining)
 
@@ -110,7 +106,7 @@ class CommandParser:
         return None
 
     @staticmethod
-    def _match_option_value(opt: 'OptionDef', token: str) -> str | None:
+    def _match_option_value(opt: OptionDef, token: str) -> str | None:
         for value in opt.values:
             if re.fullmatch(CommandParserRegex.escape(value), token, re.IGNORECASE):
                 return value

@@ -5,7 +5,6 @@ import pytest
 
 from bot.application.announcement_pace import Pace, SessionLostError
 from bot.application.announcer import AnnouncementRoute, Announcer, NotShownError
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import (
     Announcement,
     Attachment,
@@ -14,6 +13,7 @@ from bot.domain.models.announcement import (
     PersonRefusedError,
     StopReason,
 )
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.delivery_store import SqlDeliveryStore
 

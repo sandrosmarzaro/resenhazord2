@@ -9,13 +9,8 @@ from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.application.bot_core import BotCore
-from bot.domain.commands.base import (
-    Category,
-    Command,
-    CommandConfig,
-    CommandScope,
-    Platform,
-)
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import Category, CommandConfig, CommandScope, Platform
 from bot.domain.models.message import BotMessage
 from bot.infrastructure.execution_store import ExecutionStore
 from tests.factories.command_data import PrivateCommandDataFactory

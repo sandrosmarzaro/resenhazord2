@@ -3,10 +3,10 @@ import re
 
 from bot.data.torah_books import TORAH_BOOKS, TORAH_BOOKS_IN_PORTUGUESE
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     Flag,
     OptionDef,

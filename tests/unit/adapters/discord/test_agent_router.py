@@ -4,7 +4,7 @@ import pytest
 from bot.adapters.discord.agent_router import DiscordAgentRouter
 from bot.adapters.discord.renderer import DiscordReply
 from bot.application.bot_switches import BotSwitches
-from bot.domain.commands.base import CommandScope
+from bot.domain.models.command.config import CommandScope
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.message import BotMessage

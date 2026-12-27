@@ -2,9 +2,9 @@ import re
 from typing import ClassVar
 
 from bot.adapters.whatsapp.port import WhatsAppPort
-from bot.domain.commands.base import Platform
 from bot.domain.exceptions import GatewayTimeoutError
 from bot.domain.jid import normalize_jids
+from bot.domain.models.command.config import Platform
 
 
 class People:

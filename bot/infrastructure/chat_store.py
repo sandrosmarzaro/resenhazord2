@@ -4,9 +4,9 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.audit_entry import Change
 from bot.domain.models.chat_config import ChatKey, ChatType
+from bot.domain.models.command.config import Platform
 from bot.domain.models.known_chat import ChatUse, KnownChat
 from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.config_store import upsert_chat

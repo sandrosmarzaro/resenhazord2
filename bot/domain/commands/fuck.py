@@ -1,15 +1,15 @@
 from pathlib import Path
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.jid import strip_jid
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     CommandScope,
     ParsedCommand,
 )
-from bot.domain.jid import strip_jid
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import BotMessage

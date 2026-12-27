@@ -2,8 +2,9 @@ import re
 from collections.abc import Awaitable, Callable
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import ArgType, Category, Command, CommandConfig, ParsedCommand
+from bot.domain.commands.base import Command
 from bot.domain.jid import strip_jid
+from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.models.removal_targets import RemovalTargets

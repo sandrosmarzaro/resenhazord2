@@ -3,10 +3,10 @@ from typing import ClassVar
 from bot.application.config_editor import ConfigEditor
 from bot.application.member_blocks import MemberBlocks
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     ArgType,
     Category,
-    Command,
     CommandConfig,
     CommandScope,
     ParsedCommand,

@@ -2,7 +2,7 @@ from uuid import UUID
 
 import pytest
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 

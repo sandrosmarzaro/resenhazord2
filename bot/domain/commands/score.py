@@ -3,13 +3,8 @@
 from typing import TYPE_CHECKING, ClassVar
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
-    Category,
-    Command,
-    CommandConfig,
-    ParsedCommand,
-    Platform,
-)
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import Category, CommandConfig, ParsedCommand, Platform
 from bot.domain.models.football import MatchStatus, TmLiveMatch
 
 if TYPE_CHECKING:

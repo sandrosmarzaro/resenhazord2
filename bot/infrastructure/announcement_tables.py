@@ -6,13 +6,13 @@ from sqlalchemy import DateTime, ForeignKey, Index, LargeBinary, String, Text, U
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import (
     AnnouncementStatus,
     AttachmentKind,
     DeliveryStatus,
     StopReason,
 )
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.models import Base
 
 

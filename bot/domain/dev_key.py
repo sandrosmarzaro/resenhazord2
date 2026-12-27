@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 
 

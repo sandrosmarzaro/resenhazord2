@@ -2,8 +2,8 @@ from collections.abc import Awaitable, Callable, Iterable
 
 import structlog
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import Target
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.audience_store import SqlAudienceStore
 from bot.infrastructure.subscriber_store import SqlSubscriberStore
 

@@ -3,9 +3,9 @@ from datetime import date
 import pytest
 from sqlalchemy import text
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.audit_entry import Change
 from bot.domain.models.chat_config import ChatKey, ChatPolicy, ChatType
+from bot.domain.models.command.config import Platform
 from bot.domain.models.usage import Usage
 from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.chat_store import SqlChatStore

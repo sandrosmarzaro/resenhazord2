@@ -6,8 +6,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.audit_entry import Change
+from bot.domain.models.command.config import Platform
 from bot.domain.models.switches import Flag, Maintenance, Switches
 from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.block_store import SqlBlockStore

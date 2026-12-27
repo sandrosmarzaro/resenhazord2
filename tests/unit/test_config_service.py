@@ -4,9 +4,9 @@ import pytest
 
 from bot.application.bot_switches import BotSwitches
 from bot.application.config_service import ConfigService
-from bot.domain.commands.base import CommandConfig, CommandScope, Platform
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig, ChatPolicy
+from bot.domain.models.command.config import CommandConfig, CommandScope, Platform
 from bot.domain.models.global_block import BlockKind, GlobalBlock
 from bot.domain.models.switches import Switches
 from bot.infrastructure.switch_store import SqlSwitchStore

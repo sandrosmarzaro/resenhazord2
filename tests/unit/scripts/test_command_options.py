@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from bot.application.register_commands import register_all_commands
+from bot.composition.commands import register_all_commands
 from bot.data.currency import ASSET_NAMES, ROBUX
 from bot.data.deezer_genres import DEEZER_GENRES
 from bot.data.horoscope import SIGN_LOOKUP

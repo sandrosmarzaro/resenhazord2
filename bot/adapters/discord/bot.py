@@ -17,7 +17,7 @@ from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
 from bot.application.bot_core import BotCore
 from bot.application.chat_directory import ChatDirectory
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
 

@@ -2,9 +2,9 @@ from dataclasses import dataclass
 
 from bot.application.config_service import is_on
 from bot.application.togglable_commands import TogglableCommands
-from bot.domain.commands.base import Category, CommandScope
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig, ChatKey
+from bot.domain.models.command.config import Category, CommandScope
 from bot.ports.config_store_port import ConfigStorePort
 
 

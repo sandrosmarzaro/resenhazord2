@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Self
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 
 
 @dataclass(frozen=True)

@@ -10,8 +10,8 @@ from bot.adapters.http.schemas import PersonBody
 from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.dev_roster import DevRoster
 from bot.application.people import People
-from bot.domain.commands.base import Platform
 from bot.domain.exceptions import ExternalServiceError
+from bot.domain.models.command.config import Platform
 from bot.domain.models.dev import Dev
 from bot.domain.models.owner_scope import OwnerScope
 

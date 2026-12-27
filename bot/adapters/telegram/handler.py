@@ -9,7 +9,8 @@ from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.typing_loop import TypingLoop
 from bot.application.bot_core import BotCore
 from bot.application.command_gate import CommandGate
-from bot.domain.commands.base import Command, CommandScope, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.services.dev_list import DevListService
 from bot.ports.telegram_port import TelegramKind, TelegramOutbound, TelegramPort

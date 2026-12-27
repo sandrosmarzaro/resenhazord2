@@ -3,13 +3,13 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from bot.domain.commands.base import Platform
 from bot.domain.commands.score import (
     ScoreCommand,
     _apply_soft_cap,
     _format_date_label,
     _score_emoji,
 )
+from bot.domain.models.command.config import Platform
 from bot.domain.models.football import MatchStatus, TmLiveMatch
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
@@ -114,7 +114,7 @@ class TestConfig:
         assert 'score' in command.config.aliases
 
     def test_category(self, command):
-        from bot.domain.commands.base import Category
+        from bot.domain.models.command.config import Category
 
         assert command.config.category == Category.INFORMATION
 
@@ -411,7 +411,7 @@ class TestApplySoftCap:
 
 class TestResolveFlags:
     def test_no_flags_defaults_to_all_true(self, command):
-        from bot.domain.commands.base import ParsedCommand
+        from bot.domain.models.command.config import ParsedCommand
 
         parsed = ParsedCommand(command_name='placar', flags=set(), options={}, rest='')
         show_past, show_now, show_next = command._resolve_flags(parsed)
@@ -420,7 +420,7 @@ class TestResolveFlags:
         assert show_next is True
 
     def test_past_flag_only(self, command):
-        from bot.domain.commands.base import ParsedCommand
+        from bot.domain.models.command.config import ParsedCommand
 
         parsed = ParsedCommand(command_name='placar', flags={'past'}, options={}, rest='')
         show_past, show_now, show_next = command._resolve_flags(parsed)
@@ -429,7 +429,7 @@ class TestResolveFlags:
         assert show_next is False
 
     def test_all_flags_set(self, command):
-        from bot.domain.commands.base import ParsedCommand
+        from bot.domain.models.command.config import ParsedCommand
 
         parsed = ParsedCommand(
             command_name='placar',

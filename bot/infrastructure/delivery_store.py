@@ -5,7 +5,6 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import (
     AnnouncementStatus,
     Attachment,
@@ -13,6 +12,7 @@ from bot.domain.models.announcement import (
     Delivery,
     DeliveryStatus,
 )
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcement_tables import AnnouncementRow, AttachmentRow, DeliveryRow
 from bot.infrastructure.audience_store import SqlAudienceStore
 from bot.infrastructure.config_tables import ChatRow

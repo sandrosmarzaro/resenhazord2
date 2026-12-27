@@ -11,9 +11,9 @@ from bot.data.football import LEAGUES, LEAGUES_BY_TM_ID, MARKET_LEAGUE_CODES, Le
 from bot.data.football_formations import random_formation
 from bot.data.market_dataset import SEASON_FOOTER
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import (
     Category,
-    Command,
     CommandConfig,
     Flag,
     OptionDef,

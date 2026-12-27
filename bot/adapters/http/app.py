@@ -64,11 +64,6 @@ from bot.application.member_groups import MemberGroups
 from bot.application.moment_log import MomentLog
 from bot.application.origins import Origins
 from bot.application.people import People
-from bot.application.register_commands import (
-    example_index,
-    register_all_commands,
-    subscriber_store,
-)
 from bot.application.switchable_commands import SwitchableCommands
 from bot.application.throttled_agent import ThrottledAgent
 from bot.application.traffic_report import TrafficReport
@@ -77,7 +72,9 @@ from bot.application.usage_counter import UsageCounter
 from bot.application.usage_report import UsageReport
 from bot.application.visit_log import VisitLog
 from bot.application.web_chat import WebChat
-from bot.domain.commands.base import Platform
+from bot.composition.agent import example_index
+from bot.composition.commands import register_all_commands, subscriber_store
+from bot.domain.models.command.config import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
 from bot.infrastructure.access_identity import AccessIdentity

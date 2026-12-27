@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.platform_supervisor import PlatformStatus, PlatformSupervisor
 

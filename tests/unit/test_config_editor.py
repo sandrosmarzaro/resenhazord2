@@ -3,14 +3,9 @@ import pytest
 from bot.application.command_registry import CommandRegistry
 from bot.application.config_editor import ConfigEditor
 from bot.application.togglable_commands import TogglableCommands
-from bot.domain.commands.base import (
-    Category,
-    Command,
-    CommandConfig,
-    CommandScope,
-    ParsedCommand,
-)
+from bot.domain.commands.base import Command
 from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
+from bot.domain.models.command.config import Category, CommandConfig, CommandScope, ParsedCommand
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from tests.factories.command_data import GroupCommandDataFactory

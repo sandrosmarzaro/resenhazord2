@@ -6,16 +6,16 @@ import structlog
 
 from bot.data.hentai_gallery import HentaiGallery
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import (
+from bot.domain.commands.base import Command
+from bot.domain.exceptions import BotError, ExternalServiceError
+from bot.domain.models.command.config import (
     Category,
-    Command,
     CommandConfig,
     CommandScope,
     Flag,
     ParsedCommand,
     Platform,
 )
-from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.hentai.ehentai_scraper import EHentaiScraper

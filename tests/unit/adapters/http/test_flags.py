@@ -8,7 +8,8 @@ from bot.adapters.http.owner_auth import OwnerAuth
 from bot.application.bot_switches import BotSwitches
 from bot.application.command_registry import CommandRegistry
 from bot.application.switchable_commands import SwitchableCommands
-from bot.domain.commands.base import Command, CommandConfig, CommandScope, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import CommandConfig, CommandScope, Platform
 from bot.domain.models.switches import Flag, Maintenance, Switches
 from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.switch_store import SqlSwitchStore

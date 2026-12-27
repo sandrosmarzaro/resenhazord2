@@ -5,9 +5,9 @@ import httpx
 import pytest
 
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.base import Platform
 from bot.domain.commands.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
+from bot.domain.models.command.config import Platform
 from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import Buffer, ImageContent, VideoContent
 from bot.domain.services.ytdlp import YtDlpService

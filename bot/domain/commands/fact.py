@@ -1,5 +1,6 @@
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, Command, CommandConfig, ParsedCommand, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import Category, CommandConfig, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.translator import Translator

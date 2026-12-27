@@ -9,8 +9,8 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from bot.data.config_defaults import TOGGLABLE_SCOPES
-from bot.domain.commands.base import CommandConfig, Platform
 from bot.domain.models.chat_config import ChatKey, ChatType
+from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.usage import Usage
 from bot.infrastructure.pending_tally import PendingTally

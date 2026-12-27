@@ -3,8 +3,9 @@ from typing import ClassVar
 from bot.data.discord import INVITE_PERMISSIONS
 from bot.data.site import SITE_URL
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import Category, Command, CommandConfig, ParsedCommand, Platform
+from bot.domain.commands.base import Command
 from bot.domain.jid import strip_jid
+from bot.domain.models.command.config import Category, CommandConfig, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 
@@ -19,12 +20,12 @@ class LinksCommand(Command):
     )
     TELEGRAM_LINK: ClassVar[str] = '✈️ Telegram: https://t.me/{}'
 
-    def __init__(self, whatsapp_jid: str, discord_app_id: str, telegram_username: str) -> None:
+    def __init__(self, bot_jid: str, discord_app_id: str, telegram_bot_username: str) -> None:
         super().__init__()
         identifiers = {
-            self.WHATSAPP_LINK: strip_jid(whatsapp_jid),
+            self.WHATSAPP_LINK: strip_jid(bot_jid),
             self.DISCORD_LINK: discord_app_id,
-            self.TELEGRAM_LINK: telegram_username,
+            self.TELEGRAM_LINK: telegram_bot_username,
         }
         self._links = [
             link.format(identifier) for link, identifier in identifiers.items() if identifier

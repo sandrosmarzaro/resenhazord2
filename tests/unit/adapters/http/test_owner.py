@@ -7,7 +7,7 @@ import pytest
 
 from bot.adapters.http.app import app
 from bot.adapters.http.owner_auth import OwnerAuth
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.access_identity import AccessUnavailableError, InvalidAssertionError
 from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.platform_supervisor import PlatformStatus

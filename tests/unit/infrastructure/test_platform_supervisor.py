@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.infrastructure.platform_supervisor import (
     PlatformAuthenticationError,
     PlatformStatus,

@@ -3,7 +3,8 @@ import unicodedata
 from typing import ClassVar
 
 from bot.application.command_registry import CommandRegistry
-from bot.domain.commands.base import ArgType, Command, CommandScope
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import ArgType, CommandScope
 
 
 class _ToolBuilder:

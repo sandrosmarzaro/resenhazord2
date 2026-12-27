@@ -3,9 +3,10 @@ import random
 import structlog
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import ArgType, Category, Command, CommandConfig, ParsedCommand
+from bot.domain.commands.base import Command
 from bot.domain.constants import ADMIN_ONLY_COMMAND
 from bot.domain.jid import strip_jid
+from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.group_admin import GroupAdminService

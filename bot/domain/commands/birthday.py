@@ -4,9 +4,10 @@ from datetime import date, datetime
 from typing import ClassVar
 
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.base import ArgType, Category, Command, CommandConfig, ParsedCommand
+from bot.domain.commands.base import Command
 from bot.domain.jid import normalize_jid, strip_jid
 from bot.domain.models.birthday import Birthday
+from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.birthday_book import BirthdayBook

@@ -4,7 +4,7 @@ from typing import ClassVar
 import structlog
 
 from bot.application.chat_directory import ChatDirectory
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
 from bot.ports.broker_port import BrokerPort, Delivery

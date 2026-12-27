@@ -4,9 +4,9 @@ import httpx
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from bot.domain.commands.base import CommandScope, Platform
 from bot.domain.commands.bug_report import BugReportCommand
 from bot.domain.exceptions import ExternalServiceError
+from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.services.bug_report.telemetry_links import TelemetryLinks
 from bot.infrastructure.execution_store import ExecutionStore
 from bot.infrastructure.github_issues import GitHubIssues

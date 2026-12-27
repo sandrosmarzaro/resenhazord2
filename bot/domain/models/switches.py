@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.global_block import GlobalBlock
 

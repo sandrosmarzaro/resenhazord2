@@ -6,7 +6,7 @@ from typing import ClassVar
 
 import structlog
 
-from bot.domain.commands.base import Platform
+from bot.domain.models.command.config import Platform
 from bot.domain.models.known_chat import KnownChat
 from bot.infrastructure.chat_store import SqlChatStore
 

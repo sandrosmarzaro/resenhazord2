@@ -168,8 +168,8 @@ class TestDynamicMenu:
 
     @pytest.mark.anyio
     async def test_skips_commands_without_category(self, command, registry, mocker):
-        from bot.domain.commands.base import CommandConfig
         from bot.domain.commands.d20 import D20Command
+        from bot.domain.models.command.config import CommandConfig
 
         d20 = D20Command()
         registry.register(d20)
@@ -312,14 +312,14 @@ class TestPrivateChat:
 class TestCategoryEnum:
     def test_all_categories_have_headers(self):
         from bot.data.menu_messages import CATEGORY_HEADERS
-        from bot.domain.commands.base import Category
+        from bot.domain.models.command.config import Category
 
         for cat in Category:
             assert cat.value in CATEGORY_HEADERS, f'Category.{cat.name} missing in CATEGORY_HEADERS'
 
     def test_all_categories_in_order(self):
         from bot.data.menu_messages import CATEGORY_ORDER
-        from bot.domain.commands.base import Category
+        from bot.domain.models.command.config import Category
 
         for cat in Category:
             assert cat.value in CATEGORY_ORDER, f'Category.{cat.name} missing in CATEGORY_ORDER'
@@ -336,11 +336,11 @@ class TestCategoryEnum:
         assert 'info' in CATEGORY_ORDER
 
     def test_info_commands_have_correct_category(self):
-        from bot.domain.commands.base import Category
         from bot.domain.commands.football_standings import FootballStandingsCommand
         from bot.domain.commands.lottery import LotteryCommand
         from bot.domain.commands.moon import MoonCommand
         from bot.domain.commands.score import ScoreCommand
+        from bot.domain.models.command.config import Category
 
         assert ScoreCommand().config.category == Category.INFORMATION
         assert FootballStandingsCommand().config.category == Category.INFORMATION

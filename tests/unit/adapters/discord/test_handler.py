@@ -8,9 +8,10 @@ from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.discord.handler import DiscordInteractionHandler
 from bot.application.message_preprocess import preprocess_messages
-from bot.domain.commands.base import ArgType, Command, CommandConfig, CommandScope, OptionDef
+from bot.domain.commands.base import Command
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
+from bot.domain.models.command.config import ArgType, CommandConfig, CommandScope, OptionDef
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.text_content import TextContent

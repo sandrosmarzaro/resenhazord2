@@ -13,7 +13,8 @@ from bot.application.command_registry import CommandRegistry
 from bot.application.curation import Curation
 from bot.application.live_roles import LiveRoles
 from bot.application.member_groups import MemberGroups
-from bot.domain.commands.base import ArgType, Command, CommandConfig, CommandScope, Platform
+from bot.domain.commands.base import Command
+from bot.domain.models.command.config import ArgType, CommandConfig, CommandScope, Platform
 from bot.domain.models.curation_item import CurationItem, CurationSource
 from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.domain.models.owner_scope import OwnerScope
