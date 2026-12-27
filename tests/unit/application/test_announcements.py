@@ -16,6 +16,7 @@ from bot.domain.commands.base import Platform
 from bot.domain.models.announcement import Announcement, AnnouncementStatus, Target
 from bot.infrastructure.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.audience_store import SqlAudienceStore
+from bot.infrastructure.subscriber_store import SqlSubscriberStore
 
 ID = UUID(int=7)
 DRAFT = Announcement(ID, 'Oi', (Platform.WHATSAPP, Platform.DISCORD))
@@ -147,6 +148,21 @@ def scheduled(delta):
     return Announcement(
         ID, 'Oi', (Platform.WHATSAPP,), AnnouncementStatus.SCHEDULED, scheduled_for=moment
     )
+
+
+class TestSubscribers:
+    @pytest.mark.anyio
+    async def test_get_it_along_with_the_groups(self, mocker, groups):
+        person = Target(UUID(int=99), Platform.WHATSAPP, '')
+        subscribers = mocker.create_autospec(SqlSubscriberStore, instance=True)
+        subscribers.targets.return_value = [person]
+        audience = AnnouncementAudience(groups, subscribers)
+        audience.register(Platform.WHATSAPP)
+
+        found = await audience.of([Platform.WHATSAPP])
+
+        assert found == [target(1, Platform.WHATSAPP), person]
+        subscribers.targets.assert_awaited_once_with(Platform.WHATSAPP)
 
 
 class TestRetract:

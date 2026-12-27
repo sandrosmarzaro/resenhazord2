@@ -48,7 +48,7 @@ class DeliveryRow(Base):
     )
 
     announcement_id: Mapped[UUID] = mapped_column(ForeignKey('announcement.id', ondelete='CASCADE'))
-    # The chat's id here, never the platform's.
+    # The id here of a chat or a subscriber, never the platform's.
     target: Mapped[UUID] = mapped_column()
     platform: Mapped[Platform] = mapped_column(String(16))
     status: Mapped[DeliveryStatus] = mapped_column(String(16))
@@ -56,3 +56,15 @@ class DeliveryRow(Base):
     # When it was last tried, whatever came out of it.
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(String(64))
+
+
+class SubscriberRow(Base):
+    __tablename__ = 'subscriber'
+    __table_args__ = (
+        UniqueConstraint('platform', 'contact_hash', name='uq_subscriber_platform_contact'),
+    )
+
+    platform: Mapped[Platform] = mapped_column(String(16))
+    # Finds the person again without reading the contact.
+    contact_hash: Mapped[str] = mapped_column(String(64))
+    contact_encrypted: Mapped[str] = mapped_column(Text)

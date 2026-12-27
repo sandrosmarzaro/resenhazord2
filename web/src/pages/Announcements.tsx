@@ -259,7 +259,7 @@ export default function Announcements() {
     400: 'Essa hora já passou.',
     413: 'O anexo passa de 10 MB, o limite do Discord.',
     409: 'Esse aviso mudou enquanto você olhava. Confere a lista.',
-    422: 'Nenhum grupo dessas plataformas recebe avisos.',
+    422: 'Ninguém nessas plataformas recebe avisos.',
     503: 'A plataforma não respondeu. Tenta de novo daqui a pouco.',
   });
 
@@ -372,7 +372,7 @@ export default function Announcements() {
       <div className="toolbar">
         <p>
           No WhatsApp sai um por vez, das 9h às 21h, até 100 por dia. Um admin desliga no grupo com
-          ,config off avisos.
+          ,config off avisos. No privado, só recebe quem mandou ,avisos on.
         </p>
         <button type="button" disabled={busy} onClick={() => void revalidate()}>
           Atualizar

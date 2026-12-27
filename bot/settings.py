@@ -76,6 +76,13 @@ class Settings(BaseSettings):
     cloudflare_account_id: str = ''
     cloudflare_zone_id: str = ''
 
+    # Who asked for the announcements in private (ADR 0019). The first key is a Fernet one and
+    # the second has 32+ chars. With either unset, ,avisos on says it isn't available.
+    # Change both together, after emptying the subscriber table: with only the second one
+    # changed, the bot would go on writing to people whose ,avisos off it can no longer match.
+    contact_encryption_key: str = ''
+    contact_hash_key: str = ''
+
     # yt-dlp cookies file (Netscape format) for login-gated sources (Instagram, etc.).
     # Empty = no auth; path is in-container, mounted as a secret on the core node.
     ytdlp_cookies: str = ''

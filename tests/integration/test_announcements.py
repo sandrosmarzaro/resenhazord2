@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
+from cryptography.fernet import Fernet
 from sqlalchemy import text
 
 from bot.domain.commands.base import Platform
@@ -20,13 +21,15 @@ from bot.infrastructure.audit_store import SqlAuditStore
 from bot.infrastructure.block_store import SqlBlockStore
 from bot.infrastructure.chat_store import SqlChatStore
 from bot.infrastructure.config_store import SqlConfigStore
+from bot.infrastructure.contact_cipher import ContactCipher
 from bot.infrastructure.database import Database
 from bot.infrastructure.delivery_store import SqlDeliveryStore
 from bot.infrastructure.models import Base
+from bot.infrastructure.subscriber_store import SqlSubscriberStore
 
 ID = UUID(int=7)
 DRAFT = Announcement(ID, 'Oi', (Platform.WHATSAPP,))
-TABLES = 'chat, announcement, global_block, audit_entry'
+TABLES = 'chat, announcement, global_block, audit_entry, subscriber'
 
 
 def group(native_id):
@@ -329,3 +332,82 @@ class TestRetract:
         assert await announcements.retract('owner', ID)
 
         assert (await announcements.find(ID)).status is AnnouncementStatus.RETRACTED
+
+
+NUMBER = '55@s.whatsapp.net'
+LID = '777@lid'
+
+
+@pytest.fixture
+def subscribers():
+    return SqlSubscriberStore(ContactCipher(Fernet.generate_key().decode(), 'h' * 32))
+
+
+class TestSubscribers:
+    @pytest.mark.anyio
+    async def test_are_kept_once_and_nobody_reads_who_they_are(self, announcements, subscribers):
+        await subscribers.add(Platform.WHATSAPP, LID, NUMBER)
+        await subscribers.add(Platform.WHATSAPP, LID, LID)
+
+        [person] = await subscribers.targets(Platform.WHATSAPP)
+        assert await subscribers.targets(Platform.TELEGRAM) == []
+        async with Database.session() as session:
+            assert await subscribers.address(session, Platform.WHATSAPP, person.id) == LID
+            [row] = await session.execute(text('SELECT * FROM subscriber'))
+        assert not any('777' in str(value) for value in row[1:3])
+
+    @pytest.mark.anyio
+    async def test_leave_by_any_of_their_ids(self, announcements, subscribers):
+        await subscribers.add(Platform.WHATSAPP, NUMBER, NUMBER)
+
+        assert await subscribers.remove(Platform.WHATSAPP, [NUMBER, LID])
+
+        assert not await subscribers.remove(Platform.WHATSAPP, [NUMBER, LID])
+        assert await subscribers.targets(Platform.WHATSAPP) == []
+
+    @pytest.mark.anyio
+    async def test_a_blocked_one_is_out(self, announcements, subscribers):
+        await subscribers.add(Platform.WHATSAPP, LID, NUMBER)
+        block = GlobalBlock(UUID(int=1), Platform.WHATSAPP, BlockKind.PERSON, NUMBER, LID)
+
+        await SqlBlockStore().add('owner', block)
+
+        assert await subscribers.targets(Platform.WHATSAPP) == []
+
+    @pytest.mark.anyio
+    async def test_get_it_unless_they_left_meanwhile(self, announcements, subscribers):
+        deliveries = SqlDeliveryStore(subscribers)
+        for person in (LID, '888@lid'):
+            await subscribers.add(Platform.WHATSAPP, person, person)
+        await announcements.write('owner', DRAFT)
+        targets = await subscribers.targets(Platform.WHATSAPP)
+        await announcements.send('owner', await announcements.find(ID), targets)
+
+        delivery = await deliver(deliveries)
+        await subscribers.remove(Platform.WHATSAPP, [LID, '888@lid'])
+
+        assert delivery.is_person
+        assert delivery.chat in {LID, '888@lid'}
+        assert await deliveries.claim(Platform.WHATSAPP, 'id') is None
+        found = await announcements.find(ID)
+        assert found.deliveries == {DeliveryStatus.SENT: 1, DeliveryStatus.SKIPPED: 1}
+
+        # Their contact is gone, so there is nowhere to delete it from.
+        assert await announcements.retract('owner', ID)
+        assert await deliveries.next_retraction(Platform.WHATSAPP) is None
+        found = await announcements.find(ID)
+        assert found.status is AnnouncementStatus.RETRACTED
+        assert found.deliveries == {DeliveryStatus.KEPT: 1, DeliveryStatus.SKIPPED: 1}
+
+    @pytest.mark.anyio
+    async def test_the_message_is_deleted_for_who_is_still_here(self, announcements, subscribers):
+        deliveries = SqlDeliveryStore(subscribers)
+        await subscribers.add(Platform.WHATSAPP, LID, LID)
+        await announcements.write('owner', DRAFT)
+        targets = await subscribers.targets(Platform.WHATSAPP)
+        await announcements.send('owner', await announcements.find(ID), targets)
+        await deliver(deliveries)
+
+        await announcements.retract('owner', ID)
+
+        assert (await deliveries.next_retraction(Platform.WHATSAPP)).chat == LID

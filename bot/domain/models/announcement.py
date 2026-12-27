@@ -7,6 +7,10 @@ from uuid import UUID
 from bot.domain.commands.base import Platform
 
 
+class PersonRefusedError(Exception):
+    """Raised when it is the person who doesn't take messages, not the platform that failed."""
+
+
 class AnnouncementStatus(StrEnum):
     DRAFT = 'draft'
     SCHEDULED = 'scheduled'
@@ -92,6 +96,7 @@ class Delivery:
     text: str
     # WhatsApp takes it from here. The others answer with their own.
     message_id: str
+    is_person: bool = False
 
 
 @dataclass(frozen=True)

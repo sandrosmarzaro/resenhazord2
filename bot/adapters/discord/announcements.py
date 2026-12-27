@@ -7,7 +7,7 @@ import discord
 
 from bot.adapters.discord.channels import writable_channel
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.announcement import Notice
+from bot.domain.models.announcement import Notice, PersonRefusedError
 
 
 class DiscordAnnouncements:
@@ -32,7 +32,10 @@ class DiscordAnnouncements:
         return await self._post(await self._place(chat), notice)
 
     async def to_person(self, person: str, notice: Notice) -> str:
-        return await self._post(await self._client.fetch_user(int(person)), notice)
+        try:
+            return await self._post(await self._client.fetch_user(int(person)), notice)
+        except (discord.Forbidden, discord.NotFound) as error:
+            raise PersonRefusedError from error
 
     async def retract(self, _chat: str, message_id: str) -> None:
         channel_id, _, message = message_id.partition('/')

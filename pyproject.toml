@@ -43,6 +43,7 @@ dependencies = [
     "opentelemetry-instrumentation-aio-pika>=0.51b0",
     "meteorjson[orjson]>=3.13.0",
     "pyjwt[crypto]>=2.15.0",
+    "cryptography>=51.0.0",
 ]
 
 [dependency-groups]
