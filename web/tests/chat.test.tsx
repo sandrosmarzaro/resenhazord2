@@ -76,6 +76,16 @@ describe('the chat', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Mensagem').value).toBe('');
   });
 
+  it('shows a mark inside another', async () => {
+    await visit(() => reply({ text: '_(use *show* no grupo)_' }));
+
+    await type(',menu');
+
+    const word = await within(log()).findByText('show');
+    expect(word.tagName).toBe('STRONG');
+    expect(word.parentElement?.tagName).toBe('EM');
+  });
+
   it('runs a suggestion', async () => {
     const sent = await visit(() => reply({ text: 'Dólar' }));
 
