@@ -9,7 +9,8 @@ from bot.settings import Settings
 
 
 def render() -> str:
-    registry = register_all_commands(Settings(_env_file=None)).registry
+    # The defaults alone, so this machine's environment does not change the list.
+    registry = register_all_commands(Settings.model_construct()).registry
     shown = [
         _entry(command)
         for command in registry.get_all()
