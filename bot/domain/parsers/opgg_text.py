@@ -31,7 +31,9 @@ def _parse_nested(data_str: str, field_mapping: dict[str, list[str]], context: s
 def _split_args(data_str: str) -> list[str]:
     args = []
     depth = start = 0
-    for index, char in enumerate(data_str):
+    # What is inside quotes separates nothing, so it is blanked out at the same length.
+    unquoted = re.sub(r'(?<!\w)(["\']).*?\1(?!\w)', lambda quoted: '_' * len(quoted[0]), data_str)
+    for index, char in enumerate(unquoted):
         depth += (char in '([') - (char in ')]')
         if char == ',' and depth == 0:
             args.append(data_str[start:index].strip())

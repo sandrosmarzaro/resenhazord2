@@ -222,13 +222,9 @@ class TestExitErrors:
         assert result['ok'] is False
 
 
-class TestExitFacade:
+class TestChatWithoutLists:
     @pytest.mark.anyio
-    async def test_facade_exit_removes_mentioned_target(self, mock_collection):
-        result = await SERVICE.exit(
-            CHAT_JID, GROUP_NAME, SENDER_JID, RemovalTargets(mentioned=[OTHER_JID])
-        )
+    async def test_an_unknown_chat_has_no_lists(self, mock_collection):
+        result = await SERVICE.list_all('outro@g.us')
 
-        assert result['ok'] is True
-        mention_result = await SERVICE.mention(CHAT_JID, GROUP_NAME)
-        assert OTHER_JID not in mention_result['participants']
+        assert result == {'ok': False, 'message': 'Você não tem grupos 😔'}

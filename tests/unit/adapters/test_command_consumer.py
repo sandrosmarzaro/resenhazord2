@@ -137,6 +137,7 @@ class TestDispatch:
 
         [reply] = json.loads(broker.published[0][2])['messages']
         assert reply['content']['mimetype'] == VoiceNote.MIMETYPE
+        assert base64.b64encode(b'ogg').decode() in json.dumps(reply)
 
     @pytest.mark.anyio
     async def test_tags_the_reply_with_the_command_correlation_id(self, mocker):

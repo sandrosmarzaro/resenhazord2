@@ -1,7 +1,13 @@
 import pytest
 
 from bot.domain.commands.group.group_status import GroupStatusCommand
-from bot.domain.models.contents.message import Buffer, ImageContent, TextContent, VideoContent
+from bot.domain.models.contents.message import (
+    AudioContent,
+    Buffer,
+    ImageContent,
+    TextContent,
+    VideoContent,
+)
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 
@@ -84,6 +90,7 @@ class TestMedia:
     async def test_posts_the_quoted_audio(self, command):
         [message] = await command.run(quoting('audio'))
 
+        assert isinstance(message.content, AudioContent)
         assert (message.content.source, message.group_status) == (Buffer(b'media'), True)
 
 
