@@ -7,7 +7,7 @@ import aio_pika
 import structlog
 
 from bot.infrastructure.broker_topology import BrokerTopology
-from bot.ports.broker_port import Delivery, MessageHandler, RpcHandler
+from bot.ports.platform.broker_port import Delivery, MessageHandler, RpcHandler
 
 logger = structlog.get_logger()
 

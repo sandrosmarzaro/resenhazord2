@@ -4,6 +4,7 @@ import pytest
 from bot.domain.commands.movie_series import MovieSeriesCommand
 from bot.domain.models.message import ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 OMDB_ALL_RATINGS = {
     'Response': 'True',
@@ -17,12 +18,12 @@ OMDB_ALL_RATINGS = {
 
 @pytest.fixture
 def command():
-    return MovieSeriesCommand(tmdb_api_key='test-tmdb-key', omdb_api_key='test-omdb-key')
+    return wired(MovieSeriesCommand, tmdb_api_key='test-tmdb-key', omdb_api_key='test-omdb-key')
 
 
 @pytest.fixture
 def command_no_omdb():
-    return MovieSeriesCommand(tmdb_api_key='test-tmdb-key')
+    return wired(MovieSeriesCommand, tmdb_api_key='test-tmdb-key')
 
 
 class TestMatches:

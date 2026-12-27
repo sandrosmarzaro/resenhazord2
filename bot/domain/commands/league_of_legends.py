@@ -14,9 +14,9 @@ from bot.domain.commands.base import Command
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.services.opgg_client import OpggClient, OpggMcpError
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.http_client import HttpClient
-from bot.infrastructure.opgg_client import OpggClient, OpggMcpError
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -27,8 +27,9 @@ class LeagueOfLegendsCommand(Command):
     SPELLS_URL = 'https://ddragon.leagueoflegends.com/cdn/{version}/data/pt_BR/summoner.json'
     SPLASH_URL = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/{champion_id}_0.jpg'
 
-    def __init__(self, opgg: OpggClient) -> None:
+    def __init__(self, http: HttpPort, opgg: OpggClient) -> None:
         super().__init__()
+        self._http = http
         self._opgg = opgg
 
     @property
@@ -46,11 +47,11 @@ class LeagueOfLegendsCommand(Command):
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:
-            version_resp = await HttpClient.get(self.VERSIONS_URL)
+            version_resp = await self._http.get(self.VERSIONS_URL)
             version_resp.raise_for_status()
             version = version_resp.json()[0]
 
-            champs_resp = await HttpClient.get(self.CHAMPIONS_URL.format(version=version))
+            champs_resp = await self._http.get(self.CHAMPIONS_URL.format(version=version))
             champs_resp.raise_for_status()
             champions = champs_resp.json()['data']
 
@@ -79,7 +80,7 @@ class LeagueOfLegendsCommand(Command):
                     lines.extend(build_info)
                     lines.append('')
                 else:
-                    spells_resp = await HttpClient.get(self.SPELLS_URL.format(version=version))
+                    spells_resp = await self._http.get(self.SPELLS_URL.format(version=version))
                     spells_resp.raise_for_status()
                     spells_data = spells_resp.json()['data']
 

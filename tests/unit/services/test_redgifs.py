@@ -15,6 +15,7 @@ from bot.domain.exceptions import (
 from bot.domain.models.download_target import DownloadTarget
 from bot.domain.services.mp4_remux import Mp4Remux
 from bot.domain.services.redgifs import RedGifs
+from tests.wiring import wired
 
 AUTH_URL = 'https://api.redgifs.com/v2/auth/temporary'
 SEARCH_URL = 'https://api.redgifs.com/v2/gifs/search'
@@ -50,7 +51,7 @@ class TestRandomMedia:
     async def test_returns_the_mobile_url_of_a_video(self, respx_mock, auth_route):
         respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(_item('Clip')))
 
-        media = await RedGifs().random_media('Feet')
+        media = await wired(RedGifs).random_media('Feet')
 
         assert media == RedGifsMedia(url='https://media.redgifs.com/Clip-mobile.mp4', is_video=True)
 
@@ -60,7 +61,7 @@ class TestRandomMedia:
             return_value=_page(_item('Photo', kind=IMAGE))
         )
 
-        media = await RedGifs().random_media('Feet')
+        media = await wired(RedGifs).random_media('Feet')
 
         assert media.is_video is False
 
@@ -70,7 +71,7 @@ class TestRandomMedia:
             return_value=_page(_item('A', tags=['Redhead']))
         )
 
-        await RedGifs().random_media('Redhead')
+        await wired(RedGifs).random_media('Redhead')
 
         request = search.calls[0].request
         assert request.url.params['tags'] == 'Redhead'
@@ -79,7 +80,7 @@ class TestRandomMedia:
     @pytest.mark.anyio
     async def test_reuses_the_token_across_searches(self, respx_mock, auth_route):
         respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(_item('A')))
-        redgifs = RedGifs()
+        redgifs = wired(RedGifs)
 
         await redgifs.random_media('Feet')
         await redgifs.random_media('Feet')
@@ -92,7 +93,7 @@ class TestRandomMedia:
             side_effect=[httpx.Response(401), _page(_item('Clip'))]
         )
 
-        media = await RedGifs().random_media('Feet')
+        media = await wired(RedGifs).random_media('Feet')
 
         assert auth_route.call_count == 2
         assert media.url == 'https://media.redgifs.com/Clip-mobile.mp4'
@@ -103,7 +104,7 @@ class TestRandomMedia:
             return_value=_page(_item('A', tags=['Sex']))
         )
 
-        await RedGifs().random_media('Sex', video_only=True)
+        await wired(RedGifs).random_media('Sex', video_only=True)
 
         assert search.calls[0].request.url.params['type'] == 'g'
 
@@ -113,7 +114,7 @@ class TestPages:
     async def test_starts_from_the_first_page(self, respx_mock, auth_route):
         search = respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(_item('A')))
 
-        await RedGifs().random_media('Feet')
+        await wired(RedGifs).random_media('Feet')
 
         assert search.calls[0].request.url.params['page'] == '1'
 
@@ -124,7 +125,7 @@ class TestPages:
         respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(_item('A'), pages=3))
         draw = mocker.patch.object(random, 'randint', return_value=1)
 
-        await RedGifs().random_media('Feet')
+        await wired(RedGifs).random_media('Feet')
 
         draw.assert_called_once_with(1, 3)
 
@@ -133,7 +134,7 @@ class TestPages:
         respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(_item('A'), pages=250))
         draw = mocker.patch.object(random, 'randint', return_value=1)
 
-        await RedGifs().random_media('Feet')
+        await wired(RedGifs).random_media('Feet')
 
         draw.assert_called_once_with(1, RedGifs.MAX_PAGE)
 
@@ -144,7 +145,7 @@ class TestPages:
         )
         mocker.patch.object(random, 'randint', return_value=3)
 
-        media = await RedGifs().random_media('Feet')
+        media = await wired(RedGifs).random_media('Feet')
 
         assert search.calls[1].request.url.params['page'] == '3'
         assert media.url == 'https://media.redgifs.com/Third-mobile.mp4'
@@ -156,14 +157,14 @@ class TestPages:
         )
         mocker.patch.object(random, 'randint', return_value=1)
 
-        await RedGifs().random_media('Feet')
+        await wired(RedGifs).random_media('Feet')
 
         assert search.call_count == 1
 
     @pytest.mark.anyio
     async def test_raises_not_found_when_the_tag_has_nothing(self, respx_mock, auth_route):
         respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(pages=0))
-        redgifs = RedGifs()
+        redgifs = wired(RedGifs)
 
         with pytest.raises(MediaNotFoundError):
             await redgifs.random_media('Xqzvwk')
@@ -182,7 +183,7 @@ class TestRelevance:
             return_value=_page(_item('Other', tags=['Amateur']), _item('Right'))
         )
 
-        media = await RedGifs().random_media('feet')
+        media = await wired(RedGifs).random_media('feet')
 
         assert media.url == 'https://media.redgifs.com/Right-mobile.mp4'
 
@@ -191,7 +192,7 @@ class TestRelevance:
         item = _item('Clip', tags=['Amateur', 'Redhead'])
         respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(item))
 
-        media = await RedGifs().random_media('redhead amateur')
+        media = await wired(RedGifs).random_media('redhead amateur')
 
         assert media.url == 'https://media.redgifs.com/Clip-mobile.mp4'
 
@@ -200,7 +201,7 @@ class TestRelevance:
         item = {**_item('Clip', tags=['Amateur']), 'niches': ['yoga-pants']}
         respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(item))
 
-        media = await RedGifs().random_media('yoga pants')
+        media = await wired(RedGifs).random_media('yoga pants')
 
         assert media.url == 'https://media.redgifs.com/Clip-mobile.mp4'
 
@@ -209,7 +210,7 @@ class TestRelevance:
         respx_mock.get(url__startswith=SEARCH_URL).mock(
             return_value=_page(_item('Other', tags=['Amateur']))
         )
-        redgifs = RedGifs()
+        redgifs = wired(RedGifs)
 
         with pytest.raises(MediaNotFoundError):
             await redgifs.random_media('one piece')
@@ -226,7 +227,7 @@ class TestRelevance:
         )
         mocker.patch.object(random, 'randint', return_value=3)
 
-        media = await RedGifs().random_media('Feet')
+        media = await wired(RedGifs).random_media('Feet')
 
         assert media.url == 'https://media.redgifs.com/First-mobile.mp4'
 
@@ -239,7 +240,7 @@ class TestRelevance:
         right = {**_item('Right', tags=[tag]), 'sexuality': [tag.lower()]}
         respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(mislabelled, right))
 
-        media = await RedGifs().random_media(tag)
+        media = await wired(RedGifs).random_media(tag)
 
         assert media.url == 'https://media.redgifs.com/Right-mobile.mp4'
 
@@ -251,7 +252,7 @@ class TestMinors:
             return_value=_page(_item('Unsafe', tags=['Feet', 'Teen']), _item('Safe'))
         )
 
-        urls = {(await RedGifs().random_media('Feet')).url for _ in range(10)}
+        urls = {(await wired(RedGifs).random_media('Feet')).url for _ in range(10)}
 
         assert urls == {'https://media.redgifs.com/Safe-mobile.mp4'}
 
@@ -260,7 +261,7 @@ class TestMinors:
         unsafe = {**_item('Unsafe'), 'niches': ['teen-girls']}
         respx_mock.get(url__startswith=SEARCH_URL).mock(return_value=_page(unsafe, _item('Safe')))
 
-        urls = {(await RedGifs().random_media('Feet')).url for _ in range(10)}
+        urls = {(await wired(RedGifs).random_media('Feet')).url for _ in range(10)}
 
         assert urls == {'https://media.redgifs.com/Safe-mobile.mp4'}
 
@@ -269,7 +270,7 @@ class TestMinors:
         respx_mock.get(url__startswith=SEARCH_URL).mock(
             return_value=_page(_item('Unsafe', tags=['Feet', 'Teen']))
         )
-        redgifs = RedGifs()
+        redgifs = wired(RedGifs)
 
         with pytest.raises(ExternalServiceError):
             await redgifs.random_media('Feet')
@@ -286,7 +287,7 @@ class TestDownload:
 
     @pytest.mark.anyio
     async def test_returns_the_remuxed_video_inline(self, video_route, fake_remux):
-        video = await RedGifs.download(self.VIDEO_URL)
+        video = await wired(RedGifs).download(self.VIDEO_URL)
 
         assert video == b'isom'
 
@@ -300,7 +301,7 @@ class TestDownload:
 
         mocker.patch.object(Mp4Remux, 'remux', side_effect=remux)
 
-        await RedGifs.download(self.VIDEO_URL)
+        await wired(RedGifs).download(self.VIDEO_URL)
 
         assert downloaded == [b'm4v-mp4']
 
@@ -310,7 +311,7 @@ class TestDownload:
     ):
         target = DownloadTarget(WHATSAPP_VIDEO_MAX_BYTES, tmp_path)
 
-        video = await RedGifs.download(self.VIDEO_URL, target)
+        video = await wired(RedGifs).download(self.VIDEO_URL, target)
 
         assert list(tmp_path.iterdir()) == [video]
 
@@ -320,7 +321,7 @@ class TestDownload:
         target = DownloadTarget(WHATSAPP_VIDEO_MAX_BYTES, tmp_path)
 
         with pytest.raises(VideoRemuxError):
-            await RedGifs.download(self.VIDEO_URL, target)
+            await wired(RedGifs).download(self.VIDEO_URL, target)
 
         assert list(tmp_path.iterdir()) == []
 
@@ -329,7 +330,7 @@ class TestDownload:
         target = DownloadTarget(len(b'm4v-mp4') - 1, tmp_path)
 
         with pytest.raises(DownloadError) as error:
-            await RedGifs.download(self.VIDEO_URL, target)
+            await wired(RedGifs).download(self.VIDEO_URL, target)
 
         assert (error.value.user_message, list(tmp_path.iterdir())) == (
             FILE_TOO_LARGE_MESSAGE,
@@ -345,7 +346,7 @@ class TestDownload:
         target = DownloadTarget(len(b'm4v-mp4'), tmp_path)
 
         with pytest.raises(DownloadError) as error:
-            await RedGifs.download(self.VIDEO_URL, target)
+            await wired(RedGifs).download(self.VIDEO_URL, target)
 
         assert (error.value.user_message, list(tmp_path.iterdir())) == (
             FILE_TOO_LARGE_MESSAGE,

@@ -8,7 +8,7 @@ from typing import ClassVar
 
 from bot.data.hentai_gallery import HentaiGallery
 from bot.domain.exceptions import ExternalServiceError
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 
 class EHentaiScraper:
@@ -26,34 +26,35 @@ class EHentaiScraper:
     TAG_NAMESPACES: ClassVar[tuple[str, ...]] = ('female', 'male', 'mixed', 'other')
     _GALLERY_LINK: ClassVar[Pattern[str]] = re.compile(r'e-hentai\.org/g/(\d+)/([0-9a-f]+)/')
 
-    @classmethod
-    async def fetch(cls) -> HentaiGallery:
-        response = await HttpClient.get(
-            f'{cls.SITE_URL}/',
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+
+    async def fetch(self) -> HentaiGallery:
+        response = await self._http.get(
+            f'{self.SITE_URL}/',
             params={
-                'f_cats': cls.HIDDEN_CATEGORIES,
-                'f_search': cls.SEARCH_QUERY,
-                'next': random.randint(cls.MIN_CURSOR, cls.MAX_CURSOR),
+                'f_cats': self.HIDDEN_CATEGORIES,
+                'f_search': self.SEARCH_QUERY,
+                'next': random.randint(self.MIN_CURSOR, self.MAX_CURSOR),
             },
         )
         response.raise_for_status()
         # A temporary IP ban also answers 200, with no galleries in the page.
-        galleries = sorted(set(cls._GALLERY_LINK.findall(response.text)))
+        galleries = sorted(set(self._GALLERY_LINK.findall(response.text)))
         if not galleries:
             msg = 'E-Hentai returned no galleries'
             raise ExternalServiceError(msg)
 
         gallery_id, token = random.choice(galleries)
-        return await cls._retrieve_gallery(int(gallery_id), token)
+        return await self._retrieve_gallery(int(gallery_id), token)
 
-    @classmethod
-    async def _retrieve_gallery(cls, gallery_id: int, token: str) -> HentaiGallery:
-        response = await HttpClient.post(
-            cls.API_URL,
+    async def _retrieve_gallery(self, gallery_id: int, token: str) -> HentaiGallery:
+        response = await self._http.post(
+            self.API_URL,
             json={'method': 'gdata', 'gidlist': [[gallery_id, token]], 'namespace': 1},
         )
         response.raise_for_status()
-        return cls._parse(response.json()['gmetadata'][0])
+        return self._parse(response.json()['gmetadata'][0])
 
     @classmethod
     def _parse(cls, data: dict) -> HentaiGallery:

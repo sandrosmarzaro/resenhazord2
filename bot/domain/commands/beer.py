@@ -11,7 +11,7 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -24,8 +24,9 @@ class BeerCommand(Command):
     ANONYMOUS_MAX_PAGE = 10
     SESSION_MAX_PAGE = 600
 
-    def __init__(self, off_session: str = '') -> None:
+    def __init__(self, http: HttpPort, off_session: str = '') -> None:
         super().__init__()
+        self._http = http
         self._off_session = off_session
 
     @property
@@ -80,7 +81,7 @@ class BeerCommand(Command):
             return await self._fetch_beer_from_page(retry_page)
 
     async def _fetch_beer_from_page(self, page: int) -> dict:
-        response = await HttpClient.get(
+        response = await self._http.get(
             self.SEARCH_URL,
             params={
                 'action': 'process',

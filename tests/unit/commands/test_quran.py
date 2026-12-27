@@ -5,11 +5,12 @@ from bot.domain.commands.quran import QuranCommand
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return QuranCommand()
+    return wired(QuranCommand)
 
 
 MOCK_EDITIONS = {
@@ -156,7 +157,7 @@ class TestUpstreamFailure:
     async def test_network_failure_raises_external_service_error(self, command, mocker, error):
         data = GroupCommandDataFactory.build(text=', alcorão')
         # Mocked on our client: through respx, the client's own retry backoff would sleep.
-        mocker.patch('bot.domain.commands.quran.HttpClient.get', side_effect=error)
+        mocker.patch('bot.infrastructure.http_client.HttpClient.get', side_effect=error)
 
         with pytest.raises(ExternalServiceError):
             await command.run(data)

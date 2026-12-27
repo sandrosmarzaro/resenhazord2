@@ -16,8 +16,9 @@ from bot.domain.models.retrieved_example import RetrievedExample
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
-from bot.ports.llm_provider_port import LLMProviderError
+from bot.ports.agent.llm_provider_port import LLMProviderError
 from tests.fixtures.fake_example_retriever import FakeExampleRetriever
+from tests.wiring import wired
 
 _NODES_MODULE = 'bot.infrastructure.llm.agent_graph_nodes'
 _FEEDBACK_MODULE = 'bot.infrastructure.llm.agent_feedback'
@@ -204,7 +205,7 @@ class TestRetrievalRecall:
     @pytest.fixture
     def registry(self):
         registry = CommandRegistry()
-        registry.register(ScoreCommand())
+        registry.register(wired(ScoreCommand))
         return registry
 
     @pytest.mark.anyio

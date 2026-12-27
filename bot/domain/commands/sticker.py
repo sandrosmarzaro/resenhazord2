@@ -36,9 +36,13 @@ class StickerCommand(Command):
     # The link, and the pipe that may follow it before pack | autor.
     LINK_ARG: ClassVar[re.Pattern[str]] = re.compile(r'https?://[^\s|]+\s*\|?')
 
-    def __init__(self, cookies_path: str = '') -> None:
+    def __init__(
+        self, sticker_audio: StickerAudio, creator: StickerCreator, downloader: MediaDownloader
+    ) -> None:
         super().__init__()
-        self._downloader = MediaDownloader(cookies_path)
+        self._sticker_audio = sticker_audio
+        self._downloader = downloader
+        self._creator = creator
 
     @property
     def config(self) -> CommandConfig:
@@ -97,7 +101,7 @@ class StickerCommand(Command):
         )
 
         buffer = await self._source(data, link, seconds)
-        sticker = await StickerCreator.create(buffer, sticker_type, quality_reduction, seconds)
+        sticker = await self._creator.create(buffer, sticker_type, quality_reduction, seconds)
         audio = None if self.MUTE in parsed.flags else await self._audio(data, buffer, seconds)
         return [Reply.to(data).sticker(sticker, pack=pack, author=author, audio=audio)]
 
@@ -118,15 +122,14 @@ class StickerCommand(Command):
         media = await self._downloader.download(link, seconds)
         return media.video or media.photos[0]
 
-    @staticmethod
-    async def _audio(data: CommandData, buffer: bytes, seconds: int) -> bytes | None:
+    async def _audio(self, data: CommandData, buffer: bytes, seconds: int) -> bytes | None:
         # A quoted audio sticker brings its audio along; a video brings its soundtrack.
         if data.media_audio:
             return data.media_audio
         if not MediaFormat.is_video(buffer):
             return None
         try:
-            return await StickerAudio.from_video(buffer, seconds)
+            return await self._sticker_audio.from_video(buffer, seconds)
         except StickerAudioError:
             # The sticker is still worth sending without its sound.
             logger.warning('sticker_audio_failed', jid=data.jid, exc_info=True)

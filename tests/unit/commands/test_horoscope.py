@@ -4,6 +4,7 @@ import pytest
 from bot.domain.commands.horoscope import HoroscopeCommand
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MOCK_RESPONSE = {
     'data': {
@@ -19,7 +20,7 @@ MOCK_TRANSLATION = ['Hoje é um ótimo dia para novos começos.']
 
 @pytest.fixture
 def command():
-    return HoroscopeCommand()
+    return wired(HoroscopeCommand)
 
 
 def _mock_horoscope_apis(respx_mock, horoscope_json=None):

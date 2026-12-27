@@ -10,6 +10,7 @@ from bot.domain.models.download_target import DownloadTarget
 from bot.domain.services.sticker.sticker_audio import StickerAudio
 from bot.domain.services.sticker_creator import StickerCreator
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MESSAGE_ID = 'MSG_42'
 LINK = 'https://x.com/fulano/status/123'
@@ -17,7 +18,7 @@ LINK = 'https://x.com/fulano/status/123'
 
 @pytest.fixture
 def command(mock_whatsapp):
-    cmd = StickerCommand()
+    cmd = wired(StickerCommand)
     cmd._whatsapp = mock_whatsapp
     return cmd
 
@@ -541,7 +542,7 @@ class TestLink:
 
     @pytest.mark.anyio
     async def test_passes_the_cookies(self, yt_dlp):
-        command = StickerCommand(cookies_path='/secrets/cookies.txt')
+        command = wired(StickerCommand, cookies_path='/secrets/cookies.txt')
 
         await command.run(GroupCommandDataFactory.build(text=f',stic {LINK}'))
 

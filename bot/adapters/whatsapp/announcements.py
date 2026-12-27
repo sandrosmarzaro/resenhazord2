@@ -2,10 +2,10 @@ import time
 from collections.abc import Callable
 from typing import ClassVar
 
-from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.domain.exceptions import MediaUnavailableError
 from bot.domain.models.announcement import Attachment, AttachmentKind, Notice
 from bot.infrastructure.media_links import MediaLinks
+from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 
 class WhatsAppAnnouncements:

@@ -8,8 +8,8 @@ from bot.domain.commands.base import Command
 from bot.domain.models.command.config import Category, CommandConfig, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
+from bot.domain.services.fipe_client import FipeClient
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.fipe_client import FipeClient
 
 logger = structlog.get_logger()
 
@@ -17,6 +17,10 @@ logger = structlog.get_logger()
 class FipeCommand(Command):
     MAX_YEAR_RETRIES = 3
     MAX_VALID_YEAR = 2030
+
+    def __init__(self, fipe_client: FipeClient) -> None:
+        super().__init__()
+        self._fipe_client = fipe_client
 
     @property
     def config(self) -> CommandConfig:
@@ -33,8 +37,8 @@ class FipeCommand(Command):
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:
             brand = random.choice(FIPE_BRANDS)
-            model = random.choice(await FipeClient.models(brand.fipe_code))
-            years = await FipeClient.years(brand.fipe_code, model['codigo'])
+            model = random.choice(await self._fipe_client.models(brand.fipe_code))
+            years = await self._fipe_client.years(brand.fipe_code, model['codigo'])
             details = await self._fetch_details(brand.fipe_code, model['codigo'], years)
 
             if details:
@@ -64,7 +68,7 @@ class FipeCommand(Command):
         shuffled = years.copy()
         random.shuffle(shuffled)
         for year in shuffled[: self.MAX_YEAR_RETRIES]:
-            details = await FipeClient.details(brand_code, model_code, year['codigo'])
+            details = await self._fipe_client.details(brand_code, model_code, year['codigo'])
             if 'error' not in details:
                 return details
         return None

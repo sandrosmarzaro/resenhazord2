@@ -10,7 +10,7 @@ from bot.domain.models.command.config import Category, CommandConfig, Flag, Pars
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -24,6 +24,10 @@ class ClashRoyaleCommand(Command):
     BOOSTER_CONFIG = BoosterConfig(
         count=DECK_SIZE, columns=DECK_COLUMNS, cell_width=250, cell_height=330
     )
+
+    def __init__(self, http: HttpPort) -> None:
+        super().__init__()
+        self._http = http
 
     @property
     def config(self) -> CommandConfig:
@@ -43,13 +47,14 @@ class ClashRoyaleCommand(Command):
         if 'deck' in parsed.flags:
             return await booster_reply(
                 data,
+                self._http,
                 self._fetch_booster_items,
                 config=self.BOOSTER_CONFIG,
                 upstream=self.config.name,
             )
 
         try:
-            response = await HttpClient.get(self.CARDS_URL)
+            response = await self._http.get(self.CARDS_URL)
             response.raise_for_status()
             cards = response.json()
             card = random.choice(cards)
@@ -83,7 +88,7 @@ class ClashRoyaleCommand(Command):
             ]
 
     async def _fetch_booster_items(self) -> list[CardItem]:
-        response = await HttpClient.get(self.CARDS_URL)
+        response = await self._http.get(self.CARDS_URL)
         response.raise_for_status()
         cards = response.json()
         chosen = random.sample(cards, min(DECK_SIZE, len(cards)))

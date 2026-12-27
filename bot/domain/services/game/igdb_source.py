@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from bot.data.game_info import GameInfo
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.services.game.game_source import GameSource
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 
 class IgdbSource(GameSource):
@@ -13,17 +13,17 @@ class IgdbSource(GameSource):
     COVER_BASE = 'https://images.igdb.com/igdb/image/upload/t_cover_big_2x'
     MAX_OFFSET = 2000
 
-    _access_token: str | None = None
-
-    def __init__(self, client_id: str, client_secret: str) -> None:
-        self._client_id = client_id
-        self._client_secret = client_secret
+    def __init__(self, http: HttpPort, twitch_client_id: str, twitch_client_secret: str) -> None:
+        self._http = http
+        self._access_token: str | None = None
+        self._client_id = twitch_client_id
+        self._client_secret = twitch_client_secret
 
     async def _get_token(self) -> str:
-        if IgdbSource._access_token:
-            return IgdbSource._access_token
+        if self._access_token:
+            return self._access_token
 
-        res = await HttpClient.post(
+        res = await self._http.post(
             self.TOKEN_URL,
             params={
                 'client_id': self._client_id,
@@ -32,7 +32,7 @@ class IgdbSource(GameSource):
             },
         )
         token = res.json()['access_token']
-        IgdbSource._access_token = token
+        self._access_token = token
         return token
 
     async def fetch(self) -> GameInfo:
@@ -44,7 +44,7 @@ class IgdbSource(GameSource):
             ' where total_rating_count > 100 & cover != null;'
             f' sort total_rating_count desc; offset {offset}; limit 1;'
         )
-        res = await HttpClient.post(
+        res = await self._http.post(
             self.GAMES_URL,
             content=body,
             headers={
@@ -75,7 +75,3 @@ class IgdbSource(GameSource):
             rating=rating,
             cover_url=cover_url,
         )
-
-    @classmethod
-    def reset_token(cls) -> None:
-        cls._access_token = None

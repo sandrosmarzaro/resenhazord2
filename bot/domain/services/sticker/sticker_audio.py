@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from bot.domain.exceptions import StickerAudioError
 from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
-from bot.infrastructure.child_process import run_process
+from bot.ports.outside.process_port import ProcessPort
 
 
 class StickerAudio:
@@ -39,37 +39,38 @@ class StickerAudio:
         'pipe:1',
     )
 
-    @classmethod
+    def __init__(self, run_process: ProcessPort) -> None:
+        self._run_process = run_process
+
     async def from_video(
-        cls, video: bytes, seconds: int = VideoStickerEncoder.MAX_VIDEO_DURATION
+        self, video: bytes, seconds: int = VideoStickerEncoder.MAX_VIDEO_DURATION
     ) -> bytes | None:
         # A file, not stdin: an mp4 keeps its index at the end, which a pipe can't seek to.
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'input'
             source.write_bytes(video)
-            probed = await cls._run(
-                'ffprobe', *VideoStickerEncoder.INPUT_ARGS, '-i', str(source), *cls._PROBE_ARGS
+            probed = await self._run(
+                'ffprobe', *VideoStickerEncoder.INPUT_ARGS, '-i', str(source), *self._PROBE_ARGS
             )
             if not probed.strip():
                 return None
-            return await cls._run(
+            return await self._run(
                 'ffmpeg',
                 *VideoStickerEncoder.INPUT_ARGS,
                 '-i',
                 str(source),
                 '-t',
                 str(seconds),
-                *cls._ENCODE_ARGS,
+                *self._ENCODE_ARGS,
             )
 
-    @classmethod
-    async def _run(cls, *args: str) -> bytes:
-        output, _ = await run_process(
+    async def _run(self, *args: str) -> bytes:
+        output, _ = await self._run_process(
             args[0],
             '-v',
             'error',
             *args[1:],
-            timeout_seconds=cls._TIMEOUT_SECONDS,
+            timeout_seconds=self._TIMEOUT_SECONDS,
             error=StickerAudioError,
         )
         return output

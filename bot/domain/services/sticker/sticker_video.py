@@ -1,9 +1,10 @@
 import tempfile
+from contextlib import suppress
 from pathlib import Path
 from typing import ClassVar
 
 from bot.domain.exceptions import StickerVideoError
-from bot.infrastructure.child_process import run_process
+from bot.ports.outside.process_port import ProcessPort
 
 
 class StickerVideo:
@@ -37,8 +38,6 @@ class StickerVideo:
         '-map',
         '1:a',
         '-shortest',
-        '-t',
-        str(_MAX_SECONDS),
         '-c:a',
         'aac',
     )
@@ -57,9 +56,11 @@ class StickerVideo:
         '+faststart',
     )
 
-    @classmethod
-    async def render(cls, frames: bytes, audio: bytes, *, animated: bool) -> bytes:
-        frames_args = cls._ANIMATION_ARGS if animated else cls._STILL_ARGS
+    def __init__(self, run_process: ProcessPort) -> None:
+        self._run_process = run_process
+
+    async def render(self, frames: bytes, audio: bytes, *, animated: bool) -> bytes:
+        frames_args = self._ANIMATION_ARGS if animated else self._STILL_ARGS
         # Files, not pipes: a looped input is read again from the start, and faststart
         # seeks back to move the index to the front.
         with tempfile.TemporaryDirectory() as directory:
@@ -67,28 +68,30 @@ class StickerVideo:
             audio_path = Path(directory) / 'audio.ogg'
             frames_path.write_bytes(frames)
             audio_path.write_bytes(audio)
-            return await cls._encode(
+            seconds = await self._seconds(audio_path)
+            return await self._encode(
                 Path(directory),
-                *cls._FRAMES_INPUT_ARGS,
+                *self._FRAMES_INPUT_ARGS,
                 *frames_args,
                 '-i',
                 str(frames_path),
-                *cls._AUDIO_INPUT_ARGS,
+                *self._AUDIO_INPUT_ARGS,
                 '-i',
                 str(audio_path),
-                *cls._SOUND_ARGS,
+                *self._SOUND_ARGS,
+                '-t',
+                str(seconds),
             )
 
     # WhatsApp sends a gifPlayback video only as an mp4: GIF bytes show as a broken file.
     # Played once, since WhatsApp loops a gifPlayback video by itself.
-    @classmethod
-    async def silent(cls, gif: bytes) -> bytes:
+    async def silent(self, gif: bytes) -> bytes:
         with tempfile.TemporaryDirectory() as directory:
             frames_path = Path(directory) / 'frames.gif'
             frames_path.write_bytes(gif)
-            return await cls._encode(
+            return await self._encode(
                 Path(directory),
-                *cls._FRAMES_INPUT_ARGS,
+                *self._FRAMES_INPUT_ARGS,
                 '-f',
                 'gif',
                 '-i',
@@ -96,17 +99,26 @@ class StickerVideo:
                 '-an',
             )
 
-    @classmethod
-    async def _encode(cls, directory: Path, *args: str) -> bytes:
+    # On a busy machine -shortest alone lets the looped frames run seconds past the audio.
+    async def _seconds(self, audio: Path) -> float:
+        only_duration = ('-show_entries', 'format=duration', '-of', 'csv=p=0')
+        probed = await self._run('ffprobe', *self._AUDIO_INPUT_ARGS, *only_duration, str(audio))
+        with suppress(ValueError):
+            return min(float(probed), self._MAX_SECONDS)
+        return self._MAX_SECONDS
+
+    async def _encode(self, directory: Path, *args: str) -> bytes:
         target = directory / 'video.mp4'
-        await run_process(
-            'ffmpeg',
+        await self._run('ffmpeg', *args, *self._VIDEO_ARGS, str(target))
+        return target.read_bytes()
+
+    async def _run(self, program: str, *args: str) -> bytes:
+        output, _ = await self._run_process(
+            program,
             '-v',
             'error',
             *args,
-            *cls._VIDEO_ARGS,
-            str(target),
-            timeout_seconds=cls._TIMEOUT_SECONDS,
+            timeout_seconds=self._TIMEOUT_SECONDS,
             error=StickerVideoError,
         )
-        return target.read_bytes()
+        return output

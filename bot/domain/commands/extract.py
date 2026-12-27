@@ -19,6 +19,10 @@ logger = structlog.get_logger()
 class ExtractCommand(Command):
     MUTE = 'mute'
 
+    def __init__(self, sticker_video: StickerVideo) -> None:
+        super().__init__()
+        self._sticker_video = sticker_video
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -48,10 +52,10 @@ class ExtractCommand(Command):
             convert = self._convert_to_gif if animated else self._convert_to_png
             frames = await Work.cpu(convert, buffer)
             if audio:
-                video = await StickerVideo.render(frames, audio, animated=animated)
+                video = await self._sticker_video.render(frames, audio, animated=animated)
                 return [Reply.to(data).video_buffer(video, view_once=False)]
             if animated:
-                video = await StickerVideo.silent(frames)
+                video = await self._sticker_video.silent(frames)
                 return [Reply.to(data).video_buffer(video, gif_playback=True, view_once=False)]
             return [Reply.to(data).image_buffer(frames, view_once=False)]
         except Exception:

@@ -3,7 +3,7 @@ from time import monotonic
 
 from bot.domain.models.blocked_member import BlockedMember
 from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy
-from bot.ports.config_store_port import ConfigStorePort
+from bot.ports.storage.config_store_port import ConfigStorePort
 
 
 class CachedConfigStore:

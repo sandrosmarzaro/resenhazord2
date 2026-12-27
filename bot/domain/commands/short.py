@@ -37,8 +37,17 @@ class ShortCommand(Command):
     # All the attempts together hold the exclusive lane no longer than one ,dl download.
     DOWNLOAD_DEADLINE_SECONDS: ClassVar[float] = YtDlpService.DOWNLOAD_TIMEOUT_SECONDS
 
-    def __init__(self, cookies_path: str = '', *, spool: Path | None = None) -> None:
+    def __init__(
+        self,
+        you_tube_shorts: YouTubeShorts,
+        yt_dlp_service: YtDlpService,
+        cookies_path: str = '',
+        *,
+        spool: Path | None = None,
+    ) -> None:
         super().__init__()
+        self._you_tube_shorts = you_tube_shorts
+        self._yt_dlp_service = yt_dlp_service
         # Where downloads land when the platform takes reply media from disk (#437, #462).
         self._spool = spool
         self._cookies_path = cookies_path
@@ -68,7 +77,9 @@ class ShortCommand(Command):
             raise DownloadError(self.DOWNLOAD_FAILED, detail=str(error)) from error
 
     async def _send_random_short(self, data: CommandData, term: str) -> list[BotMessage]:
-        shorts = await YouTubeShorts.search(term) if term else await YouTubeShorts.feed()
+        shorts = (
+            await self._you_tube_shorts.search(term) if term else await self._you_tube_shorts.feed()
+        )
         if not shorts:
             return [Reply.to(data).text(self.NO_RESULTS.format(term=term))]
         urls = random.sample(shorts, min(len(shorts), self.MAX_DOWNLOAD_ATTEMPTS))
@@ -76,7 +87,7 @@ class ShortCommand(Command):
         with anyio.move_on_after(self.DOWNLOAD_DEADLINE_SECONDS):
             for url in urls:
                 try:
-                    video, caption = await YtDlpService.download_merged(
+                    video, caption = await self._yt_dlp_service.download_merged(
                         url, self._cookies_path, target=target
                     )
                 except RuntimeError:

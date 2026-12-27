@@ -9,16 +9,15 @@ import structlog
 from opentelemetry import trace
 from opentelemetry.trace import StatusCode, Tracer
 
-from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.domain.builders.reply import Reply
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command.config import CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage, MediaContent
 from bot.domain.parsers.command_parser import CommandParser
-from bot.domain.services.voice_note import VoiceNote
 from bot.domain.transient_errors import is_transient
 from bot.infrastructure.command_run import CommandRun
+from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 logger = structlog.get_logger()
 
@@ -142,8 +141,7 @@ class Command(ABC):
             raise ExternalServiceError(
                 self.UPSTREAM_UNAVAILABLE, detail=type(error).__name__
             ) from error
-        messages = self._apply_flags(data, parsed, executed)
-        return [await VoiceNote.for_status(message) for message in messages]
+        return self._apply_flags(data, parsed, executed)
 
     @staticmethod
     def _in_whatsapp_group(data: CommandData) -> bool:

@@ -29,13 +29,28 @@ from bot.domain.services.market_dataset import MarketDataset
 from bot.domain.services.team_caption_builder import TeamCaptionBuilder
 from bot.domain.services.team_name_matcher import TeamNameMatcher
 from bot.domain.services.thesportsdb import TheSportsDBService
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
 
 class FootballTeamCommand(Command):
     _NO_RANK: ClassVar[tuple[int, str]] = (0, '')
+
+    def __init__(
+        self,
+        http: HttpPort,
+        espn_service: EspnService,
+        full_lineup_builder: FullLineupBuilder,
+        market_dataset: MarketDataset,
+        the_sports_db_service: TheSportsDBService,
+    ) -> None:
+        super().__init__()
+        self._http = http
+        self._espn_service = espn_service
+        self._full_lineup_builder = full_lineup_builder
+        self._market_dataset = market_dataset
+        self._the_sports_db_service = the_sports_db_service
 
     @property
     def config(self) -> CommandConfig:
@@ -81,7 +96,7 @@ class FootballTeamCommand(Command):
         return await self._reply(data, club, caption)
 
     async def _global_top_team(self, data: CommandData, top_n: int) -> list[BotMessage]:
-        clubs = await MarketDataset.clubs()
+        clubs = await self._market_dataset.clubs()
         club = random.choice(clubs[:top_n])
         league = LEAGUES_BY_TM_ID.get(club.league_id)
         table = (await self._league_data(league))[1] if league else {}
@@ -89,13 +104,13 @@ class FootballTeamCommand(Command):
         caption = await self._caption(club, league, table.get(club.club_id), global_rank)
         return await self._reply(data, club, caption)
 
-    @staticmethod
     async def _league_data(
+        self,
         league: LeagueInfo,
     ) -> tuple[list[TmSquadStats], dict[str, tuple[int, str]]]:
         clubs, standings = await asyncio.gather(
-            MarketDataset.clubs(league.tm_id),
-            EspnService.fetch_standings(league),
+            self._market_dataset.clubs(league.tm_id),
+            self._espn_service.fetch_standings(league),
         )
         rank_by_team = {row.team: row.rank for row in standings}
         pairs = TeamNameMatcher.pair([club.name for club in clubs], list(rank_by_team))
@@ -106,31 +121,28 @@ class FootballTeamCommand(Command):
         }
         return clubs, table
 
-    @classmethod
     async def _caption(
-        cls,
+        self,
         club: TmSquadStats,
         league: LeagueInfo | None,
         table_entry: tuple[int, str] | None,
         global_rank: int | None = None,
     ) -> str:
         rank, short_name = table_entry or (None, club.name)
-        sports_team = await cls._sports_team(short_name)
+        sports_team = await self._sports_team(short_name)
         caption = TeamCaptionBuilder.build(club, sports_team, league, rank, global_rank)
-        return f'{caption}\n{SEASON_FOOTER.format(season=await MarketDataset.season())}'
+        return f'{caption}\n{SEASON_FOOTER.format(season=await self._market_dataset.season())}'
 
-    @staticmethod
-    async def _sports_team(name: str) -> SportsDBTeam | None:
+    async def _sports_team(self, name: str) -> SportsDBTeam | None:
         # Stadium and founding year are extras; TheSportsDB's free key rate-limits hard.
         try:
-            return await TheSportsDBService.search_team(name)
+            return await self._the_sports_db_service.search_team(name)
         except httpx.HTTPError as error:
             logger.warning('upstream_failed', upstream='thesportsdb', team=name, error=str(error))
             return None
 
-    @staticmethod
-    async def _reply(data: CommandData, club: TmSquadStats, caption: str) -> list[BotMessage]:
-        buffer = await HttpClient.get_buffer(club.badge_url)
+    async def _reply(self, data: CommandData, club: TmSquadStats, caption: str) -> list[BotMessage]:
+        buffer = await self._http.get_buffer(club.badge_url)
         return [Reply.to(data).image_buffer(buffer, caption)]
 
     async def _full_team(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
@@ -138,7 +150,7 @@ class FootballTeamCommand(Command):
         formation = random_formation()
         top_n = parsed.number('top')
 
-        field_image, caption = await FullLineupBuilder.build(liga_code, formation, top_n)
+        field_image, caption = await self._full_lineup_builder.build(liga_code, formation, top_n)
         return [Reply.to(data).image_buffer(field_image, caption)]
 
     async def _fifa_team(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
@@ -146,5 +158,5 @@ class FootballTeamCommand(Command):
             reply = 'O time FIFA ainda não filtra por liga. Usa *,time fifa*! ⚽'
             return [Reply.to(data).text(reply)]
         top_n = parsed.number('top')
-        field_image, caption = await FullLineupBuilder.build_fifa(random_formation(), top_n)
+        field_image, caption = await self._full_lineup_builder.build_fifa(random_formation(), top_n)
         return [Reply.to(data).image_buffer(field_image, caption)]

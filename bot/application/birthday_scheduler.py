@@ -7,11 +7,11 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.data.birthday_messages import BIRTHDAY_GREETING, DEFAULT_BIRTHDAY_MESSAGE
 from bot.domain.jid import strip_jid
 from bot.domain.services.birthday_calendar import BirthdayCalendar
 from bot.infrastructure.work import Work
+from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 logger = structlog.get_logger()
 

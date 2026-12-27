@@ -12,8 +12,8 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.card_grid_builder import build_card_grid
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.http_client import HttpClient
 from bot.infrastructure.work import Work
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -34,6 +34,7 @@ class BoosterConfig:
 
 async def booster_reply(
     data: CommandData,
+    http: HttpPort,
     fetch_items: Callable[[], Awaitable[list[CardItem]]],
     *,
     config: BoosterConfig,
@@ -45,7 +46,7 @@ async def booster_reply(
         results: list[bytes | None] = [None] * len(items)
 
         async def _download(index: int, url: str) -> None:
-            results[index] = await HttpClient.get_buffer(url)
+            results[index] = await http.get_buffer(url)
 
         async with anyio.create_task_group() as tg:
             for i, item in enumerate(items):

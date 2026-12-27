@@ -4,6 +4,7 @@ import pytest
 from bot.domain.commands.clash_royale import ClashRoyaleCommand
 from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 CARDS_API_URL = 'https://royaleapi.github.io/cr-api-data/json/cards.json'
 ASSETS_BASE = 'https://raw.githubusercontent.com/RoyaleAPI/cr-api-assets/master/cards/'
@@ -27,7 +28,7 @@ MOCK_DECK_CARDS = [
 
 @pytest.fixture
 def command():
-    return ClashRoyaleCommand()
+    return wired(ClashRoyaleCommand)
 
 
 class TestMatches:

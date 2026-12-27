@@ -22,13 +22,21 @@ from bot.domain.models.football import PlayerProfile, TmPlayer
 from bot.domain.models.message import BotMessage
 from bot.domain.services.fifa_ratings import FifaRatings
 from bot.domain.services.market_dataset import MarketDataset, format_euros
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 
 class FootballPlayerCommand(Command):
     GLOBAL_POOL: ClassVar[int] = 1000
     LEAGUE_POOL: ClassVar[int] = 100
     _CENTIMETERS_PER_METER: ClassVar[int] = 100
+
+    def __init__(
+        self, http: HttpPort, fifa_ratings: FifaRatings, market_dataset: MarketDataset
+    ) -> None:
+        super().__init__()
+        self._http = http
+        self._fifa_ratings = fifa_ratings
+        self._market_dataset = market_dataset
 
     @property
     def config(self) -> CommandConfig:
@@ -55,26 +63,25 @@ class FootballPlayerCommand(Command):
             return await self._fifa_card(data, parsed)
         liga_code = parsed.options.get('liga')
         league = LEAGUES[liga_code] if liga_code else None
-        players = await MarketDataset.players(league.tm_id if league else '')
+        players = await self._market_dataset.players(league.tm_id if league else '')
         pool = players[: self._pool_size(parsed.number('top'), league)]
 
         if not pool:
             return [Reply.to(data).text('Não achei esse jogador. Tenta de novo! ⚽')]
 
         player = random.choice(pool)
-        caption = self._build_caption(player, league, await MarketDataset.season())
-        buffer = await HttpClient.get_buffer(player.photo_url)
+        caption = self._build_caption(player, league, await self._market_dataset.season())
+        buffer = await self._http.get_buffer(player.photo_url)
         return [Reply.to(data).image_buffer(buffer, caption)]
 
-    @staticmethod
-    async def _fifa_card(data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
+    async def _fifa_card(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         if parsed.options.get('liga'):
             reply = 'A carta FIFA ainda não filtra por liga. Usa *,jogador fifa*! ⚽'
             return [Reply.to(data).text(reply)]
-        players = [player for player in await FifaRatings.top() if player.card_url]
+        players = [player for player in await self._fifa_ratings.top() if player.card_url]
         top_n = parsed.number('top')
         player = random.choice(players[:top_n] if top_n else players)
-        card = await HttpClient.get_buffer(player.card_url)
+        card = await self._http.get_buffer(player.card_url)
         return [Reply.to(data).image_buffer(card, f'*{player.name}* — ⭐ {player.overall}')]
 
     def _pool_size(self, top_n: int, league: LeagueInfo | None) -> int:

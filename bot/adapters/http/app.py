@@ -89,6 +89,7 @@ from bot.infrastructure.curation_store import SqlCurationStore
 from bot.infrastructure.database import Database
 from bot.infrastructure.dead_letters import DeadLetters
 from bot.infrastructure.delivery_store import SqlDeliveryStore
+from bot.infrastructure.http_client import HttpClient
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.media_links import MediaLinks
 from bot.infrastructure.media_spool import MediaSpool
@@ -106,7 +107,7 @@ from bot.infrastructure.visitor_limit import VisitorLimit
 from bot.infrastructure.visitor_tokens import VisitorTokens
 from bot.infrastructure.whatsapp_link import WhatsAppLink
 from bot.infrastructure.write_limit import WriteLimit
-from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
+from bot.ports.agent.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 
 logger = structlog.get_logger()
@@ -137,7 +138,9 @@ async def _connect_whatsapp(
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(), media_links=media_links
         ).start()
-        steal_group = StealGroupService(whatsapp, settings.resenhazord2_jid, settings.resenha_jid)
+        steal_group = StealGroupService(
+            HttpClient(), whatsapp, settings.resenhazord2_jid, settings.resenha_jid
+        )
         await GroupEventConsumer(broker, steal_group, GroupWelcomeService(whatsapp), chats).start()
         if link := _whatsapp_link():
             await SessionEventConsumer(broker, link).start()

@@ -14,6 +14,7 @@ from bot.infrastructure.llm.tools import (
     get_command_list,
     get_command_names,
 )
+from tests.wiring import wired
 
 
 class _ScopedCommand(Command):
@@ -38,7 +39,7 @@ class TestCommandToToolSchema:
     @pytest.mark.anyio
     async def test_score_command_generates_valid_tool_schema(self):
         """Test that score command generates valid tool schema."""
-        command = ScoreCommand()
+        command = wired(ScoreCommand)
         schema = command_to_tool_schema(command)
 
         assert schema['type'] == 'function'
@@ -48,7 +49,7 @@ class TestCommandToToolSchema:
     @pytest.mark.anyio
     async def test_tool_schema_has_description(self):
         """Test that tool schema includes description."""
-        command = ScoreCommand()
+        command = wired(ScoreCommand)
         schema = command_to_tool_schema(command)
 
         assert 'description' in schema['function']
@@ -57,7 +58,7 @@ class TestCommandToToolSchema:
     @pytest.mark.anyio
     async def test_tool_schema_has_flags_as_boolean(self):
         """Test that flags are mapped as boolean properties."""
-        command = ScoreCommand()
+        command = wired(ScoreCommand)
         schema = command_to_tool_schema(command)
 
         properties = schema['function']['parameters']['properties']
@@ -68,7 +69,7 @@ class TestCommandToToolSchema:
 class TestCommandList:
     def test_names_the_commands_and_leaves_the_description_to_the_tools(self):
         registry = CommandRegistry()
-        registry.register(ScoreCommand())
+        registry.register(wired(ScoreCommand))
         registry.register(_ScopedCommand('menu', CommandScope.PUBLIC))
 
         assert get_command_list(registry) == 'placar (score), menu'
@@ -94,7 +95,7 @@ class TestBuildToolsForPrompt:
     @pytest.mark.anyio
     async def test_tool_schema_structure(self):
         """Test the complete tool schema structure."""
-        command = ScoreCommand()
+        command = wired(ScoreCommand)
         schema = command_to_tool_schema(command)
 
         assert schema['type'] == 'function'

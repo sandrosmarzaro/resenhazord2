@@ -1,12 +1,12 @@
 import structlog
 
-from bot.adapters.whatsapp.port import WhatsAppPort
 from bot.domain.dev_key import DevKey
 from bot.domain.models.command.config import Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.member_session import MemberRole
 from bot.domain.services.dev_list import DevListService
-from bot.ports.config_store_port import ConfigStorePort
+from bot.ports.platform.whatsapp_port import WhatsAppPort
+from bot.ports.storage.config_store_port import ConfigStorePort
 
 logger = structlog.get_logger()
 

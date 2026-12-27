@@ -6,11 +6,12 @@ import pytest
 from bot.domain.commands.lottery import LotteryCommand
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return LotteryCommand()
+    return wired(LotteryCommand)
 
 
 class TestMatches:

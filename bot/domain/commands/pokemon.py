@@ -9,7 +9,7 @@ from bot.domain.commands.card_booster import BoosterConfig, CardItem, booster_re
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -23,6 +23,10 @@ class PokemonCommand(Command):
         cell_width=475,
         cell_height=475,
     )
+
+    def __init__(self, http: HttpPort) -> None:
+        super().__init__()
+        self._http = http
 
     @property
     def config(self) -> CommandConfig:
@@ -41,6 +45,7 @@ class PokemonCommand(Command):
         if 'team' in parsed.flags:
             return await booster_reply(
                 data,
+                self._http,
                 self._fetch_booster_items,
                 config=self.BOOSTER_CONFIG,
                 upstream=self.config.name,
@@ -51,7 +56,7 @@ class PokemonCommand(Command):
         ids = [random.randint(1, self.MAX_POKEMON_ID) for _ in range(self.BOOSTER_CONFIG.count)]
         items: list[CardItem] = []
         for pokemon_id in ids:
-            response = await HttpClient.get(f'{self.BASE_URL}{pokemon_id}')
+            response = await self._http.get(f'{self.BASE_URL}{pokemon_id}')
             response.raise_for_status()
             pokemon = response.json()
             name = pokemon['name'].capitalize()
@@ -62,7 +67,7 @@ class PokemonCommand(Command):
 
     async def _run_single(self, data: CommandData) -> list[BotMessage]:
         pokemon_id = random.randint(1, self.MAX_POKEMON_ID)
-        response = await HttpClient.get(f'{self.BASE_URL}{pokemon_id}')
+        response = await self._http.get(f'{self.BASE_URL}{pokemon_id}')
         response.raise_for_status()
         pokemon = response.json()
 
@@ -81,7 +86,7 @@ class PokemonCommand(Command):
             f'🛡️ {stats.get("defense", "?")}   '
             f'⚡ {stats.get("speed", "?")}'
         )
-        buffer = await HttpClient.get_buffer(image_url)
+        buffer = await self._http.get_buffer(image_url)
         return [Reply.to(data).image_buffer(buffer, caption)]
 
     @staticmethod

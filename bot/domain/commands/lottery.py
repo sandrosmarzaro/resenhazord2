@@ -20,7 +20,7 @@ from bot.domain.models.command.config import (
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -35,6 +35,10 @@ class LotteryCommand(Command):
     DEFAULT_REGION = 'rio'
     MIN_COLUMNS = 3
     NO_DRAW_TODAY = 'Nenhum sorteio publicado ainda hoje. 🎲'
+
+    def __init__(self, http: HttpPort) -> None:
+        super().__init__()
+        self._http = http
 
     @property
     def config(self) -> CommandConfig:
@@ -89,7 +93,7 @@ class LotteryCommand(Command):
         if arg:
             return Reply.to(data).text('Esses horários são só do Rio. Manda sem o horário! 🎲')
         url = self.REGION_URL.format(page=REGION_PAGES[region])
-        response = await HttpClient.get(url, headers=BROWSER_HEADERS)
+        response = await self._http.get(url, headers=BROWSER_HEADERS)
         response.raise_for_status()
         soup = BeautifulSoup(response.text, 'html.parser')
         cards = soup.find_all(class_='dnp-result-card')
@@ -171,9 +175,8 @@ class LotteryCommand(Command):
                 prizes.append(prize)
         return prizes
 
-    @classmethod
-    async def _fetch_draws(cls, url: str) -> list[dict]:
-        response = await HttpClient.get(url, headers=BROWSER_HEADERS)
+    async def _fetch_draws(self, url: str) -> list[dict]:
+        response = await self._http.get(url, headers=BROWSER_HEADERS)
         response.raise_for_status()
         soup = BeautifulSoup(response.text, 'html.parser')
 
@@ -181,7 +184,7 @@ class LotteryCommand(Command):
         for draw_info in DRAWS:
             block = soup.find(id=f'bloco-{draw_info["id"]}')
             published = bool(block and block.find(class_='status-publicado'))
-            prizes = cls._parse_prizes(block) if published and block else []
+            prizes = self._parse_prizes(block) if published and block else []
             results.append(
                 {
                     'id': draw_info['id'],

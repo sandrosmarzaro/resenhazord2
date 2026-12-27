@@ -1,6 +1,6 @@
 import asyncio
 
-from bot.ports.broker_port import Delivery, MessageHandler
+from bot.ports.platform.broker_port import Delivery, MessageHandler
 
 
 class MockBrokerPort:

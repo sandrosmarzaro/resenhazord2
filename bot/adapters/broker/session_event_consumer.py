@@ -6,7 +6,7 @@ import structlog
 from bot.data.broker_topology import WHATSAPP_SESSION_QUEUE
 from bot.domain.models.link_state import LinkState, LinkStatus
 from bot.infrastructure.whatsapp_link import WhatsAppLink
-from bot.ports.broker_port import BrokerPort, Delivery
+from bot.ports.platform.broker_port import BrokerPort, Delivery
 
 logger = structlog.get_logger()
 

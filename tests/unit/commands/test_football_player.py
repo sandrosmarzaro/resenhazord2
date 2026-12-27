@@ -10,6 +10,7 @@ from bot.domain.services.fifa_ratings import FifaRatings
 from bot.domain.services.market_dataset import MarketDataset
 from bot.infrastructure.http_client import HttpClient
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
+from tests.wiring import wired
 
 _PHOTO = 'https://img.a.transfermarkt.technology/portrait/header/28003.jpg'
 
@@ -35,7 +36,7 @@ def _make_player(name: str = 'Lionel Messi', profile: PlayerProfile | None = Non
 
 @pytest.fixture
 def command():
-    return FootballPlayerCommand()
+    return wired(FootballPlayerCommand)
 
 
 @pytest.fixture

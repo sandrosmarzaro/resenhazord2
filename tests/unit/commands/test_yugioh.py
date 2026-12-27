@@ -7,6 +7,7 @@ from PIL import Image
 from bot.domain.commands.yugioh import YugiohCommand
 from bot.domain.models.message import Buffer, ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 YGO_API_URL = 'https://db.ygoprodeck.com/api/v7/randomcard.php'
 
@@ -233,4 +234,4 @@ class TestBooster:
 
 @pytest.fixture
 def command():
-    return YugiohCommand()
+    return wired(YugiohCommand)

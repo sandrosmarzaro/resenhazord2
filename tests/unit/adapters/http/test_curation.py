@@ -24,7 +24,7 @@ from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.owner_tokens import OwnerTokens
 from bot.infrastructure.session_tokens import SessionTokens
 from bot.infrastructure.write_limit import WriteLimit
-from bot.ports.example_index_port import ExampleIndexError, ExampleIndexPort
+from bot.ports.agent.example_index_port import ExampleIndexError, ExampleIndexPort
 
 SECRET = b's' * 32
 ORIGIN = 'https://panel.test'

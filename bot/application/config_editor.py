@@ -4,7 +4,7 @@ from typing import ClassVar
 from bot.application.togglable_commands import TogglableCommands
 from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
 from bot.domain.models.command_data import CommandData
-from bot.ports.config_store_port import ConfigStorePort
+from bot.ports.storage.config_store_port import ConfigStorePort
 
 Handler = Callable[[CommandData, str], Awaitable[str]]
 

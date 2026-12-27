@@ -19,11 +19,11 @@ from bot.domain.services.redgifs import RedGifs
 class FuckCommand(Command):
     TAG = 'Sex'
 
-    def __init__(self, *, spool: Path | None = None) -> None:
+    def __init__(self, redgifs: RedGifs, *, spool: Path | None = None) -> None:
         super().__init__()
+        self._redgifs = redgifs
         # Where downloads land when the platform takes reply media from disk (#437, #462).
         self._spool = spool
-        self._redgifs = RedGifs()
 
     @property
     def config(self) -> CommandConfig:
@@ -50,7 +50,7 @@ class FuckCommand(Command):
 
         media = await self._redgifs.random_media(self.TAG, video_only=True)
         target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
-        video = await RedGifs.download(media.url, target)
+        video = await self._redgifs.download(media.url, target)
 
         return [
             Reply.to(data).video_buffer(

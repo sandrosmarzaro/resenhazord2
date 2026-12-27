@@ -6,11 +6,12 @@ import pytest
 from bot.domain.commands.my_anime_list import MyAnimeListCommand
 from bot.domain.models.message import ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 
 @pytest.fixture
 def command():
-    return MyAnimeListCommand()
+    return wired(MyAnimeListCommand)
 
 
 def _anime_item(**overrides):

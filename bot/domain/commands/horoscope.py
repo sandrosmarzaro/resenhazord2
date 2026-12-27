@@ -13,11 +13,16 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.translator import Translator
 from bot.domain.text import strip_accents
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 
 class HoroscopeCommand(Command):
     API_URL = 'https://freehoroscopeapi.com/api/v1/get-horoscope/daily'
+
+    def __init__(self, http: HttpPort, translator: Translator) -> None:
+        super().__init__()
+        self._http = http
+        self._translator = translator
 
     @property
     def config(self) -> CommandConfig:
@@ -46,11 +51,11 @@ class HoroscopeCommand(Command):
             return [Reply.to(data).text(f'Signo inválido! 🙂\n\n{SIGN_LIST_TEXT}')]
         sign = SIGNS[api_name]
 
-        response = await HttpClient.get(self.API_URL, params={'sign': api_name})
+        response = await self._http.get(self.API_URL, params={'sign': api_name})
         response.raise_for_status()
         horoscope = response.json()['data']['horoscope']
 
-        horoscope_pt = await Translator.to_pt(horoscope)
+        horoscope_pt = await self._translator.to_pt(horoscope)
 
         header = f'{sign.emoji} *{sign.pt_name}* ({sign.dates})'
         return [Reply.to(data).text(f'{header}\n\n{horoscope_pt}')]

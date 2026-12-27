@@ -22,7 +22,8 @@ from bot.domain.models.member_session import MemberRole, MemberSession
 from bot.infrastructure.login_links import LoginLinks
 from bot.infrastructure.session_tokens import SessionTokens
 from bot.infrastructure.write_limit import WriteLimit
-from bot.ports.config_store_port import ConfigStorePort
+from bot.ports.storage.config_store_port import ConfigStorePort
+from tests.wiring import wired
 
 ORIGIN = 'https://panel.test'
 KEY = ChatKey(platform='whatsapp', native_id='120363@g.us', type=ChatType.GROUP)
@@ -60,7 +61,7 @@ def roles(mocker):
 @pytest.fixture(autouse=True)
 def panel(mocker, store, roles):
     registry = CommandRegistry()
-    for command in (OiCommand(), D20Command(), HentaiCommand(), MenuCommand(registry)):
+    for command in (OiCommand(), D20Command(), wired(HentaiCommand), MenuCommand(registry)):
         registry.register(command)
     redis = fakeredis.FakeAsyncRedis()
     app.state.chat_settings = ChatSettings(store, TogglableCommands(registry))

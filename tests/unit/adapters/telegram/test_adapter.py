@@ -19,7 +19,7 @@ from telegram.error import BadRequest
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
 from bot.domain.models.member_session import MemberRole
-from bot.ports.telegram_port import TelegramKind, TelegramOutbound
+from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 TOKEN = '123:abc'
 SEND_VIDEO_URL = f'https://api.telegram.org/bot{TOKEN}/sendVideo'

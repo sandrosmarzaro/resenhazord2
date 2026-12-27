@@ -3,16 +3,18 @@
 from typing import Any
 
 from bot.domain.models.football import SportsDBTeam
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 
 class TheSportsDBService:
     _BASE_URL = 'https://www.thesportsdb.com/api/v1/json/123'
 
-    @classmethod
-    async def search_team(cls, name: str) -> SportsDBTeam | None:
-        resp = await HttpClient.get(
-            f'{cls._BASE_URL}/searchteams.php',
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+
+    async def search_team(self, name: str) -> SportsDBTeam | None:
+        resp = await self._http.get(
+            f'{self._BASE_URL}/searchteams.php',
             params={'t': name},
         )
         resp.raise_for_status()
@@ -22,7 +24,7 @@ class TheSportsDBService:
             return None
         if not teams:
             return None
-        return cls._parse_team(teams[0])
+        return self._parse_team(teams[0])
 
     @staticmethod
     def _parse_team(t: dict) -> SportsDBTeam:

@@ -77,3 +77,7 @@ class StickerVideoError(CommandError):
 
 class VideoThumbnailError(Exception):
     """ffmpeg could not draw a video's thumbnail. The video still goes out without one."""
+
+
+class ResponseTooLargeError(Exception):
+    """Raised when a streamed download passes its size cap."""

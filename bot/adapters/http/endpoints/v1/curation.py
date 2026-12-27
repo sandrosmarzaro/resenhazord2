@@ -15,7 +15,7 @@ from bot.application.curation import Curation
 from bot.domain.models.chat_config import ChatKey
 from bot.domain.models.curation_item import CurationItem
 from bot.domain.models.owner_scope import OwnerScope
-from bot.ports.example_index_port import ExampleIndexError
+from bot.ports.agent.example_index_port import ExampleIndexError
 
 member_router = APIRouter(prefix='/v1')
 router = APIRouter(

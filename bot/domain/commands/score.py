@@ -33,6 +33,10 @@ class ScoreCommand(Command):
     _upcoming_window_hours: ClassVar[int] = 6
     _section_soft_cap: ClassVar[int] = 7
 
+    def __init__(self, espn_service: EspnService) -> None:
+        super().__init__()
+        self._espn_service = espn_service
+
     @property
     def config(self) -> CommandConfig:
         return CommandConfig(
@@ -48,7 +52,7 @@ class ScoreCommand(Command):
         return 'Placar ao vivo de jogos de futebol com resultados ao vivo, próximos e encerrados.'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        matches = await EspnService.fetch_scoreboard()
+        matches = await self._espn_service.fetch_scoreboard()
         show_past, show_now, show_next = self._resolve_flags(parsed)
 
         live = self._live_matches(matches) if show_now else []

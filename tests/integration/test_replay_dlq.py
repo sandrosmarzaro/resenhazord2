@@ -9,7 +9,7 @@ from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.infrastructure.broker import RabbitBroker
 from bot.infrastructure.broker_topology import BrokerTopology
 from bot.infrastructure.dead_letters import DeadLetters, LetterAction
-from bot.ports.broker_port import Delivery
+from bot.ports.platform.broker_port import Delivery
 
 REPLAY, DELETE = LetterAction
 DIED_AT = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)

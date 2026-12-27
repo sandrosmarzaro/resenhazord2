@@ -14,7 +14,7 @@ from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
 from bot.domain.services.translator import Translator
 from bot.domain.transient_errors import is_transient
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -28,6 +28,11 @@ class AnimalCommand(Command):
     TIMEOUT = 10.0
     MAX_FACT_LENGTH = 300
     RATE_LIMIT_DEFAULT_WAIT = 60
+
+    def __init__(self, http: HttpPort, translator: Translator) -> None:
+        super().__init__()
+        self._http = http
+        self._translator = translator
 
     @property
     def config(self) -> CommandConfig:
@@ -49,14 +54,14 @@ class AnimalCommand(Command):
 
         try:
             animal_data = await self._fetch_with_rate_limit(wiki_title)
-            fact = await Translator.to_pt(self._extract_fact(animal_data['extract']))
+            fact = await self._translator.to_pt(self._extract_fact(animal_data['extract']))
             caption = f'*{ANIMAL_EMOJIS[animal_type]} {ANIMAL_NAMES[animal_type]}*\n\n> {fact}'
 
             thumbnail = animal_data.get('thumbnail')
             if not thumbnail:
                 return [Reply.to(data).text(caption)]
 
-            buffer = await HttpClient.get_buffer(
+            buffer = await self._http.get_buffer(
                 thumbnail['source'],
                 headers={'User-Agent': self.USER_AGENT},
             )
@@ -79,7 +84,7 @@ class AnimalCommand(Command):
         return response.json()
 
     async def _fetch_summary(self, wiki_title: str) -> httpx.Response:
-        return await HttpClient.get(
+        return await self._http.get(
             f'{self.API_BASE}/{wiki_title}',
             timeout=self.TIMEOUT,
             headers={'User-Agent': self.USER_AGENT},

@@ -2,8 +2,8 @@ import json
 import re
 from typing import Any, ClassVar
 
-from bot.infrastructure.child_process import run_process
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
+from bot.ports.outside.process_port import ProcessPort
 
 
 class YouTubeShorts:
@@ -24,31 +24,33 @@ class YouTubeShorts:
     }
     SHORT_URL: ClassVar[str] = 'https://www.youtube.com/shorts/{video_id}'
 
-    @classmethod
-    async def search(cls, term: str) -> list[str]:
-        stdout, _ = await run_process(
+    def __init__(self, http: HttpPort, run_process: ProcessPort) -> None:
+        self._http = http
+        self._run_process = run_process
+
+    async def search(self, term: str) -> list[str]:
+        stdout, _ = await self._run_process(
             'yt-dlp',
             '--flat-playlist',
             '--dump-json',
-            f'ytsearch{cls.SEARCH_SIZE}:{term} {cls.SHORTS_TAG}',
-            timeout_seconds=cls.SEARCH_TIMEOUT_SECONDS,
+            f'ytsearch{self.SEARCH_SIZE}:{term} {self.SHORTS_TAG}',
+            timeout_seconds=self.SEARCH_TIMEOUT_SECONDS,
             error=RuntimeError,
         )
         entries = [json.loads(line) for line in stdout.decode().splitlines()]
-        return [entry['url'] for entry in entries if cls._is_short(entry)]
+        return [entry['url'] for entry in entries if self._is_short(entry)]
 
-    @classmethod
-    async def feed(cls) -> list[str]:
-        page = await HttpClient.get(cls.FEED_URL)
+    async def feed(self) -> list[str]:
+        page = await self._http.get(self.FEED_URL)
         page.raise_for_status()
-        sequence = cls.SEQUENCE_PATTERN.search(page.text)
+        sequence = self.SEQUENCE_PATTERN.search(page.text)
         if sequence is None:
             msg = 'YouTube Shorts page opened no feed'
             raise RuntimeError(msg)
 
-        response = await HttpClient.post(
-            cls.SEQUENCE_URL,
-            json={'context': {'client': cls.WEB_CLIENT}, 'sequenceParams': sequence.group(1)},
+        response = await self._http.post(
+            self.SEQUENCE_URL,
+            json={'context': {'client': self.WEB_CLIENT}, 'sequenceParams': sequence.group(1)},
         )
         response.raise_for_status()
         entries = response.json().get('entries', [])
@@ -56,7 +58,7 @@ class YouTubeShorts:
             msg = 'YouTube Shorts feed came back empty'
             raise RuntimeError(msg)
         return [
-            cls.SHORT_URL.format(video_id=entry['command']['reelWatchEndpoint']['videoId'])
+            self.SHORT_URL.format(video_id=entry['command']['reelWatchEndpoint']['videoId'])
             for entry in entries
         ]
 

@@ -28,7 +28,7 @@ from bot.domain.models.message import BotMessage
 from bot.domain.services.minors_filter import MinorsFilter
 from bot.domain.services.redgifs import RedGifs
 from bot.domain.text import strip_accents
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -53,11 +53,12 @@ class PornoCommand(Command):
     NOT_SEARCHABLE: ClassVar[re.Pattern[str]] = re.compile(r'[^a-z0-9]+')
     INVISIBLE_CATEGORY = 'Cf'
 
-    def __init__(self, *, spool: Path | None = None) -> None:
+    def __init__(self, http: HttpPort, redgifs: RedGifs, *, spool: Path | None = None) -> None:
         super().__init__()
+        self._http = http
+        self._redgifs = redgifs
         # Where downloads land when the platform takes reply media from disk (#437, #462).
         self._spool = spool
-        self._redgifs = RedGifs()
 
     @property
     def config(self) -> CommandConfig:
@@ -96,7 +97,7 @@ class PornoCommand(Command):
         media = await self._redgifs.random_media(self._tag_of(term))
         if media.is_video:
             target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
-            video = await RedGifs.download(media.url, target)
+            video = await self._redgifs.download(media.url, target)
             return [Reply.to(data).video_buffer(video, 'Aqui está seu vídeo 🤤')]
         return [Reply.to(data).image(media.url, 'Aqui está sua imagem 🤤')]
 
@@ -120,12 +121,11 @@ class PornoCommand(Command):
                 )
             ]
 
-    @classmethod
-    async def _scrape_random_video(cls) -> dict[str, str]:
-        page = random.randint(1, cls.MAX_PAGE)
+    async def _scrape_random_video(self) -> dict[str, str]:
+        page = random.randint(1, self.MAX_PAGE)
         listing_url = f'https://www.xvideos.com/new/{page}'
 
-        listing_resp = await HttpClient.get(listing_url, timeout=30.0, headers=BROWSER_HEADERS)
+        listing_resp = await self._http.get(listing_url, timeout=30.0, headers=BROWSER_HEADERS)
         listing_resp.raise_for_status()
 
         soup = BeautifulSoup(listing_resp.text, 'html.parser')
@@ -142,7 +142,7 @@ class PornoCommand(Command):
         random_link = random.choice(links)
         video_page_url = f'https://www.xvideos.com{random_link}'
 
-        video_resp = await HttpClient.get(video_page_url, timeout=30.0, headers=BROWSER_HEADERS)
+        video_resp = await self._http.get(video_page_url, timeout=30.0, headers=BROWSER_HEADERS)
         video_resp.raise_for_status()
         page_html = video_resp.text
 
@@ -152,13 +152,13 @@ class PornoCommand(Command):
         else:
             title = 'Vídeo'
 
-        video_url = cls._first_match(cls.VIDEO_URL_PATTERNS, page_html)
+        video_url = self._first_match(self.VIDEO_URL_PATTERNS, page_html)
         if not video_url:
             msg = 'Não foi possível extrair URL do vídeo'
             raise ExternalServiceError(msg)
 
         video = {'url': video_url, 'title': title}
-        thumbnail_url = cls._first_match(cls.THUMBNAIL_URL_PATTERNS, page_html)
+        thumbnail_url = self._first_match(self.THUMBNAIL_URL_PATTERNS, page_html)
         if thumbnail_url:
             video['thumbnail_url'] = thumbnail_url
         return video

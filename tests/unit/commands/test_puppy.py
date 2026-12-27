@@ -4,6 +4,7 @@ import pytest
 from bot.domain.commands.puppy import PuppyCommand
 from bot.domain.models.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 DOG_API_URL = 'https://dog.ceo/api/breeds/image/random'
 CAT_API_URL = 'https://cataas.com/cat?json=true'
@@ -11,7 +12,7 @@ CAT_API_URL = 'https://cataas.com/cat?json=true'
 
 @pytest.fixture
 def command():
-    return PuppyCommand()
+    return wired(PuppyCommand)
 
 
 class TestMatches:

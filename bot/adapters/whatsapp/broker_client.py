@@ -15,7 +15,7 @@ from typing import Any, ClassVar
 
 from bot.data.broker_topology import COMMANDS_EXCHANGE
 from bot.domain.exceptions import GatewayTimeoutError, MediaUnavailableError
-from bot.ports.broker_port import BrokerPort
+from bot.ports.platform.broker_port import BrokerPort
 
 
 class BrokerWhatsAppClient:

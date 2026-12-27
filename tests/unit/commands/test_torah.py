@@ -4,13 +4,14 @@ import pytest
 from bot.domain.commands.torah import TorahCommand
 from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/t'
 
 
 @pytest.fixture
 def command():
-    return TorahCommand()
+    return wired(TorahCommand)
 
 
 def _sefaria_response(**overrides):

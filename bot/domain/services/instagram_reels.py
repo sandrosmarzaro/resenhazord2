@@ -2,7 +2,7 @@ import json
 from typing import ClassVar
 
 from bot.data.browser_headers import BROWSER_HEADERS
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 
 class InstagramReels:
@@ -16,17 +16,19 @@ class InstagramReels:
     FEED_MARKER: ClassVar[str] = '"xig_logged_out_reels_feed":'
     REEL_URL: ClassVar[str] = 'https://www.instagram.com/reel/{code}/'
 
-    @classmethod
-    async def feed(cls) -> list[str]:
-        page = await HttpClient.get(cls.FEED_URL, headers=cls.PAGE_HEADERS)
+    def __init__(self, http: HttpPort) -> None:
+        self._http = http
+
+    async def feed(self) -> list[str]:
+        page = await self._http.get(self.FEED_URL, headers=self.PAGE_HEADERS)
         page.raise_for_status()
-        start = page.text.find(cls.FEED_MARKER)
+        start = page.text.find(self.FEED_MARKER)
         if start < 0:
             msg = 'Instagram Reels page opened no feed'
             raise RuntimeError(msg)
 
-        feed, _ = json.JSONDecoder().raw_decode(page.text, start + len(cls.FEED_MARKER))
+        feed, _ = json.JSONDecoder().raw_decode(page.text, start + len(self.FEED_MARKER))
         if not feed['edges']:
             msg = 'Instagram Reels feed came back empty'
             raise RuntimeError(msg)
-        return [cls.REEL_URL.format(code=edge['node']['code']) for edge in feed['edges']]
+        return [self.REEL_URL.format(code=edge['node']['code']) for edge in feed['edges']]

@@ -12,7 +12,7 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -22,6 +22,10 @@ class MagicTheGatheringCommand(Command):
     API_URL = 'https://api.magicthegathering.io/v1/cards'
     PAGE_SIZE = 100
     MAX_RETRIES = 5
+
+    def __init__(self, http: HttpPort) -> None:
+        super().__init__()
+        self._http = http
 
     @property
     def config(self) -> CommandConfig:
@@ -42,6 +46,7 @@ class MagicTheGatheringCommand(Command):
             if 'booster' in parsed.flags:
                 return await booster_reply(
                     data,
+                    self._http,
                     self._fetch_booster_items,
                     config=self.BOOSTER_CONFIG,
                     upstream=self.config.name,
@@ -79,7 +84,7 @@ class MagicTheGatheringCommand(Command):
         return '\n'.join(lines)
 
     async def _fetch_total_pages(self) -> int:
-        response = await HttpClient.get(f'{self.API_URL}?pageSize={self.PAGE_SIZE}')
+        response = await self._http.get(f'{self.API_URL}?pageSize={self.PAGE_SIZE}')
         response.raise_for_status()
         total_count = int(response.headers['total-count'])
         return math.ceil(total_count / self.PAGE_SIZE)
@@ -87,7 +92,7 @@ class MagicTheGatheringCommand(Command):
     async def _fetch_single_card(self, total_pages: int) -> dict:
         for _ in range(self.MAX_RETRIES):
             page = random.randint(1, total_pages)
-            response = await HttpClient.get(f'{self.API_URL}?pageSize={self.PAGE_SIZE}&page={page}')
+            response = await self._http.get(f'{self.API_URL}?pageSize={self.PAGE_SIZE}&page={page}')
             response.raise_for_status()
             cards = response.json()['cards']
 
@@ -99,7 +104,7 @@ class MagicTheGatheringCommand(Command):
 
             card = random.choice(candidates)
 
-            head_resp = await HttpClient.get(card['imageUrl'], follow_redirects=True)
+            head_resp = await self._http.get(card['imageUrl'], follow_redirects=True)
             if 'card_back' not in str(head_resp.url):
                 return card
 

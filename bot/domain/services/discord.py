@@ -5,7 +5,7 @@ import unicodedata
 
 import structlog
 
-from bot.infrastructure.http_client import HttpClient
+from bot.ports.outside.http_port import HttpPort
 
 logger = structlog.get_logger()
 
@@ -15,9 +15,10 @@ class DiscordService:
     TEXT_CHANNEL_TYPE = 0
     BASE_URL = 'https://discord.com/api/v10'
 
-    def __init__(self, token: str, guild_id: str) -> None:
-        self._headers = {'Authorization': f'Bot {token}'}
-        self._guild_id = guild_id
+    def __init__(self, http: HttpPort, discord_token: str, discord_drive_guild_id: str) -> None:
+        self._http = http
+        self._headers = {'Authorization': f'Bot {discord_token}'}
+        self._guild_id = discord_drive_guild_id
 
     @staticmethod
     def _normalize(name: str) -> str:
@@ -32,7 +33,7 @@ class DiscordService:
 
     async def get_channels(self) -> list[dict]:
         url = f'{self.BASE_URL}/guilds/{self._guild_id}/channels'
-        response = await HttpClient.get(url, headers=self._headers)
+        response = await self._http.get(url, headers=self._headers)
         response.raise_for_status()
         return response.json()
 
@@ -60,7 +61,7 @@ class DiscordService:
 
     async def create_category(self, name: str) -> dict:
         url = f'{self.BASE_URL}/guilds/{self._guild_id}/channels'
-        response = await HttpClient.post(
+        response = await self._http.post(
             url,
             json={'name': self._normalize(name), 'type': self.CATEGORY_TYPE},
             headers=self._headers,
@@ -70,7 +71,7 @@ class DiscordService:
 
     async def create_channel(self, name: str, parent_id: str) -> dict:
         url = f'{self.BASE_URL}/guilds/{self._guild_id}/channels'
-        response = await HttpClient.post(
+        response = await self._http.post(
             url,
             json={
                 'name': self._normalize(name),
@@ -84,7 +85,7 @@ class DiscordService:
 
     async def upload_media(self, channel_id: str, buffer: bytes, filename: str) -> None:
         url = f'{self.BASE_URL}/channels/{channel_id}/messages'
-        response = await HttpClient.post(
+        response = await self._http.post(
             url,
             files={'files[0]': (filename, buffer)},
             headers=self._headers,

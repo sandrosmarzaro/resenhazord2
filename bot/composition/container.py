@@ -14,7 +14,7 @@ class UnavailableError(LookupError):
 
 class Container:
     def __init__(self, instances: Mapping[type, object], values: Mapping[str, object]) -> None:
-        self._instances = instances
+        self._instances = dict(instances)
         self._values = values
 
     def build[T](self, cls: type[T]) -> T:
@@ -39,7 +39,9 @@ class Container:
         has_default = parameter.default is not parameter.empty
         if has_default or not inspect.isclass(kind) or kind.__module__ == 'builtins':
             return _MISSING
-        return self.build(kind)
+        # Shared, so everyone who asks for it also shares its cache.
+        self._instances[kind] = self.build(kind)
+        return self._instances[kind]
 
     @staticmethod
     def _unwrap(annotation: Any) -> tuple[Any, bool]:

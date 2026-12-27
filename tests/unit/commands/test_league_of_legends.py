@@ -4,8 +4,9 @@ from structlog.testing import capture_logs
 
 from bot.domain.commands.league_of_legends import LeagueOfLegendsCommand
 from bot.domain.models.message import ImageContent, TextContent
-from bot.infrastructure.opgg_client import OpggClient, OpggMcpError
+from bot.domain.services.opgg_client import OpggClient, OpggMcpError
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 VERSIONS_URL = 'https://ddragon.leagueoflegends.com/api/versions.json'
 
@@ -25,7 +26,7 @@ MOCK_CHAMPIONS = {
 
 @pytest.fixture
 def command():
-    return LeagueOfLegendsCommand(OpggClient('https://mcp-api.op.gg/mcp'))
+    return wired(LeagueOfLegendsCommand, opgg_mcp_url='https://mcp-api.op.gg/mcp')
 
 
 class TestMatches:

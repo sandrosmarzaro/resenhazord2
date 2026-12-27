@@ -12,13 +12,14 @@ from bot.domain.models.download_target import DownloadTarget
 from bot.domain.models.message import Buffer, ImageContent, VideoContent
 from bot.domain.services.ytdlp import YtDlpService
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 DISCORD_GUILD_CAP = 25 * DownloadTarget.MIB
 
 
 @pytest.fixture
 def command():
-    return DownloadCommand()
+    return wired(DownloadCommand)
 
 
 class TestMatches:
@@ -148,7 +149,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_takes_the_cap_the_platform_set(self, tmp_path, mock_ytdlp):
-        command = DownloadCommand(spool=tmp_path)
+        command = wired(DownloadCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',dl https://x.com/i/status/123', reply_media_max_bytes=WHATSAPP_VIDEO_MAX_BYTES
         )
@@ -169,7 +170,7 @@ class TestRun:
     async def test_leaves_the_video_in_the_spool_unread(
         self, tmp_path, mock_ytdlp, mocker, platform, cap
     ):
-        command = DownloadCommand(spool=tmp_path)
+        command = wired(DownloadCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(
             text=',dl https://x.com/i/status/123', platform=platform, reply_media_max_bytes=cap
         )
@@ -183,7 +184,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_keeps_the_inline_cap_when_the_platform_sets_none(self, tmp_path, mock_ytdlp):
-        command = DownloadCommand(spool=tmp_path)
+        command = wired(DownloadCommand, spool=tmp_path)
         data = GroupCommandDataFactory.build(text=',dl https://x.com/i/status/123')
         mock_exec = mock_ytdlp(
             calls=[(b'Title\n', b'', 0), (b'video-data', b'', 0)],
@@ -269,7 +270,7 @@ class TestSilentVideo:
 class TestByReference:
     @pytest.fixture
     def command(self, tmp_path):
-        return DownloadCommand(spool=tmp_path)
+        return wired(DownloadCommand, spool=tmp_path)
 
     def _data(
         self, text: str = ',dl https://x.com/a/status/1', cap: int = WHATSAPP_VIDEO_MAX_BYTES
@@ -687,7 +688,7 @@ class TestYouTube:
 
     @pytest.mark.anyio
     async def test_passes_cookies_to_the_merge(self, youtube):
-        command = DownloadCommand(cookies_path='/secrets/cookies.txt')
+        command = wired(DownloadCommand, cookies_path='/secrets/cookies.txt')
         data = GroupCommandDataFactory.build(text=',dl https://youtu.be/abc')
 
         await command.run(data)
@@ -717,7 +718,7 @@ class TestYouTube:
 class TestCookies:
     @pytest.mark.anyio
     async def test_passes_cookies_to_both_subprocesses(self, mock_ytdlp):
-        command = DownloadCommand(cookies_path='/secrets/cookies.txt')
+        command = wired(DownloadCommand, cookies_path='/secrets/cookies.txt')
         data = GroupCommandDataFactory.build(text=',dl https://instagram.com/reel/abc')
         mock_exec = mock_ytdlp(
             calls=[

@@ -6,6 +6,7 @@ from PIL import Image
 from bot.domain.commands.extract import ExtractCommand
 from bot.domain.services.sticker.sticker_video import StickerVideo
 from tests.factories.command_data import GroupCommandDataFactory
+from tests.wiring import wired
 
 MESSAGE_ID = 'MSG_99'
 
@@ -24,7 +25,7 @@ def _make_webp(*, animated: bool = False) -> bytes:
 
 @pytest.fixture
 def command(mock_whatsapp):
-    cmd = ExtractCommand()
+    cmd = wired(ExtractCommand)
     cmd._whatsapp = mock_whatsapp
     return cmd
 

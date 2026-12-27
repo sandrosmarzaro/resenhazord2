@@ -7,6 +7,7 @@ from bot.domain.commands.car import CarCommand
 from bot.domain.models.message import Buffer, ImageContent, TextContent
 from bot.domain.services.car_model_name import CarModelName
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
+from tests.wiring import wired
 
 MOCK_MODELS = {
     'modelos': [
@@ -43,7 +44,7 @@ MOCK_WIKI_RESPONSE = {
 
 @pytest.fixture
 def command():
-    return CarCommand()
+    return wired(CarCommand)
 
 
 @pytest.fixture

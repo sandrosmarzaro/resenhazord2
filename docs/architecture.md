@@ -28,7 +28,11 @@ resenhazord2/
       sentry.py                  sentry_sdk.init with FastApiIntegration
       http_client.py             Singleton httpx client with retries
       platform_supervisor.py     Connects each chat platform in isolation, with retry
-    ports/                       Protocols the domain depends on (DiscordPort, TelegramPort, ...)
+    ports/                       Protocols the domain depends on
+      agent/                     LLM, prompts, examples, token budget
+      platform/                  WhatsApp, Discord, Telegram and the broker
+      outside/                   HTTP, downloads and child processes
+      storage/                   Stores
     main.py                      uvicorn entry point: init structlog, Sentry, OTel
     settings.py                  pydantic-settings from .env
   gateway/                       Bun + TypeScript — WhatsApp adapter only
@@ -198,7 +202,7 @@ builds the one the bot uses.
 `@`-mentions and DMs route to an LLM agent that maps natural language to a command. Design:
 [prd-agentic-command-mapping.md](prd-agentic-command-mapping.md) + ADRs 0007–0011.
 
-Three ports (`bot/ports/`) keep the frameworks out of the domain:
+Three ports (`bot/ports/agent/`) keep the frameworks out of the domain:
 
 - **`LLMProviderPort`** → `LangChainProvider` (Groq, then Gemini, `bind_tools`).
   When both fail, their SDK errors become one `LLMProviderError`.
@@ -253,7 +257,13 @@ conversation per 10 min).
 
 ## Ports & Adapters
 
-Python ports live under `bot/ports/` and `bot/adapters/whatsapp/port.py`:
+Python ports live under `bot/ports/`. A command or a domain service asks for a port in its
+constructor and `bot/composition` hands it the adapter, so the domain imports no
+infrastructure:
+
+- **`HttpPort`**, **`DownloadPort`** and **`ProcessPort`**: what reaches the network or runs a
+  binary. In a unit test, `wired(SomeCommand)` (`tests/wiring.py`) builds the class with the
+  real client, and `respx` answers in place of the network.
 
 - **`WhatsAppPort`** — operations the WhatsApp gateway exposes: `send_message`,
   `group_metadata`, `group_participants_update`, `on_whatsapp`,
