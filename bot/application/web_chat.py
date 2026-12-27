@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from functools import singledispatchmethod
 from typing import ClassVar
 
 import httpx
@@ -15,7 +16,7 @@ from bot.domain.exceptions import BotError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.media_source import Buffer, MediaUrl
-from bot.domain.models.message import BotMessage, ImageContent, TextContent
+from bot.domain.models.message import ImageContent, TextContent
 from bot.domain.models.moment import Origin
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
 from bot.infrastructure.http_client import HttpClient, ResponseTooLargeError
@@ -94,7 +95,7 @@ class WebChat:
         try:
             async with asyncio.timeout(self.TIMEOUT_SECONDS):
                 messages = await command.run(data)
-                parts = [await self._part(message) for message in messages]
+                parts = [await self._part(message.content) for message in messages]
                 return tuple(parts)
         except BotError as error:
             return (Part(error.user_message),)
@@ -106,16 +107,15 @@ class WebChat:
             logger.warning('web_chat_failed', command=command.config.name, error_type=error_type)
             return (Part(self._BROKEN_TEXT),)
 
-    async def _part(self, message: BotMessage) -> Part:
-        content = message.content
-        if isinstance(content, TextContent):
-            return Part(content.text)
-        if isinstance(content, ImageContent):
-            return await self._image(content)
-        if isinstance(content, AudioContent):
-            return await self._audio(content)
+    @singledispatchmethod
+    async def _part(self, content: object) -> Part:
         raise TypeError(type(content).__name__)
 
+    @_part.register
+    async def _text(self, content: TextContent) -> Part:
+        return Part(content.text)
+
+    @_part.register
     async def _image(self, content: ImageContent) -> Part:
         caption = content.caption or ''
         try:
@@ -123,6 +123,7 @@ class WebChat:
         except httpx.HTTPError, ResponseTooLargeError:
             return Part(f'{caption}\n\n{self._NO_IMAGE_TEXT}'.strip())
 
+    @_part.register
     async def _audio(self, content: AudioContent) -> Part:
         try:
             return Part(audio=await self._media(content.source, self.AUDIO_MAX_BYTES))

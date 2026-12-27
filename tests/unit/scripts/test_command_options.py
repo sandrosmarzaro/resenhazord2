@@ -54,3 +54,9 @@ def test_the_bot_takes_what_the_chat_offers(name, value):
         assert parsed.rest in LOOKED_UP[name]
     else:
         assert not parsed.rest or config.args_label
+
+
+def test_a_sentence_keeps_its_words_before_the_language():
+    parsed = CommandParser(COMMANDS['áudio']).parse(',áudio Bom dia, pessoal, hoje tem es-es')
+
+    assert (parsed.rest, parsed.options['lang']) == ('Bom dia, pessoal, hoje tem', 'es-es')
