@@ -115,3 +115,21 @@ class TestBuildUnavailable:
 
         assert isinstance(messages[0].content, ImageContent)
         assert [log['upstream'] for log in logs if log['event'] == 'upstream_failed'] == ['op.gg']
+
+
+class TestBuild:
+    @pytest.mark.anyio
+    async def test_shows_the_build_in_place_of_random_spells(self, command, respx_mock, mocker):
+        data = GroupCommandDataFactory.build(text=', lol build')
+        respx_mock.get(VERSIONS_URL).mock(return_value=httpx.Response(200, json=['14.1.1']))
+        respx_mock.get(url__startswith='https://ddragon.leagueoflegends.com/cdn/').mock(
+            return_value=httpx.Response(200, json=MOCK_CHAMPIONS)
+        )
+        analysis = {'lolgetchampionanalysis': {'data': {'summoner_spells': {'ids': [4, 12]}}}}
+        mocker.patch.object(OpggClient, 'get_champion_analysis', return_value=analysis)
+
+        messages = await command.run(data)
+
+        assert messages[0].content.caption.endswith(
+            '\n\n🧙‍♂️ ✨ Flash  🌀 Teleport\n\n> A vastayan with fox-like features.'
+        )
