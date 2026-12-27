@@ -71,6 +71,25 @@ describe('choosing the language', () => {
     expect(window.location.pathname).toBe('/login');
   });
 
+  it('works in a browser that stores nothing', async () => {
+    browser('en-US');
+    const refuse = () => {
+      throw new DOMException('Denied', 'SecurityError');
+    };
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(refuse);
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
+    onTestFinished(() => {
+      read.mockRestore();
+      write.mockRestore();
+    });
+    open('/commands');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Read it in English' }));
+
+    await screen.findByRole('heading', { name: 'Every command of the bot' });
+    expect(offer()).toBeNull();
+  });
+
   it('is not offered where there is only Portuguese', async () => {
     server.use(
       http.get('*/v1/ops/platforms', () => new HttpResponse(null, { status: 403 })),

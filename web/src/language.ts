@@ -18,8 +18,23 @@ const listen = (changed: () => void) => {
   return () => void listeners.delete(changed);
 };
 
+// For the browsers set to store nothing, where touching the storage throws.
+let unstored: string | null = null;
+
+const stored = () => {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return unstored;
+  }
+};
+
 export function chooseLanguage(language: Language) {
-  localStorage.setItem(KEY, language);
+  try {
+    localStorage.setItem(KEY, language);
+  } catch {
+    unstored = language;
+  }
   listeners.forEach((changed) => changed());
 }
 
@@ -27,7 +42,7 @@ export function chooseLanguage(language: Language) {
 export const useChosenLanguage = () =>
   useSyncExternalStore(
     listen,
-    () => languages.find((language) => language === localStorage.getItem(KEY)),
+    () => languages.find((language) => language === stored()),
     () => undefined,
   );
 
