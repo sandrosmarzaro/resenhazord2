@@ -36,9 +36,11 @@ from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
 from bot.adapters.http.endpoints.v1.staff import router as staff_router
 from bot.adapters.http.endpoints.v1.stats import router as stats_router
 from bot.adapters.http.endpoints.v1.traffic import router as traffic_router
+from bot.adapters.http.endpoints.v1.web_chat import router as web_chat_router
 from bot.adapters.http.endpoints.v1.whatsapp import router as whatsapp_router
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
+from bot.adapters.http.web_chat_access import WebChatAccess
 from bot.adapters.telegram.bot import TelegramBot
 from bot.adapters.whatsapp.announcements import WhatsAppAnnouncements
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
@@ -69,6 +71,7 @@ from bot.application.throttled_agent import ThrottledAgent
 from bot.application.traffic_report import TrafficReport
 from bot.application.usage_counter import UsageCounter
 from bot.application.usage_report import UsageReport
+from bot.application.web_chat import WebChat
 from bot.domain.commands.base import Platform
 from bot.domain.services.group_welcome import GroupWelcomeService
 from bot.domain.services.steal_group import StealGroupService
@@ -93,7 +96,10 @@ from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
 from bot.infrastructure.runtime_metrics import LoopLagMonitor
 from bot.infrastructure.schema_migrator import SchemaMigrator
 from bot.infrastructure.session_tokens import SessionTokens
+from bot.infrastructure.turnstile import Turnstile
 from bot.infrastructure.usage_store import SqlUsageStore
+from bot.infrastructure.visitor_limit import VisitorLimit
+from bot.infrastructure.visitor_tokens import VisitorTokens
 from bot.infrastructure.whatsapp_link import WhatsAppLink
 from bot.infrastructure.write_limit import WriteLimit
 from bot.ports.agent_orchestrator_port import AgentOrchestratorPort
@@ -196,6 +202,19 @@ def _member_auth(core: BotCore) -> MemberAuth | None:
         WriteLimit(redis),
         core.roles,
         MemberGroups(SqlChatStore().names, core.roles, core.group_names, core.config),
+        settings.web_origin,
+    )
+
+
+def _web_chat(core: BotCore) -> WebChatAccess | None:
+    redis = _redis()
+    if redis is None or not settings.web_chat_ready:
+        return None
+    return WebChatAccess(
+        WebChat(core.registry, core.config.switches),
+        Turnstile(settings.turnstile_site_key, settings.turnstile_secret),
+        VisitorTokens(settings.jwt_secret.encode()),
+        VisitorLimit(redis),
         settings.web_origin,
     )
 
@@ -327,10 +346,10 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     fastapi_app.state.traffic_report = _traffic_report()
     core = register_all_commands(media_spool=spool.path)
     fastapi_app.state.member_auth = _member_auth(core)
+    fastapi_app.state.web_chat = _web_chat(core)
     fastapi_app.state.chat_settings = core.chat_settings
     fastapi_app.state.group_names = core.group_names
-    chats = ChatDirectory(SqlChatStore())
-    fastapi_app.state.chats = chats
+    fastapi_app.state.chats = chats = ChatDirectory(SqlChatStore())
     announcements = _announcements()
     fastapi_app.state.announcements = announcements
     fastapi_app.state.owner_contact = _owner_contact()
@@ -410,6 +429,7 @@ app.include_router(config_router)
 app.include_router(owner_router)
 app.include_router(staff_router)
 app.include_router(stats_router)
+app.include_router(web_chat_router)
 app.include_router(suggestions_router)
 app.include_router(curation_router)
 app.include_router(audit_router)

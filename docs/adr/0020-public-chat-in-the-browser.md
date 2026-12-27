@@ -15,8 +15,9 @@ the machine that also serves the groups.
 
 Most commands declare `Platform.ALL`, so adding the browser to that enum would open every one of
 them to the public, along with whatever is written later. The chat runs only the names in a table
-in `bot/data/`. It takes the command from the same `CommandRegistry` and asks the same
-`CommandGate`, so the switches and maintenance hold there too. It never reaches the agent.
+in `bot/data/`. It takes the command from the same `CommandRegistry` and reads the same switches,
+so a command turned off and maintenance hold there too. It skips `CommandGate`, whose other checks
+are about chats, blocked people and devs, and it never reaches the agent.
 
 The chat's own switch is a flag, stored as the agent's is.
 
@@ -77,7 +78,8 @@ chats are counted the same way, which doesn't tell who uses the bot in private.
 
 - The address is personal data under the LGPD. Only the owner's screen shows it, and it expires. The
   owner chose not to put a notice in the chat.
-- New settings: the Turnstile secret in the core's `.env`, and its public key in the front.
+- New settings in the core's `.env`: `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. The API gives the
+  front the first, which is public. Without them there is no chat.
 - The content policy opens to `challenges.cloudflare.com` for scripts and frames.
 - The country of a hidden sender depends on the group owner's number, which WhatsApp may hide too.
   Then it is unknown.
