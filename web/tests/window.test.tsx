@@ -106,3 +106,14 @@ describe('dragging a window', () => {
     expect(windowOf('Resenhazord').style.translate).toBe('');
   });
 });
+
+it.each(['/login', '/nada'])('a message at %s does not repeat its icon', async (address) => {
+  open(address);
+
+  const { innerHTML } = await screen.findByRole('main');
+  const [bar, body] = innerHTML.match(/<svg.*?<\/svg>/gs) ?? [];
+
+  const drawing = (icon = '') => icon.replace(/<svg[^>]*>/, '');
+  expect(drawing(bar)).not.toBe('');
+  expect(drawing(bar)).not.toBe(drawing(body));
+});
