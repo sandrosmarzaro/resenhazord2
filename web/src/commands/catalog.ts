@@ -6,6 +6,8 @@ type Schemas = components['schemas'];
 
 export type CommandPage = Omit<Guide, 'called'> & {
   slug: string;
+  /** The bot's own name for it. */
+  key: string;
   /** The name shown, and the other ways to call it. */
   name: string;
   aliases: string[];
@@ -28,6 +30,7 @@ export const commands: CommandPage[] = listed
     return {
       ...guide,
       name,
+      key: command.name,
       slug: slugOf(name),
       aliases: [command.name, ...command.aliases].filter((alias) => alias !== name),
       category: command.category as Schemas['Category'],

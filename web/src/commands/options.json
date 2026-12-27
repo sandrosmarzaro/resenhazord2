@@ -1,0 +1,292 @@
+{
+  "anime": [
+    {
+      "label": "Só entre os melhores",
+      "hint": "100",
+      "before": "top "
+    }
+  ],
+  "bandeira": [
+    {
+      "label": "Detalhes",
+      "values": [
+        {
+          "value": "detail",
+          "label": "Com detalhes"
+        }
+      ]
+    }
+  ],
+  "bicho": [
+    {
+      "label": "Estado",
+      "values": [
+        {
+          "value": "rio",
+          "label": "Rio de Janeiro"
+        },
+        {
+          "value": "sp",
+          "label": "São Paulo"
+        },
+        {
+          "value": "mg",
+          "label": "Minas Gerais"
+        },
+        {
+          "value": "ba",
+          "label": "Bahia"
+        },
+        {
+          "value": "go",
+          "label": "Goiás"
+        },
+        {
+          "value": "ce",
+          "label": "Ceará"
+        }
+      ]
+    }
+  ],
+  "bíblia": [
+    {
+      "label": "Trecho",
+      "hint": "João 3:16"
+    }
+  ],
+  "carro": [
+    {
+      "label": "Fonte",
+      "values": [
+        {
+          "value": "wiki",
+          "label": "Wikipédia"
+        }
+      ]
+    }
+  ],
+  "fato": [
+    {
+      "label": "De quando",
+      "values": [
+        {
+          "value": "hoje",
+          "label": "De hoje"
+        }
+      ]
+    }
+  ],
+  "filme": [
+    {
+      "label": "Só entre os melhores",
+      "hint": "100",
+      "before": "top "
+    }
+  ],
+  "horóscopo": [
+    {
+      "label": "Signo",
+      "required": true,
+      "values": [
+        {
+          "value": "áries",
+          "label": "Áries"
+        },
+        {
+          "value": "touro",
+          "label": "Touro"
+        },
+        {
+          "value": "gêmeos",
+          "label": "Gêmeos"
+        },
+        {
+          "value": "câncer",
+          "label": "Câncer"
+        },
+        {
+          "value": "leão",
+          "label": "Leão"
+        },
+        {
+          "value": "virgem",
+          "label": "Virgem"
+        },
+        {
+          "value": "libra",
+          "label": "Libra"
+        },
+        {
+          "value": "escorpião",
+          "label": "Escorpião"
+        },
+        {
+          "value": "sagitário",
+          "label": "Sagitário"
+        },
+        {
+          "value": "capricórnio",
+          "label": "Capricórnio"
+        },
+        {
+          "value": "aquário",
+          "label": "Aquário"
+        },
+        {
+          "value": "peixes",
+          "label": "Peixes"
+        }
+      ]
+    }
+  ],
+  "menu": [
+    {
+      "label": "Comando",
+      "hint": "placar"
+    }
+  ],
+  "moeda": [
+    {
+      "label": "Valor",
+      "hint": "50"
+    },
+    {
+      "label": "Moeda",
+      "values": [
+        {
+          "value": "dolar",
+          "label": "Dólar"
+        },
+        {
+          "value": "euro",
+          "label": "Euro"
+        },
+        {
+          "value": "libra",
+          "label": "Libra"
+        },
+        {
+          "value": "peso",
+          "label": "Peso argentino"
+        },
+        {
+          "value": "bitcoin",
+          "label": "Bitcoin"
+        },
+        {
+          "value": "ethereum",
+          "label": "Ethereum"
+        },
+        {
+          "value": "ouro",
+          "label": "Ouro"
+        },
+        {
+          "value": "robux",
+          "label": "Robux"
+        }
+      ]
+    }
+  ],
+  "placar": [
+    {
+      "label": "Quais jogos",
+      "values": [
+        {
+          "value": "now",
+          "label": "Ao vivo"
+        },
+        {
+          "value": "next",
+          "label": "Próximos"
+        },
+        {
+          "value": "past",
+          "label": "Encerrados"
+        }
+      ]
+    }
+  ],
+  "pokémon": [
+    {
+      "label": "Quantos",
+      "values": [
+        {
+          "value": "team",
+          "label": "Um time inteiro"
+        }
+      ]
+    }
+  ],
+  "puppy": [
+    {
+      "label": "Bicho",
+      "values": [
+        {
+          "value": "dog",
+          "label": "Cachorro"
+        },
+        {
+          "value": "cat",
+          "label": "Gato"
+        }
+      ]
+    }
+  ],
+  "tabela": [
+    {
+      "label": "Liga",
+      "values": [
+        {
+          "value": "br",
+          "label": "Brasileirão"
+        },
+        {
+          "value": "pl",
+          "label": "Inglês"
+        },
+        {
+          "value": "la",
+          "label": "Espanhol"
+        },
+        {
+          "value": "sa",
+          "label": "Italiano"
+        },
+        {
+          "value": "bl",
+          "label": "Alemão"
+        },
+        {
+          "value": "l1",
+          "label": "Francês"
+        },
+        {
+          "value": "ar",
+          "label": "Argentino"
+        },
+        {
+          "value": "uy",
+          "label": "Uruguaio"
+        },
+        {
+          "value": "ec",
+          "label": "Equatoriano"
+        }
+      ]
+    },
+    {
+      "label": "Zona",
+      "values": [
+        {
+          "value": "g4",
+          "label": "Topo da tabela"
+        },
+        {
+          "value": "z4",
+          "label": "Rebaixamento"
+        }
+      ]
+    }
+  ]
+}

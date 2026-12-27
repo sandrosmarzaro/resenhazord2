@@ -1,0 +1,42 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from bot.application.register_commands import register_all_commands
+from bot.data.currency import ASSET_NAMES, ROBUX
+from bot.data.horoscope import SIGN_LOOKUP
+from bot.data.web_chat import WEB_COMMANDS
+from bot.domain.parsers.command_parser import CommandParser
+from bot.settings import Settings
+
+OPTIONS = json.loads(Path('web/src/commands/options.json').read_text(encoding='utf-8'))
+COMMANDS = {
+    command.config.name: command.config
+    for command in register_all_commands(Settings.model_construct()).registry.get_all()
+}
+# These take free text, and look the value up in a table of their own.
+LOOKED_UP = {'horóscopo': SIGN_LOOKUP, 'moeda': {*ASSET_NAMES, ROBUX.casefold()}}
+
+OFFERED = [
+    (name, option.get('before', '') + value['value'])
+    for name, options in OPTIONS.items()
+    for option in options
+    for value in option.get('values', [{'value': option.get('hint')}])
+]
+
+
+def test_only_what_runs_in_the_chat_has_options():
+    assert OPTIONS.keys() <= WEB_COMMANDS
+
+
+@pytest.mark.parametrize(('name', 'value'), OFFERED)
+def test_the_bot_takes_what_the_chat_offers(name, value):
+    config = COMMANDS[name]
+
+    parsed = CommandParser(config).parse(f',{name} {value}')
+
+    if name in LOOKED_UP and not value.isdecimal():
+        assert parsed.rest in LOOKED_UP[name]
+    else:
+        assert not parsed.rest or config.args_label
