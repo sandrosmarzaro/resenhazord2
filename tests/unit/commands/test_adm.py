@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.commands.adm import AdmCommand
+from bot.domain.commands.group.adm import AdmCommand
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 CHAT_JID = '120363044041082732@g.us'

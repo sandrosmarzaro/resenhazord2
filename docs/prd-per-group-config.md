@@ -134,7 +134,7 @@ Config is read on every message but changes only on a `,config` write.
 
 ## 9. Write path — the `,config` command
 
-An `ADMIN`-scoped, admin-gated command in `bot/domain/commands/config.py`. The target
+An `ADMIN`-scoped, admin-gated command in `bot/domain/commands/group/config.py`. The target
 of a verb is a single command name **or** a subtype, resolved uniformly (verb-first):
 
 ```

@@ -6,8 +6,8 @@ from uuid import UUID
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
-from bot.domain.models.curation_item import CurationItem, CurationSource
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.agent.curation_item import CurationItem, CurationSource
+from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.infrastructure.agent.curation_tables import AgentExampleRow, CurationItemRow
 from bot.infrastructure.database.database import Database
 

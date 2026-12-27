@@ -9,7 +9,7 @@ import pytest
 from bot.data.football import BR_TIMEZONE
 from bot.data.market_dataset import MARKET_DATASET_URL
 from bot.domain.models.football import PlayerProfile, TmPlayer, TmSquadStats
-from bot.domain.services.market_dataset import MarketDataset, format_euros
+from bot.domain.services.football.market_dataset import MarketDataset, format_euros
 from tests.wiring import wired
 
 _PLAYERS_URL = MARKET_DATASET_URL.format(table='players')
@@ -254,7 +254,9 @@ class TestSeason:
     @pytest.mark.anyio
     async def test_alerts_when_the_dump_is_seasons_behind(self, dataset, dataset_routes, mocker):
         dataset_routes(season='2020')
-        alert = mocker.patch('bot.domain.services.market_dataset.sentry_sdk.capture_message')
+        alert = mocker.patch(
+            'bot.domain.services.football.market_dataset.sentry_sdk.capture_message'
+        )
 
         await dataset.players()
 
@@ -263,7 +265,9 @@ class TestSeason:
     @pytest.mark.anyio
     async def test_current_season_raises_no_alert(self, dataset, dataset_routes, mocker):
         dataset_routes(season='2999')
-        alert = mocker.patch('bot.domain.services.market_dataset.sentry_sdk.capture_message')
+        alert = mocker.patch(
+            'bot.domain.services.football.market_dataset.sentry_sdk.capture_message'
+        )
 
         await dataset.players()
 

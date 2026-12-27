@@ -4,7 +4,7 @@ from datetime import datetime, time, timedelta
 from typing import ClassVar, Protocol
 from zoneinfo import ZoneInfo
 
-from bot.domain.models.link_state import LinkState, LinkStatus
+from bot.domain.models.chats.link_state import LinkState, LinkStatus
 
 
 class SessionLostError(Exception):

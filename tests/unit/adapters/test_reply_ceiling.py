@@ -8,8 +8,8 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.adapters.broker.reply_ceiling import ReplyCeiling
+from bot.domain.models.contents.message import BotMessage, Buffer, SpooledFile, VideoContent
 from bot.domain.models.contents.sticker_content import StickerContent
-from bot.domain.models.message import BotMessage, Buffer, SpooledFile, VideoContent
 from bot.infrastructure.outside.media_links import MediaLinks
 
 MIB = 1024 * 1024

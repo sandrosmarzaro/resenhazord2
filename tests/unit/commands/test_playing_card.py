@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from bot.domain.commands.playing_card import PlayingCardCommand
-from bot.domain.models.message import ImageContent
+from bot.domain.commands.games.playing_card import PlayingCardCommand
+from bot.domain.models.contents.message import ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

@@ -12,9 +12,9 @@ from bot.domain.exceptions import (
     MediaNotFoundError,
     VideoRemuxError,
 )
-from bot.domain.models.download_target import DownloadTarget
-from bot.domain.services.mp4_remux import Mp4Remux
-from bot.domain.services.redgifs import RedGifs
+from bot.domain.models.media.download_target import DownloadTarget
+from bot.domain.services.adult.redgifs import RedGifs
+from bot.domain.services.media.mp4_remux import Mp4Remux
 from tests.wiring import wired
 
 AUTH_URL = 'https://api.redgifs.com/v2/auth/temporary'

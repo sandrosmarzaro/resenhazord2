@@ -1,6 +1,6 @@
 import structlog
 
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
 from bot.ports.agent.agent_orchestrator_port import AgentOrchestratorPort
 from bot.ports.agent.agent_rate_limiter_port import AgentRateLimiterPort
 

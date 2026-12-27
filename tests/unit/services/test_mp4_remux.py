@@ -8,8 +8,8 @@ from PIL import Image
 
 from bot.adapters.whatsapp.video_thumbnail import VideoThumbnail
 from bot.domain.exceptions import VideoRemuxError
-from bot.domain.models.message import BotMessage, SpooledFile, VideoContent
-from bot.domain.services.mp4_remux import Mp4Remux
+from bot.domain.models.contents.message import BotMessage, SpooledFile, VideoContent
+from bot.domain.services.media.mp4_remux import Mp4Remux
 from tests.wiring import wired
 
 FFMPEG = 'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec'

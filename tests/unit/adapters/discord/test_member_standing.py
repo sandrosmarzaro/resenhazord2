@@ -2,7 +2,7 @@ import discord
 import pytest
 
 from bot.adapters.discord.member_standing import group_name, standing
-from bot.domain.models.member_session import MemberRole
+from bot.domain.models.people.member_session import MemberRole
 
 
 @pytest.fixture

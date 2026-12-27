@@ -18,7 +18,7 @@ from bot.application.announcements.announcements import (
     NobodyToTellError,
 )
 from bot.application.announcements.announcer import Announcer, NotShownError
-from bot.domain.models.announcement import (
+from bot.domain.models.chats.announcement import (
     Announcement,
     Attachment,
     AttachmentKind,

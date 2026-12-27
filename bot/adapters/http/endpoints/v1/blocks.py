@@ -13,8 +13,8 @@ from bot.adapters.http.schemas import BlockBody, ListedBlock, NamedGroup
 from bot.adapters.http.staff_auth import Staff, staff, staff_with
 from bot.application.chats.people import People
 from bot.domain.models.command.config import Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
-from bot.domain.models.owner_scope import OwnerScope
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
+from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.database.block_store import SqlBlockStore
 from bot.infrastructure.database.chat_store import SqlChatStore
 

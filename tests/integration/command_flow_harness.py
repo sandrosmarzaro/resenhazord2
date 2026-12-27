@@ -10,8 +10,8 @@ import structlog
 
 from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.data.broker_topology import COMMANDS_EXCHANGE, REPLIES_QUORUM_QUEUE, WHATSAPP_COMMAND_KEY
-from bot.domain.commands.ban import BanCommand
-from bot.domain.models.command_data import CommandData
+from bot.domain.commands.group.ban import BanCommand
+from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.broker.broker import RabbitBroker
 from bot.ports.platform.broker_port import Delivery
 

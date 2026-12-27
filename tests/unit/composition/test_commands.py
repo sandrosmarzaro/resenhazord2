@@ -7,10 +7,10 @@ from bot.composition.agent import build_agent_graph
 from bot.composition.commands import register_all_commands
 from bot.data.redgifs_media import RedGifsMedia
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.bug_report import BugReportCommand
+from bot.domain.commands.bot.bug_report import BugReportCommand
 from bot.domain.models.command.config import Platform
-from bot.domain.models.download_target import DownloadTarget
-from bot.domain.services.redgifs import RedGifs
+from bot.domain.models.media.download_target import DownloadTarget
+from bot.domain.services.adult.redgifs import RedGifs
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.agent.token_budget import TokenBudgetPolicy
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator

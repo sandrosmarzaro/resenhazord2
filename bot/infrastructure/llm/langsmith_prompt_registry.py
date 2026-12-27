@@ -4,7 +4,7 @@ import structlog
 from langsmith import Client
 from langsmith.utils import LangSmithError
 
-from bot.domain.models.system_prompt import SystemPrompt
+from bot.domain.models.agent.system_prompt import SystemPrompt
 from bot.ports.agent.prompt_registry_port import PromptRegistryError
 
 logger = structlog.get_logger()

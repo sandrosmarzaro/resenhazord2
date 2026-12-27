@@ -5,7 +5,7 @@ from typing import ClassVar
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.models.audit_entry import AuditEntry, Change
+from bot.domain.models.people.audit_entry import AuditEntry, Change
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.switch_tables import AuditEntryRow
 

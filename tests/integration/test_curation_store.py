@@ -5,8 +5,8 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import text
 
-from bot.domain.models.curation_item import CurationItem, CurationSource
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.agent.curation_item import CurationItem, CurationSource
+from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.infrastructure.agent.curation_store import SqlCurationStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base

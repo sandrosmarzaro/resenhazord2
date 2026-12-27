@@ -5,16 +5,16 @@ import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import text
 
-from bot.domain.models.announcement import (
+from bot.domain.models.chats.announcement import (
     Announcement,
     AnnouncementStatus,
     Attachment,
     DeliveryStatus,
     StopReason,
 )
-from bot.domain.models.chat_config import ChatKey, ChatPolicy, ChatType
+from bot.domain.models.chats.chat_config import ChatKey, ChatPolicy, ChatType
 from bot.domain.models.command.config import Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.announcements.audience_store import SqlAudienceStore
 from bot.infrastructure.announcements.contact_cipher import ContactCipher

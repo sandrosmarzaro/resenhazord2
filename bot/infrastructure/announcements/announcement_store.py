@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.models.announcement import (
+from bot.domain.models.chats.announcement import (
     Announcement,
     AnnouncementStatus,
     Attachment,
@@ -15,7 +15,7 @@ from bot.domain.models.announcement import (
     StopReason,
     Target,
 )
-from bot.domain.models.audit_entry import Change
+from bot.domain.models.people.audit_entry import Change
 from bot.infrastructure.announcements.announcement_closing import close_when_done
 from bot.infrastructure.announcements.announcement_reading import read_announcements
 from bot.infrastructure.announcements.announcement_tables import (

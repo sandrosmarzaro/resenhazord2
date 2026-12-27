@@ -6,8 +6,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from bot.domain.models.blocked_member import BlockedMember
-from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy
+from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy
+from bot.domain.models.people.blocked_member import BlockedMember
 from bot.infrastructure.database.config_tables import BlockedUserRow, ChatRow, CommandOverrideRow
 from bot.infrastructure.database.database import Database
 

@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from bot.domain.commands.birthday import BirthdayCommand
-from bot.domain.models.birthday import Birthday
+from bot.domain.commands.group.birthday import BirthdayCommand
+from bot.domain.models.chats.birthday import Birthday
 from bot.infrastructure.mongo.birthday_store import BirthdayBook, BirthdayCalendar
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 

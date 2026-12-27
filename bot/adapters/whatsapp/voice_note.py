@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from bot.domain.exceptions import VoiceNoteError
-from bot.domain.models.message import AudioContent, BotMessage, Buffer
+from bot.domain.models.contents.message import AudioContent, BotMessage, Buffer
 from bot.infrastructure.outside.child_process import run_process
 from bot.infrastructure.outside.http_client import HttpClient
 

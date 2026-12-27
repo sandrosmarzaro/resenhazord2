@@ -3,7 +3,7 @@ import pytest
 
 from bot.data.football import LEAGUES
 from bot.domain.models.football import SportsDBTeam
-from bot.domain.services.thesportsdb import TheSportsDBService
+from bot.domain.services.football.thesportsdb import TheSportsDBService
 from tests.wiring import wired
 
 _BASE_URL = 'https://www.thesportsdb.com/api/v1/json/123'

@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.models.announcement import AnnouncementStatus, DeliveryStatus
+from bot.domain.models.chats.announcement import AnnouncementStatus, DeliveryStatus
 from bot.infrastructure.announcements.announcement_tables import (
     AnnouncementRow,
     AttachmentRow,

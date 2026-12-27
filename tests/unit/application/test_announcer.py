@@ -5,7 +5,7 @@ import pytest
 
 from bot.application.announcements.announcement_pace import Pace, SessionLostError
 from bot.application.announcements.announcer import AnnouncementRoute, Announcer, NotShownError
-from bot.domain.models.announcement import (
+from bot.domain.models.chats.announcement import (
     Announcement,
     Attachment,
     Delivery,

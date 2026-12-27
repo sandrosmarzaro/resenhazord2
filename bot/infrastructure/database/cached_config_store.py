@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 from time import monotonic
 
-from bot.domain.models.blocked_member import BlockedMember
-from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy
+from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy
+from bot.domain.models.people.blocked_member import BlockedMember
 from bot.ports.storage.config_store_port import ConfigStorePort
 
 

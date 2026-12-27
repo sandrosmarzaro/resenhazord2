@@ -10,8 +10,8 @@ from fastapi.security import APIKeyCookie
 
 from bot.adapters.http.member_auth import MemberAuth, member_auth, member_cookie
 from bot.adapters.http.owner_auth import OwnerAuth, owner_auth, owner_cookie
-from bot.domain.models.member_session import MemberSession
-from bot.domain.models.owner_scope import DEV_SCOPES, OwnerScope
+from bot.domain.models.people.member_session import MemberSession
+from bot.domain.models.people.owner_scope import DEV_SCOPES, OwnerScope
 from bot.infrastructure.access.session_tokens import InvalidSessionError, SessionTokens
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 

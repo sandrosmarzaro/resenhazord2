@@ -7,7 +7,7 @@ import discord
 
 from bot.adapters.discord.channels import writable_channel
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.announcement import Notice, PersonRefusedError
+from bot.domain.models.chats.announcement import Notice, PersonRefusedError
 
 
 class DiscordAnnouncements:

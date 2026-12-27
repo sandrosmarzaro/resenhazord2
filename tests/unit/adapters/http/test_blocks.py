@@ -11,9 +11,9 @@ from bot.application.chats.dev_roster import DevRoster
 from bot.application.chats.group_names import GroupNames
 from bot.application.chats.people import People
 from bot.application.commands.bot_switches import BotSwitches
+from bot.domain.models.chats.switches import Switches
 from bot.domain.models.command.config import Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
-from bot.domain.models.switches import Switches
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.access.owner_tokens import OwnerTokens
 from bot.infrastructure.database.block_store import SqlBlockStore
 from bot.infrastructure.database.chat_store import SqlChatStore

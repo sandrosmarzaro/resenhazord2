@@ -13,11 +13,11 @@ from bot.application.agent.curation import Curation
 from bot.application.chats.live_roles import LiveRoles
 from bot.application.chats.member_groups import MemberGroups
 from bot.domain.commands.base import Command
+from bot.domain.models.agent.curation_item import CurationItem, CurationSource
+from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.domain.models.command.config import ArgType, CommandConfig, CommandScope, Platform
-from bot.domain.models.curation_item import CurationItem, CurationSource
-from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.domain.models.owner_scope import OwnerScope
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.people.member_session import MemberRole, MemberSession
+from bot.domain.models.people.owner_scope import OwnerScope
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.access.owner_tokens import OwnerTokens

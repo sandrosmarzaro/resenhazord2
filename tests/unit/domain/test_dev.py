@@ -1,7 +1,7 @@
 import pytest
 
 from bot.domain.models.command.config import Platform
-from bot.domain.models.dev import Dev
+from bot.domain.models.people.dev import Dev
 
 
 @pytest.mark.parametrize(

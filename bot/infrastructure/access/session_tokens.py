@@ -5,7 +5,7 @@ from typing import ClassVar
 
 import jwt
 
-from bot.domain.models.member_session import MemberSession
+from bot.domain.models.people.member_session import MemberSession
 
 
 class InvalidSessionError(Exception):

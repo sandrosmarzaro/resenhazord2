@@ -8,7 +8,7 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.observability.metrics import (
     record_agent_budget_rejection,
     record_agent_tokens,

@@ -6,13 +6,13 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from bot.application.chats.chat_settings import CommandState
 from bot.application.commands.switchable_commands import Switchable
-from bot.domain.models.chat_config import ChatPolicy
+from bot.domain.models.chats.chat_config import ChatPolicy
+from bot.domain.models.chats.switches import Flag
 from bot.domain.models.command.config import Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
-from bot.domain.models.member_session import MemberRole
-from bot.domain.models.owner_scope import OwnerScope
-from bot.domain.models.switches import Flag
-from bot.domain.models.web_answer import AnswerKind
+from bot.domain.models.contents.web_answer import AnswerKind
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
+from bot.domain.models.people.member_session import MemberRole
+from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.broker.dead_letters import DeadLetters, LetterAction
 from bot.infrastructure.platform.platform_supervisor import PlatformStatus
 

@@ -1,5 +1,5 @@
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage
 from bot.ports.platform.telegram_port import TelegramKind
 from tests.unit.adapters.telegram.conftest import CHAT_ID, render
 

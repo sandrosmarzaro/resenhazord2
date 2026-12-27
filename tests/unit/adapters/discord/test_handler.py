@@ -14,13 +14,13 @@ from bot.domain.exceptions import BotError
 from bot.domain.models.command.config import ArgType, CommandConfig, CommandScope, OptionDef
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
+from bot.domain.models.contents.message import BotMessage, Buffer, MediaUrl
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage, Buffer, MediaUrl
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 if TYPE_CHECKING:
-    from bot.domain.models.command_data import CommandData
+    from bot.domain.models.command.command_data import CommandData
 
 
 def make_interaction(

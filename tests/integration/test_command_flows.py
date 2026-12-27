@@ -14,10 +14,10 @@ from bot.application.commands.bot_core import BotCore
 from bot.application.commands.command_handler import CommandHandler
 from bot.composition.commands import register_all_commands
 from bot.data.fifa_ratings import FIFA_RATINGS_URL
-from bot.domain.commands.add import AddCommand
-from bot.domain.commands.ban import BanCommand
+from bot.domain.commands.group.add import AddCommand
+from bot.domain.commands.group.ban import BanCommand
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
-from bot.domain.services.ytdlp import YtDlpService
+from bot.domain.services.media.ytdlp import YtDlpService
 from bot.infrastructure.broker.broker import RabbitBroker
 from bot.infrastructure.broker.command_inbox import RedisCommandInbox
 from bot.infrastructure.bug_report.execution_store import ExecutionStore

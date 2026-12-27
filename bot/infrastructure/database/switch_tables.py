@@ -5,7 +5,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from bot.domain.models.command.config import Platform
-from bot.domain.models.global_block import BlockKind
+from bot.domain.models.people.global_block import BlockKind
 from bot.infrastructure.database.models import Base
 
 

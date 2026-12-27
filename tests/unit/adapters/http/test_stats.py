@@ -11,11 +11,11 @@ from bot.adapters.http.member_auth import MemberAuth
 from bot.application.chats.live_roles import LiveRoles
 from bot.application.chats.member_groups import MemberGroups
 from bot.application.usage.usage_report import UsageReport
-from bot.domain.commands.d20 import D20Command
-from bot.domain.commands.hentai import HentaiCommand
-from bot.domain.models.chat_config import ChatKey, ChatType
-from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.domain.models.traffic import Tally
+from bot.domain.commands.adult.hentai import HentaiCommand
+from bot.domain.commands.fun.d20 import D20Command
+from bot.domain.models.chats.chat_config import ChatKey, ChatType
+from bot.domain.models.people.member_session import MemberRole, MemberSession
+from bot.domain.models.usage.traffic import Tally
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.access.session_tokens import SessionTokens

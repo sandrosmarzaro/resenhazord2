@@ -12,7 +12,7 @@ from bot.adapters.http.schemas import DeadLetterActions
 from bot.adapters.http.staff_auth import staff_with
 from bot.application.chats.group_names import GroupNames
 from bot.domain.models.command.config import Platform
-from bot.domain.models.owner_scope import OwnerScope
+from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.broker.dead_letters import DeadLetter, DeadLetters
 
 router = APIRouter(prefix='/v1/ops/dlq', dependencies=[Depends(staff_with(OwnerScope.OPS))])

@@ -3,10 +3,10 @@ from datetime import date
 import pytest
 from sqlalchemy import text
 
-from bot.domain.models.audit_entry import Change
-from bot.domain.models.chat_config import ChatKey, ChatPolicy, ChatType
+from bot.domain.models.chats.chat_config import ChatKey, ChatPolicy, ChatType
 from bot.domain.models.command.config import Platform
-from bot.domain.models.usage import Usage
+from bot.domain.models.people.audit_entry import Change
+from bot.domain.models.usage.usage import Usage
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.chat_store import SqlChatStore
 from bot.infrastructure.database.config_store import SqlConfigStore

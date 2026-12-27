@@ -3,8 +3,8 @@ import time
 import jwt
 import pytest
 
-from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.domain.models.owner_scope import OwnerScope
+from bot.domain.models.people.member_session import MemberRole, MemberSession
+from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.access.owner_tokens import OwnerTokens
 from bot.infrastructure.access.session_tokens import InvalidSessionError, SessionTokens
 

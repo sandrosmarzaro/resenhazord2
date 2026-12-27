@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.text import signed_percent
+from bot.domain.shared.text import signed_percent
 
 
 class TestSignedPercent:

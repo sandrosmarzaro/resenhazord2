@@ -2,8 +2,8 @@ import fakeredis
 import pytest
 
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
-from bot.domain.commands.login import LoginCommand
-from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.commands.group.login import LoginCommand
+from bot.domain.models.people.member_session import MemberRole, MemberSession
 from bot.infrastructure.access.login_links import LoginLinks
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 

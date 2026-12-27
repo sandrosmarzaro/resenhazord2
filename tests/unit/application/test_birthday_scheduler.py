@@ -10,7 +10,7 @@ from redis.asyncio import Redis
 
 from bot.application.announcements.birthday_scheduler import BirthdayScheduler
 from bot.data.birthday_messages import DEFAULT_BIRTHDAY_MESSAGE
-from bot.domain.models.birthday import BIRTHDAY_TIMEZONE
+from bot.domain.models.chats.birthday import BIRTHDAY_TIMEZONE
 from bot.domain.shared.work import Work
 from bot.infrastructure.mongo.birthday_store import BirthdayCalendar
 

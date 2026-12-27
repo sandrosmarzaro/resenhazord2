@@ -10,7 +10,7 @@ from bot.application.chats.people import People
 from bot.application.usage.moment_log import MomentLog
 from bot.application.usage.origins import Origins
 from bot.domain.models.command.config import CommandConfig, CommandScope
-from bot.domain.models.moment import Moment, Origin
+from bot.domain.models.usage.moment import Moment, Origin
 from bot.infrastructure.usage.moment_store import SqlMomentStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 

@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from bot.adapters.http.staff_auth import staff_with
 from bot.application.usage.health_log import HealthLog
-from bot.domain.models.command_health import CommandHealth
-from bot.domain.models.owner_scope import OwnerScope
+from bot.domain.models.people.owner_scope import OwnerScope
+from bot.domain.models.usage.command_health import CommandHealth
 
 router = APIRouter(prefix='/v1/health', dependencies=[Depends(staff_with(OwnerScope.HEALTH))])
 

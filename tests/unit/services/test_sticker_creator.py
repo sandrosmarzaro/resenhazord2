@@ -12,8 +12,8 @@ from bot.data.sticker import MAX_ANIMATED_STICKER_BYTES, MAX_STICKER_QUALITY, ST
 from bot.domain.exceptions import StickerTooLargeError
 from bot.domain.services.sticker.frame_shaper import FrameShaper
 from bot.domain.services.sticker.media_format import MediaFormat
+from bot.domain.services.sticker.sticker_creator import StickerCreator
 from bot.domain.services.sticker.video_sticker_encoder import VideoStickerEncoder
-from bot.domain.services.sticker_creator import StickerCreator
 from tests.wiring import wired
 
 VIDEO_BUFFER = b'\x00\x00\x00\x1c' + b'ftyp' + b'isom' + b'\x00' * 100

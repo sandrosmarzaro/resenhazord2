@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.commands.borges import BorgesCommand
+from bot.domain.commands.fun.borges import BorgesCommand
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired

@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from bot.domain.services.minors_filter import MinorsFilter
+from bot.domain.services.adult.minors_filter import MinorsFilter
 
 
 @dataclass(frozen=True)

@@ -4,9 +4,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.models.audit_entry import Change
 from bot.domain.models.command.config import Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
+from bot.domain.models.people.audit_entry import Change
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.switch_tables import GlobalBlockRow

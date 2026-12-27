@@ -3,7 +3,7 @@ from datetime import date
 from sqlalchemy import Date, Float, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from bot.domain.models.curation_item import CurationSource
+from bot.domain.models.agent.curation_item import CurationSource
 from bot.infrastructure.database.models import Base
 
 

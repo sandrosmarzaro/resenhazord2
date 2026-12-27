@@ -7,7 +7,7 @@ from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
 from bot.application.usage.visit_log import VisitLog
-from bot.domain.models.moment import Visit, VisitOutcome
+from bot.domain.models.usage.moment import Visit, VisitOutcome
 from bot.infrastructure.usage.visit_store import SqlVisitStore
 
 NOW = datetime(2026, 12, 27, 15, 42, tzinfo=UTC)

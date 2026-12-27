@@ -6,7 +6,7 @@ from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
-from bot.domain.models.announcement import AttachmentKind, Notice, PersonRefusedError
+from bot.domain.models.chats.announcement import AttachmentKind, Notice, PersonRefusedError
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 

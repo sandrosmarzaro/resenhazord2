@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from bot.domain.models.mention_list import MentionList
+from bot.domain.models.chats.mention_list import MentionList
 
 
 class MentionListsPort(Protocol):

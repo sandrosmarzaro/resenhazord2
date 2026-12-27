@@ -18,10 +18,16 @@ from bot.adapters.whatsapp.voice_note import VoiceNote
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, DownloadError, ExternalServiceError, ValidationError
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Platform
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.contents.message import (
+    AudioContent,
+    BotMessage,
+    Buffer,
+    ImageContent,
+    VideoContent,
+)
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import AudioContent, BotMessage, Buffer, ImageContent, VideoContent
 from bot.infrastructure.broker.command_inbox import RedisCommandInbox
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.outside.media_links import MediaLinks

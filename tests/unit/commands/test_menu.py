@@ -1,8 +1,8 @@
 import pytest
 
-from bot.domain.commands.audio import AudioCommand
-from bot.domain.commands.menu import MenuCommand
-from bot.domain.commands.porno import PornoCommand
+from bot.domain.commands.adult.porno import PornoCommand
+from bot.domain.commands.bot.menu import MenuCommand
+from bot.domain.commands.media.audio import AudioCommand
 from bot.domain.shared.command_registry import CommandRegistry
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 from tests.wiring import wired
@@ -119,8 +119,8 @@ class TestDynamicMenu:
 
     @pytest.mark.anyio
     async def test_groups_by_category(self, command, registry):
-        from bot.domain.commands.d20 import D20Command
-        from bot.domain.commands.oi import OiCommand
+        from bot.domain.commands.fun.d20 import D20Command
+        from bot.domain.commands.fun.oi import OiCommand
 
         registry.register(D20Command())
         registry.register(OiCommand())
@@ -137,7 +137,7 @@ class TestDynamicMenu:
 
     @pytest.mark.anyio
     async def test_aleatorias_has_subheader(self, command, registry):
-        from bot.domain.commands.d20 import D20Command
+        from bot.domain.commands.fun.d20 import D20Command
 
         registry.register(D20Command())
         registry.register(command)
@@ -156,7 +156,7 @@ class TestDynamicMenu:
     async def test_leaves_the_media_options_out_where_they_do_not_exist(
         self, command, registry, platform
     ):
-        from bot.domain.commands.d20 import D20Command
+        from bot.domain.commands.fun.d20 import D20Command
 
         registry.register(D20Command())
         registry.register(command)
@@ -169,7 +169,7 @@ class TestDynamicMenu:
 
     @pytest.mark.anyio
     async def test_skips_commands_without_category(self, command, registry, mocker):
-        from bot.domain.commands.d20 import D20Command
+        from bot.domain.commands.fun.d20 import D20Command
         from bot.domain.models.command.config import CommandConfig
 
         d20 = D20Command()
@@ -190,7 +190,7 @@ class TestDynamicMenu:
 class TestFormatOptions:
     @pytest.mark.anyio
     async def test_shows_command_aliases(self, command, registry):
-        from bot.domain.commands.my_anime_list import MyAnimeListCommand
+        from bot.domain.commands.info.my_anime_list import MyAnimeListCommand
 
         registry.register(wired(MyAnimeListCommand))
         registry.register(command)
@@ -204,7 +204,7 @@ class TestFormatOptions:
     @pytest.mark.anyio
     @pytest.mark.parametrize('platform', ['whatsapp', 'discord'])
     async def test_shows_how_to_enable_nsfw(self, command, registry, mocker, platform):
-        from bot.domain.commands.config import ConfigCommand
+        from bot.domain.commands.group.config import ConfigCommand
 
         registry.register(
             ConfigCommand(
@@ -220,7 +220,7 @@ class TestFormatOptions:
 
     @pytest.mark.anyio
     async def test_hides_the_flags_every_media_command_takes(self, command, registry):
-        from bot.domain.commands.car import CarCommand
+        from bot.domain.commands.info.car import CarCommand
 
         registry.register(wired(CarCommand))
         registry.register(command)
@@ -234,7 +234,7 @@ class TestFormatOptions:
 
     @pytest.mark.anyio
     async def test_shows_flags(self, command, registry):
-        from bot.domain.commands.fact import FactCommand
+        from bot.domain.commands.fun.fact import FactCommand
 
         registry.register(wired(FactCommand))
         registry.register(command)
@@ -247,7 +247,7 @@ class TestFormatOptions:
 
     @pytest.mark.anyio
     async def test_shows_required_args(self, command, registry):
-        from bot.domain.commands.drive import DriveCommand
+        from bot.domain.commands.group.drive import DriveCommand
 
         registry.register(DriveCommand())
         registry.register(command)
@@ -260,7 +260,7 @@ class TestFormatOptions:
 
     @pytest.mark.anyio
     async def test_shows_optional_args(self, command, registry):
-        from bot.domain.commands.bible import BibleCommand
+        from bot.domain.commands.faith.bible import BibleCommand
 
         registry.register(wired(BibleCommand))
         registry.register(command)
@@ -273,7 +273,7 @@ class TestFormatOptions:
 
     @pytest.mark.anyio
     async def test_shows_option_values(self, command, registry):
-        from bot.domain.commands.torah import TorahCommand
+        from bot.domain.commands.faith.torah import TorahCommand
 
         registry.register(wired(TorahCommand))
         registry.register(command)
@@ -337,10 +337,10 @@ class TestCategoryEnum:
         assert 'info' in CATEGORY_ORDER
 
     def test_info_commands_have_correct_category(self):
-        from bot.domain.commands.football_standings import FootballStandingsCommand
-        from bot.domain.commands.lottery import LotteryCommand
-        from bot.domain.commands.moon import MoonCommand
-        from bot.domain.commands.score import ScoreCommand
+        from bot.domain.commands.football.football_standings import FootballStandingsCommand
+        from bot.domain.commands.football.score import ScoreCommand
+        from bot.domain.commands.fun.lottery import LotteryCommand
+        from bot.domain.commands.fun.moon import MoonCommand
         from bot.domain.models.command.config import Category
 
         assert wired(ScoreCommand).config.category == Category.INFORMATION

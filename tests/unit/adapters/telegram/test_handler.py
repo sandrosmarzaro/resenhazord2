@@ -7,10 +7,10 @@ from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.application.commands.command_gate import CommandGate
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
+from bot.domain.models.chats.switches import Flag, Switches
 from bot.domain.models.command.config import CommandScope, Platform
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage
-from bot.domain.models.switches import Flag, Switches
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.ports.platform.telegram_port import TelegramKind
 from tests.unit.adapters.telegram.conftest import (

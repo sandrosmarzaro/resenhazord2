@@ -4,7 +4,7 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.agent.token_budget import TokenBudget, TokenBudgetPolicy
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 

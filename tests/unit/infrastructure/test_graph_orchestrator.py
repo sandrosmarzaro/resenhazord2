@@ -6,12 +6,12 @@ from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.example_selector import ExampleSelector
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
 from bot.data.agent_examples import AGENT_EXAMPLES
-from bot.domain.commands.score import ScoreCommand
+from bot.domain.commands.football.score import ScoreCommand
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.conversation import Conversation
-from bot.domain.models.llm_response import LLMResponse
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.agent.conversation import Conversation
+from bot.domain.models.agent.llm_response import LLMResponse
+from bot.domain.models.agent.retrieved_example import RetrievedExample
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes

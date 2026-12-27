@@ -4,11 +4,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bot.domain.commands.sticker import StickerCommand
+from bot.domain.commands.media.sticker import StickerCommand
 from bot.domain.exceptions import DownloadError, StickerAudioError
-from bot.domain.models.download_target import DownloadTarget
+from bot.domain.models.media.download_target import DownloadTarget
 from bot.domain.services.sticker.sticker_audio import StickerAudio
-from bot.domain.services.sticker_creator import StickerCreator
+from bot.domain.services.sticker.sticker_creator import StickerCreator
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -99,7 +99,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker-data',
         )
 
@@ -120,7 +120,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'new-sticker',
         )
 
@@ -141,7 +141,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker-data',
         )
 
@@ -160,7 +160,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker-data',
         )
 
@@ -179,7 +179,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -197,7 +197,7 @@ class TestStickerCreation:
             message_id=MESSAGE_ID,
         )
         mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'webp-sticker',
         )
 
@@ -218,7 +218,7 @@ class TestStickerCreation:
             media_buffer=b'proactive-image',
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker-data',
         )
 
@@ -240,7 +240,7 @@ class TestPackAuthor:
             message_id=MESSAGE_ID,
         )
         mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -259,7 +259,7 @@ class TestPackAuthor:
             message_id=MESSAGE_ID,
         )
         mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -278,7 +278,7 @@ class TestPackAuthor:
             message_id=MESSAGE_ID,
         )
         mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -310,7 +310,7 @@ class TestQualityReduction:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 
@@ -328,7 +328,7 @@ class TestQualityReduction:
             message_id=MESSAGE_ID,
         )
         mock_create = mocker.patch(
-            'bot.domain.commands.sticker.StickerCreator.create',
+            'bot.domain.commands.media.sticker.StickerCreator.create',
             return_value=b'sticker',
         )
 

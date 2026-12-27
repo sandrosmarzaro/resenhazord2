@@ -6,8 +6,8 @@ import pytest
 from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.example_selector import ExampleSelector
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.llm_response import LLMResponse
+from bot.domain.models.agent.llm_response import LLMResponse
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes

@@ -10,8 +10,8 @@ from bot.application.commands.command_text import CommandText
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.settings import Settings

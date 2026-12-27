@@ -7,7 +7,7 @@ from upstash_vector import AsyncIndex
 from upstash_vector.errors import UpstashError
 from upstash_vector.types import Data
 
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.ports.agent.example_index_port import ExampleIndexError
 
 logger = structlog.get_logger()

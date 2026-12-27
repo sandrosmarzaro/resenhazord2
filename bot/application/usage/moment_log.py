@@ -10,9 +10,9 @@ from redis.exceptions import RedisError
 
 from bot.application.usage.origins import Origins
 from bot.data.config_defaults import TOGGLABLE_SCOPES
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.moment import Moment, Origin
+from bot.domain.models.usage.moment import Moment, Origin
 from bot.infrastructure.usage.moment_store import SqlMomentStore
 from bot.infrastructure.usage.pending_tally import PendingTally
 

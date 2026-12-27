@@ -13,7 +13,7 @@ from bot.domain.services.football_field.field_config import FontConfig, load_fon
 from bot.domain.services.market_map.change_color import ChangeColor
 from bot.domain.services.market_map.squarified import Squarified
 from bot.domain.services.market_map.text_fit import Lines, TextFit, TextLine
-from bot.domain.text import signed_percent
+from bot.domain.shared.text import signed_percent
 
 
 class HeatmapRenderer:

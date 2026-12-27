@@ -7,11 +7,11 @@ import pytest
 @pytest.mark.parametrize(
     ('module', 'dependency'),
     [
-        ('bot.domain.commands.lottery', 'bs4'),
-        ('bot.domain.commands.porno', 'bs4'),
-        ('bot.domain.services.rule34_images', 'bs4'),
-        ('bot.domain.services.full_lineup_builder', 'statistics'),
-        ('bot.domain.services.team_name_matcher', 'difflib'),
+        ('bot.domain.commands.fun.lottery', 'bs4'),
+        ('bot.domain.commands.adult.porno', 'bs4'),
+        ('bot.domain.services.adult.rule34_images', 'bs4'),
+        ('bot.domain.services.football.full_lineup_builder', 'statistics'),
+        ('bot.domain.services.football.team_name_matcher', 'difflib'),
         ('bot.infrastructure.outside.http_client', 'httpx_retries'),
     ],
 )

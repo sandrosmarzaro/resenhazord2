@@ -1,9 +1,9 @@
 from sqlalchemy import ColumnElement, and_, exists, func, select
 
-from bot.domain.models.announcement import Target
-from bot.domain.models.chat_config import ChatPolicy, ChatType
+from bot.domain.models.chats.announcement import Target
+from bot.domain.models.chats.chat_config import ChatPolicy, ChatType
 from bot.domain.models.command.config import Platform
-from bot.domain.models.global_block import BlockKind
+from bot.domain.models.people.global_block import BlockKind
 from bot.infrastructure.database.config_tables import ChatRow, CommandOverrideRow
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.switch_tables import GlobalBlockRow

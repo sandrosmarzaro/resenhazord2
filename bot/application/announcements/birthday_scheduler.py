@@ -8,8 +8,8 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from bot.data.birthday_messages import BIRTHDAY_GREETING, DEFAULT_BIRTHDAY_MESSAGE
-from bot.domain.jid import strip_jid
-from bot.domain.models.birthday import BIRTHDAY_TIMEZONE
+from bot.domain.models.chats.birthday import BIRTHDAY_TIMEZONE
+from bot.domain.shared.jid import strip_jid
 from bot.domain.shared.work import Work
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 from bot.ports.storage.birthdays_port import BirthdayCalendarPort

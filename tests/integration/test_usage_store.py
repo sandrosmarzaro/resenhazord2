@@ -3,9 +3,9 @@ from datetime import date
 import pytest
 from sqlalchemy import text
 
-from bot.domain.models.chat_config import ChatKey, ChatType
-from bot.domain.models.traffic import Tally
-from bot.domain.models.usage import Usage
+from bot.domain.models.chats.chat_config import ChatKey, ChatType
+from bot.domain.models.usage.traffic import Tally
+from bot.domain.models.usage.usage import Usage
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base
 from bot.infrastructure.usage.usage_store import SqlUsageStore

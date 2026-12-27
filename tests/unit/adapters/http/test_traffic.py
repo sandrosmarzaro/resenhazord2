@@ -6,7 +6,7 @@ import pytest
 
 from bot.adapters.http.app import app
 from bot.application.usage.traffic_report import TrafficReport
-from bot.domain.models.traffic import Blocked, Probes, Tally, Traffic
+from bot.domain.models.usage.traffic import Blocked, Probes, Tally, Traffic
 from bot.infrastructure.access.owner_tokens import OwnerTokens
 from bot.infrastructure.usage.cloudflare_analytics import (
     AnalyticsUnavailableError,

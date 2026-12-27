@@ -4,10 +4,10 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.models.audit_entry import Change
-from bot.domain.models.chat_config import ChatKey, ChatType
+from bot.domain.models.chats.chat_config import ChatKey, ChatType
+from bot.domain.models.chats.known_chat import ChatUse, KnownChat
 from bot.domain.models.command.config import Platform
-from bot.domain.models.known_chat import ChatUse, KnownChat
+from bot.domain.models.people.audit_entry import Change
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.config_store import upsert_chat
 from bot.infrastructure.database.config_tables import ChatRow

@@ -5,7 +5,7 @@ import aio_pika
 from redis.asyncio import Redis
 
 from bot.data.broker_topology import COMMANDS_EXCHANGE, WHATSAPP_REPAIR_KEY
-from bot.domain.models.link_state import LinkState, LinkStatus
+from bot.domain.models.chats.link_state import LinkState, LinkStatus
 
 
 class WhatsAppLink:

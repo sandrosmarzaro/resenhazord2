@@ -9,8 +9,8 @@ from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.command_gate import CommandGate
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Platform
-from bot.domain.models.command_data import CommandData
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 logger = structlog.get_logger()

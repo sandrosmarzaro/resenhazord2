@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Protocol
 
-from bot.domain.models.birthday import Birthday
+from bot.domain.models.chats.birthday import Birthday
 
 
 class BirthdayBookPort(Protocol):

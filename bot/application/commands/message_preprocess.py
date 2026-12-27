@@ -9,9 +9,9 @@ from bot.data.browser_headers import BROWSER_HEADERS
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, MediaUrl
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import BotMessage
 from bot.infrastructure.outside.http_client import HttpClient
 
 logger = structlog.get_logger()

@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 from telegram import Bot, ChatMemberRestricted, InputFile, ReactionTypeEmoji
 from telegram.constants import ChatAction, ChatMemberStatus, ParseMode
 
-from bot.domain.models.member_session import MemberRole
+from bot.domain.models.people.member_session import MemberRole
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 

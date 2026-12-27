@@ -3,7 +3,7 @@ from structlog.testing import capture_logs
 
 from bot.application.chats.people import People
 from bot.application.usage.origins import Origins
-from bot.domain.models.moment import Origin
+from bot.domain.models.usage.moment import Origin
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 

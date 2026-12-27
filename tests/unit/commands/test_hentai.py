@@ -6,9 +6,9 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.data.hentai_gallery import HentaiGallery
-from bot.domain.commands.hentai import HentaiCommand
+from bot.domain.commands.adult.hentai import HentaiCommand
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.message import Buffer, ImageContent
+from bot.domain.models.contents.message import Buffer, ImageContent
 from bot.domain.services.hentai.hitomi_scraper import HitomiScraper
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired

@@ -15,11 +15,11 @@ from bot.data.agent_meta_tools import (
     META_TOOL_TEXT,
 )
 from bot.domain.constants import AGENT_MENU_HINT, BOT_MENTION_TAG, MAX_USER_INPUT_LENGTH
-from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.llm_response import LLMResponse
-from bot.domain.models.retrieved_example import RetrievedExample
-from bot.domain.models.system_prompt import SystemPrompt
+from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
+from bot.domain.models.agent.llm_response import LLMResponse
+from bot.domain.models.agent.retrieved_example import RetrievedExample
+from bot.domain.models.agent.system_prompt import SystemPrompt
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.tools import (
     build_tools_for_prompt,

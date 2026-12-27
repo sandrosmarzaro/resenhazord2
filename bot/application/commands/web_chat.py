@@ -12,13 +12,13 @@ from bot.data.web_chat import WEB, WEB_COMMANDS
 from bot.domain.commands.base import Command
 from bot.domain.constants import WEB_CHAT_FLAG
 from bot.domain.exceptions import BotError
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandScope
-from bot.domain.models.command_data import CommandData
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.media_source import Buffer, MediaUrl
-from bot.domain.models.message import ImageContent, TextContent
-from bot.domain.models.moment import Origin
-from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
+from bot.domain.models.contents.message import ImageContent, TextContent
+from bot.domain.models.contents.web_answer import AnswerKind, Part, WebAnswer
+from bot.domain.models.usage.moment import Origin
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.outside.http_client import HttpClient, ResponseTooLargeError
 

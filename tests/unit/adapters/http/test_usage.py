@@ -7,9 +7,9 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.endpoints.v1 import usage
 from bot.adapters.http.staff_auth import Staff, staff
-from bot.domain.models.owner_scope import DEV_SCOPES, OwnerScope
-from bot.domain.models.traffic import Tally
-from bot.domain.models.usage_map import HourTally, UsageMap, Visitor
+from bot.domain.models.people.owner_scope import DEV_SCOPES, OwnerScope
+from bot.domain.models.usage.traffic import Tally
+from bot.domain.models.usage.usage_map import HourTally, UsageMap, Visitor
 from bot.infrastructure.usage.moment_store import MomentFilter, SqlMomentStore
 from bot.infrastructure.usage.visit_store import SqlVisitStore
 

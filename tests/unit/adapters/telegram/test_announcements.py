@@ -3,7 +3,7 @@ from telegram import Bot
 from telegram.error import BadRequest, Forbidden, RetryAfter, TimedOut
 
 from bot.adapters.telegram.announcements import TelegramAnnouncements
-from bot.domain.models.announcement import Attachment, Notice, PersonRefusedError
+from bot.domain.models.chats.announcement import Attachment, Notice, PersonRefusedError
 
 OI = Notice('Oi', '3EB0A')
 

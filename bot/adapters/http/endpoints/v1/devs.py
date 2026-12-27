@@ -12,8 +12,8 @@ from bot.application.chats.dev_roster import DevRoster
 from bot.application.chats.people import People
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.config import Platform
-from bot.domain.models.dev import Dev
-from bot.domain.models.owner_scope import OwnerScope
+from bot.domain.models.people.dev import Dev
+from bot.domain.models.people.owner_scope import OwnerScope
 
 Person = Annotated[Staff, Depends(staff)]
 

@@ -1,4 +1,4 @@
-from bot.domain.dev_key import DevKey
+from bot.domain.shared.dev_key import DevKey
 from tests.factories.command_data import GroupCommandDataFactory
 
 

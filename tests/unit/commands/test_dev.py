@@ -1,7 +1,7 @@
 import pytest
 
-from bot.domain.commands.dev import DevCommand
-from bot.domain.models.message import TextContent
+from bot.domain.commands.bot.dev import DevCommand
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 PHONE = '5527900000003@s.whatsapp.net'

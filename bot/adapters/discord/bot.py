@@ -18,7 +18,7 @@ from bot.adapters.discord.slash_register import DiscordSlashRegistrar
 from bot.application.chats.chat_directory import ChatDirectory
 from bot.application.commands.bot_core import BotCore
 from bot.domain.models.command.config import Platform
-from bot.domain.models.member_session import MemberRole
+from bot.domain.models.people.member_session import MemberRole
 from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 
 logger = structlog.get_logger()

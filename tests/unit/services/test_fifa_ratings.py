@@ -6,7 +6,7 @@ import pytest
 from bot.data.fifa_ratings import FIFA_RATINGS_URL
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import FifaPlayer
-from bot.domain.services.fifa_ratings import FifaRatings
+from bot.domain.services.football.fifa_ratings import FifaRatings
 from tests.wiring import wired
 
 _CARD = 'https://ratings-images-prod.pulse.ea.com/FC25/full/player-shields/en/209331.png'

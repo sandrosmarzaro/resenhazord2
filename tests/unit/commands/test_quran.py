@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from bot.domain.commands.quran import QuranCommand
+from bot.domain.commands.faith.quran import QuranCommand
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.message import TextContent
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -131,7 +131,9 @@ class TestRun:
     @pytest.mark.anyio
     async def test_randint_called_with_1_and_total_ayahs(self, command, respx_mock, mocker):
         data = GroupCommandDataFactory.build(text=', alcorão')
-        mock_randint = mocker.patch('bot.domain.commands.quran.random.randint', return_value=42)
+        mock_randint = mocker.patch(
+            'bot.domain.commands.faith.quran.random.randint', return_value=42
+        )
         respx_mock.get(url__startswith='https://api.alquran.cloud/v1/ayah/').mock(
             return_value=httpx.Response(200, json=MOCK_EDITIONS)
         )

@@ -6,10 +6,10 @@ from uuid import UUID, uuid4
 import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
-from bot.domain.models.agent_decision import AgentDecision
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.conversation import Conversation
-from bot.domain.models.curation_item import CurationItem, CurationSource
+from bot.domain.models.agent.agent_decision import AgentDecision
+from bot.domain.models.agent.conversation import Conversation
+from bot.domain.models.agent.curation_item import CurationItem, CurationSource
+from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.agent.curation_store import SqlCurationStore
 
 logger = structlog.get_logger()

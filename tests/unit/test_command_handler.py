@@ -8,11 +8,11 @@ from bot.application.commands.command_handler import CommandHandler
 from bot.domain.commands.base import Command
 from bot.domain.constants import AGENT_MENU_HINT
 from bot.domain.exceptions import BotError, ExternalServiceError
+from bot.domain.models.chats.switches import Flag, Switches
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, CommandScope, ParsedCommand
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage
-from bot.domain.models.switches import Flag, Switches
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from tests.factories.command_data import GroupCommandDataFactory
@@ -554,7 +554,7 @@ class TestSuggestHandler:
 
     @pytest.mark.anyio
     async def test_suggest_returns_conversational_message(self, handler):
-        from bot.domain.models.command_data import CommandData
+        from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(
             text=',suggest:Não sei te dizer a data exata, '
@@ -574,7 +574,7 @@ class TestSuggestHandler:
 
     @pytest.mark.anyio
     async def test_clarify_returns_question(self, handler):
-        from bot.domain.models.command_data import CommandData
+        from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(
             text=',clarify:Você quer ver a tabela de qual competição?',
@@ -593,7 +593,7 @@ class TestSuggestHandler:
     @pytest.mark.anyio
     async def test_clarify_empty_text_falls_back_to_menu_hint(self, handler):
         from bot.domain.constants import AGENT_MENU_HINT
-        from bot.domain.models.command_data import CommandData
+        from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(
             text=',clarify:',
@@ -610,7 +610,7 @@ class TestSuggestHandler:
     @pytest.mark.anyio
     async def test_clarify_whitespace_text_falls_back_to_menu_hint(self, handler):
         from bot.domain.constants import AGENT_MENU_HINT
-        from bot.domain.models.command_data import CommandData
+        from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(
             text=',clarify:   ',
@@ -627,7 +627,7 @@ class TestSuggestHandler:
     @pytest.mark.anyio
     async def test_suggest_empty_text_falls_back_to_menu_hint(self, handler):
         from bot.domain.constants import AGENT_MENU_HINT
-        from bot.domain.models.command_data import CommandData
+        from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(
             text=',suggest:',
@@ -644,7 +644,7 @@ class TestSuggestHandler:
     @pytest.mark.anyio
     async def test_suggest_whitespace_text_falls_back_to_menu_hint(self, handler):
         from bot.domain.constants import AGENT_MENU_HINT
-        from bot.domain.models.command_data import CommandData
+        from bot.domain.models.command.command_data import CommandData
 
         data = CommandData(
             text=',suggest:   ',

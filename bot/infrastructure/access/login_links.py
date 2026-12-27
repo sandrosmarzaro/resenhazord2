@@ -6,7 +6,7 @@ from typing import ClassVar
 from redis.asyncio import Redis
 
 from bot.domain.exceptions import CommandError
-from bot.domain.models.member_session import MemberSession
+from bot.domain.models.people.member_session import MemberSession
 from bot.infrastructure.access.hit_counter import count_hit
 
 

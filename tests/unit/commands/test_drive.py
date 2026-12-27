@@ -1,7 +1,7 @@
 import pytest
 
-from bot.domain.commands.drive import DriveCommand
-from bot.domain.services.discord import DiscordService
+from bot.domain.commands.group.drive import DriveCommand
+from bot.domain.services.outside.discord import DiscordService
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 MESSAGE_ID = 'MSG_55'

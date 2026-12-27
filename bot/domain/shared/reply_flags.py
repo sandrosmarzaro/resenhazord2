@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Flag, ParsedCommand
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage, MediaContent
+from bot.domain.models.contents.message import BotMessage, MediaContent
 
 
 def apply_flags(

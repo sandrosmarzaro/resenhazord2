@@ -1,7 +1,7 @@
 import pytest
 
-from bot.domain.models.blocked_member import BlockedMember
-from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
+from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
+from bot.domain.models.people.blocked_member import BlockedMember
 from bot.infrastructure.database.cached_config_store import CachedConfigStore
 
 

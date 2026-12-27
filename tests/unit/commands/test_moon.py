@@ -2,8 +2,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from bot.domain.commands.moon import MoonCommand
-from bot.domain.models.message import TextContent
+from bot.domain.commands.fun.moon import MoonCommand
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 KNOWN_FULL_MOON = datetime(2000, 1, 21, 4, 40, tzinfo=UTC)
@@ -46,7 +46,7 @@ class TestRun:
     @pytest.mark.anyio
     async def test_full_moon_date(self, command, mocker):
         mocker.patch(
-            'bot.domain.commands.moon.datetime',
+            'bot.domain.commands.fun.moon.datetime',
             wraps=datetime,
             now=mocker.Mock(return_value=KNOWN_FULL_MOON),
         )
@@ -61,7 +61,7 @@ class TestRun:
     @pytest.mark.anyio
     async def test_new_moon_date(self, command, mocker):
         mocker.patch(
-            'bot.domain.commands.moon.datetime',
+            'bot.domain.commands.fun.moon.datetime',
             wraps=datetime,
             now=mocker.Mock(return_value=KNOWN_NEW_MOON),
         )
@@ -77,7 +77,7 @@ class TestRun:
     async def test_output_contains_date(self, command, mocker):
         fixed = datetime(2026, 3, 21, 12, 0, tzinfo=UTC)
         mocker.patch(
-            'bot.domain.commands.moon.datetime',
+            'bot.domain.commands.fun.moon.datetime',
             wraps=datetime,
             now=mocker.Mock(return_value=fixed),
         )

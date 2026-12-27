@@ -1,5 +1,5 @@
 from bot.data.currency import ASSET_GROUPS, ASSET_NAMES, GROUP_NAMES
-from bot.domain.text import strip_accents
+from bot.domain.shared.text import strip_accents
 
 
 def test_every_name_points_to_a_quoted_asset():

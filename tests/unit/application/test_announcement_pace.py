@@ -7,7 +7,7 @@ from bot.application.announcements.announcement_pace import (
     SteadyPace,
     WhatsAppPace,
 )
-from bot.domain.models.link_state import LinkState, LinkStatus
+from bot.domain.models.chats.link_state import LinkState, LinkStatus
 
 HOUR = 3600
 

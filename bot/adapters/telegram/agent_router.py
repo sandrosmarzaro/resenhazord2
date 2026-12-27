@@ -13,7 +13,7 @@ from bot.application.commands.message_preprocess import preprocess_for_telegram
 from bot.domain.commands.base import Command
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.exceptions import BotError
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.bug_report.command_trail import CommandTrail
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound, TelegramPort

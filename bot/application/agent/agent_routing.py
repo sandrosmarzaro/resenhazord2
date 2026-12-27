@@ -11,7 +11,7 @@ from bot.domain.constants import (
     CLARIFY_PREFIX,
     COMMAND_PREFIX,
 )
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 
 if TYPE_CHECKING:

@@ -18,8 +18,8 @@ from bot.composition.agent import build_agent_graph, curation_capture
 from bot.composition.container import Container, UnavailableError
 from bot.domain.commands.base import Command
 from bot.domain.services.config.togglable_commands import TogglableCommands
-from bot.domain.services.discord import DiscordService
-from bot.domain.services.group_admin import GroupAdminService
+from bot.domain.services.group.group_admin import GroupAdminService
+from bot.domain.services.outside.discord import DiscordService
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.announcements.contact_cipher import ContactCipher

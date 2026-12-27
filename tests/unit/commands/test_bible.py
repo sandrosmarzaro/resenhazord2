@@ -5,8 +5,8 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.data.bible import BIBLE_CHAPTERS
-from bot.domain.commands.bible import BibleCommand
-from bot.domain.models.message import TextContent
+from bot.domain.commands.faith.bible import BibleCommand
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

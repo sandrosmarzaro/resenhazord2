@@ -5,9 +5,9 @@ from typing import Any, ClassVar
 
 from bot.adapters.http.schemas import CommandPayload
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.message import BotMessage
 
 
 class CommandEnvelope:

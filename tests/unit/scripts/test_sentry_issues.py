@@ -31,7 +31,7 @@ def _frame(module: str, line: int, function: str, *, in_app: bool = True) -> dic
 def _event(value: str = "Unrecognized option 'vsync'.") -> dict:
     frames = [
         _frame('asyncio.runners', 118, 'run', in_app=False),
-        _frame('bot.domain.commands.sticker', 100, 'execute'),
+        _frame('bot.domain.commands.media.sticker', 100, 'execute'),
         _frame('bot.infrastructure.outside.child_process', 38, 'run_process'),
     ]
     exception = {'type': 'RuntimeError', 'value': value, 'stacktrace': {'frames': frames}}
@@ -112,7 +112,7 @@ class TestBody:
         body = new_issues(_SETTINGS)[0].body
 
         assert (
-            'bot.domain.commands.sticker:100 in execute\n'
+            'bot.domain.commands.media.sticker:100 in execute\n'
             'bot.infrastructure.outside.child_process:38 in run_process'
         ) in body
         assert 'asyncio' not in body

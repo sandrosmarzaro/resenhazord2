@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Protocol
 
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
 
 
 class TokenBudgetPort(Protocol):

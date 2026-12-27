@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 
 import sentry_sdk
 
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.run_listener import RUN_LISTENER, FinishedRun
 from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 from bot.infrastructure.bug_report.command_run import describe_run

@@ -1,5 +1,5 @@
-from bot.domain.jid import normalize_jid, participant_jids
-from bot.domain.models.member_session import MemberRole
+from bot.domain.models.people.member_session import MemberRole
+from bot.domain.shared.jid import normalize_jid, participant_jids
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 

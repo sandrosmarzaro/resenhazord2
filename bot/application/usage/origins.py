@@ -3,9 +3,9 @@ from typing import ClassVar
 import structlog
 
 from bot.application.chats.people import People
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.moment import Origin
+from bot.domain.models.usage.moment import Origin
 from bot.domain.services.phone_origin import phone_origin
 
 logger = structlog.get_logger()

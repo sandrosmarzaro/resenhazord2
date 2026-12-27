@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.models.moment import Origin
+from bot.domain.models.usage.moment import Origin
 from bot.domain.services.phone_origin import phone_origin
 
 

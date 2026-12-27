@@ -1,16 +1,16 @@
 import httpx
 import pytest
 
-from bot.domain.commands.animal import AnimalCommand
-from bot.domain.commands.bible import BibleCommand
-from bot.domain.commands.car import CarCommand
-from bot.domain.commands.clash_royale import ClashRoyaleCommand
-from bot.domain.commands.fipe import FipeCommand
-from bot.domain.commands.league_of_legends import LeagueOfLegendsCommand
-from bot.domain.commands.lottery import LotteryCommand
-from bot.domain.commands.meal_recipes import MealRecipesCommand
-from bot.domain.commands.music import MusicCommand
-from bot.domain.commands.puppy import PuppyCommand
+from bot.domain.commands.faith.bible import BibleCommand
+from bot.domain.commands.fun.animal import AnimalCommand
+from bot.domain.commands.fun.lottery import LotteryCommand
+from bot.domain.commands.fun.puppy import PuppyCommand
+from bot.domain.commands.games.clash_royale import ClashRoyaleCommand
+from bot.domain.commands.games.league_of_legends import LeagueOfLegendsCommand
+from bot.domain.commands.info.car import CarCommand
+from bot.domain.commands.info.fipe import FipeCommand
+from bot.domain.commands.info.meal_recipes import MealRecipesCommand
+from bot.domain.commands.media.music import MusicCommand
 from bot.domain.exceptions import ExternalServiceError
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired

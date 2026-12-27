@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from bot.adapters.http.member_auth import chat_key, live_writer, member_session
 from bot.adapters.http.schemas import ConfigResponse, MemberBody, PolicyBody, SwitchBody
 from bot.application.chats.chat_settings import ChatSettings, UnknownCommandError
-from bot.domain.models.chat_config import ChatKey
-from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.models.chats.chat_config import ChatKey
+from bot.domain.models.people.member_session import MemberRole, MemberSession
 
 router = APIRouter(prefix='/v1/config')
 

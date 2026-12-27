@@ -5,7 +5,7 @@ from typing import ClassVar
 
 import jwt
 
-from bot.domain.models.owner_scope import OwnerScope
+from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.access.session_tokens import InvalidSessionError
 
 

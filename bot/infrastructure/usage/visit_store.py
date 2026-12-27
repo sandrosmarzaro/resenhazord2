@@ -6,8 +6,8 @@ from typing import ClassVar
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import Insert, insert
 
-from bot.domain.models.moment import Visit, VisitOutcome
-from bot.domain.models.usage_map import Visitor
+from bot.domain.models.usage.moment import Visit, VisitOutcome
+from bot.domain.models.usage.usage_map import Visitor
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.usage.moment_tables import ChatVisitRow
 

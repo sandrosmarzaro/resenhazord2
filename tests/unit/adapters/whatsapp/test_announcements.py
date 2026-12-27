@@ -2,7 +2,7 @@ import pytest
 
 from bot.adapters.whatsapp.announcements import WhatsAppAnnouncements
 from bot.domain.exceptions import GatewayTimeoutError, MediaUnavailableError
-from bot.domain.models.announcement import Attachment, Notice
+from bot.domain.models.chats.announcement import Attachment, Notice
 from bot.infrastructure.outside.media_links import MediaLinks
 
 GROUP = '1@g.us'

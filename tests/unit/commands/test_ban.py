@@ -1,7 +1,7 @@
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.commands.ban import BanCommand
+from bot.domain.commands.group.ban import BanCommand
 from tests.conftest import make_group_participants
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 

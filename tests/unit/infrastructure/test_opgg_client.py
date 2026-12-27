@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from bot.domain.services.opgg_client import OpggClient, OpggMcpError
+from bot.domain.services.game.opgg_client import OpggClient, OpggMcpError
 from tests.wiring import wired
 
 MCP_URL = 'https://mcp-api.op.gg/mcp'

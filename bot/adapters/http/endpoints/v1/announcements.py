@@ -20,10 +20,10 @@ from bot.application.announcements.announcements import (
     NobodyToTellError,
 )
 from bot.application.announcements.announcer import NotShownError
-from bot.domain.models.announcement import Announcement, Attachment, StopReason
+from bot.domain.models.chats.announcement import Announcement, Attachment, StopReason
 from bot.domain.models.command.config import Platform
-from bot.domain.models.dev import Dev
-from bot.domain.models.owner_scope import OwnerScope
+from bot.domain.models.people.dev import Dev
+from bot.domain.models.people.owner_scope import OwnerScope
 
 
 def announcement_service(request: Request) -> Announcements:

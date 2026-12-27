@@ -8,9 +8,9 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
+from bot.domain.models.chats.switches import Switches
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.switches import Switches
 from bot.infrastructure.database.switch_store import SqlSwitchStore
 
 logger = structlog.get_logger()

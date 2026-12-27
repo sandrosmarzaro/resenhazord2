@@ -28,7 +28,7 @@ from bot.application.chats.chat_directory import ChatDirectory
 from bot.application.commands.bot_core import BotCore
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope, Platform
-from bot.domain.models.member_session import MemberRole
+from bot.domain.models.people.member_session import MemberRole
 from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 from bot.ports.platform.telegram_port import TelegramPort
 

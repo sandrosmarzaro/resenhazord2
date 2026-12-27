@@ -4,8 +4,8 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.commands.music import MusicCommand
-from bot.domain.models.message import AudioContent, ImageContent, TextContent
+from bot.domain.commands.media.music import MusicCommand
+from bot.domain.models.contents.message import AudioContent, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -240,7 +240,7 @@ class TestJamendo:
 
     @pytest.mark.anyio
     async def test_free_without_genre_picks_random(self, command, jamendo_route, mocker):
-        mocker.patch('bot.domain.commands.music.random.choice', return_value='jazz')
+        mocker.patch('bot.domain.commands.media.music.random.choice', return_value='jazz')
         data = GroupCommandDataFactory.build(text=',musica free')
         jamendo_route.mock(return_value=httpx.Response(200, json=self.MOCK_RESPONSE))
 

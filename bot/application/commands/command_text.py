@@ -4,8 +4,8 @@ from typing import ClassVar
 
 from bot.domain.builders.reply import Reply
 from bot.domain.constants import AGENT_MENU_HINT, CLARIFY_PREFIX, SUGGEST_PREFIX
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.contents.message import BotMessage
 
 
 class CommandText:

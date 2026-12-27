@@ -5,9 +5,9 @@ import respx
 from bot.application.commands.message_preprocess import preprocess_for_telegram, preprocess_messages
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
+from bot.domain.models.contents.message import BotMessage, Buffer, MediaUrl
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import BotMessage, Buffer, MediaUrl
 from bot.infrastructure.outside.http_client import HttpClient
 
 JID = '123@s.whatsapp.net'

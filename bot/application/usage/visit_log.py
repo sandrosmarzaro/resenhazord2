@@ -7,7 +7,7 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from bot.domain.models.moment import Visit, VisitOutcome
+from bot.domain.models.usage.moment import Visit, VisitOutcome
 from bot.domain.services.visitor import visitor_of
 from bot.infrastructure.usage.pending_tally import PendingTally
 from bot.infrastructure.usage.visit_store import SqlVisitStore

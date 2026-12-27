@@ -3,9 +3,9 @@ from typing import ClassVar
 import httpx
 import pytest
 
-from bot.domain.commands.fipe import FipeCommand
-from bot.domain.models.message import TextContent
-from bot.domain.services.fipe_client import FipeClient
+from bot.domain.commands.info.fipe import FipeCommand
+from bot.domain.models.contents.message import TextContent
+from bot.domain.services.car.fipe_client import FipeClient
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

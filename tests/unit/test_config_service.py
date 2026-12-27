@@ -4,11 +4,11 @@ import pytest
 
 from bot.application.chats.config_service import ConfigService
 from bot.application.commands.bot_switches import BotSwitches
-from bot.domain.models.blocked_member import BlockedMember
-from bot.domain.models.chat_config import ChatConfig, ChatPolicy
+from bot.domain.models.chats.chat_config import ChatConfig, ChatPolicy
+from bot.domain.models.chats.switches import Switches
 from bot.domain.models.command.config import CommandConfig, CommandScope, Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
-from bot.domain.models.switches import Switches
+from bot.domain.models.people.blocked_member import BlockedMember
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.database.switch_store import SqlSwitchStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 

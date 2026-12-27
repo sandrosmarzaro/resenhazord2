@@ -5,9 +5,9 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from bot.domain.models.chats.switches import Flag, Maintenance, Switches
 from bot.domain.models.command.config import Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
-from bot.domain.models.switches import Flag, Maintenance, Switches
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.block_store import SqlBlockStore
 from bot.infrastructure.database.database import Database

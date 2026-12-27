@@ -4,8 +4,8 @@ from typing import ClassVar
 
 from pymongo import UpdateOne
 
-from bot.domain.jid import normalize_jid, normalize_jids
-from bot.domain.models.birthday import Birthday, dates_celebrated
+from bot.domain.models.chats.birthday import Birthday, dates_celebrated
+from bot.domain.shared.jid import normalize_jid, normalize_jids
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 

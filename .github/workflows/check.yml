@@ -344,7 +344,7 @@ jobs:
           # bot/data holds pure lookup tables (no logic) and yields no mutants, which
           # makes mutmut abort when a data file is the only changed mutable file.
           # Keep this list in sync with do_not_mutate in setup.cfg.
-          EXCLUDE='^bot/(infrastructure|adapters|ports|data)/|^bot/(main|settings)\.py$|^bot/domain/services/discord\.py$'
+          EXCLUDE='^bot/(infrastructure|adapters|ports|data)/|^bot/(main|settings)\.py$|^bot/domain/services/outside/discord\.py$'
           CHANGED=$(git diff --name-only "origin/$BASE_REF...HEAD" -- 'bot/**.py' | { grep -vE "$EXCLUDE" || true; })
           if [ -z "$CHANGED" ]; then
             echo "No mutable Python files changed in bot/, skipping mutation testing"

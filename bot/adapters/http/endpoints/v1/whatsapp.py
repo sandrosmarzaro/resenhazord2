@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from bot.adapters.http.owner_auth import owner_from_the_panel
 from bot.adapters.http.staff_auth import staff_with
-from bot.domain.models.link_state import LinkState
-from bot.domain.models.owner_scope import OwnerScope
+from bot.domain.models.chats.link_state import LinkState
+from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.platform.whatsapp_link import WhatsAppLink
 
 router = APIRouter(prefix='/v1/ops/whatsapp', dependencies=[Depends(staff_with(OwnerScope.OPS))])

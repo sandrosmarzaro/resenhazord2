@@ -8,13 +8,13 @@ from bot.application.commands.web_chat import WebChat, WebChatBusyError
 from bot.composition.commands import register_all_commands
 from bot.data.web_chat import WEB, WEB_COMMANDS
 from bot.domain.builders.reply import Reply
-from bot.domain.commands.d20 import D20Command
-from bot.domain.commands.playing_card import PlayingCardCommand
+from bot.domain.commands.fun.d20 import D20Command
+from bot.domain.commands.games.playing_card import PlayingCardCommand
 from bot.domain.exceptions import ExternalServiceError
+from bot.domain.models.chats.switches import Flag, Maintenance, Switches
 from bot.domain.models.command.config import CommandScope, Platform
-from bot.domain.models.moment import Origin
-from bot.domain.models.switches import Flag, Maintenance, Switches
-from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
+from bot.domain.models.contents.web_answer import AnswerKind, Part, WebAnswer
+from bot.domain.models.usage.moment import Origin
 from bot.infrastructure.outside.http_client import ResponseTooLargeError
 from tests.factories.command_data import PrivateCommandDataFactory
 

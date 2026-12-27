@@ -4,11 +4,11 @@ import pytest
 from bot.adapters.discord.agent_router import DiscordAgentRouter
 from bot.adapters.discord.renderer import DiscordReply
 from bot.application.commands.bot_switches import BotSwitches
+from bot.domain.models.chats.switches import Flag, Switches
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandScope
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.models.contents.text_content import TextContent
-from bot.domain.models.message import BotMessage
-from bot.domain.models.switches import Flag, Switches
 from bot.infrastructure.database.switch_store import SqlSwitchStore
 
 

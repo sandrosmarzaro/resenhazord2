@@ -7,7 +7,7 @@ from typing import ClassVar
 
 import structlog
 
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 
 logger = structlog.get_logger()

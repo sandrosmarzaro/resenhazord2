@@ -6,8 +6,8 @@ from typing import ClassVar
 
 import structlog
 
+from bot.domain.models.chats.known_chat import KnownChat
 from bot.domain.models.command.config import Platform
-from bot.domain.models.known_chat import KnownChat
 from bot.infrastructure.database.chat_store import SqlChatStore
 
 logger = structlog.get_logger()

@@ -9,7 +9,7 @@ from bot.application.chats.dev_roster import DevRoster
 from bot.application.chats.people import People
 from bot.domain.exceptions import GatewayTimeoutError
 from bot.domain.models.command.config import Platform
-from bot.domain.models.dev import Dev
+from bot.domain.models.people.dev import Dev
 from bot.infrastructure.access.owner_tokens import OwnerTokens
 
 ORIGIN = 'https://panel.test'

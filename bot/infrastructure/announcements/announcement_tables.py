@@ -6,7 +6,7 @@ from sqlalchemy import DateTime, ForeignKey, Index, LargeBinary, String, Text, U
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from bot.domain.models.announcement import (
+from bot.domain.models.chats.announcement import (
     AnnouncementStatus,
     AttachmentKind,
     DeliveryStatus,

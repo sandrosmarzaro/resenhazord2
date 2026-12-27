@@ -11,7 +11,7 @@ from redis.exceptions import RedisError
 from bot.adapters.http.visitor_address import visitor_address
 from bot.application.commands.web_chat import WebChat
 from bot.application.usage.visit_log import VisitLog
-from bot.domain.models.moment import VisitOutcome
+from bot.domain.models.usage.moment import VisitOutcome
 from bot.infrastructure.access.turnstile import Turnstile
 from bot.infrastructure.access.visitor_limit import VisitorLimit
 from bot.infrastructure.access.visitor_tokens import VisitorTokens

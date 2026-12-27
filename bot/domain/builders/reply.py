@@ -1,8 +1,8 @@
 from pathlib import Path
 from typing import Self
 
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import (
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.contents.message import (
     AudioContent,
     BotMessage,
     Buffer,

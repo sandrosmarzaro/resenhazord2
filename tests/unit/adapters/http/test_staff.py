@@ -10,8 +10,8 @@ from bot.adapters.http.app import app
 from bot.adapters.http.member_auth import MemberAuth
 from bot.adapters.http.owner_auth import OwnerAuth
 from bot.application.commands.bot_switches import BotSwitches
-from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.domain.models.switches import Maintenance
+from bot.domain.models.chats.switches import Maintenance
+from bot.domain.models.people.member_session import MemberRole, MemberSession
 from bot.infrastructure.access.owner_tokens import OwnerTokens
 from bot.infrastructure.access.session_tokens import SessionTokens
 from bot.infrastructure.database.audit_store import SqlAuditStore

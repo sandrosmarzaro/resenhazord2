@@ -11,8 +11,8 @@ from bot.application.commands.command_gate import CommandGate
 from bot.application.commands.message_preprocess import preprocess_messages
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, OptionDef, Platform
-from bot.domain.models.command_data import CommandData
 from bot.infrastructure.bug_report.command_trail import CommandTrail
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.ports.platform.discord_port import DiscordPort

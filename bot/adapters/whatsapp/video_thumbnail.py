@@ -7,8 +7,8 @@ import structlog
 
 from bot.domain.exceptions import VideoThumbnailError
 from bot.domain.models.contents.media_source import Buffer, SpooledFile
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import BotMessage
 from bot.infrastructure.outside.child_process import run_process
 from bot.infrastructure.outside.http_client import HttpClient
 

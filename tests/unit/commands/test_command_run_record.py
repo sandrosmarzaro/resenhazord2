@@ -7,9 +7,9 @@ from opentelemetry.sdk.trace import TracerProvider
 
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, ExternalServiceError
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Flag, ParsedCommand, Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 from bot.infrastructure.bug_report.command_trail import CommandTrail
 from bot.infrastructure.bug_report.execution_store import ExecutionStore

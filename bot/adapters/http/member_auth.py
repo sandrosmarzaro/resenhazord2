@@ -10,8 +10,8 @@ from fastapi.security import APIKeyCookie
 from bot.adapters.http.visitor_address import visitor_address
 from bot.application.chats.live_roles import LiveRoles, RoleUnavailableError
 from bot.application.chats.member_groups import MemberGroups
-from bot.domain.models.chat_config import ChatKey, ChatType
-from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.models.chats.chat_config import ChatKey, ChatType
+from bot.domain.models.people.member_session import MemberRole, MemberSession
 from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.access.session_tokens import InvalidSessionError, SessionTokens
 from bot.infrastructure.access.write_limit import Quota, WriteLimit

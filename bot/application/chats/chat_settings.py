@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 from bot.application.chats.config_service import is_on
-from bot.domain.models.blocked_member import BlockedMember
-from bot.domain.models.chat_config import ChatConfig, ChatKey
+from bot.domain.models.chats.chat_config import ChatConfig, ChatKey
 from bot.domain.models.command.config import Category, CommandScope
+from bot.domain.models.people.blocked_member import BlockedMember
 from bot.domain.services.config.togglable_commands import TogglableCommands
 from bot.ports.storage.config_store_port import ConfigStorePort
 

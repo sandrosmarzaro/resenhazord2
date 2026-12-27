@@ -6,7 +6,7 @@ from bot.data.espn_leagues import ScoreboardLeague
 from bot.data.football import LEAGUES
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.football import MatchStatus, TmLiveMatch, TmStandingRow
-from bot.domain.services.espn import EspnService
+from bot.domain.services.football.espn import EspnService
 from tests.wiring import wired
 
 _STANDINGS_URL = 'https://site.web.api.espn.com/apis/v2/sports/soccer/bra.1/standings'
@@ -161,13 +161,13 @@ class TestFetchScoreboard:
     @pytest.fixture
     def leagues(self, mocker):
         league = ScoreboardLeague(slug='bra.1', name='Brasileirão', flag='🇧🇷')
-        mocker.patch('bot.domain.services.espn.SCOREBOARD_LEAGUES', (league,))
+        mocker.patch('bot.domain.services.football.espn.SCOREBOARD_LEAGUES', (league,))
 
     @pytest.fixture
     def quiet_league_route(self, respx_mock, leagues, mocker):
         quiet = ScoreboardLeague(slug='eng.1', name='Premier League', flag='🏴')
         mocker.patch(
-            'bot.domain.services.espn.SCOREBOARD_LEAGUES',
+            'bot.domain.services.football.espn.SCOREBOARD_LEAGUES',
             (ScoreboardLeague(slug='bra.1', name='Brasileirão', flag='🇧🇷'), quiet),
         )
         return respx_mock.get(_SCOREBOARD_URL.replace('bra.1', 'eng.1')).mock(

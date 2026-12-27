@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 
 import httpx
 
-from bot.domain.models.traffic import Blocked, Probes, Tally, Traffic
+from bot.domain.models.usage.traffic import Blocked, Probes, Tally, Traffic
 from bot.infrastructure.outside.http_client import HttpClient
 
 

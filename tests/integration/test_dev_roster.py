@@ -5,7 +5,7 @@ from sqlalchemy import text
 
 from bot.application.chats.dev_roster import DevRoster
 from bot.domain.models.command.config import Platform
-from bot.domain.models.dev import Dev
+from bot.domain.models.people.dev import Dev
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base

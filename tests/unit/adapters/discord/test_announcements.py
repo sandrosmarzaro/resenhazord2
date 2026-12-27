@@ -4,7 +4,7 @@ import pytest
 
 from bot.adapters.discord.announcements import DiscordAnnouncements
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.announcement import Attachment, Notice, PersonRefusedError
+from bot.domain.models.chats.announcement import Attachment, Notice, PersonRefusedError
 
 OI = Notice('Oi', '3EB0A')
 

@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from bot.domain.transient_errors import is_transient
+from bot.domain.shared.transient_errors import is_transient
 
 
 def _status_error(status: int) -> httpx.HTTPStatusError:

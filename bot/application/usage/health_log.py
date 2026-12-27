@@ -7,7 +7,7 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from bot.domain.models.command_health import CommandHealth
+from bot.domain.models.usage.command_health import CommandHealth
 
 logger = structlog.get_logger()
 

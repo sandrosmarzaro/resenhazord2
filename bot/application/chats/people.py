@@ -2,8 +2,8 @@ import re
 from typing import ClassVar
 
 from bot.domain.exceptions import GatewayTimeoutError
-from bot.domain.jid import normalize_jids
 from bot.domain.models.command.config import Platform
+from bot.domain.shared.jid import normalize_jids
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 

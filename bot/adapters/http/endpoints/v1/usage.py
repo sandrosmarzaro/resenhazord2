@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, Query
 
 from bot.adapters.http.staff_auth import staff_with
 from bot.application.usage.visit_log import VisitLog
-from bot.domain.models.owner_scope import OwnerScope
-from bot.domain.models.usage_map import UsageMap, Visitor
+from bot.domain.models.people.owner_scope import OwnerScope
+from bot.domain.models.usage.usage_map import UsageMap, Visitor
 from bot.infrastructure.usage.moment_store import MomentFilter, SqlMomentStore
 from bot.infrastructure.usage.visit_store import SqlVisitStore
 

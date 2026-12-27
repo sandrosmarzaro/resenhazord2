@@ -28,8 +28,8 @@ from bot.data.broker_topology import (
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, ExternalServiceError
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.contents.message import BotMessage
 from bot.infrastructure.broker.trace_propagation import extract_trace_context
 from bot.infrastructure.bug_report.command_trail import CommandTrail
 from bot.infrastructure.bug_report.execution_store import ExecutionStore

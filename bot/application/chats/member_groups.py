@@ -8,8 +8,8 @@ import structlog
 from bot.application.chats.config_service import ConfigService
 from bot.application.chats.group_names import GroupNames
 from bot.application.chats.live_roles import LiveRoles, RoleUnavailableError
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.people.member_session import MemberRole, MemberSession
 
 logger = structlog.get_logger()
 

@@ -1,6 +1,6 @@
 import discord
 
-from bot.domain.models.member_session import MemberRole
+from bot.domain.models.people.member_session import MemberRole
 
 
 def is_admin(member: discord.Member) -> bool:

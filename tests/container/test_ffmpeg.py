@@ -35,7 +35,7 @@ def run(core_container, snippet: str) -> bytes:
 class TestVideoSticker:
     def test_video_becomes_an_animated_sticker(self, core_container) -> None:
         snippet = """
-from bot.domain.services.sticker_creator import StickerCreator
+from bot.domain.services.sticker.sticker_creator import StickerCreator
 sys.stdout.buffer.write(asyncio.run(StickerCreator(run_process).create(clip)))
 """
 
@@ -83,7 +83,7 @@ sys.stdout.buffer.write(asyncio.run(StickerVideo(run_process).silent(gif)))
 class TestVoiceNote:
     def test_status_audio_becomes_ogg_opus(self, core_container) -> None:
         snippet = """
-from bot.domain.models.message import AudioContent, BotMessage, Buffer
+from bot.domain.models.contents.message import AudioContent, BotMessage, Buffer
 from bot.adapters.whatsapp.voice_note import VoiceNote
 message = BotMessage('jid', AudioContent(Buffer(clip)), group_status=True)
 sys.stdout.buffer.write(asyncio.run(VoiceNote.for_status(message)).content.buffer)
@@ -97,7 +97,7 @@ sys.stdout.buffer.write(asyncio.run(VoiceNote.for_status(message)).content.buffe
 class TestVideoThumbnail:
     def test_video_gets_a_jpeg_thumbnail(self, core_container) -> None:
         snippet = """
-from bot.domain.models.message import Buffer, BotMessage, VideoContent
+from bot.domain.models.contents.message import Buffer, BotMessage, VideoContent
 from bot.adapters.whatsapp.video_thumbnail import VideoThumbnail
 message = BotMessage('jid', VideoContent(Buffer(clip)))
 asyncio.run(VideoThumbnail.attach(message))
@@ -112,7 +112,7 @@ sys.stdout.buffer.write(message.content.jpeg_thumbnail)
 class TestMp4Remux:
     def test_video_is_remuxed_into_a_fresh_mp4(self, core_container) -> None:
         snippet = """
-from bot.domain.services.mp4_remux import Mp4Remux
+from bot.domain.services.media.mp4_remux import Mp4Remux
 asyncio.run(Mp4Remux(run_process).remux(Path('/tmp/clip.mp4'), Path('/tmp/remuxed.mp4')))
 sys.stdout.buffer.write(Path('/tmp/remuxed.mp4').read_bytes())
 """

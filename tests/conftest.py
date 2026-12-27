@@ -257,7 +257,7 @@ def hitomi_cover_route(respx_mock):
 
 @pytest.fixture
 def ban_command_instance(mock_whatsapp):
-    from bot.domain.commands.ban import BanCommand
+    from bot.domain.commands.group.ban import BanCommand
 
     return BanCommand(bot_jid=TEST_BOT_JID, whatsapp=mock_whatsapp)
 
@@ -278,7 +278,7 @@ def pillow_threads(mocker):
 
 @pytest.fixture
 def fake_remux(mocker):
-    from bot.domain.services.mp4_remux import Mp4Remux
+    from bot.domain.services.media.mp4_remux import Mp4Remux
 
     # ffmpeg's part: the remuxed mp4 lands at the target path.
     def remux(_source: Path, target: Path) -> None:

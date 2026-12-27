@@ -421,9 +421,9 @@ interfaces automatically.
 
 ## Key Types
 
-- **`CommandData`** (`bot/domain/models/command_data.py`) — platform-agnostic
+- **`CommandData`** (`bot/domain/models/command/command_data.py`) — platform-agnostic
   command payload: text, jid, participant, media fields, `is_group`, etc.
-- **`BotMessage`** (`bot/domain/models/message.py`) — response with content,
+- **`BotMessage`** (`bot/domain/models/contents/message.py`) — response with content,
   `quoted_message_id`, `expiration`.
 - **`CommandConfig`** — declarative config (above).
 - **`ParsedCommand`** — parser output: `command_name`, `flags: set[str]`,

@@ -3,9 +3,9 @@ from typing import ClassVar
 import httpx
 import pytest
 
-from bot.domain.commands.pokemon import PokemonCommand
+from bot.domain.commands.games.pokemon import PokemonCommand
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.message import Buffer, ImageContent
+from bot.domain.models.contents.message import Buffer, ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -150,7 +150,7 @@ class TestTeamMode:
         data = GroupCommandDataFactory.build(text=',pokémon team')
         pokemon_route.mock(return_value=httpx.Response(200, json=TestPokemon.MOCK_POKEMON))
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         mocker.patch(
@@ -168,7 +168,7 @@ class TestTeamMode:
         data = GroupCommandDataFactory.build(text=',pokémon team')
         pokemon_route.mock(return_value=httpx.Response(200, json=TestPokemon.MOCK_POKEMON))
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         mocker.patch(
@@ -184,7 +184,7 @@ class TestTeamMode:
         data = GroupCommandDataFactory.build(text=',pokémon team')
         pokemon_route.mock(return_value=httpx.Response(200, json=TestPokemon.MOCK_POKEMON))
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         mocker.patch(

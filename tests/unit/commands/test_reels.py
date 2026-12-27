@@ -4,9 +4,9 @@ import httpx
 import pytest
 
 from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.reels import ReelsCommand
+from bot.domain.commands.media.reels import ReelsCommand
 from bot.domain.exceptions import DownloadError
-from bot.domain.models.message import Buffer, VideoContent
+from bot.domain.models.contents.message import Buffer, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

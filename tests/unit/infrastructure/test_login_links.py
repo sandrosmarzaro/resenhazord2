@@ -5,7 +5,7 @@ from dataclasses import replace
 import fakeredis
 import pytest
 
-from bot.domain.models.member_session import MemberRole, MemberSession
+from bot.domain.models.people.member_session import MemberRole, MemberSession
 from bot.infrastructure.access.login_links import LoginLinks, TooManyLinksError
 
 SESSION = MemberSession(

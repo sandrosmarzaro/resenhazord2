@@ -3,7 +3,8 @@ import pytest
 
 from bot.data.football import LEAGUES, MARKET_LEAGUE_CODES
 from bot.data.football_formations import FORMATIONS, specific_roles
-from bot.domain.commands.football_team import FootballTeamCommand
+from bot.domain.commands.football.football_team import FootballTeamCommand
+from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from bot.domain.models.football import (
     FifaPlayer,
     SportsDBTeam,
@@ -11,12 +12,11 @@ from bot.domain.models.football import (
     TmSquadStats,
     TmStandingRow,
 )
-from bot.domain.models.message import Buffer, ImageContent, TextContent
-from bot.domain.services.espn import EspnService
-from bot.domain.services.fifa_ratings import FifaRatings
-from bot.domain.services.market_dataset import MarketDataset
-from bot.domain.services.team_caption_builder import TeamCaptionBuilder
-from bot.domain.services.thesportsdb import TheSportsDBService
+from bot.domain.services.football.espn import EspnService
+from bot.domain.services.football.fifa_ratings import FifaRatings
+from bot.domain.services.football.market_dataset import MarketDataset
+from bot.domain.services.football.team_caption_builder import TeamCaptionBuilder
+from bot.domain.services.football.thesportsdb import TheSportsDBService
 from bot.infrastructure.outside.http_client import HttpClient
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 from tests.wiring import wired
@@ -121,7 +121,7 @@ def badge(mocker):
 @pytest.fixture
 def pick_first(mocker):
     return mocker.patch(
-        'bot.domain.commands.football_team.random.choice', side_effect=lambda pool: pool[0]
+        'bot.domain.commands.football.football_team.random.choice', side_effect=lambda pool: pool[0]
     )
 
 
@@ -210,7 +210,8 @@ class TestLeagueTeam:
             ),
         )
         mocker.patch(
-            'bot.domain.commands.football_team.random.choice', side_effect=lambda pool: pool[0]
+            'bot.domain.commands.football.football_team.random.choice',
+            side_effect=lambda pool: pool[0],
         )
 
         caption = await _caption(command, ',time pl')
@@ -243,7 +244,8 @@ class TestLeagueTeam:
     async def test_top_n_without_ranked_clubs_keeps_all(self, command, sources, search, mocker):
         mocker.patch.object(EspnService, 'fetch_standings', new=mocker.AsyncMock(return_value=[]))
         pick = mocker.patch(
-            'bot.domain.commands.football_team.random.choice', side_effect=lambda pool: pool[0]
+            'bot.domain.commands.football.football_team.random.choice',
+            side_effect=lambda pool: pool[0],
         )
 
         caption = await _caption(command, ',time pl top2')
@@ -329,13 +331,15 @@ class TestFullTeam:
         fetch = mocker.AsyncMock(return_value=_MOCK_SQUAD)
         mocker.patch.object(MarketDataset, 'season', new=mocker.AsyncMock(return_value='2025/26'))
         mocker.patch.object(MarketDataset, 'players', new=fetch)
-        mocker.patch('bot.domain.commands.football_team.random_formation', return_value=_FORMATION)
+        mocker.patch(
+            'bot.domain.commands.football.football_team.random_formation', return_value=_FORMATION
+        )
         return fetch
 
     @pytest.fixture
     def field(self, mocker):
         return mocker.patch(
-            'bot.domain.services.full_lineup_builder.build_football_field',
+            'bot.domain.services.football.full_lineup_builder.build_football_field',
             return_value=b'fake-field-image',
         )
 
@@ -399,13 +403,15 @@ class TestFifaTeam:
         }
         fetch = mocker.AsyncMock(return_value=pools)
         mocker.patch.object(FifaRatings, 'role_pools', new=fetch)
-        mocker.patch('bot.domain.commands.football_team.random_formation', return_value=_FORMATION)
+        mocker.patch(
+            'bot.domain.commands.football.football_team.random_formation', return_value=_FORMATION
+        )
         return fetch
 
     @pytest.fixture
     def field(self, mocker):
         return mocker.patch(
-            'bot.domain.services.full_lineup_builder.build_card_field',
+            'bot.domain.services.football.full_lineup_builder.build_card_field',
             return_value=b'fake-field-image',
         )
 

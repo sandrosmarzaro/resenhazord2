@@ -75,7 +75,7 @@ from bot.composition.agent import example_index
 from bot.composition.commands import register_all_commands, subscriber_store
 from bot.composition.whatsapp import steal_group
 from bot.domain.models.command.config import Platform
-from bot.domain.services.group_welcome import GroupWelcomeService
+from bot.domain.services.group.group_welcome import GroupWelcomeService
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.access.access_identity import AccessIdentity
 from bot.infrastructure.access.login_links import LoginLinks

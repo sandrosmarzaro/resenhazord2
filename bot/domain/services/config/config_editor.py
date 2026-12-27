@@ -1,8 +1,8 @@
 from collections.abc import Awaitable, Callable
 from typing import ClassVar
 
-from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
-from bot.domain.models.command_data import CommandData
+from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.services.config.togglable_commands import TogglableCommands
 from bot.ports.storage.config_store_port import ConfigStorePort
 

@@ -7,9 +7,9 @@ from typing import ClassVar
 from sqlalchemy import ColumnElement, Integer, cast, extract, func, select
 from sqlalchemy.dialects.postgresql import Insert, insert
 
-from bot.domain.models.moment import Moment
-from bot.domain.models.traffic import Tally
-from bot.domain.models.usage_map import HourTally, UsageMap
+from bot.domain.models.usage.moment import Moment
+from bot.domain.models.usage.traffic import Tally
+from bot.domain.models.usage.usage_map import HourTally, UsageMap
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.usage.moment_tables import CommandMomentRow
 

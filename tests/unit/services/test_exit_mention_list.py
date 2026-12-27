@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from bot.domain.models.removal_targets import RemovalTargets
-from bot.domain.services.group_mentions import GroupMentionsService
+from bot.domain.models.chats.removal_targets import RemovalTargets
+from bot.domain.services.group.group_mentions import GroupMentionsService
 from tests.wiring import wired
 
 SERVICE = wired(GroupMentionsService)

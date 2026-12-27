@@ -1,5 +1,5 @@
-from bot.domain.models.audit_entry import Change
-from bot.domain.models.dev import Dev
+from bot.domain.models.people.audit_entry import Change
+from bot.domain.models.people.dev import Dev
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.mongo.dev_list_store import MongoDevList

@@ -3,9 +3,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import text
 
-from bot.domain.models.moment import Moment, Origin, Visit, VisitOutcome
-from bot.domain.models.traffic import Tally
-from bot.domain.models.usage_map import HourTally, Visitor
+from bot.domain.models.usage.moment import Moment, Origin, Visit, VisitOutcome
+from bot.domain.models.usage.traffic import Tally
+from bot.domain.models.usage.usage_map import HourTally, Visitor
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base
 from bot.infrastructure.usage.moment_store import MomentFilter, SqlMomentStore

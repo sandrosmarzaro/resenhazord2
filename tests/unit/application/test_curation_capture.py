@@ -9,9 +9,9 @@ from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.curation_capture import CurationCapture
 from bot.application.agent.example_selector import ExampleSelector
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
-from bot.domain.models.conversation import Conversation
-from bot.domain.models.curation_item import CurationSource
-from bot.domain.models.llm_response import LLMResponse
+from bot.domain.models.agent.conversation import Conversation
+from bot.domain.models.agent.curation_item import CurationSource
+from bot.domain.models.agent.llm_response import LLMResponse
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.agent.curation_store import SqlCurationStore
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
@@ -77,7 +77,7 @@ class TestLowConfidence:
     @pytest.mark.anyio
     async def test_keeps_what_the_bot_asks_to_confirm(self, agent, store, mocker):
         # 1 a.m. on the 27th in UTC is still the 26th in Brazil.
-        clock = mocker.patch('bot.domain.models.curation_item.datetime')
+        clock = mocker.patch('bot.domain.models.agent.curation_item.datetime')
         clock.now.side_effect = datetime(2026, 12, 27, 1, tzinfo=UTC).astimezone
 
         await agent(REQUEST)

@@ -4,7 +4,7 @@ from http import HTTPStatus
 import httpx
 import pytest
 
-from bot.domain.models.traffic import Tally
+from bot.domain.models.usage.traffic import Tally
 from bot.infrastructure.usage.cloudflare_analytics import (
     AnalyticsUnavailableError,
     CloudflareAnalytics,

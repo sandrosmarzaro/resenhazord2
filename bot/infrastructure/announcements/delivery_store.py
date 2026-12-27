@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.domain.models.announcement import (
+from bot.domain.models.chats.announcement import (
     AnnouncementStatus,
     Attachment,
     AttachmentKind,

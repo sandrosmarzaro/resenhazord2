@@ -15,7 +15,7 @@ from bot.application.announcements.announcements import (
     NobodyToTellError,
 )
 from bot.application.announcements.announcer import AnnouncementRoute, Announcer
-from bot.domain.models.announcement import Announcement, AnnouncementStatus, Target
+from bot.domain.models.chats.announcement import Announcement, AnnouncementStatus, Target
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
 from bot.infrastructure.announcements.audience_store import SqlAudienceStore

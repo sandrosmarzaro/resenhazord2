@@ -2,12 +2,12 @@ from collections.abc import Awaitable, Callable
 from typing import ClassVar
 
 from bot.domain.builders.reply import Reply
-from bot.domain.jid import normalize_jids, strip_jid
-from bot.domain.models.blocked_member import BlockedMember
-from bot.domain.models.chat_config import ChatKey, ChatType
+from bot.domain.models.chats.chat_config import ChatKey, ChatType
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.message import BotMessage
+from bot.domain.models.people.blocked_member import BlockedMember
+from bot.domain.shared.jid import normalize_jids, strip_jid
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 from bot.ports.storage.config_store_port import ConfigStorePort
 
