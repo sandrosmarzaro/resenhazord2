@@ -4,7 +4,6 @@ from bot.data.games.league_of_legends import (
     LOL_ITEM_EMOJIS,
     LOL_SPELL_BY_ID,
     LOL_SPELL_EMOJIS,
-    LOL_VALID_SPELLS,
 )
 from bot.domain.services.game.opgg_client import OpggClient, OpggMcpError
 
@@ -78,13 +77,8 @@ def _add_runes(data: dict, lines: list[str]) -> None:
 
 
 def _add_spells(data: dict, lines: list[str]) -> None:
-    spells = data.get('summoner_spells', {})
-    spell_ids = spells.get('ids', [])
-    if not spell_ids:
-        return
-
-    spell_names = [LOL_SPELL_BY_ID.get(sid, f'Spell {sid}') for sid in spell_ids[:2]]
-    filtered = [s for s in spell_names if s in LOL_VALID_SPELLS]
-    if filtered:
-        spell_line = '  '.join(f'{LOL_SPELL_EMOJIS.get(s, "❓")} {s}' for s in filtered)
+    spell_ids = data.get('summoner_spells', {}).get('ids', [])[:2]
+    names = [LOL_SPELL_BY_ID[spell_id] for spell_id in spell_ids if spell_id in LOL_SPELL_BY_ID]
+    if names:
+        spell_line = '  '.join(f'{LOL_SPELL_EMOJIS[name]} {name}' for name in names)
         lines.append(f'🧙‍♂️ {spell_line}')
