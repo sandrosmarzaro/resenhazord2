@@ -1,8 +1,8 @@
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from bot.infrastructure.visitor_limit import VisitorLimit
-from bot.infrastructure.write_limit import Quota
+from bot.infrastructure.access.visitor_limit import VisitorLimit
+from bot.infrastructure.access.write_limit import Quota
 
 
 @pytest.fixture

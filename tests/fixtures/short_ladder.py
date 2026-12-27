@@ -1,5 +1,5 @@
-from bot.data.broker_topology import DURABLE_QUEUES, RETRY_LADDER
-from bot.infrastructure.broker_topology import BrokerTopology
+from bot.data.platform.broker_topology import DURABLE_QUEUES, RETRY_LADDER
+from bot.infrastructure.broker.broker_topology import BrokerTopology
 
 
 def short_ladder(*ttls_ms: int) -> BrokerTopology:

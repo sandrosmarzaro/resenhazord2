@@ -8,7 +8,7 @@ from bot.domain.exceptions import StickerAudioError
 from bot.domain.services.sticker.sticker_audio import StickerAudio
 from tests.wiring import wired
 
-SUBPROCESS = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
+SUBPROCESS = 'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec'
 
 
 @pytest.fixture

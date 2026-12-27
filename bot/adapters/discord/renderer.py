@@ -7,15 +7,15 @@ import aiohttp
 import discord
 import structlog
 
-from bot.data.discord import AUDIO_EXTENSIONS, BUFFER_EXTENSIONS
+from bot.data.platform.discord import AUDIO_EXTENSIONS, BUFFER_EXTENSIONS
 from bot.domain.models.contents.audio_content import AudioContent
 from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.media_source import Buffer, MediaUrl
+from bot.domain.models.contents.message import BotMessage, MessageContent
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.models.contents.text_content import TextContent
 from bot.domain.models.contents.video_content import VideoContent
-from bot.domain.models.message import BotMessage, MessageContent
 
 logger = structlog.get_logger()
 

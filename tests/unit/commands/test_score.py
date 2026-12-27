@@ -3,15 +3,15 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from bot.domain.commands.score import (
+from bot.domain.commands.football.score import (
     ScoreCommand,
     _apply_soft_cap,
     _format_date_label,
     _score_emoji,
 )
 from bot.domain.models.command.config import Platform
+from bot.domain.models.contents.message import TextContent
 from bot.domain.models.football import MatchStatus, TmLiveMatch
-from bot.domain.models.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -81,7 +81,7 @@ class TestFormatDateLabel:
         from datetime import datetime as datetime_cls
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime_cls(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
         assert _format_date_label(match_time) == expected
@@ -97,7 +97,7 @@ class TestFormatDateLabel:
         from datetime import datetime as datetime_cls
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime_cls(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
         assert _format_date_label(match_time) == expected
@@ -137,7 +137,7 @@ class TestExecute:
         data = GroupCommandDataFactory.build(text='/placar')
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=[],
         ):
@@ -167,7 +167,7 @@ class TestExecute:
         ]
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -188,7 +188,7 @@ class TestExecute:
         ]
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -214,12 +214,12 @@ class TestExecute:
         ]
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -238,7 +238,7 @@ class TestExecute:
         ]
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -265,12 +265,12 @@ class TestExecute:
         ]
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -297,12 +297,12 @@ class TestExecute:
         ]
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):
@@ -327,12 +327,12 @@ class TestExecute:
         ]
 
         mocker.patch(
-            'bot.domain.services.score_formatter._get_current_datetime',
+            'bot.domain.services.football.score_formatter._get_current_datetime',
             return_value=datetime(2025, 6, 15, 12, 0),  # noqa: DTZ001
         )
 
         with patch(
-            'bot.domain.commands.score.EspnService.fetch_scoreboard',
+            'bot.domain.commands.football.score.EspnService.fetch_scoreboard',
             new_callable=AsyncMock,
             return_value=matches,
         ):

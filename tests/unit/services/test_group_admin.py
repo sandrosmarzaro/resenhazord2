@@ -1,9 +1,9 @@
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.models.chat_config import ChatConfig
-from bot.domain.models.member_session import MemberRole
-from bot.domain.services.group_admin import GroupAdminService
+from bot.domain.models.chats.chat_config import ChatConfig
+from bot.domain.models.people.member_session import MemberRole
+from bot.domain.services.group.group_admin import GroupAdminService
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 

@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from bot.domain.commands.fact import FactCommand
-from bot.domain.models.message import TextContent
+from bot.domain.commands.fun.fact import FactCommand
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

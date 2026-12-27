@@ -4,7 +4,7 @@ import discord
 
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope
-from bot.infrastructure.metrics import record_rejection
+from bot.infrastructure.observability.metrics import record_rejection
 
 
 def nsfw_channel_rejection(command: Command, channel: Any) -> str | None:

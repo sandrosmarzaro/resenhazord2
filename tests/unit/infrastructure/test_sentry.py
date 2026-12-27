@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from bot.infrastructure.sentry import init_sentry
+from bot.infrastructure.observability.sentry import init_sentry
 
 
 class RateLimitError(Exception):
@@ -12,7 +12,7 @@ class AMQPConnectionError(Exception):
 
 
 def _before_send(mocker) -> Callable:
-    init = mocker.patch('bot.infrastructure.sentry.sentry_sdk.init')
+    init = mocker.patch('bot.infrastructure.observability.sentry.sentry_sdk.init')
 
     init_sentry('https://public@o0.ingest.sentry.io/1')
 

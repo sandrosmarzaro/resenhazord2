@@ -7,15 +7,8 @@ from typing import Annotated
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 
-from bot.adapters.http.schemas import (
-    ChatPart,
-    VisitorCheck,
-    WebChatAnswer,
-    WebChatInfo,
-    WebChatMessage,
-)
-from bot.adapters.http.visitor_address import visitor_country
-from bot.adapters.http.web_chat_access import (
+from bot.adapters.http.auth.visitor_address import visitor_country
+from bot.adapters.http.auth.web_chat_access import (
     Access,
     Address,
     admitted,
@@ -23,8 +16,15 @@ from bot.adapters.http.web_chat_access import (
     visitor_cookie,
     within_the_checks,
 )
-from bot.application.web_chat import WebChatBusyError
-from bot.domain.models.moment import Origin, VisitOutcome
+from bot.adapters.http.schemas import (
+    ChatPart,
+    VisitorCheck,
+    WebChatAnswer,
+    WebChatInfo,
+    WebChatMessage,
+)
+from bot.application.commands.web_chat import WebChatBusyError
+from bot.domain.models.usage.moment import Origin, VisitOutcome
 
 router = APIRouter(prefix='/v1/public/chat')
 

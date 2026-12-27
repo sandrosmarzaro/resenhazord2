@@ -10,9 +10,9 @@ from structlog.testing import capture_logs
 
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, ExternalServiceError
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, ParsedCommand, Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.shared.command_registry import CommandRegistry
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 

@@ -8,10 +8,10 @@ from redis.asyncio import Redis
 from structlog.testing import capture_logs
 
 from bot.adapters.broker.session_event_consumer import SessionEventConsumer
-from bot.data.broker_topology import EVENTS_EXCHANGE
-from bot.domain.models.link_state import LinkStatus
-from bot.infrastructure.broker import RabbitBroker
-from bot.infrastructure.whatsapp_link import WhatsAppLink
+from bot.data.platform.broker_topology import EVENTS_EXCHANGE
+from bot.domain.models.chats.link_state import LinkStatus
+from bot.infrastructure.broker.broker import RabbitBroker
+from bot.infrastructure.platform.whatsapp_link import WhatsAppLink
 
 AT = '2026-12-26T12:00:00.000Z'
 

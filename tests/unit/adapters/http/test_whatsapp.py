@@ -6,9 +6,9 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.http.app import app
-from bot.domain.models.link_state import LinkState, LinkStatus
-from bot.infrastructure.owner_tokens import OwnerTokens
-from bot.infrastructure.whatsapp_link import WhatsAppLink
+from bot.domain.models.chats.link_state import LinkState, LinkStatus
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.platform.whatsapp_link import WhatsAppLink
 
 SECRET = b's' * 32
 ORIGIN = 'https://panel.test'

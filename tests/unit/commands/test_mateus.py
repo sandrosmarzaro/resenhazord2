@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from bot.domain.commands.mateus import MateusCommand
-from bot.domain.models.message import TextContent
+from bot.domain.commands.fun.mateus import MateusCommand
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 
 
@@ -60,7 +60,7 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_exact_threshold_uses_correct_tier(self, command, mocker):
-        mocker.patch('bot.domain.commands.mateus.random.uniform', return_value=100.0)
+        mocker.patch('bot.domain.commands.fun.mateus.random.uniform', return_value=100.0)
         data = GroupCommandDataFactory.build(text=', mateus')
 
         messages = await command.run(data)

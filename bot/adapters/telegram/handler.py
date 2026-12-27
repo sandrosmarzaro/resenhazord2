@@ -7,11 +7,11 @@ from telegram.constants import ChatType, MessageEntityType
 
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.typing_loop import TypingLoop
-from bot.application.bot_core import BotCore
-from bot.application.command_gate import CommandGate
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.command_gate import CommandGate
 from bot.domain.commands.base import Command
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandScope, Platform
-from bot.domain.models.command_data import CommandData
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 

@@ -7,11 +7,11 @@ from telegram.error import InvalidToken, NetworkError, RetryAfter, TelegramError
 from telegram.ext import ChatMemberHandler
 
 from bot.adapters.telegram.bot import TelegramBot
-from bot.domain.models.announcement import Notice
+from bot.domain.models.chats.announcement import Notice
 from bot.domain.models.command.config import CommandScope, Platform
-from bot.domain.models.member_session import MemberRole
+from bot.domain.models.people.member_session import MemberRole
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.platform_supervisor import PlatformAuthenticationError
+from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 from tests.unit.adapters.telegram.conftest import FakeCommand
 
 FAKE_TOKEN = 'x' * 10

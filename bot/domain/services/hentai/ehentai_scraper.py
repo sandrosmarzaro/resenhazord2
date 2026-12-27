@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from re import Pattern
 from typing import ClassVar
 
-from bot.data.hentai_gallery import HentaiGallery
+from bot.data.adult.hentai_gallery import HentaiGallery
 from bot.domain.exceptions import ExternalServiceError
 from bot.ports.outside.http_port import HttpPort
 

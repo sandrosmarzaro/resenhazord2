@@ -3,8 +3,8 @@ import re
 import httpx
 import pytest
 
-from bot.domain.commands.lottery import LotteryCommand
-from bot.domain.models.message import TextContent
+from bot.domain.commands.fun.lottery import LotteryCommand
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

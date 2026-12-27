@@ -12,7 +12,7 @@ from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from bot.domain.models.llm_response import LLMResponse
+from bot.domain.models.agent.llm_response import LLMResponse
 from bot.ports.agent.llm_provider_port import LLMProviderError
 
 logger = structlog.get_logger()

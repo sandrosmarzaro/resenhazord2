@@ -1,7 +1,7 @@
 import pytest
 from cryptography.fernet import Fernet
 
-from bot.infrastructure.contact_cipher import ContactCipher
+from bot.infrastructure.announcements.contact_cipher import ContactCipher
 
 KEY = Fernet.generate_key().decode()
 HASH_KEY = 'h' * 32

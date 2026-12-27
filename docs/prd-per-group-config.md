@@ -100,7 +100,7 @@ NSFW-off and curated mode both fall out of this without special-casing.
 
 ## 7. Enforcement point
 
-`CommandHandler._dispatch` (`bot/application/command_handler.py`) gains a step after
+`CommandHandler._dispatch` (`bot/application/commands/command_handler.py`) gains a step after
 the existing scope checks and before `_run_command`:
 
 ```
@@ -134,7 +134,7 @@ Config is read on every message but changes only on a `,config` write.
 
 ## 9. Write path — the `,config` command
 
-An `ADMIN`-scoped, admin-gated command in `bot/domain/commands/config.py`. The target
+An `ADMIN`-scoped, admin-gated command in `bot/domain/commands/group/config.py`. The target
 of a verb is a single command name **or** a subtype, resolved uniformly (verb-first):
 
 ```

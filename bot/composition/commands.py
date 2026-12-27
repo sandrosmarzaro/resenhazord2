@@ -8,36 +8,36 @@ from pathlib import Path
 
 from redis.asyncio import Redis
 
-from bot.application.bot_core import BotCore
-from bot.application.bot_switches import BotSwitches
-from bot.application.chat_settings import ChatSettings
-from bot.application.config_service import ConfigService
-from bot.application.group_names import GroupNames
-from bot.application.live_roles import LiveRoles
+from bot.application.chats.chat_settings import ChatSettings
+from bot.application.chats.config_service import ConfigService
+from bot.application.chats.group_names import GroupNames
+from bot.application.chats.live_roles import LiveRoles
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.bot_switches import BotSwitches
 from bot.composition.agent import build_agent_graph, curation_capture
 from bot.composition.container import Container, UnavailableError
 from bot.domain.commands.base import Command
 from bot.domain.services.config.togglable_commands import TogglableCommands
-from bot.domain.services.discord import DiscordService
-from bot.domain.services.group_admin import GroupAdminService
+from bot.domain.services.group.group_admin import GroupAdminService
+from bot.domain.services.outside.discord import DiscordService
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.cached_config_store import CachedConfigStore
-from bot.infrastructure.child_process import run_process
-from bot.infrastructure.config_store import SqlConfigStore
-from bot.infrastructure.contact_cipher import ContactCipher
-from bot.infrastructure.database import Database
-from bot.infrastructure.execution_store import ExecutionStore
-from bot.infrastructure.github_issues import GitHubIssues
-from bot.infrastructure.http_client import HttpClient
-from bot.infrastructure.issue_filings import IssueFilings
-from bot.infrastructure.login_links import LoginLinks
+from bot.infrastructure.access.login_links import LoginLinks
+from bot.infrastructure.announcements.contact_cipher import ContactCipher
+from bot.infrastructure.announcements.subscriber_store import SqlSubscriberStore
+from bot.infrastructure.bug_report.execution_store import ExecutionStore
+from bot.infrastructure.bug_report.github_issues import GitHubIssues
+from bot.infrastructure.bug_report.issue_filings import IssueFilings
+from bot.infrastructure.database.cached_config_store import CachedConfigStore
+from bot.infrastructure.database.config_store import SqlConfigStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.switch_store import SqlSwitchStore
 from bot.infrastructure.mongo.birthday_store import BirthdayBook, BirthdayCalendar
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.infrastructure.mongo.idempotent_counter import IdempotentCounter
 from bot.infrastructure.mongo.mention_list_store import MentionListEditor, MentionListStore
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
-from bot.infrastructure.subscriber_store import SqlSubscriberStore
-from bot.infrastructure.switch_store import SqlSwitchStore
+from bot.infrastructure.outside.child_process import run_process
+from bot.infrastructure.outside.http_client import HttpClient
 from bot.ports.outside.download_port import DownloadPort
 from bot.ports.outside.http_port import HttpPort
 from bot.ports.outside.issue_tracker_port import IssueTrackerPort
@@ -89,7 +89,7 @@ def register_all_commands(
 def command_classes() -> Iterator[type[Command]]:
     package = Command.__module__.removesuffix('.base')
     root = Path(inspect.getfile(Command)).parent
-    for path in sorted(root.rglob('*.py')):
+    for path in sorted(root.rglob('*.py'), key=lambda path: path.name):
         module = path.relative_to(root).with_suffix('').as_posix().replace('/', '.')
         name = f'{package}.{module}'
         for _, member in inspect.getmembers(import_module(name), inspect.isclass):

@@ -6,9 +6,9 @@ import aio_pika
 import pytest
 
 from bot.adapters.broker.command_consumer import CommandConsumer
-from bot.infrastructure.broker import RabbitBroker
-from bot.infrastructure.broker_topology import BrokerTopology
-from bot.infrastructure.dead_letters import DeadLetters, LetterAction
+from bot.infrastructure.broker.broker import RabbitBroker
+from bot.infrastructure.broker.broker_topology import BrokerTopology
+from bot.infrastructure.broker.dead_letters import DeadLetters, LetterAction
 from bot.ports.platform.broker_port import Delivery
 
 REPLAY, DELETE = LetterAction

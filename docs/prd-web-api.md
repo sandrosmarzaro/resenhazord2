@@ -17,7 +17,7 @@ curation, usage stats, and watching who probes the site. Decisions of record: [A
 - **Re-pair** after a WhatsApp logout means SSH to the edge, `diagnostic.ts --clean`,
   a restart, and scanning an ASCII QR that only goes to the logs
   (`gateway/src/events/ConnectionUpdateEvent.ts`).
-- **RAG examples** are hand-authored in `bot/data/agent_examples.py` and indexed by a
+- **RAG examples** are hand-authored in `bot/data/agent/agent_examples.py` and indexed by a
   script. Denied proposals are logged as `agent_denied` and listed by
   `uv run task agent:denials`, but turning one into an example is still manual.
 - **Usage** per group is invisible to the group. Grafana charts commands by name,

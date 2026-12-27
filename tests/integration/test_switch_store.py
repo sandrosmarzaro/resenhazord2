@@ -5,15 +5,15 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from bot.domain.models.chats.switches import Flag, Maintenance, Switches
 from bot.domain.models.command.config import Platform
-from bot.domain.models.global_block import BlockKind, GlobalBlock
-from bot.domain.models.switches import Flag, Maintenance, Switches
-from bot.infrastructure.audit_store import SqlAuditStore
-from bot.infrastructure.block_store import SqlBlockStore
-from bot.infrastructure.database import Database
-from bot.infrastructure.models import Base
-from bot.infrastructure.switch_store import SqlSwitchStore
-from bot.infrastructure.switch_tables import AuditEntryRow
+from bot.domain.models.people.global_block import BlockKind, GlobalBlock
+from bot.infrastructure.database.audit_store import SqlAuditStore
+from bot.infrastructure.database.block_store import SqlBlockStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
+from bot.infrastructure.database.switch_store import SqlSwitchStore
+from bot.infrastructure.database.switch_tables import AuditEntryRow
 
 OFF = Flag('short', enabled=False, reason='YouTube fora do ar.')
 ON = Flag('short', enabled=True, reason='YouTube fora do ar.')

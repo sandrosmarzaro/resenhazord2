@@ -6,18 +6,18 @@ from typing import Any, ClassVar, Protocol, TypedDict, cast
 import structlog
 from langchain_core.runnables import RunnableConfig
 
-from bot.application.agent_response import AgentResponseTranslator
-from bot.application.example_selector import ExampleSelector
-from bot.application.llm_command_mapper import LLMCommandMapper
-from bot.data.agent_replies import ASK_AGAIN_QUESTION
+from bot.application.agent.agent_response import AgentResponseTranslator
+from bot.application.agent.example_selector import ExampleSelector
+from bot.application.agent.llm_command_mapper import LLMCommandMapper
+from bot.data.agent.agent_replies import ASK_AGAIN_QUESTION
 from bot.domain.constants import CLARIFY_PREFIX, SUGGEST_PREFIX
-from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.conversation import Conversation
-from bot.domain.models.conversation_status import ConversationStatus
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
+from bot.domain.models.agent.conversation import Conversation
+from bot.domain.models.agent.conversation_status import ConversationStatus
+from bot.domain.models.agent.retrieved_example import RetrievedExample
+from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
-from bot.infrastructure.metrics import record_agent_mapping
+from bot.infrastructure.observability.metrics import record_agent_mapping
 
 logger = structlog.get_logger()
 

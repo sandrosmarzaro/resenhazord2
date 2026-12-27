@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from bot.domain.models.birthday import Birthday
+from bot.domain.models.chats.birthday import Birthday
 from bot.infrastructure.mongo.birthday_store import BirthdayBook, BirthdayCalendar
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 

@@ -3,10 +3,10 @@ from datetime import date
 
 import pytest
 
-from bot.data.market_map import DAY, IBOVESPA, MONTH, SP500, WEEK
-from bot.domain.commands.screener import ScreenerCommand
+from bot.data.info.market_map import DAY, IBOVESPA, MONTH, SP500, WEEK
+from bot.domain.commands.media.screener import ScreenerCommand
+from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from bot.domain.models.market_map import MarketSnapshot, MarketTile
-from bot.domain.models.message import Buffer, ImageContent, TextContent
 from bot.domain.services.market_map.market_heatmap import MarketHeatmap
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired

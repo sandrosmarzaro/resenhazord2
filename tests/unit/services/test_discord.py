@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from bot.domain.services.discord import DiscordService
-from bot.infrastructure.http_client import HttpClient
+from bot.domain.services.outside.discord import DiscordService
+from bot.infrastructure.outside.http_client import HttpClient
 from tests.wiring import wired
 
 

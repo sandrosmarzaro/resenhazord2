@@ -3,9 +3,9 @@ from uuid import UUID
 
 import pytest
 
-from bot.application.announcement_pace import Pace, SessionLostError
-from bot.application.announcer import AnnouncementRoute, Announcer, NotShownError
-from bot.domain.models.announcement import (
+from bot.application.announcements.announcement_pace import Pace, SessionLostError
+from bot.application.announcements.announcer import AnnouncementRoute, Announcer, NotShownError
+from bot.domain.models.chats.announcement import (
     Announcement,
     Attachment,
     Delivery,
@@ -14,8 +14,8 @@ from bot.domain.models.announcement import (
     StopReason,
 )
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.delivery_store import SqlDeliveryStore
+from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
+from bot.infrastructure.announcements.delivery_store import SqlDeliveryStore
 
 NEWS = UUID(int=7)
 PHOTO = Attachment.of('foto.png', 'image/png', b'png')

@@ -12,23 +12,17 @@ resenhazord2/
       broker/                    RabbitMQ command + group-event consumers
       http/                      FastAPI app (/health, /v1/ops/platforms) + lifespan
       whatsapp/broker_client.py  WhatsAppPort over the broker (wa_actions/wa_rpc)
-    application/
-      command_handler.py         Dispatches a parsed command
     composition/                 Builds the objects: the commands, their dependencies and the agent
-    data/                        Lookup tables, emoji maps, static datasets, broker topology
+    application/                 Uses the domain to answer: commands, agent, announcements, chats, usage
+    data/                        Lookup tables, emoji maps and static datasets
     domain/
       builders/reply.py          Fluent Reply.to(data).text(...) API
-      commands/                  command implementations (base.py + subclasses)
+      commands/                  Command implementations (base.py + one file each)
       models/                    CommandData, BotMessage, content types
       parsers/command_parser.py  Regex + tokenizer generated from CommandConfig
       services/                  Shared business logic used by commands
-      shared/                    Used across the domain: command registry, reply flags, telemetry privacy
-    infrastructure/
-      mongo/                     Mongo stores: devs, birthdays, mention lists, counters
-      logging.py                 structlog + stdlib unified config
-      sentry.py                  sentry_sdk.init with FastApiIntegration
-      http_client.py             Singleton httpx client with retries
-      platform_supervisor.py     Connects each chat platform in isolation, with retry
+      shared/                    Used across the domain: command registry, reply flags, privacy, JIDs
+    infrastructure/              Databases, Redis, Mongo, broker, HTTP, telemetry and access tokens
     ports/                       Protocols the domain depends on
       agent/                     LLM, prompts, examples, token budget
       platform/                  WhatsApp, Discord, Telegram and the broker
@@ -50,6 +44,11 @@ resenhazord2/
   docs/
   tests/                         pytest + anyio
 ```
+
+Inside each layer the folders are subjects, and the same subject keeps its name across layers:
+`football` holds commands, services and data, and `announcements` holds the use case and its
+tables. A new file goes in its subject's folder. `uv run task architecture` fails when a folder
+passes 12 modules, or keeps more than 3 loose files next to subfolders.
 
 ## Message Flow
 
@@ -96,7 +95,7 @@ through the app's own engine before any platform starts.
 ### Broker topology
 
 Both nodes declare the same topology when the broker connects, from
-`bot/data/broker_topology.py` and `gateway/src/data/BrokerTopology.json` (a unit test
+`bot/data/platform/broker_topology.py` and `gateway/src/data/BrokerTopology.json` (a unit test
 keeps them equal). Two durable topic exchanges are bound to the existing queues:
 
 | Exchange | Binding | Queue |
@@ -248,7 +247,7 @@ call_llm → by outcome
 
 `Conversation` (domain) owns the rules: a pending question expires after
 `RESUME_WINDOW_SECONDS` (3 min), `MAX_ATTEMPTS` is 2, and "sim"/"não" (normalized lists
-in `bot/data/agent_replies.py`) only count while a proposal is pending.
+in `bot/data/agent/agent_replies.py`) only count while a proposal is pending.
 `AgentGraphNodes` is the LangGraph glue; `GraphAgentOrchestrator` owns the edges.
 Checkpointer: `AsyncRedisSaver` (TTL 5 min) when `REDIS_URL` (Redis Cloud — needs
 RediSearch + RedisJSON) is set, else `MemorySaver`; a Redis error reruns the turn on a
@@ -403,7 +402,7 @@ interfaces automatically.
 
 ## Adding a New Command
 
-1. Create `bot/domain/commands/foo.py` extending `Command`.
+1. Create `bot/domain/commands/<subject>/foo.py` extending `Command`.
 2. Define `config: CommandConfig` with `name`, optional `aliases`, `flags`,
    `options`, `args`, and `platforms`.
 3. Implement `execute(data, parsed)` using `parsed.flags`, `parsed.options`,
@@ -421,9 +420,9 @@ interfaces automatically.
 
 ## Key Types
 
-- **`CommandData`** (`bot/domain/models/command_data.py`) — platform-agnostic
+- **`CommandData`** (`bot/domain/models/command/command_data.py`) — platform-agnostic
   command payload: text, jid, participant, media fields, `is_group`, etc.
-- **`BotMessage`** (`bot/domain/models/message.py`) — response with content,
+- **`BotMessage`** (`bot/domain/models/contents/message.py`) — response with content,
   `quoted_message_id`, `expiration`.
 - **`CommandConfig`** — declarative config (above).
 - **`ParsedCommand`** — parser output: `command_name`, `flags: set[str]`,

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import ClassVar
 
-from bot.data.market_map import MARKET_MAP_TTL, Market, Period
+from bot.data.info.market_map import MARKET_MAP_TTL, Market, Period
 from bot.domain.models.market_map import MarketSnapshot
 from bot.domain.services.market_map.heatmap_renderer import HeatmapRenderer
 from bot.domain.services.market_map.market_snapshots import MarketSnapshots

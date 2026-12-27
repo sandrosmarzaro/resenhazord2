@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from bot.domain.models.system_prompt import SystemPrompt
+from bot.domain.models.agent.system_prompt import SystemPrompt
 
 
 class PromptRegistryError(Exception):

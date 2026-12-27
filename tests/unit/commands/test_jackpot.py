@@ -1,7 +1,7 @@
 import pytest
 
-from bot.domain.commands.jackpot import JackpotCommand
-from bot.domain.models.message import TextContent
+from bot.domain.commands.fun.jackpot import JackpotCommand
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 
@@ -53,7 +53,9 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_jackpot_on_three_matching(self, command, mocker):
-        mocker.patch('bot.domain.commands.jackpot.random.choices', return_value=['💎', '💎', '💎'])
+        mocker.patch(
+            'bot.domain.commands.fun.jackpot.random.choices', return_value=['💎', '💎', '💎']
+        )
         data = GroupCommandDataFactory.build(text=', jackpot')
 
         messages = await command.run(data)
@@ -62,7 +64,9 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_partial_win_on_two_matching(self, command, mocker):
-        mocker.patch('bot.domain.commands.jackpot.random.choices', return_value=['💎', '💎', '🍒'])
+        mocker.patch(
+            'bot.domain.commands.fun.jackpot.random.choices', return_value=['💎', '💎', '🍒']
+        )
         data = GroupCommandDataFactory.build(text=', jackpot')
 
         messages = await command.run(data)
@@ -71,7 +75,9 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_loss_on_no_matching(self, command, mocker):
-        mocker.patch('bot.domain.commands.jackpot.random.choices', return_value=['💎', '🍒', '🍋'])
+        mocker.patch(
+            'bot.domain.commands.fun.jackpot.random.choices', return_value=['💎', '🍒', '🍋']
+        )
         data = GroupCommandDataFactory.build(text=', jackpot')
 
         messages = await command.run(data)
@@ -105,7 +111,9 @@ class TestRun:
 
     @pytest.mark.anyio
     async def test_displays_reels_in_correct_order(self, command, mocker):
-        mocker.patch('bot.domain.commands.jackpot.random.choices', return_value=['🍒', '💎', '🍋'])
+        mocker.patch(
+            'bot.domain.commands.fun.jackpot.random.choices', return_value=['🍒', '💎', '🍋']
+        )
         data = GroupCommandDataFactory.build(text=', jackpot')
 
         messages = await command.run(data)

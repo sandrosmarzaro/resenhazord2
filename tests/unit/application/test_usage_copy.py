@@ -4,8 +4,8 @@ import pytest
 from redis.exceptions import RedisError
 from structlog.testing import capture_logs
 
-from bot.application import usage_copy
-from bot.application.usage_copy import COPY_SECONDS, copy_hourly
+from bot.application.usage import usage_copy
+from bot.application.usage.usage_copy import COPY_SECONDS, copy_hourly
 
 
 @pytest.fixture

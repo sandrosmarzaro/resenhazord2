@@ -1,6 +1,6 @@
-from bot.domain.services.steal_group import StealGroupService
-from bot.infrastructure.http_client import HttpClient
+from bot.domain.services.group.steal_group import StealGroupService
 from bot.infrastructure.mongo.idempotent_counter import IdempotentCounter
+from bot.infrastructure.outside.http_client import HttpClient
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 from bot.settings import Settings
 

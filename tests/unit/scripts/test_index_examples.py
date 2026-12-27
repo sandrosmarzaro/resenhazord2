@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.settings import Settings
 from scripts import index_examples
 

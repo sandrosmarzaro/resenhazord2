@@ -3,8 +3,8 @@ from http import HTTPStatus
 import httpx
 import pytest
 
-from bot.domain.commands.hearthstone import HearthstoneCommand
-from bot.domain.models.message import Buffer, ImageContent, TextContent
+from bot.domain.commands.games.hearthstone import HearthstoneCommand
+from bot.domain.models.contents.message import Buffer, ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -256,7 +256,7 @@ class TestBooster:
             return_value=httpx.Response(200, content=b'fake-image')
         )
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         messages = await command.run(data)
@@ -280,7 +280,7 @@ class TestBooster:
             return_value=httpx.Response(200, content=b'fake-image')
         )
         mocker.patch(
-            'bot.domain.commands.card_booster.build_card_grid',
+            'bot.domain.commands.games.card_booster.build_card_grid',
             return_value=b'grid-image',
         )
         messages = await command.run(data)
@@ -323,7 +323,7 @@ class TestAccessToken:
         self, command, two_tokens_route, cards_route, mocker
     ):
         data = GroupCommandDataFactory.build(text=', hs')
-        mocker.patch('bot.domain.commands.hearthstone.monotonic', side_effect=[0, 86000])
+        mocker.patch('bot.domain.commands.games.hearthstone.monotonic', side_effect=[0, 86000])
         cards_route.mock(side_effect=[*self.card_responses(), *self.card_responses()])
 
         await command.run(data)
@@ -336,7 +336,9 @@ class TestAccessToken:
         self, command, two_tokens_route, cards_route, mocker
     ):
         data = GroupCommandDataFactory.build(text=', hs')
-        mocker.patch('bot.domain.commands.hearthstone.monotonic', side_effect=[0, 86340, 86340])
+        mocker.patch(
+            'bot.domain.commands.games.hearthstone.monotonic', side_effect=[0, 86340, 86340]
+        )
         cards_route.mock(side_effect=[*self.card_responses(), *self.card_responses()])
 
         await command.run(data)

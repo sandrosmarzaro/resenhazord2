@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.services.team_name_matcher import TeamNameMatcher
+from bot.domain.services.football.team_name_matcher import TeamNameMatcher
 
 
 class TestBest:

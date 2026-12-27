@@ -7,8 +7,12 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 
-from bot.infrastructure import announcement_tables, config_tables, curation_tables, moment_tables, switch_tables, usage_tables  # noqa: F401  (register tables on Base.metadata)
-from bot.infrastructure.models import Base
+# These register their tables on Base.metadata.
+from bot.infrastructure.agent import curation_tables  # noqa: F401
+from bot.infrastructure.announcements import announcement_tables  # noqa: F401
+from bot.infrastructure.database import config_tables, switch_tables  # noqa: F401
+from bot.infrastructure.usage import moment_tables, usage_tables  # noqa: F401
+from bot.infrastructure.database.models import Base
 from bot.settings import Settings
 
 # this is the Alembic Config object, which provides

@@ -4,7 +4,7 @@ from typing import Any, ClassVar
 
 import httpx
 
-from bot.data.market_map import (
+from bot.data.info.market_map import (
     MARKET_MAP_UNAVAILABLE,
     TRADINGVIEW_COLUMNS,
     TRADINGVIEW_LIVE_SESSION,

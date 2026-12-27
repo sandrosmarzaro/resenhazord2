@@ -1,8 +1,8 @@
 import pytest
 
-from bot.domain.models.blocked_member import BlockedMember
-from bot.domain.models.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
-from bot.infrastructure.cached_config_store import CachedConfigStore
+from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
+from bot.domain.models.people.blocked_member import BlockedMember
+from bot.infrastructure.database.cached_config_store import CachedConfigStore
 
 
 def group_key() -> ChatKey:
@@ -28,7 +28,7 @@ class TestLoad:
         store = mocker.AsyncMock()
         store.load.return_value = ChatConfig()
         mocker.patch(
-            'bot.infrastructure.cached_config_store.monotonic',
+            'bot.infrastructure.database.cached_config_store.monotonic',
             side_effect=[0.0, 600.0],
         )
         cached = CachedConfigStore(store)
@@ -43,7 +43,7 @@ class TestLoad:
         store = mocker.AsyncMock()
         store.load.return_value = ChatConfig()
         mocker.patch(
-            'bot.infrastructure.cached_config_store.monotonic',
+            'bot.infrastructure.database.cached_config_store.monotonic',
             side_effect=[0.0, 3700.0],
         )
         cached = CachedConfigStore(store)

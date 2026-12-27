@@ -5,18 +5,21 @@ from uuid import UUID
 
 import pytest
 
-from bot.application.announcement_audience import AnnouncementAudience, AudienceUnavailableError
-from bot.application.announcements import (
+from bot.application.announcements.announcement_audience import (
+    AnnouncementAudience,
+    AudienceUnavailableError,
+)
+from bot.application.announcements.announcements import (
     AnnouncementNotSentError,
     Announcements,
     NobodyToTellError,
 )
-from bot.application.announcer import AnnouncementRoute, Announcer
-from bot.domain.models.announcement import Announcement, AnnouncementStatus, Target
+from bot.application.announcements.announcer import AnnouncementRoute, Announcer
+from bot.domain.models.chats.announcement import Announcement, AnnouncementStatus, Target
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.audience_store import SqlAudienceStore
-from bot.infrastructure.subscriber_store import SqlSubscriberStore
+from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
+from bot.infrastructure.announcements.audience_store import SqlAudienceStore
+from bot.infrastructure.announcements.subscriber_store import SqlSubscriberStore
 
 ID = UUID(int=7)
 DRAFT = Announcement(ID, 'Oi', (Platform.WHATSAPP, Platform.DISCORD))

@@ -3,12 +3,12 @@ from dataclasses import astuple
 import pytest
 from sqlalchemy import text
 
-from bot.application.dev_roster import DevRoster
+from bot.application.chats.dev_roster import DevRoster
 from bot.domain.models.command.config import Platform
-from bot.domain.models.dev import Dev
-from bot.infrastructure.audit_store import SqlAuditStore
-from bot.infrastructure.database import Database
-from bot.infrastructure.models import Base
+from bot.domain.models.people.dev import Dev
+from bot.infrastructure.database.audit_store import SqlAuditStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 IDS = ['5511@s.whatsapp.net', '77@lid']

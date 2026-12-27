@@ -3,8 +3,8 @@ from collections.abc import Callable
 from typing import ClassVar
 
 from bot.domain.exceptions import MediaUnavailableError
-from bot.domain.models.announcement import Attachment, AttachmentKind, Notice
-from bot.infrastructure.media_links import MediaLinks
+from bot.domain.models.chats.announcement import Attachment, AttachmentKind, Notice
+from bot.infrastructure.outside.media_links import MediaLinks
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 

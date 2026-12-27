@@ -4,13 +4,13 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
-from bot.domain.commands.download import DownloadCommand
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.domain.commands.media.download import DownloadCommand
 from bot.domain.exceptions import DownloadError
 from bot.domain.models.command.config import Platform
-from bot.domain.models.download_target import DownloadTarget
-from bot.domain.models.message import Buffer, ImageContent, VideoContent
-from bot.domain.services.ytdlp import YtDlpService
+from bot.domain.models.contents.message import Buffer, ImageContent, VideoContent
+from bot.domain.models.media.download_target import DownloadTarget
+from bot.domain.services.media.ytdlp import YtDlpService
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -624,7 +624,8 @@ class FakeYouTube:
         self._mocker = mocker
         self.video = _mp4(b'vide', b'soun')
         self.exec = mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=self._run
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
+            side_effect=self._run,
         )
 
     def download_args(self) -> tuple:
@@ -863,7 +864,7 @@ class TestErrors:
     async def test_subprocess_exception(self, command, mocker):
         data = GroupCommandDataFactory.build(text=',dl https://youtube.com/watch?v=abc')
         mocker.patch(
-            'bot.infrastructure.child_process.asyncio.create_subprocess_exec',
+            'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec',
             side_effect=FileNotFoundError('yt-dlp not found'),
         )
 

@@ -4,7 +4,7 @@ import io
 
 from PIL import Image, ImageDraw
 
-from bot.data.football_formations import Formation
+from bot.data.football.football_formations import Formation
 from bot.domain.services.football_field.field_config import (
     DEFAULT_CONFIG,
     field_xy,

@@ -4,7 +4,7 @@ import httpx
 import pytest
 import respx
 
-from bot.infrastructure.turnstile import Turnstile
+from bot.infrastructure.access.turnstile import Turnstile
 
 TURNSTILE = Turnstile('site', 'secret')
 

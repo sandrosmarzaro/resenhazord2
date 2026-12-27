@@ -1,19 +1,19 @@
 import pytest
 
-from bot.domain.commands.audio import AudioCommand
-from bot.domain.commands.currency import CurrencyCommand
-from bot.domain.commands.football_player import FootballPlayerCommand
-from bot.domain.commands.football_standings import FootballStandingsCommand
-from bot.domain.commands.football_team import FootballTeamCommand
-from bot.domain.commands.game import GameCommand
-from bot.domain.commands.lottery import LotteryCommand
-from bot.domain.commands.menu import MenuCommand
-from bot.domain.commands.movie_series import MovieSeriesCommand
-from bot.domain.commands.my_anime_list import MyAnimeListCommand
-from bot.domain.commands.puppy import PuppyCommand
-from bot.domain.commands.quran import QuranCommand
-from bot.domain.commands.sticker import StickerCommand
-from bot.domain.commands.torah import TorahCommand
+from bot.domain.commands.bot.menu import MenuCommand
+from bot.domain.commands.faith.quran import QuranCommand
+from bot.domain.commands.faith.torah import TorahCommand
+from bot.domain.commands.football.football_player import FootballPlayerCommand
+from bot.domain.commands.football.football_standings import FootballStandingsCommand
+from bot.domain.commands.football.football_team import FootballTeamCommand
+from bot.domain.commands.fun.lottery import LotteryCommand
+from bot.domain.commands.fun.puppy import PuppyCommand
+from bot.domain.commands.games.game import GameCommand
+from bot.domain.commands.info.currency import CurrencyCommand
+from bot.domain.commands.info.movie_series import MovieSeriesCommand
+from bot.domain.commands.info.my_anime_list import MyAnimeListCommand
+from bot.domain.commands.media.audio import AudioCommand
+from bot.domain.commands.media.sticker import StickerCommand
 from bot.domain.models.command.config import ArgType, CommandConfig, OptionDef
 from bot.domain.parsers.command_parser import CommandParser
 from bot.domain.shared.command_registry import CommandRegistry

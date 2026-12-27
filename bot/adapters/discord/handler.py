@@ -6,14 +6,14 @@ import structlog
 from bot.adapters.discord.member_standing import is_admin
 from bot.adapters.discord.nsfw_channel import nsfw_channel_rejection
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
-from bot.application.bot_core import BotCore
-from bot.application.command_gate import CommandGate
-from bot.application.message_preprocess import preprocess_messages
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.command_gate import CommandGate
+from bot.application.commands.message_preprocess import preprocess_messages
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, OptionDef, Platform
-from bot.domain.models.command_data import CommandData
-from bot.infrastructure.command_trail import CommandTrail
+from bot.infrastructure.bug_report.command_trail import CommandTrail
 from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.ports.platform.discord_port import DiscordPort
 

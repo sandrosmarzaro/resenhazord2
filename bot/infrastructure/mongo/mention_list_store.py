@@ -3,7 +3,7 @@ from typing import Any, ClassVar
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import DuplicateKeyError
 
-from bot.domain.models.mention_list import MentionList
+from bot.domain.models.chats.mention_list import MentionList
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 

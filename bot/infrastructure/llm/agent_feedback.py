@@ -2,13 +2,13 @@ from collections.abc import Iterable
 
 import structlog
 
-from bot.application.curation_capture import CurationCapture
+from bot.application.agent.curation_capture import CurationCapture
 from bot.domain.commands.base import Command
-from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.conversation import Conversation
+from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
+from bot.domain.models.agent.conversation import Conversation
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.metrics import record_agent_retrieval
+from bot.infrastructure.observability.metrics import record_agent_retrieval
 
 logger = structlog.get_logger()
 

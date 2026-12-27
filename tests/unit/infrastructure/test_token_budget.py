@@ -4,11 +4,11 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
-from bot.domain.models.command_data import CommandData
-from bot.infrastructure.token_budget import TokenBudget, TokenBudgetPolicy
+from bot.domain.models.command.command_data import CommandData
+from bot.infrastructure.agent.token_budget import TokenBudget, TokenBudgetPolicy
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
-_MODULE = 'bot.infrastructure.token_budget'
+_MODULE = 'bot.infrastructure.agent.token_budget'
 _NOW = 1_800_000_000.0
 _USER_PER_DAY = 86_400
 _GROUP_PER_DAY = 3 * _USER_PER_DAY

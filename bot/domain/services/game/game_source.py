@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from bot.data.game_info import GameInfo
+from bot.data.games.game_info import GameInfo
 
 
 class GameSource(ABC):

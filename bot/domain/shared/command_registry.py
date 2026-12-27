@@ -2,8 +2,8 @@ import re
 from collections.abc import Callable
 
 from bot.domain.commands.base import Command, EndListener
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig
-from bot.domain.models.command_data import CommandData
 from bot.domain.parsers.command_parser_regex import CommandParserRegex
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 

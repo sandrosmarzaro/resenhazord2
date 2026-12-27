@@ -4,7 +4,7 @@ from datetime import date
 from PIL import Image, ImageChops
 
 from bot.adapters.broker.reply_ceiling import ReplyCeiling
-from bot.data.market_map import DAY, IBOVESPA, SP500
+from bot.data.info.market_map import DAY, IBOVESPA, SP500
 from bot.domain.models.market_map import MarketSnapshot, MarketTile
 from bot.domain.services.market_map.change_color import ChangeColor
 from bot.domain.services.market_map.heatmap_renderer import HeatmapRenderer

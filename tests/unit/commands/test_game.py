@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from bot.data.game_info import GameInfo
-from bot.domain.commands.game import GameCommand
-from bot.domain.models.message import ImageContent, TextContent
+from bot.data.games.game_info import GameInfo
+from bot.domain.commands.games.game import GameCommand
+from bot.domain.models.contents.message import ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

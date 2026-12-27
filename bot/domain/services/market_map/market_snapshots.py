@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import structlog
 
-from bot.data.market_map import MARKET_MAP_UNAVAILABLE, TRADINGVIEW_SECTORS, Market, Period
+from bot.data.info.market_map import MARKET_MAP_UNAVAILABLE, TRADINGVIEW_SECTORS, Market, Period
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import B3Paper, MarketScan, MarketSnapshot, MarketTile
 from bot.domain.services.market_map.b3_portfolio import B3Portfolio

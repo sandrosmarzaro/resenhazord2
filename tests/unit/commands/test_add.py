@@ -1,7 +1,7 @@
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.commands.add import AddCommand
+from bot.domain.commands.group.add import AddCommand
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 
@@ -234,7 +234,7 @@ def bot_is_admin(mock_whatsapp):
 
 @pytest.fixture
 def rng(mocker):
-    return mocker.patch('bot.domain.commands.add.random')
+    return mocker.patch('bot.domain.commands.group.add.random')
 
 
 def admin_says(text: str):

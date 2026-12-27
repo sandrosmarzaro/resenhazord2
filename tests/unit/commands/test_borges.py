@@ -1,7 +1,7 @@
 import pytest
 
-from bot.domain.commands.borges import BorgesCommand
-from bot.domain.models.message import TextContent
+from bot.domain.commands.fun.borges import BorgesCommand
+from bot.domain.models.contents.message import TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

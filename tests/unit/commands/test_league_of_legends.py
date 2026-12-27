@@ -2,9 +2,9 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.commands.league_of_legends import LeagueOfLegendsCommand
-from bot.domain.models.message import ImageContent, TextContent
-from bot.domain.services.opgg_client import OpggClient, OpggMcpError
+from bot.domain.commands.games.league_of_legends import LeagueOfLegendsCommand
+from bot.domain.models.contents.message import ImageContent, TextContent
+from bot.domain.services.game.opgg_client import OpggClient, OpggMcpError
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

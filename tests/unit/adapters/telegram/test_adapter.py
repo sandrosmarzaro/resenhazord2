@@ -18,7 +18,7 @@ from telegram.constants import ChatAction, ParseMode
 from telegram.error import BadRequest
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
-from bot.domain.models.member_session import MemberRole
+from bot.domain.models.people.member_session import MemberRole
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 TOKEN = '123:abc'

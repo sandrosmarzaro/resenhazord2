@@ -1,6 +1,6 @@
 """Dev list service — manages developer JIDs in MongoDB."""
 
-from bot.domain.jid import strip_jid
+from bot.domain.shared.jid import strip_jid
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 

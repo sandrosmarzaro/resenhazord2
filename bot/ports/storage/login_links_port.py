@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from bot.domain.models.member_session import MemberSession
+from bot.domain.models.people.member_session import MemberSession
 
 
 class LoginLinksPort(Protocol):

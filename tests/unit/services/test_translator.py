@@ -4,7 +4,7 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from bot.domain.services.translator import Translator
+from bot.domain.services.outside.translator import Translator
 from tests.wiring import wired
 
 

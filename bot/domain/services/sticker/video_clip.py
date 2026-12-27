@@ -2,7 +2,7 @@ import math
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from bot.data.sticker import STICKER_FPS_LADDER
+from bot.data.media.sticker import STICKER_FPS_LADDER
 
 
 @dataclass(frozen=True)

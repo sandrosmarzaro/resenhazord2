@@ -11,7 +11,7 @@ from bot.domain.exceptions import StickerVideoError
 from bot.domain.services.sticker.sticker_video import StickerVideo
 from tests.wiring import wired
 
-FFMPEG = 'bot.infrastructure.child_process.asyncio.create_subprocess_exec'
+FFMPEG = 'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec'
 
 
 @pytest.fixture

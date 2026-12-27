@@ -4,7 +4,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace import TracerProvider
 
-from bot.infrastructure.self_time import SelfTimeProcessor
+from bot.infrastructure.observability.self_time import SelfTimeProcessor
 
 MS = 1_000_000
 

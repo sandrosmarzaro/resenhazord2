@@ -8,9 +8,9 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from redis.asyncio import Redis
 
-from bot.application.birthday_scheduler import BirthdayScheduler
-from bot.data.birthday_messages import DEFAULT_BIRTHDAY_MESSAGE
-from bot.domain.models.birthday import BIRTHDAY_TIMEZONE
+from bot.application.announcements.birthday_scheduler import BirthdayScheduler
+from bot.data.bot.birthday_messages import DEFAULT_BIRTHDAY_MESSAGE
+from bot.domain.models.chats.birthday import BIRTHDAY_TIMEZONE
 from bot.domain.shared.work import Work
 from bot.infrastructure.mongo.birthday_store import BirthdayCalendar
 
@@ -47,7 +47,7 @@ def scheduler(mock_whatsapp, birthday_calendar):
 def sleep(mocker):
     # The first sleep ends the loop, so a test sees exactly one iteration.
     return mocker.patch(
-        'bot.application.birthday_scheduler.asyncio.sleep',
+        'bot.application.announcements.birthday_scheduler.asyncio.sleep',
         new_callable=mocker.AsyncMock,
         side_effect=asyncio.CancelledError,
     )

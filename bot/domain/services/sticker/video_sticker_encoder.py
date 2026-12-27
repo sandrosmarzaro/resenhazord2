@@ -5,7 +5,7 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
-from bot.data.sticker import COVER_STICKER_TYPES, VIDEO_ALPHA_MASKS
+from bot.data.media.sticker import COVER_STICKER_TYPES, VIDEO_ALPHA_MASKS
 from bot.domain.services.sticker.frame_rate_ladder import EncodePlan, FrameRateLadder
 from bot.domain.services.sticker.video_clip import VideoClip
 from bot.ports.outside.process_port import ProcessPort

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from PIL import Image, ImageDraw, ImageFont
 from PIL.Image import Resampling
 
-from bot.data.player_names import GENERATIONAL_SUFFIXES, SURNAME_PARTICLES
+from bot.data.football.player_names import GENERATIONAL_SUFFIXES, SURNAME_PARTICLES
 from bot.domain.services.football_field.field_config import (
     DEFAULT_CONFIG,
     FieldConfig,

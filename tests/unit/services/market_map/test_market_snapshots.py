@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from structlog.testing import capture_logs
 
-from bot.data.market_map import DAY, IBOVESPA, MARKET_MAP_UNAVAILABLE, SP500
+from bot.data.info.market_map import DAY, IBOVESPA, MARKET_MAP_UNAVAILABLE, SP500
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.market_map import B3Paper, MarketScan, MarketTile, Quote
 from bot.domain.services.market_map.b3_portfolio import B3Portfolio

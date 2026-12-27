@@ -1,8 +1,8 @@
 import pytest
 
-from bot.domain.commands.group_mentions import GroupMentionsCommand
-from bot.domain.models.removal_targets import RemovalTargets
-from bot.domain.services.group_mentions import GroupMentionsService
+from bot.domain.commands.group.group_mentions import GroupMentionsCommand
+from bot.domain.models.chats.removal_targets import RemovalTargets
+from bot.domain.services.group.group_mentions import GroupMentionsService
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 CHAT_JID = '120363044041082732@g.us'
@@ -511,6 +511,6 @@ class TestStripJid:
         ],
     )
     def test_strip_jid(self, jid, expected):
-        from bot.domain.jid import strip_jid
+        from bot.domain.shared.jid import strip_jid
 
         assert strip_jid(jid) == expected

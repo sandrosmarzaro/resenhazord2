@@ -8,22 +8,22 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.http.app import app
-from bot.adapters.http.member_auth import MemberAuth
-from bot.application.curation import Curation
-from bot.application.live_roles import LiveRoles
-from bot.application.member_groups import MemberGroups
+from bot.adapters.http.auth.member_auth import MemberAuth
+from bot.application.agent.curation import Curation
+from bot.application.chats.live_roles import LiveRoles
+from bot.application.chats.member_groups import MemberGroups
 from bot.domain.commands.base import Command
+from bot.domain.models.agent.curation_item import CurationItem, CurationSource
+from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.domain.models.command.config import ArgType, CommandConfig, CommandScope, Platform
-from bot.domain.models.curation_item import CurationItem, CurationSource
-from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.domain.models.owner_scope import OwnerScope
-from bot.domain.models.retrieved_example import RetrievedExample
+from bot.domain.models.people.member_session import MemberRole, MemberSession
+from bot.domain.models.people.owner_scope import OwnerScope
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.curation_store import SqlCurationStore
-from bot.infrastructure.login_links import LoginLinks
-from bot.infrastructure.owner_tokens import OwnerTokens
-from bot.infrastructure.session_tokens import SessionTokens
-from bot.infrastructure.write_limit import WriteLimit
+from bot.infrastructure.access.login_links import LoginLinks
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.access.session_tokens import SessionTokens
+from bot.infrastructure.access.write_limit import WriteLimit
+from bot.infrastructure.agent.curation_store import SqlCurationStore
 from bot.ports.agent.example_index_port import ExampleIndexError, ExampleIndexPort
 
 SECRET = b's' * 32

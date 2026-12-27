@@ -2,14 +2,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from bot.application.llm_command_mapper import LLMCommandMapper
-from bot.domain.commands.rule34 import Rule34Command
-from bot.domain.commands.score import ScoreCommand
-from bot.domain.models.agent_decision import AgentDecision, AgentOutcome
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.llm_response import LLMResponse
-from bot.domain.models.retrieved_example import RetrievedExample
-from bot.domain.models.system_prompt import SystemPrompt
+from bot.application.agent.llm_command_mapper import LLMCommandMapper
+from bot.domain.commands.adult.rule34 import Rule34Command
+from bot.domain.commands.football.score import ScoreCommand
+from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
+from bot.domain.models.agent.llm_response import LLMResponse
+from bot.domain.models.agent.retrieved_example import RetrievedExample
+from bot.domain.models.agent.system_prompt import SystemPrompt
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.llm.langchain_provider import LangChainProvider
 from bot.ports.agent.llm_provider_port import LLMProviderError
@@ -276,7 +276,9 @@ class TestProviderFailure:
 
     @pytest.mark.anyio
     async def test_failure_alerts_sentry(self, mapper, provider, mocker):
-        capture = mocker.patch('bot.application.llm_command_mapper.sentry_sdk.capture_message')
+        capture = mocker.patch(
+            'bot.application.agent.llm_command_mapper.sentry_sdk.capture_message'
+        )
         provider.complete.side_effect = LLMProviderError('rate limited')
 
         await mapper.map(_data('placar'), [])

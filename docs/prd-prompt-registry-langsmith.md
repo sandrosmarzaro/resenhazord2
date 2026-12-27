@@ -10,7 +10,7 @@ gate in CI. Architecture and rationale: [ADR 0013](./adr/0013-prompt-registry-la
 
 ## 1. Problem
 
-The agent's system prompt is `SYSTEM_PROMPT_TEMPLATE` in `bot/data/agent_examples.py`
+The agent's system prompt is `SYSTEM_PROMPT_TEMPLATE` in `bot/data/agent/agent_examples.py`
 — a Python string assembled at runtime by `AgentExecutor._build_prompt`. Every change
 to the inference rules (a new command's phrasing, an NSFW verb, a sticker-type cue) is
 a code change: branch, review, re-deploy of the core node.

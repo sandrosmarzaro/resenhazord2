@@ -1,4 +1,4 @@
-from bot.data.anonymization import ANONYMIZERS, CONTACT_NAME, PERSON
+from bot.data.telemetry.anonymization import ANONYMIZERS, CONTACT_NAME, PERSON
 from bot.domain.constants import BOT_MENTION_TAG, MAX_USER_INPUT_LENGTH
 
 

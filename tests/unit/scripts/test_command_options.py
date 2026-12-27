@@ -4,12 +4,12 @@ from pathlib import Path
 import pytest
 
 from bot.composition.commands import register_all_commands
-from bot.data.currency import ASSET_NAMES, ROBUX
-from bot.data.deezer_genres import DEEZER_GENRES
-from bot.data.horoscope import SIGN_LOOKUP
-from bot.data.languages import LANGUAGES
-from bot.data.market_map import MARKET_NAMES, PERIOD_NAMES
-from bot.data.web_chat import WEB_COMMANDS
+from bot.data.bot.languages import LANGUAGES
+from bot.data.bot.web_chat import WEB_COMMANDS
+from bot.data.fun.horoscope import SIGN_LOOKUP
+from bot.data.info.currency import ASSET_NAMES, ROBUX
+from bot.data.info.market_map import MARKET_NAMES, PERIOD_NAMES
+from bot.data.media.deezer_genres import DEEZER_GENRES
 from bot.domain.parsers.command_parser import CommandParser
 from bot.settings import Settings
 

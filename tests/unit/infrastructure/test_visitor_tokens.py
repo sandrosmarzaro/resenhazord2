@@ -1,8 +1,8 @@
 import jwt
 import pytest
 
-from bot.infrastructure.owner_tokens import OwnerTokens
-from bot.infrastructure.visitor_tokens import VisitorTokens
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.access.visitor_tokens import VisitorTokens
 
 SECRET = b's' * 32
 

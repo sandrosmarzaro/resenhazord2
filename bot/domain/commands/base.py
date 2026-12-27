@@ -11,13 +11,13 @@ from opentelemetry.trace import StatusCode, Tracer
 
 from bot.domain.builders.reply import Reply
 from bot.domain.exceptions import BotError, ExternalServiceError
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Flag, ParsedCommand, Platform
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.parsers.command_parser import CommandParser
 from bot.domain.shared.reply_flags import apply_flags
 from bot.domain.shared.run_listener import RUN_LISTENER, FinishedRun
-from bot.domain.transient_errors import is_transient
+from bot.domain.shared.transient_errors import is_transient
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 logger = structlog.get_logger()

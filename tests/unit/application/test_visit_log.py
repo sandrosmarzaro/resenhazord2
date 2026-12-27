@@ -6,9 +6,9 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
-from bot.application.visit_log import VisitLog
-from bot.domain.models.moment import Visit, VisitOutcome
-from bot.infrastructure.visit_store import SqlVisitStore
+from bot.application.usage.visit_log import VisitLog
+from bot.domain.models.usage.moment import Visit, VisitOutcome
+from bot.infrastructure.usage.visit_store import SqlVisitStore
 
 NOW = datetime(2026, 12, 27, 15, 42, tzinfo=UTC)
 THREE = NOW.replace(minute=0)
@@ -21,7 +21,7 @@ def anyio_backend():
 
 @pytest.fixture(autouse=True)
 def clock(mocker):
-    clock = mocker.patch('bot.application.visit_log.datetime', wraps=datetime)
+    clock = mocker.patch('bot.application.usage.visit_log.datetime', wraps=datetime)
     clock.now.return_value = NOW
     return clock
 

@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from bot.domain.commands.country_flag import CountryFlagCommand
-from bot.domain.models.message import ImageContent, TextContent
+from bot.domain.commands.info.country_flag import CountryFlagCommand
+from bot.domain.models.contents.message import ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 

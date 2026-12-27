@@ -1,7 +1,13 @@
 import pytest
 
-from bot.domain.commands.group_status import GroupStatusCommand
-from bot.domain.models.message import AudioContent, Buffer, ImageContent, TextContent, VideoContent
+from bot.domain.commands.group.group_status import GroupStatusCommand
+from bot.domain.models.contents.message import (
+    AudioContent,
+    Buffer,
+    ImageContent,
+    TextContent,
+    VideoContent,
+)
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 

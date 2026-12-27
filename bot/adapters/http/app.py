@@ -17,31 +17,31 @@ from bot.adapters.broker.command_consumer import CommandConsumer
 from bot.adapters.broker.group_event_consumer import GroupEventConsumer
 from bot.adapters.broker.session_event_consumer import SessionEventConsumer
 from bot.adapters.discord.bot import DiscordBot
+from bot.adapters.http.auth.member_auth import MemberAuth
+from bot.adapters.http.auth.owner_auth import OwnerAuth
+from bot.adapters.http.auth.web_chat_access import WebChatAccess
 from bot.adapters.http.endpoints.media import router as media_router
-from bot.adapters.http.endpoints.v1.announcements import router as announcements_router
-from bot.adapters.http.endpoints.v1.audit import router as audit_router
-from bot.adapters.http.endpoints.v1.auth import router as auth_router
-from bot.adapters.http.endpoints.v1.blocks import router as blocks_router
-from bot.adapters.http.endpoints.v1.chats import router as chats_router
-from bot.adapters.http.endpoints.v1.command_health import router as command_health_router
-from bot.adapters.http.endpoints.v1.config import router as config_router
-from bot.adapters.http.endpoints.v1.curation import member_router as suggestions_router
-from bot.adapters.http.endpoints.v1.curation import router as curation_router
-from bot.adapters.http.endpoints.v1.devs import router as devs_router
-from bot.adapters.http.endpoints.v1.dlq import router as dlq_router
-from bot.adapters.http.endpoints.v1.flags import router as flags_router
-from bot.adapters.http.endpoints.v1.health import router as health_router
-from bot.adapters.http.endpoints.v1.owner import router as owner_router
-from bot.adapters.http.endpoints.v1.platforms import router as platforms_router
-from bot.adapters.http.endpoints.v1.staff import router as staff_router
-from bot.adapters.http.endpoints.v1.stats import router as stats_router
-from bot.adapters.http.endpoints.v1.traffic import router as traffic_router
-from bot.adapters.http.endpoints.v1.usage import router as usage_router
+from bot.adapters.http.endpoints.v1.bot.announcements import router as announcements_router
+from bot.adapters.http.endpoints.v1.bot.curation import member_router as suggestions_router
+from bot.adapters.http.endpoints.v1.bot.curation import router as curation_router
+from bot.adapters.http.endpoints.v1.bot.dlq import router as dlq_router
+from bot.adapters.http.endpoints.v1.bot.flags import router as flags_router
+from bot.adapters.http.endpoints.v1.bot.health import router as health_router
+from bot.adapters.http.endpoints.v1.bot.platforms import router as platforms_router
+from bot.adapters.http.endpoints.v1.bot.whatsapp import router as whatsapp_router
+from bot.adapters.http.endpoints.v1.group.blocks import router as blocks_router
+from bot.adapters.http.endpoints.v1.group.chats import router as chats_router
+from bot.adapters.http.endpoints.v1.group.config import router as config_router
+from bot.adapters.http.endpoints.v1.staff.audit import router as audit_router
+from bot.adapters.http.endpoints.v1.staff.auth import router as auth_router
+from bot.adapters.http.endpoints.v1.staff.devs import router as devs_router
+from bot.adapters.http.endpoints.v1.staff.owner import router as owner_router
+from bot.adapters.http.endpoints.v1.staff.staff import router as staff_router
+from bot.adapters.http.endpoints.v1.usage.command_health import router as command_health_router
+from bot.adapters.http.endpoints.v1.usage.stats import router as stats_router
+from bot.adapters.http.endpoints.v1.usage.traffic import router as traffic_router
+from bot.adapters.http.endpoints.v1.usage.usage import router as usage_router
 from bot.adapters.http.endpoints.v1.web_chat import router as web_chat_router
-from bot.adapters.http.endpoints.v1.whatsapp import router as whatsapp_router
-from bot.adapters.http.member_auth import MemberAuth
-from bot.adapters.http.owner_auth import OwnerAuth
-from bot.adapters.http.web_chat_access import WebChatAccess
 from bot.adapters.telegram.bot import TelegramBot
 from bot.adapters.whatsapp.announcements import WhatsAppAnnouncements
 from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
@@ -49,64 +49,64 @@ from bot.adapters.whatsapp.groups import groups as whatsapp_groups
 from bot.adapters.whatsapp.member_standing import group_name as whatsapp_group_name
 from bot.adapters.whatsapp.member_standing import other_id as whatsapp_other_id
 from bot.adapters.whatsapp.member_standing import standing as whatsapp_standing
-from bot.application.announcement_audience import AnnouncementAudience
-from bot.application.announcement_pace import SteadyPace, WhatsAppPace
-from bot.application.announcements import Announcements
-from bot.application.announcer import AnnouncementRoute, Announcer
-from bot.application.birthday_scheduler import BirthdayScheduler
-from bot.application.bot_core import BotCore
-from bot.application.chat_directory import ChatDirectory
-from bot.application.command_handler import CommandHandler
-from bot.application.curation import Curation
-from bot.application.health_log import HealthLog
-from bot.application.member_groups import MemberGroups
-from bot.application.moment_log import MomentLog
-from bot.application.origins import Origins
-from bot.application.people import People
-from bot.application.switchable_commands import SwitchableCommands
-from bot.application.throttled_agent import ThrottledAgent
-from bot.application.traffic_report import TrafficReport
-from bot.application.usage_copy import copy_hourly
-from bot.application.usage_counter import UsageCounter
-from bot.application.usage_report import UsageReport
-from bot.application.visit_log import VisitLog
-from bot.application.web_chat import WebChat
+from bot.application.agent.curation import Curation
+from bot.application.agent.throttled_agent import ThrottledAgent
+from bot.application.announcements.announcement_audience import AnnouncementAudience
+from bot.application.announcements.announcement_pace import SteadyPace, WhatsAppPace
+from bot.application.announcements.announcements import Announcements
+from bot.application.announcements.announcer import AnnouncementRoute, Announcer
+from bot.application.announcements.birthday_scheduler import BirthdayScheduler
+from bot.application.chats.chat_directory import ChatDirectory
+from bot.application.chats.member_groups import MemberGroups
+from bot.application.chats.people import People
+from bot.application.commands.bot_core import BotCore
+from bot.application.commands.command_handler import CommandHandler
+from bot.application.commands.switchable_commands import SwitchableCommands
+from bot.application.commands.web_chat import WebChat
+from bot.application.usage.health_log import HealthLog
+from bot.application.usage.moment_log import MomentLog
+from bot.application.usage.origins import Origins
+from bot.application.usage.traffic_report import TrafficReport
+from bot.application.usage.usage_copy import copy_hourly
+from bot.application.usage.usage_counter import UsageCounter
+from bot.application.usage.usage_report import UsageReport
+from bot.application.usage.visit_log import VisitLog
 from bot.composition.agent import example_index
 from bot.composition.commands import register_all_commands, subscriber_store
 from bot.composition.whatsapp import steal_group
 from bot.domain.models.command.config import Platform
-from bot.domain.services.group_welcome import GroupWelcomeService
+from bot.domain.services.group.group_welcome import GroupWelcomeService
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.access_identity import AccessIdentity
-from bot.infrastructure.agent_rate_limiter import AgentRateLimiter
-from bot.infrastructure.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.audience_store import SqlAudienceStore
-from bot.infrastructure.broker import RabbitBroker
-from bot.infrastructure.chat_store import SqlChatStore
-from bot.infrastructure.cloudflare_analytics import CloudflareAnalytics
-from bot.infrastructure.command_inbox import RedisCommandInbox
-from bot.infrastructure.curation_store import SqlCurationStore
-from bot.infrastructure.database import Database
-from bot.infrastructure.dead_letters import DeadLetters
-from bot.infrastructure.delivery_store import SqlDeliveryStore
-from bot.infrastructure.login_links import LoginLinks
-from bot.infrastructure.media_links import MediaLinks
-from bot.infrastructure.media_spool import MediaSpool
-from bot.infrastructure.moment_store import SqlMomentStore
+from bot.infrastructure.access.access_identity import AccessIdentity
+from bot.infrastructure.access.login_links import LoginLinks
+from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.access.session_tokens import SessionTokens
+from bot.infrastructure.access.turnstile import Turnstile
+from bot.infrastructure.access.visitor_limit import VisitorLimit
+from bot.infrastructure.access.visitor_tokens import VisitorTokens
+from bot.infrastructure.access.write_limit import WriteLimit
+from bot.infrastructure.agent.agent_rate_limiter import AgentRateLimiter
+from bot.infrastructure.agent.curation_store import SqlCurationStore
+from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
+from bot.infrastructure.announcements.audience_store import SqlAudienceStore
+from bot.infrastructure.announcements.delivery_store import SqlDeliveryStore
+from bot.infrastructure.broker.broker import RabbitBroker
+from bot.infrastructure.broker.command_inbox import RedisCommandInbox
+from bot.infrastructure.broker.dead_letters import DeadLetters
+from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.schema_migrator import SchemaMigrator
 from bot.infrastructure.mongo.birthday_store import BirthdayCalendar
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
-from bot.infrastructure.owner_tokens import OwnerTokens
-from bot.infrastructure.platform_supervisor import PlatformSupervisor, Shutdown
-from bot.infrastructure.runtime_metrics import LoopLagMonitor
-from bot.infrastructure.schema_migrator import SchemaMigrator
-from bot.infrastructure.session_tokens import SessionTokens
-from bot.infrastructure.turnstile import Turnstile
-from bot.infrastructure.usage_store import SqlUsageStore
-from bot.infrastructure.visit_store import SqlVisitStore
-from bot.infrastructure.visitor_limit import VisitorLimit
-from bot.infrastructure.visitor_tokens import VisitorTokens
-from bot.infrastructure.whatsapp_link import WhatsAppLink
-from bot.infrastructure.write_limit import WriteLimit
+from bot.infrastructure.observability.runtime_metrics import LoopLagMonitor
+from bot.infrastructure.outside.media_links import MediaLinks
+from bot.infrastructure.outside.media_spool import MediaSpool
+from bot.infrastructure.platform.platform_supervisor import PlatformSupervisor, Shutdown
+from bot.infrastructure.platform.whatsapp_link import WhatsAppLink
+from bot.infrastructure.usage.cloudflare_analytics import CloudflareAnalytics
+from bot.infrastructure.usage.moment_store import SqlMomentStore
+from bot.infrastructure.usage.usage_store import SqlUsageStore
+from bot.infrastructure.usage.visit_store import SqlVisitStore
 from bot.ports.agent.agent_orchestrator_port import AgentOrchestratorPort
 from bot.settings import Settings
 

@@ -1,18 +1,18 @@
 """Wires the agent that maps free text to commands."""
 
-from bot.application.agent_response import AgentResponseTranslator
-from bot.application.curation_capture import CurationCapture
-from bot.application.example_selector import ExampleSelector
-from bot.application.llm_command_mapper import LLMCommandMapper
+from bot.application.agent.agent_response import AgentResponseTranslator
+from bot.application.agent.curation_capture import CurationCapture
+from bot.application.agent.example_selector import ExampleSelector
+from bot.application.agent.llm_command_mapper import LLMCommandMapper
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.curation_store import SqlCurationStore
+from bot.infrastructure.agent.curation_store import SqlCurationStore
+from bot.infrastructure.agent.token_budget import TokenBudget, TokenBudgetPolicy
 from bot.infrastructure.llm.agent_feedback import AgentFeedback
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.infrastructure.llm.langchain_provider import LangChainProvider
 from bot.infrastructure.llm.langsmith_prompt_registry import LangSmithPromptRegistry
 from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
-from bot.infrastructure.token_budget import TokenBudget, TokenBudgetPolicy
 from bot.settings import Settings
 
 

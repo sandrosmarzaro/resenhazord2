@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from bot.domain.commands.movie_series import MovieSeriesCommand
-from bot.domain.models.message import ImageContent
+from bot.domain.commands.info.movie_series import MovieSeriesCommand
+from bot.domain.models.contents.message import ImageContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -166,7 +166,7 @@ class TestRun:
         )
         self._mock_omdb(respx_mock)
         mock_randint = mocker.patch(
-            'bot.domain.commands.movie_series.random.randint', return_value=1
+            'bot.domain.commands.info.movie_series.random.randint', return_value=1
         )
 
         await command.run(data)
@@ -188,7 +188,7 @@ class TestRun:
         )
         self._mock_omdb(respx_mock)
         mock_randint = mocker.patch(
-            'bot.domain.commands.movie_series.random.randint', return_value=1
+            'bot.domain.commands.info.movie_series.random.randint', return_value=1
         )
 
         await command.run(GroupCommandDataFactory.build(text=text))

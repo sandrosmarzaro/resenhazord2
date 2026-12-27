@@ -1,6 +1,6 @@
 import pytest
 
-from bot.infrastructure.telemetry_buffer import TelemetryBuffer
+from bot.infrastructure.bug_report.telemetry_buffer import TelemetryBuffer
 
 
 @pytest.fixture(autouse=True)

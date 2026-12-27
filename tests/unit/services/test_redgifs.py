@@ -3,18 +3,18 @@ import random
 import httpx
 import pytest
 
-from bot.data.download_errors import FILE_TOO_LARGE_MESSAGE
-from bot.data.redgifs_media import RedGifsMedia
-from bot.data.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
+from bot.data.adult.redgifs_media import RedGifsMedia
+from bot.data.media.download_errors import FILE_TOO_LARGE_MESSAGE
+from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.exceptions import (
     DownloadError,
     ExternalServiceError,
     MediaNotFoundError,
     VideoRemuxError,
 )
-from bot.domain.models.download_target import DownloadTarget
-from bot.domain.services.mp4_remux import Mp4Remux
-from bot.domain.services.redgifs import RedGifs
+from bot.domain.models.media.download_target import DownloadTarget
+from bot.domain.services.adult.redgifs import RedGifs
+from bot.domain.services.media.mp4_remux import Mp4Remux
 from tests.wiring import wired
 
 AUTH_URL = 'https://api.redgifs.com/v2/auth/temporary'

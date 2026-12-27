@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bot.composition.whatsapp import steal_group
-from bot.domain.services.steal_group import StealGroupService
+from bot.domain.services.group.steal_group import StealGroupService
 from bot.settings import Settings
 
 

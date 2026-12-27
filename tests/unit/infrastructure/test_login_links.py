@@ -5,8 +5,8 @@ from dataclasses import replace
 import fakeredis
 import pytest
 
-from bot.domain.models.member_session import MemberRole, MemberSession
-from bot.infrastructure.login_links import LoginLinks, TooManyLinksError
+from bot.domain.models.people.member_session import MemberRole, MemberSession
+from bot.infrastructure.access.login_links import LoginLinks, TooManyLinksError
 
 SESSION = MemberSession(
     sub='5511999990000@s.whatsapp.net',

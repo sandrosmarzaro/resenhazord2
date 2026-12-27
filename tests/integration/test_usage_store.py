@@ -3,12 +3,12 @@ from datetime import date
 import pytest
 from sqlalchemy import text
 
-from bot.domain.models.chat_config import ChatKey, ChatType
-from bot.domain.models.traffic import Tally
-from bot.domain.models.usage import Usage
-from bot.infrastructure.database import Database
-from bot.infrastructure.models import Base
-from bot.infrastructure.usage_store import SqlUsageStore
+from bot.domain.models.chats.chat_config import ChatKey, ChatType
+from bot.domain.models.usage.traffic import Tally
+from bot.domain.models.usage.usage import Usage
+from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.models import Base
+from bot.infrastructure.usage.usage_store import SqlUsageStore
 
 ONE = ChatKey('whatsapp', '1@g.us', ChatType.GROUP)
 OTHER = ChatKey('telegram', '1@g.us', ChatType.GROUP)

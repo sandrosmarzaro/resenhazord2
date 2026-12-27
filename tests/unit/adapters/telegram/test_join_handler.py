@@ -15,8 +15,8 @@ from telegram.constants import ChatType
 
 from bot.adapters.telegram.formatter import WhatsAppHtmlFormatter
 from bot.adapters.telegram.join_handler import TelegramJoinHandler
-from bot.application.chat_directory import ChatDirectory
-from bot.data.welcome_messages import TELEGRAM_WELCOME
+from bot.application.chats.chat_directory import ChatDirectory
+from bot.data.bot.welcome_messages import TELEGRAM_WELCOME
 from bot.domain.models.command.config import Platform
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 

@@ -2,7 +2,7 @@ import io
 
 from PIL import Image
 
-from bot.domain.services.card_grid_builder import build_card_grid
+from bot.domain.services.game.card_grid_builder import build_card_grid
 
 
 def _make_card_image(

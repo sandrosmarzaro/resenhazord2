@@ -3,7 +3,7 @@ import io
 import pytest
 from PIL import Image
 
-from bot.domain.commands.extract import ExtractCommand
+from bot.domain.commands.media.extract import ExtractCommand
 from bot.domain.services.sticker.sticker_video import StickerVideo
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired

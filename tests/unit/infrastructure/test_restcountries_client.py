@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from bot.domain.services.restcountries_client import RestCountriesClient
+from bot.domain.services.outside.restcountries_client import RestCountriesClient
 from tests.wiring import wired
 
 V5_URL = 'https://api.restcountries.com/countries/v5'

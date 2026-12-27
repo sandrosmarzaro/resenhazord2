@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bot.adapters.http.app import app
-from bot.infrastructure.media_links import MediaLinks
+from bot.infrastructure.outside.media_links import MediaLinks
 
 
 @pytest.fixture

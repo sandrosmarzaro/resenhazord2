@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from bot.domain.commands.beer import BeerCommand
-from bot.domain.models.message import ImageContent, TextContent
+from bot.domain.commands.info.beer import BeerCommand
+from bot.domain.models.contents.message import ImageContent, TextContent
 from tests.factories.command_data import GroupCommandDataFactory
 from tests.wiring import wired
 
@@ -127,7 +127,9 @@ class TestCatalogueDepth:
 
     @pytest.fixture
     def deepest_page(self, mocker):
-        mocker.patch('bot.domain.commands.beer.random.randint', side_effect=lambda _, high: high)
+        mocker.patch(
+            'bot.domain.commands.info.beer.random.randint', side_effect=lambda _, high: high
+        )
 
     @pytest.mark.anyio
     async def test_session_reaches_whole_catalogue(self, respx_mock, deepest_page):
@@ -158,7 +160,7 @@ class TestCatalogueDepth:
     async def test_rejected_session_is_logged_and_retried_on_first_pages(
         self, respx_mock, deepest_page, mocker
     ):
-        logger = mocker.patch('bot.domain.commands.beer.logger')
+        logger = mocker.patch('bot.domain.commands.info.beer.logger')
         route = respx_mock.get(url__startswith=self._SEARCH_URL).mock(
             side_effect=[
                 httpx.Response(401),

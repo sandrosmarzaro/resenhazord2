@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.commands.links import LinksCommand
+from bot.domain.commands.bot.links import LinksCommand
 from tests.factories.command_data import GroupCommandDataFactory
 
 WHATSAPP_JID = '5527999990000@s.whatsapp.net'

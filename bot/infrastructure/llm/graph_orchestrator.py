@@ -9,15 +9,15 @@ from langgraph.graph import END, START, StateGraph
 from redis.exceptions import RedisError
 from redisvl.exceptions import RedisVLError
 
-from bot.domain.models.agent_decision import AgentOutcome
-from bot.domain.models.conversation import TurnIntent
+from bot.domain.models.agent.agent_decision import AgentOutcome
+from bot.domain.models.agent.conversation import TurnIntent
 from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes, AgentTurnState
 
 if TYPE_CHECKING:
     from langgraph.checkpoint.base import BaseCheckpointSaver
     from langgraph.graph.state import CompiledStateGraph
 
-    from bot.domain.models.command_data import CommandData
+    from bot.domain.models.command.command_data import CommandData
 
 logger = structlog.get_logger()
 

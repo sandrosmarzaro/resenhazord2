@@ -2,8 +2,12 @@ from datetime import datetime
 
 import pytest
 
-from bot.application.announcement_pace import SessionLostError, SteadyPace, WhatsAppPace
-from bot.domain.models.link_state import LinkState, LinkStatus
+from bot.application.announcements.announcement_pace import (
+    SessionLostError,
+    SteadyPace,
+    WhatsAppPace,
+)
+from bot.domain.models.chats.link_state import LinkState, LinkStatus
 
 HOUR = 3600
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import anyio
 import pytest
 
-from bot.infrastructure.child_process import run_process
+from bot.infrastructure.outside.child_process import run_process
 
 TIMEOUT_SECONDS = 30
 PID_BYTES = 32
@@ -34,7 +34,9 @@ def spawned(mocker):
         started.set()
         return process
 
-    mocker.patch('bot.infrastructure.child_process.asyncio.create_subprocess_exec', side_effect=spy)
+    mocker.patch(
+        'bot.infrastructure.outside.child_process.asyncio.create_subprocess_exec', side_effect=spy
+    )
     return processes, started
 
 

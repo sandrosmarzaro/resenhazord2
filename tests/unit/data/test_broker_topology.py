@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from bot.data.broker_topology import (
+from bot.data.platform.broker_topology import (
     BINDINGS,
     DEAD_LETTER_EXCHANGE,
     DEAD_LETTER_ROUTES,

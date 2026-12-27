@@ -1,9 +1,9 @@
 import pytest
 
 from bot.domain.commands.base import Command
+from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, ParsedCommand
-from bot.domain.models.command_data import CommandData
-from bot.domain.models.message import BotMessage
+from bot.domain.models.contents.message import BotMessage
 from bot.domain.shared.command_registry import CommandRegistry, DuplicateNameError
 
 

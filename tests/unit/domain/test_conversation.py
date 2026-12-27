@@ -1,5 +1,5 @@
-from bot.domain.models.conversation import Conversation, TurnIntent
-from bot.domain.models.conversation_status import ConversationStatus
+from bot.domain.models.agent.conversation import Conversation, TurnIntent
+from bot.domain.models.agent.conversation_status import ConversationStatus
 
 _NOW = 1000.0
 
