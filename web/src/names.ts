@@ -6,6 +6,7 @@ const platformNames: Record<string, string> = {
   whatsapp: 'WhatsApp',
   discord: 'Discord',
   telegram: 'Telegram',
+  web: 'Site',
 };
 
 export const platformName = (platform = '') => platformNames[platform] ?? platform;

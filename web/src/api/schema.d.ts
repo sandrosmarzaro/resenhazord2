@@ -471,6 +471,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/usage/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Map
+         * @description An empty country is the commands from nobody knows where.
+         */
+        get: operations["read_map_v1_usage_map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/usage/visitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Visitors
+         * @description Only for the owner: it lists network addresses.
+         */
+        get: operations["read_visitors_v1_usage_visitors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands": {
         parameters: {
             query?: never;
@@ -1265,6 +1305,15 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HourTally */
+        HourTally: {
+            /** Command */
+            command: string;
+            /** Hour */
+            hour: number;
+            /** Count */
+            count: number;
+        };
         /**
          * LetterAction
          * @enum {string}
@@ -1384,7 +1433,7 @@ export interface components {
          * OwnerScope
          * @enum {string}
          */
-        OwnerScope: "ops" | "curation" | "flags" | "audit" | "blocks" | "devs" | "health" | "chats" | "announcements";
+        OwnerScope: "ops" | "curation" | "flags" | "audit" | "blocks" | "devs" | "health" | "usage" | "chats" | "announcements";
         /** PersonBody */
         PersonBody: {
             platform: components["schemas"]["OnePlatform"];
@@ -1488,6 +1537,13 @@ export interface components {
             /** Visitors */
             visitors: components["schemas"]["Tally"][];
         };
+        /** UsageMap */
+        UsageMap: {
+            /** Hours */
+            hours: components["schemas"]["HourTally"][];
+            /** Countries */
+            countries: components["schemas"]["Tally"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1500,6 +1556,20 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Visitor */
+        Visitor: {
+            /** Address */
+            address: string;
+            /** Asked */
+            asked: number;
+            /** Refused */
+            refused: number;
+            /**
+             * Last Hour
+             * Format: date-time
+             */
+            last_hour: string;
         };
         /** VisitorCheck */
         VisitorCheck: {
@@ -1521,6 +1591,11 @@ export interface components {
         WebChatMessage: {
             /** Text */
             text: string;
+            /**
+             * Timezone
+             * @default
+             */
+            timezone: string;
         };
     };
     responses: never;
@@ -2338,6 +2413,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebChatAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_map_v1_usage_map_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                platform?: string | null;
+                country?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageMap"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_visitors_v1_usage_visitors_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Visitor"][];
                 };
             };
             /** @description Validation Error */

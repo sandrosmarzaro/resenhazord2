@@ -35,8 +35,11 @@ const refusal = ({ status, headers }: Response) => {
 
 const suggestions = [',menu', ',animal', ',placar', ',moeda', ',pokémon', ',horóscopo leão'];
 
+// The hour the command ran where the visitor is.
+const { timeZone: timezone } = new Intl.DateTimeFormat().resolvedOptions();
+
 const ask = async (text: string, check: () => Promise<boolean>): Promise<Balloon> => {
-  const send = () => api.POST('/v1/public/chat/messages', { body: { text } });
+  const send = () => api.POST('/v1/public/chat/messages', { body: { text, timezone } });
   let { data, response } = await send();
   if (response.status === 401) {
     if (!(await check())) return SUSPICIOUS;
