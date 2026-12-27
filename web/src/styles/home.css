@@ -552,15 +552,20 @@
     width: 850px;
   }
 
+  /* The windows below start 14px after it, whatever the length of its text. */
+  .invite:not(.minimized) {
+    min-height: 456px;
+  }
+
   .ranking.on-desktop {
-    top: 480px;
+    top: 494px;
     left: 640px;
     width: 326px;
-    max-height: 330px;
+    max-height: 316px;
   }
 
   .ranking.on-desktop > .content {
-    max-height: 296px;
+    max-height: 282px;
     overflow-y: auto;
   }
 
@@ -578,10 +583,10 @@
   }
 
   .showcase {
-    top: 480px;
+    top: 494px;
     left: 116px;
     width: 510px;
-    height: 330px;
+    height: 316px;
   }
 
   .on-desktop.minimized {

@@ -52,6 +52,29 @@ describe('traffic', () => {
     expect(screen.getByRole('heading', { name: 'Iscas: 1.234 tentativas' })).toBeTruthy();
   });
 
+  it('says how many the ranking leaves out', async () => {
+    trafficAnswers(traffic);
+
+    open('/ops/access');
+
+    await ranking('Arquivos procurados');
+    const [paths] = screen.getAllByText(/^E mais/);
+    expect(paths!.textContent).toBe('E mais 34 em outros.');
+  });
+
+  it('says nothing when the ranking has them all', async () => {
+    const paths = [{ name: '/.env', count: 1234 }];
+    const probes = { ...traffic.probes, paths };
+    for (const name of ['countries', 'regions', 'networks', 'addresses', 'user_agents'] as const)
+      probes[name] = paths;
+    trafficAnswers({ ...traffic, probes });
+
+    open('/ops/access');
+
+    await ranking('Arquivos procurados');
+    expect(screen.queryByText(/^E mais/)).toBeNull();
+  });
+
   it("shows a scanner's own text as plain text", async () => {
     trafficAnswers(traffic);
 
