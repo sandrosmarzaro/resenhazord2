@@ -47,8 +47,8 @@ group. It extends the panel in [prd-web-api.md](./prd-web-api.md). Decision of r
 - **Showcase**: `,figurinha` turns a photo into a sticker, `,baixar` plays a video and
   `,placar` shows a match. The turns scroll up and start over. It stops while the pointer is
   over it, and stands still for whoever asks for reduced motion.
-- **The pictures are pixel art drawn for the site**, in the style of its icons. No photo is
-  passed through a filter. They are drawn on a canvas, so there is no video file.
+- **The pictures are pixel art drawn for the site**, in the style of its icons, and not
+  photos passed through a filter. They are drawn as vectors in the page, so there is no video file.
 
 ## 6. The chat
 
