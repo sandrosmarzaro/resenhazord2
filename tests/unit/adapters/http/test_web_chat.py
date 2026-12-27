@@ -201,8 +201,8 @@ class TestVisits:
         ('country', 'timezone', 'origin'),
         [
             ('AR', 'America/Buenos_Aires', Origin('AR', 'America/Buenos_Aires')),
-            ('XX', 'Resenha/Bar', Origin()),
-            ('T1', '', Origin()),
+            ('XX', '', Origin()),
+            ('T1', 'Etc/GMT+3', Origin('', 'Etc/GMT+3')),
         ],
     )
     async def test_says_where_the_visitor_is(self, admitted, chat, country, timezone, origin):
@@ -211,3 +211,10 @@ class TestVisits:
         await admitted.post(MESSAGES, json={'text': ',d20', 'timezone': timezone}, headers=headers)
 
         chat.answer.assert_awaited_once_with(',d20', origin)
+
+    @pytest.mark.anyio
+    async def test_a_timezone_can_not_be_anything(self, admitted, chat):
+        response = await admitted.post(MESSAGES, json={'text': ',d20', 'timezone': 'a|b'})
+
+        assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+        chat.answer.assert_not_awaited()

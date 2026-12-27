@@ -4705,6 +4705,7 @@
           "timezone": {
             "type": "string",
             "maxLength": 64,
+            "pattern": "^[\\w+/-]*$",
             "title": "Timezone",
             "default": ""
           }

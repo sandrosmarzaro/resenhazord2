@@ -3,7 +3,6 @@
 from base64 import b64encode
 from http import HTTPStatus
 from typing import Annotated
-from zoneinfo import available_timezones
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -64,9 +63,8 @@ async def send(
     address: Address,
     country: Annotated[str, Depends(visitor_country)],
 ) -> WebChatAnswer:
-    timezone = body.timezone if body.timezone in available_timezones() else ''
     try:
-        answer = await access.chat.answer(body.text, Origin(country, timezone))
+        answer = await access.chat.answer(body.text, Origin(country, body.timezone))
     except WebChatBusyError as error:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE) from error
     access.visits.record(address, answer.command, VisitOutcome(answer.kind))
