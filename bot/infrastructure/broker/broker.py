@@ -7,6 +7,8 @@ import aio_pika
 import structlog
 
 from bot.infrastructure.broker.broker_topology import BrokerTopology
+from bot.infrastructure.broker.in_flight import InFlight
+from bot.infrastructure.broker.rpc import cancel_consumer, resolve
 from bot.ports.platform.broker_port import Delivery, MessageHandler, RpcHandler
 
 logger = structlog.get_logger()
@@ -34,9 +36,7 @@ class RabbitBroker:
         self._publish_channel: aio_pika.abc.AbstractRobustChannel | None = None
         self._consume_channel: aio_pika.abc.AbstractRobustChannel | None = None
         self._consumers: list[tuple[aio_pika.abc.AbstractQueue, str]] = []
-        self._in_flight = 0
-        self._idle = asyncio.Event()
-        self._idle.set()
+        self._in_flight = InFlight()
 
     async def connect(self, url: str) -> None:
         try:
@@ -95,7 +95,7 @@ class RabbitBroker:
         callback_queue = await channel.declare_queue(exclusive=True, auto_delete=True, robust=False)
         correlation_id = str(uuid.uuid4())
         future: asyncio.Future[bytes] = asyncio.get_event_loop().create_future()
-        consumer_tag = await callback_queue.consume(self._rpc_response(correlation_id, future))
+        consumer_tag = await callback_queue.consume(resolve(future, correlation_id))
         request = aio_pika.Message(
             body,
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
@@ -106,7 +106,7 @@ class RabbitBroker:
             await self._publish(exchange, routing_key, request)
             return await future
         finally:
-            await self._cancel_rpc_consumer(callback_queue, consumer_tag)
+            await cancel_consumer(callback_queue, consumer_tag, self.RPC_CLEANUP_SECONDS)
 
     async def rpc_respond(self, queue: str, handler: RpcHandler) -> None:
         declared = await self._active(self._consume_channel).declare_queue(queue, durable=True)
@@ -127,9 +127,9 @@ class RabbitBroker:
         self._consumers.clear()
         try:
             async with asyncio.timeout(self.DRAIN_GRACE_SECONDS):
-                await self._idle.wait()
+                await self._in_flight.drained()
         except TimeoutError:
-            logger.warning('graceful_drain_timeout', in_flight=self._in_flight)
+            logger.warning('graceful_drain_timeout', in_flight=self._in_flight.count)
 
     async def close(self) -> None:
         await self.stop_consuming()
@@ -148,18 +148,6 @@ class RabbitBroker:
         target = await channel.get_exchange(exchange, ensure=False)
         await target.publish(message, routing_key=routing_key)
 
-    async def _cancel_rpc_consumer(self, queue: aio_pika.abc.AbstractQueue, tag: str) -> None:
-        # A wedged broker can hold the cancel forever (waiting for a reconnect or the
-        # CancelOk), past the deadline the caller set. Bound it, and swallow its timeout
-        # so the caller gets its own result or error. The shield stops waiting without
-        # cancelling the cancel: aiormq answers a cancelled RPC by closing the shared
-        # consume channel, and blocks on the connection's write queue while doing so.
-        try:
-            async with asyncio.timeout(self.RPC_CLEANUP_SECONDS):
-                await asyncio.shield(queue.cancel(tag))
-        except TimeoutError:
-            logger.warning('rpc_cleanup_timeout', queue=queue.name)
-
     @staticmethod
     def _active[Link](link: Link | None) -> Link:
         if link is None:
@@ -169,26 +157,11 @@ class RabbitBroker:
 
     def _make_callback(self, handler: MessageHandler):
         async def on_message(message: aio_pika.abc.AbstractIncomingMessage) -> None:
-            self._in_flight += 1
-            self._idle.clear()
-            try:
+            with self._in_flight:
                 async with message.process():
                     await handler(Delivery(message.body))
-            finally:
-                self._in_flight -= 1
-                if self._in_flight == 0:
-                    self._idle.set()
 
         return on_message
-
-    @staticmethod
-    def _rpc_response(correlation_id: str, future: asyncio.Future[bytes]):
-        async def on_response(message: aio_pika.abc.AbstractIncomingMessage) -> None:
-            async with message.process():
-                if message.correlation_id == correlation_id and not future.done():
-                    future.set_result(message.body)
-
-        return on_response
 
     def _make_rpc_callback(self, handler: RpcHandler):
         async def on_request(message: aio_pika.abc.AbstractIncomingMessage) -> None:

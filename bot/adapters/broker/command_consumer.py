@@ -12,24 +12,20 @@ from opentelemetry.trace import StatusCode
 
 from bot.adapters.broker.command_envelope import CommandEnvelope
 from bot.adapters.broker.delivery_guard import DeliveryGuard
-from bot.adapters.broker.reply_ceiling import ReplyCeiling
+from bot.adapters.broker.reply_publisher import ReplyPublisher
 from bot.adapters.broker.retry_router import RetryRouter
-from bot.adapters.whatsapp.video_thumbnail import VideoThumbnail
 from bot.adapters.whatsapp.voice_note import VoiceNote
 from bot.application.commands.command_handler import CommandHandler
 from bot.data.platform.broker_topology import (
     COMMANDS_QUEUE,
     DEAD_LETTER_QUEUE,
     DEFAULT_EXCHANGE,
-    EVENTS_EXCHANGE,
     EXCLUSIVE_COMMANDS_QUEUE,
-    WHATSAPP_REPLY_KEY,
 )
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command.command_data import CommandData
-from bot.domain.models.contents.message import BotMessage
 from bot.infrastructure.broker.trace_propagation import extract_trace_context
 from bot.infrastructure.bug_report.command_trail import CommandTrail
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
@@ -69,9 +65,10 @@ class CommandConsumer:
     ) -> None:
         self._broker = broker
         self._executions = executions
-        self._media_links = media_links
+        self._by_reference = media_links is not None
         self._command_handler = command_handler
         self._delivery = DeliveryGuard(inbox)
+        self._replies = ReplyPublisher(broker, self._delivery, media_links)
         self._retries = RetryRouter(broker, self.DLQ_QUEUE)
 
     async def start(self) -> None:
@@ -103,7 +100,7 @@ class CommandConsumer:
 
     async def _process(self, envelope: dict[str, Any], attempt: int, *, in_lane: bool) -> None:
         command_data = CommandEnvelope.to_command_data(
-            envelope['data'], by_reference=self._media_links is not None
+            envelope['data'], by_reference=self._by_reference
         )
 
         structlog.contextvars.clear_contextvars()
@@ -172,12 +169,12 @@ class CommandConsumer:
                     span.set_status(StatusCode.ERROR, type(error).__name__)
                     if await self._retries.route(envelope, error, attempt):
                         return
-                    await self._publish_reply(
+                    await self._replies.publish(
                         envelope, [Reply.to(command_data).text(error.user_message)]
                     )
                 except BotError as error:
                     outcome = 'bot_error'
-                    await self._publish_reply(
+                    await self._replies.publish(
                         envelope, [Reply.to(command_data).text(error.user_message)]
                     )
                 # Anything else escaped the consume callback: aio_pika rejected the message
@@ -188,11 +185,11 @@ class CommandConsumer:
                     # (the Telegram token leak, PR #204). Sentry gets the full exception.
                     span.set_status(StatusCode.ERROR, type(error).__name__)
                     logger.exception('command_unexpected_error')
-                    await self._publish_reply(
+                    await self._replies.publish(
                         envelope, [Reply.to(command_data).text(self.UNEXPECTED_ERROR_MESSAGE)]
                     )
                 else:
-                    await self._publish_reply(envelope, messages)
+                    await self._replies.publish(envelope, messages)
                 finally:
                     span.set_attribute('command.outcome', outcome)
 
@@ -209,19 +206,3 @@ class CommandConsumer:
         await self._broker.publish(
             DEFAULT_EXCHANGE, self.EXCLUSIVE_QUEUE, moved, correlation_id=envelope['id']
         )
-
-    async def _publish_reply(self, envelope: dict[str, Any], messages: list[BotMessage]) -> None:
-        # Only WhatsApp needs a thumbnail sent: Baileys can't draw one on the edge.
-        for message in messages:
-            await VideoThumbnail.attach(message)
-        reply, body = await ReplyCeiling.encode(envelope['id'], messages, self._media_links)
-        await self._broker.publish(
-            EVENTS_EXCHANGE, WHATSAPP_REPLY_KEY, body, correlation_id=envelope['id']
-        )
-        for payload in reply['messages']:
-            content = payload['content']
-            summary = content.get('text') or content.get('caption') or content['type']
-            CommandTrail.remember(payload.get('message_id'), summary)
-        # Marked only once the final reply is out: a crash before this line lets the
-        # redelivery run again, and a scheduled retry never reaches here.
-        await self._delivery.mark_answered(envelope)
