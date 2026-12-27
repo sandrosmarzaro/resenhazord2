@@ -2,6 +2,27 @@
 
 <!-- version list -->
 
+## v2.34.0 (2026-12-26)
+
+### Feat
+
+- **announcements**: send them in private to who asks (#687)
+- **web**: schedule, attach a file and delete an announcement
+- **announcements**: schedule, attach a file and delete for everyone
+- **web**: write, try, send and stop an announcement
+- **announcements**: send one message to every group, slowly
+- **web**: list the groups the bot is in, and leave one
+- **chats**: keep the list of groups the bot is in
+
+### Fix
+
+- **web**: stand the mascot on the edge of its window (#688)
+- **announcements**: lose no chat and start nothing that was cancelled
+- **announcements**: keep one platform from holding the scheduled ones
+- **api**: read an attachment only from who may send one
+- **chats**: ask again about a group joined during an outage
+- **web**: name a group the import has not reached yet
+
 ## v2.33.0 (2026-12-26)
 
 ### Feat
