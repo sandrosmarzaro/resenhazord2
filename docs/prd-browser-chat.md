@@ -1,6 +1,6 @@
 # PRD — Chat in the Browser
 
-**Status:** Draft · **Date:** 2026-12-26 · **Owner:** Sandro
+**Status:** Accepted · **Date:** 2026-12-26 · **Owner:** Sandro
 
 A chat on the home page where a visitor runs some of the bot's commands, before inviting it to a
 group. It extends the panel in [prd-web-api.md](./prd-web-api.md). Decision of record:
