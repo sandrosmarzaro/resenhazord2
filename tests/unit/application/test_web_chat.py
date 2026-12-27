@@ -12,13 +12,13 @@ from bot.domain.commands.base import CommandScope, Platform
 from bot.domain.commands.d20 import D20Command
 from bot.domain.commands.playing_card import PlayingCardCommand
 from bot.domain.exceptions import ExternalServiceError
-from bot.domain.models.command_data import CommandData
 from bot.domain.models.moment import Origin
 from bot.domain.models.switches import Flag, Maintenance, Switches
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
 from bot.infrastructure.http_client import ResponseTooLargeError
+from tests.factories.command_data import PrivateCommandDataFactory
 
-DATA = CommandData(text='', jid=WEB, sender_jid=WEB, platform=WEB)
+DATA = PrivateCommandDataFactory(jid=WEB, sender_jid=WEB, platform=WEB)
 NOWHERE = Origin()
 
 
@@ -135,10 +135,13 @@ class TestSwitches:
             (Switches((Flag('d20', enabled=False, reason='Sumiu o dado.'),)), 'Sumiu o dado.'),
             (
                 Switches((Flag('d20', enabled=False),)),
-                WebChat._OFF_TEXT,
+                'Esse comando está desligado por enquanto. 🚧',
             ),
             (Switches(maintenance=Maintenance(enabled=True, message='Já volto.')), 'Já volto.'),
-            (Switches(maintenance=Maintenance(enabled=True)), WebChat._MAINTENANCE_TEXT),
+            (
+                Switches(maintenance=Maintenance(enabled=True)),
+                'Estou em manutenção e já volto. 🛠️',
+            ),
         ],
     )
     async def test_says_why_it_is_off(self, chat, switches, d20, current, text):
@@ -197,9 +200,11 @@ class TestFailures:
 
     @pytest.mark.anyio
     async def test_runs_only_a_few_at_once(self, chat, d20):
-        let_go = asyncio.Event()
+        full, let_go = asyncio.Barrier(WebChat.AT_ONCE + 1), asyncio.Event()
 
         async def wait(*_args):
+            if not let_go.is_set():
+                await full.wait()
             await let_go.wait()
             return []
 
@@ -207,7 +212,7 @@ class TestFailures:
         running = [
             asyncio.create_task(chat.answer(',d20', NOWHERE)) for _ in range(WebChat.AT_ONCE)
         ]
-        await asyncio.sleep(0)
+        await full.wait()
 
         with pytest.raises(WebChatBusyError):
             await chat.answer(',d20', NOWHERE)
