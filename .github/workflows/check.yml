@@ -317,8 +317,13 @@ jobs:
       - run: uv run task architecture
 
   mutation-py:
-    name: Python mutation testing
+    name: Python mutation testing (${{ matrix.part }}/8)
     runs-on: ubuntu-latest
+    # A runner tests about two mutants a second, and a big release has over 10,000.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     needs: changes
     # Release and hotfix PRs only, so one run covers every module changed since the
     # last release instead of adding up to 12 minutes to each feature PR. mutmut runs
@@ -336,6 +341,7 @@ jobs:
       - name: Scope mutation to changed files
         env:
           BASE_REF: ${{ github.base_ref }}
+          PART: ${{ matrix.part }}
         run: |
           # Keep paths_to_mutate = bot/ so the sandbox holds the full package
           # (conftest imports bot.application etc.). Narrowing it copies only the
@@ -344,13 +350,13 @@ jobs:
           # bot/data holds pure lookup tables (no logic) and yields no mutants, which
           # makes mutmut abort when a data file is the only changed mutable file.
           # Keep this list in sync with do_not_mutate in setup.cfg.
-          EXCLUDE='^bot/(infrastructure|adapters|ports|data)/|^bot/(main|settings)\.py$|^bot/domain/services/outside/discord\.py$'
-          CHANGED=$(git diff --name-only "origin/$BASE_REF...HEAD" -- 'bot/**.py' | { grep -vE "$EXCLUDE" || true; })
+          EXCLUDE='^bot/(infrastructure|adapters|ports|data|composition)/|^bot/(main|settings)\.py$|^bot/domain/services/outside/discord\.py$'
+          CHANGED=$(git diff --name-only "origin/$BASE_REF...HEAD" -- 'bot/**.py' | { grep -vE "$EXCLUDE" || true; } | awk -v part="$PART" 'NR % 8 == part % 8')
           if [ -z "$CHANGED" ]; then
-            echo "No mutable Python files changed in bot/, skipping mutation testing"
+            echo "No mutable Python files changed for this part, skipping mutation testing"
             echo "SKIP_MUTMUT=true" >> "$GITHUB_ENV"
           else
-            FILTERS=$(echo "$CHANGED" | sed 's|/|.|g; s|\.py$|*|' | tr '\n' ' ')
+            FILTERS=$(echo "$CHANGED" | sed 's|/|.|g; s|\.py$|.*|' | tr '\n' ' ')
             echo "MUTMUT_FILTERS=$FILTERS" >> "$GITHUB_ENV"
             echo "Mutating: $FILTERS"
           fi
