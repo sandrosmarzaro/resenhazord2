@@ -6,12 +6,13 @@ import secrets
 from typing import ClassVar
 
 from bot.data.telemetry.secret_patterns import (
-    NAMED_VALUE,
+    NAME_PATTERN,
     PHONE_MIN_DIGITS,
     QUERY_PATTERN,
     REDACTED,
     SECRET_PATTERNS,
     URL_PATTERN,
+    VALUE_PATTERN,
 )
 from bot.data.telemetry.telemetry_privacy import SECRET_NAME_PARTS
 
@@ -59,7 +60,7 @@ class TelemetryRedactor:
         value = QUERY_PATTERN.sub(f'?{REDACTED}', value)
         for pattern, replacement in SECRET_PATTERNS:
             value = pattern.sub(replacement, value)
-        value = NAMED_VALUE.sub(cls._hide_named_value, value)
+        value = cls._hide_named_values(value)
         return cls._IDENTITY.sub(cls._hash_identity, value)
 
     @classmethod
@@ -85,17 +86,19 @@ class TelemetryRedactor:
             rest = head + (f'{mark}{REDACTED}' if found else '')
         return scheme + rest
 
-    @classmethod
-    def _hide_named_value(cls, match: re.Match[str]) -> str:
-        name, separator = match.groups()
-        value = match.group()[match.end(2) - match.start() :]
-        quote = value[0] if value[0] in '"\'' else ''
-        if any(part in name.lower() for part in SECRET_NAME_PARTS):
-            return f'{name}{separator}{quote}{REDACTED}{quote}'
-        if not quote:
-            return match.group()
-        # A quoted value can hold a secret pair of its own.
-        return f'{name}{separator}{NAMED_VALUE.sub(cls._hide_named_value, value)}'
+    @staticmethod
+    def _hide_named_values(text: str) -> str:
+        shown, end = [], 0
+        while name := NAME_PATTERN.search(text, end):
+            shown.append(text[end : name.end()])
+            # A value that isn't hidden is scanned next, since it can hold a secret pair.
+            end = name.end()
+            secret = any(part in name[1].lower() for part in SECRET_NAME_PARTS)
+            if secret and (value := VALUE_PATTERN.prefixmatch(text, end)):
+                quote = value[0][0] if value[0][0] in '"\'' else ''
+                shown.append(f'{quote}{REDACTED}{quote}')
+                end = value.end()
+        return ''.join([*shown, text[end:]])
 
     @classmethod
     def _hash_identity(cls, match: re.Match[str]) -> str:

@@ -214,8 +214,9 @@ longer explanation lives here. A decision with alternatives goes to an [ADR](adr
   @, so a password holding @, :, ? or # goes whole; then the query string and the fragment are
   dropped.
 
-- `bot/domain/shared/telemetry_redactor.py`: Another name's quoted value can hold a secret pair
-  of its own. Its text has no quote of the same kind, so the nested pass is shorter and ends.
+- `bot/domain/shared/telemetry_redactor.py`: Another name's value can hold a secret pair of its
+  own, so the scan goes on inside it. Nested calls would let a hostile text reach the recursion
+  limit.
 
 - `bot/domain/shared/work.py`: The automatic exception record would copy the message onto the
   span, and a message can carry a URL with secrets in it. The command span classifies the error.
