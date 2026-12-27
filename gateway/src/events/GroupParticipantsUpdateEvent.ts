@@ -29,9 +29,7 @@ export default class GroupParticipantsUpdateEvent {
     { participants }: BaileysEventMap['group-participants.update'],
     { socket }: WhatsAppSession,
   ): boolean {
-    const bot = new Set(
-      [socket?.user?.id, socket?.user?.lid].map((id) => jidNormalizedUser(id)),
-    );
+    const bot = new Set([socket?.user?.id, socket?.user?.lid].map((id) => jidNormalizedUser(id)));
     return participants.some(({ id, phoneNumber }) =>
       [id, phoneNumber].some((one) => one && bot.has(jidNormalizedUser(one))),
     );
