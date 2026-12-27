@@ -60,7 +60,7 @@ class CommandRegistry:
     def _compile_names(self) -> re.Pattern[str]:
         names = sorted(self._by_name, key=len, reverse=True)
         patterns = '|'.join(map(CommandParserRegex.name_pattern, names))
-        return re.compile(rf'(?:\s*,\s*)?({patterns})', re.IGNORECASE)
+        return re.compile(rf'\s*,\s*({patterns})', re.IGNORECASE)
 
     def _spelled(self, name: str) -> Command | None:
         return self._by_name.get(name) or self._by_spelling.get(self._spelling(name))

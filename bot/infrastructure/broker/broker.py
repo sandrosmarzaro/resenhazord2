@@ -1,7 +1,6 @@
 import asyncio
 import uuid
 from datetime import UTC, datetime
-from typing import ClassVar
 
 import aio_pika
 import structlog
@@ -22,10 +21,6 @@ class RabbitBroker:
     PREFETCH_COUNT = 4
     DRAIN_GRACE_SECONDS = 20.0
     RPC_CLEANUP_SECONDS = 5.0
-    BROKER_GONE_ERRORS: ClassVar[tuple[type[Exception], ...]] = (
-        aio_pika.exceptions.AMQPError,
-        aio_pika.exceptions.ChannelInvalidStateError,
-    )
 
     def __init__(self, topology: BrokerTopology = BrokerTopology()) -> None:
         self._topology = topology
@@ -105,7 +100,10 @@ class RabbitBroker:
         try:
             for queue, tag in self._consumers:
                 await queue.cancel(tag)
-        except self.BROKER_GONE_ERRORS as error:
+        except (
+            aio_pika.exceptions.AMQPError,
+            aio_pika.exceptions.ChannelInvalidStateError,
+        ) as error:
             # The edge redeploys in parallel, and nothing can be acked without a broker.
             logger.warning('graceful_drain_skipped', error=str(error))
             self._consumers.clear()

@@ -337,6 +337,16 @@ class TestHandleRouting:
         assert result[0].content.text == 'public ok'
 
     @pytest.mark.anyio
+    async def test_dm_that_starts_like_a_command_without_the_comma_goes_to_the_agent(
+        self, handler, agent
+    ):
+        data = _dm('publicidade é bom')
+        agent.run.return_value = None
+
+        assert await handler.handle(data) is None
+        agent.run.assert_awaited_once_with(data)
+
+    @pytest.mark.anyio
     async def test_dm_direct_command_skips_agent(self, handler, agent):
         result = await handler.handle(_dm(',pub'))
 

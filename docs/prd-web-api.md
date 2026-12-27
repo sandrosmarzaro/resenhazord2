@@ -211,13 +211,13 @@ in the key because Telegram message ids repeat across chats, and the command bec
 agent may run several for one message. A crash between the two loses one count, which is
 acceptable for a statistic.
 
-Only groups are counted, since a private chat's id is a phone number. Usage rows are kept
+Only groups are counted here, since a private chat's id is a phone number. Usage rows are kept
 forever: they hold no person, and even 50 chats running 20 different commands every day add
 about 365,000 small rows a year.
 
-The public ranking sums the last 30 days of the same table over all groups and returns
-the ten most used command names and their totals, never a chat, without the adult
-commands. The answer is kept in Redis for an hour.
+The public ranking sums the last 30 days of `command_moment` ([ADR 0020](adr/0020-public-chat-in-the-browser.md)),
+which counts groups, private chats and the site without naming anyone. It returns the ten
+most used command names and their totals, without the failed runs and the adult commands. The answer is kept in Redis for an hour.
 
 ### 7.4 Probes and visitors
 
