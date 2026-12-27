@@ -127,3 +127,22 @@ changes together in one place and say why in the PR.
 
 See CLAUDE.md Code Philosophy for the canonical numbers (≤ 3 public methods / ≤ 7
 attributes / ≤ 150 LOC per class, ≤ 4 params per function).
+
+## Architecture gate
+
+`uv run task architecture` fails when `bot/` breaks one of these. The numbers live at the top of
+`scripts/architecture.py`.
+
+- A file has at most 200 lines, a class 150 lines and 3 public methods. Tables in `bot/data/`
+  have no size limit.
+- A file has at most 7 constants, and a constant with the same name and value appears in at most
+  2 files. An `Enum` is not counted.
+- A folder has at most 12 modules, and at most 3 when it also has subfolders.
+- A comment takes one line. The reason behind a decision goes to an ADR.
+- `domain`, `ports` and `data` import nothing from `application`, `infrastructure` or `adapters`.
+  `application` imports nothing from `infrastructure` or `adapters`, and `infrastructure` nothing
+  from `application` or `adapters`.
+
+What already broke a rule is in `scripts/architecture.json`. That debt only shrinks: a new
+violation fails, and a smaller one has to be recorded with `uv run task architecture:update`,
+which refuses to grow the total. Never raise a number in that file by hand.

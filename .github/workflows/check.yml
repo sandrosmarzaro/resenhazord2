@@ -314,6 +314,7 @@ jobs:
           save-cache: false
       - run: uv sync --frozen
       - run: uv run task complexity
+      - run: uv run task architecture
 
   mutation-py:
     name: Python mutation testing
