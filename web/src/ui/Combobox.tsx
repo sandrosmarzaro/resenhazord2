@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardE
 
 export type Choice = { key: string; label: string; text?: string; note?: string };
 
-type Props = Omit<ComponentProps<'input'>, 'onChange' | 'value'> & {
+type Props = Omit<ComponentProps<'input'>, 'onBlur' | 'onChange' | 'onFocus' | 'value'> & {
   value: string;
   choices: Choice[];
   onChange: (value: string) => void;
@@ -37,7 +37,8 @@ export default function Combobox({ choices, onChange, onChoose, onKeyDown, ...in
       Enter: selected && (() => choose(selected)),
       Tab: selected && (() => choose(selected)),
     };
-    const act = shown ? keys[event.key] : undefined;
+    const reopen = event.key === 'ArrowDown' && choices.length > 0 ? () => show(0) : undefined;
+    const act = shown ? keys[event.key] : reopen;
     if (!act) return onKeyDown?.(event);
     event.preventDefault();
     act();

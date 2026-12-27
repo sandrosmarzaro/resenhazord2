@@ -252,6 +252,16 @@ describe('writing a command', () => {
     expect(document.activeElement).toBe(message());
   });
 
+  it('suggests again with the arrow', async () => {
+    await visit();
+
+    await userEvent.type(message(), ',ta{Escape}');
+    expect(choices()).toEqual([]);
+    await userEvent.keyboard('{ArrowDown}');
+
+    expect(chosen()).toMatch(/^,tabela/);
+  });
+
   it('goes back to the box before', async () => {
     await visit();
 
