@@ -102,6 +102,16 @@ class TestCommandRegistry:
         with pytest.raises(DuplicateNameError, match='fora'):
             registry.register(_named('Fora'))
 
+    def test_a_refused_command_leaves_nothing_behind(self):
+        registry = CommandRegistry()
+        ban = _named('ban')
+        registry.register(ban)
+
+        with pytest.raises(DuplicateNameError):
+            registry.register(_named('expulsar', 'ban'))
+
+        assert (registry.get_all(), registry.get_by_name('expulsar')) == ([ban], None)
+
     def test_get_all(self):
         registry = CommandRegistry()
         cmd1 = FakeCommand()
