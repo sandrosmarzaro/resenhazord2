@@ -12,12 +12,14 @@ from bot.domain.commands.base import CommandScope, Platform
 from bot.domain.commands.d20 import D20Command
 from bot.domain.commands.playing_card import PlayingCardCommand
 from bot.domain.exceptions import ExternalServiceError
+from bot.domain.models.moment import Origin
 from bot.domain.models.switches import Flag, Maintenance, Switches
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
 from bot.infrastructure.http_client import ResponseTooLargeError
 from tests.factories.command_data import PrivateCommandDataFactory
 
 DATA = PrivateCommandDataFactory(jid=WEB, sender_jid=WEB, platform=WEB)
+NOWHERE = Origin()
 
 
 @pytest.fixture
@@ -58,7 +60,7 @@ class TestList:
 
     @pytest.mark.anyio
     async def test_the_menu_shows_only_them(self, chat, registry):
-        answer = await chat.answer(',menu')
+        answer = await chat.answer(',menu', NOWHERE)
 
         shown = {
             command.config.name
@@ -74,7 +76,7 @@ class TestAnswer:
     async def test_runs_a_command_once(self, chat, d20, text):
         d20.return_value = [Reply.to(DATA).text('17')]
 
-        assert await chat.answer(text) == WebAnswer(AnswerKind.REPLY, (Part('17'),))
+        assert await chat.answer(text, NOWHERE) == WebAnswer(AnswerKind.REPLY, (Part('17'),), 'd20')
         d20.assert_awaited_once()
 
     @pytest.mark.anyio
@@ -82,14 +84,14 @@ class TestAnswer:
         card = Reply.to(DATA).image('https://cards.test/a.png', 'Era essa?')
         mocker.patch.object(PlayingCardCommand, 'execute', return_value=[card])
 
-        assert (await chat.answer(',carta')).parts == (Part('Era essa?', b'png'),)
+        assert (await chat.answer(',carta', NOWHERE)).parts == (Part('Era essa?', b'png'),)
         fetch.assert_awaited_once_with('https://cards.test/a.png', WebChat.IMAGE_MAX_BYTES)
 
     @pytest.mark.anyio
     async def test_shows_an_image_the_command_already_has(self, chat, d20, fetch):
         d20.return_value = [Reply.to(DATA).image_buffer(b'dog')]
 
-        assert (await chat.answer(',d20')).parts == (Part('', b'dog'),)
+        assert (await chat.answer(',d20', NOWHERE)).parts == (Part('', b'dog'),)
         fetch.assert_not_awaited()
 
     @pytest.mark.anyio
@@ -98,19 +100,31 @@ class TestAnswer:
         d20.return_value = [Reply.to(DATA).image('https://cards.test/a.png', 'Era essa?')]
         fetch.side_effect = failure
 
-        assert (await chat.answer(',d20')).parts == (Part('Era essa?\n\nA imagem não chegou. 😕'),)
+        assert (await chat.answer(',d20', NOWHERE)).parts == (
+            Part('Era essa?\n\nA imagem não chegou. 😕'),
+        )
 
     @pytest.mark.anyio
     @pytest.mark.parametrize('text', [',stic', ',dl https://x.test', ',adm', ',áudio oi'])
-    async def test_leaves_the_rest_to_the_groups(self, chat, text):
-        assert await chat.answer(text) == WebAnswer(AnswerKind.GROUP_ONLY)
+    async def test_leaves_the_rest_to_the_groups(self, chat, registry, text):
+        name = registry.get_strategy(text).config.name
+
+        assert await chat.answer(text, NOWHERE) == WebAnswer(AnswerKind.GROUP_ONLY, command=name)
+
+    @pytest.mark.anyio
+    async def test_tells_the_command_where_the_visitor_is(self, chat, d20):
+        d20.return_value = []
+
+        await chat.answer(',d20', Origin('AR', 'America/Buenos_Aires'))
+
+        assert d20.await_args.args[0].origin == Origin('AR', 'America/Buenos_Aires')
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
         'text', ['bom dia', ',nada', ',hentai', ',porno', ',dev list', '@bot oi']
     )
     async def test_gives_nothing_away(self, chat, text):
-        assert await chat.answer(text) == WebAnswer(AnswerKind.UNKNOWN)
+        assert await chat.answer(text, NOWHERE) == WebAnswer(AnswerKind.UNKNOWN)
 
 
 class TestSwitches:
@@ -133,7 +147,7 @@ class TestSwitches:
     async def test_says_why_it_is_off(self, chat, switches, d20, current, text):
         switches.current = current
 
-        assert await chat.answer(',d20') == WebAnswer(AnswerKind.OFF, (Part(text),))
+        assert await chat.answer(',d20', NOWHERE) == WebAnswer(AnswerKind.OFF, (Part(text),), 'd20')
         d20.assert_not_called()
 
     @pytest.mark.anyio
@@ -141,7 +155,7 @@ class TestSwitches:
         switches.current = Switches((Flag('d20', enabled=False, platform=Platform.DISCORD),))
         d20.return_value = []
 
-        assert (await chat.answer(',d20')).kind is AnswerKind.REPLY
+        assert (await chat.answer(',d20', NOWHERE)).kind is AnswerKind.REPLY
 
     def test_closes_with_its_own_flag(self, chat, switches):
         assert chat.is_open is True
@@ -163,13 +177,13 @@ class TestFailures:
     async def test_says_what_went_wrong(self, chat, d20, failure, text):
         d20.side_effect = failure
 
-        assert (await chat.answer(',d20')).parts == (Part(text),)
+        assert (await chat.answer(',d20', NOWHERE)).parts == (Part(text),)
 
     @pytest.mark.anyio
     async def test_apologizes_for_what_a_browser_can_not_show(self, chat, d20):
         d20.return_value = [Reply.to(DATA).audio('https://x.test/a.mp3')]
 
-        assert 'Deu ruim' in (await chat.answer(',d20')).parts[0].text
+        assert 'Deu ruim' in (await chat.answer(',d20', NOWHERE)).parts[0].text
 
     @pytest.mark.anyio
     async def test_gives_up_on_a_slow_one(self, chat, d20, mocker):
@@ -180,7 +194,7 @@ class TestFailures:
 
         d20.side_effect = forever
 
-        assert (await chat.answer(',d20')).parts == (
+        assert (await chat.answer(',d20', NOWHERE)).parts == (
             Part('Demorou demais e eu desisti. Tenta de novo! 😴'),
         )
 
@@ -195,12 +209,14 @@ class TestFailures:
             return []
 
         d20.side_effect = wait
-        running = [asyncio.create_task(chat.answer(',d20')) for _ in range(WebChat.AT_ONCE)]
+        running = [
+            asyncio.create_task(chat.answer(',d20', NOWHERE)) for _ in range(WebChat.AT_ONCE)
+        ]
         await full.wait()
 
         with pytest.raises(WebChatBusyError):
-            await chat.answer(',d20')
+            await chat.answer(',d20', NOWHERE)
 
         let_go.set()
         await asyncio.gather(*running)
-        assert (await chat.answer(',d20')).kind is AnswerKind.REPLY
+        assert (await chat.answer(',d20', NOWHERE)).kind is AnswerKind.REPLY

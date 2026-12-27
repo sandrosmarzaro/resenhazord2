@@ -9,7 +9,9 @@ from fastapi.security import APIKeyCookie
 from redis.exceptions import RedisError
 
 from bot.adapters.http.visitor_address import visitor_address
+from bot.application.visit_log import VisitLog
 from bot.application.web_chat import WebChat
+from bot.domain.models.moment import VisitOutcome
 from bot.infrastructure.turnstile import Turnstile
 from bot.infrastructure.visitor_limit import VisitorLimit
 from bot.infrastructure.visitor_tokens import VisitorTokens
@@ -23,6 +25,7 @@ class WebChatAccess:
     turnstile: Turnstile
     tokens: VisitorTokens
     limit: VisitorLimit
+    visits: VisitLog
     origin: str
 
 
@@ -63,6 +66,7 @@ async def admitted(
     except RedisError as error:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE) from error
     if quota:
+        access.visits.record(address, '', VisitOutcome.REFUSED)
         raise _too_many(quota.seconds)
 
 

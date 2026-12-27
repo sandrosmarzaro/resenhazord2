@@ -8,7 +8,7 @@ from structlog.testing import capture_logs
 from bot.adapters.http import app
 from bot.application.bot_switches import BotSwitches
 from bot.application.people import People
-from bot.domain.commands.base import Platform
+from bot.domain.commands.base import CommandConfig, Platform
 from bot.domain.models.member_session import MemberRole
 from bot.infrastructure.broker import BrokerConnectionError
 from bot.infrastructure.platform_supervisor import PlatformAuthenticationError, PlatformStatus
@@ -492,8 +492,12 @@ class TestLifespan:
         listener = app.register_all_commands.return_value.registry.on_success
         [call] = listener.call_args_list
         assert call.args[0].__func__ is app.UsageCounter.record
-        [call] = app.register_all_commands.return_value.registry.on_end.call_args_list
-        assert call.args[0] == fastapi_app.state.health_log.record
+        listeners = app.register_all_commands.return_value.registry.on_end.call_args_list
+        moments, health = (call.args[0] for call in listeners)
+        assert moments.__func__ is app.MomentLog.record
+        record = mocker.patch.object(fastapi_app.state.health_log, 'record')
+        health(CommandConfig(name='d20'), None, None)
+        record.assert_called_once_with('d20', None)
 
     @pytest.mark.anyio
     async def test_counts_nothing_without_redis(self):

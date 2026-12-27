@@ -14,6 +14,7 @@ from bot.domain.constants import WEB_CHAT_FLAG
 from bot.domain.exceptions import BotError
 from bot.domain.models.command_data import CommandData
 from bot.domain.models.message import BotMessage, ImageContent, MediaUrl, TextContent
+from bot.domain.models.moment import Origin
 from bot.domain.models.web_answer import AnswerKind, Part, WebAnswer
 from bot.infrastructure.http_client import HttpClient, ResponseTooLargeError
 
@@ -56,22 +57,23 @@ class WebChat:
     def is_open(self) -> bool:
         return self._switches.current.off(WEB_CHAT_FLAG, WEB) is None
 
-    async def answer(self, text: str) -> WebAnswer:
+    async def answer(self, text: str, origin: Origin) -> WebAnswer:
         # One conversation for every visitor, since nothing about them reaches the command.
         _, data = CommandText.split_batch(
-            CommandData(text=text, jid=WEB, sender_jid=WEB, platform=WEB)
+            CommandData(text=text, jid=WEB, sender_jid=WEB, platform=WEB, origin=origin)
         )
         command = self._registry.get_strategy(data.text)
         if command is None or command.config.scope in self._SECRET:
             return WebAnswer(AnswerKind.UNKNOWN)
-        if command.config.name not in WEB_COMMANDS:
-            return WebAnswer(AnswerKind.GROUP_ONLY)
+        name = command.config.name
+        if name not in WEB_COMMANDS:
+            return WebAnswer(AnswerKind.GROUP_ONLY, command=name)
         if reason := self._off(command):
-            return WebAnswer(AnswerKind.OFF, (Part(reason),))
+            return WebAnswer(AnswerKind.OFF, (Part(reason),), name)
         if self._running.locked():
             raise WebChatBusyError
         async with self._running:
-            return WebAnswer(AnswerKind.REPLY, await self._run(command, data))
+            return WebAnswer(AnswerKind.REPLY, await self._run(command, data), name)
 
     def _off(self, command: Command) -> str | None:
         current = self._switches.current

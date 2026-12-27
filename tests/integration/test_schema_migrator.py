@@ -15,6 +15,7 @@ from bot.infrastructure import (  # noqa: F401
     announcement_tables,
     config_tables,
     curation_tables,
+    moment_tables,
     switch_tables,
     usage_tables,
 )
@@ -33,6 +34,7 @@ CHAT_PRESENCE = 'e5b27c91a4d6'
 ANNOUNCEMENTS = 'b81f3d6c5e20'
 ATTACHMENTS = 'c92a4e7d1f38'
 SUBSCRIBERS = 'd47b0a9e6c21'
+MOMENTS = 'a17c5e8d2b90'
 
 
 @pytest.fixture(scope='module')
@@ -223,7 +225,7 @@ class TestAnnouncementsRevision:
     async def test_creates_what_the_models_declare(self, engine):
         await _migrate(engine, command.downgrade, 'base')
 
-        await _migrate(engine, command.upgrade, SUBSCRIBERS)
+        await _migrate(engine, command.upgrade, MOMENTS)
 
         async with engine.connect() as connection:
             differences = await connection.run_sync(
@@ -234,6 +236,8 @@ class TestAnnouncementsRevision:
     @pytest.mark.anyio
     async def test_downgrade_drops_the_tables(self, engine):
         await _migrate(engine, command.upgrade, SUBSCRIBERS)
+        # The last test may have left the newest tables.
+        await _migrate(engine, command.downgrade, SUBSCRIBERS)
 
         _, everything = await _schema(engine)
         await _migrate(engine, command.downgrade, ANNOUNCEMENTS)
@@ -243,6 +247,18 @@ class TestAnnouncementsRevision:
         _, after = await _schema(engine)
         assert everything - before == {'announcement_attachment', 'subscriber'}
         assert before - after == {'announcement', 'announcement_delivery'}
+
+
+class TestMomentsRevision:
+    @pytest.mark.anyio
+    async def test_downgrade_drops_the_tables(self, engine):
+        await _migrate(engine, command.upgrade, MOMENTS)
+        _, before = await _schema(engine)
+
+        await _migrate(engine, command.downgrade, SUBSCRIBERS)
+
+        _, after = await _schema(engine)
+        assert before - after == {'command_moment', 'chat_visit'}
 
 
 class TestChatPresenceRevision:

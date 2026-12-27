@@ -10,6 +10,8 @@ const reply = (...parts: { text: string; image?: string }[]) =>
     parts: parts.map(({ text, image }) => ({ text, image: image ?? null })),
   });
 const kind = (name: string) => HttpResponse.json({ kind: name, parts: [] });
+// The machine's, as the browser says it.
+const { timeZone: timezone } = new Intl.DateTimeFormat().resolvedOptions();
 const status = (code: number, headers = {}) => new HttpResponse(null, { status: code, headers });
 
 /** Opens the home with the chat, which answers these, one for each message. */
@@ -68,7 +70,7 @@ describe('the chat', () => {
     await type('  ,animal ');
 
     await within(log()).findByText('Coala');
-    expect(sent).toEqual([{ text: ',animal' }]);
+    expect(sent).toEqual([{ text: ',animal', timezone }]);
     expect(log().textContent).toContain(',animalCoala\n\nDorme muito.');
     expect(log().querySelector('img')?.src).toBe('data:image;base64,cG5n');
     expect(screen.getByLabelText<HTMLInputElement>('Mensagem').value).toBe('');
@@ -80,7 +82,7 @@ describe('the chat', () => {
     await userEvent.click(screen.getByRole('button', { name: ',moeda' }));
 
     await within(log()).findByText('Dólar');
-    expect(sent).toEqual([{ text: ',moeda' }]);
+    expect(sent).toEqual([{ text: ',moeda', timezone }]);
   });
 
   it('sends nothing when nothing was typed', async () => {
@@ -110,7 +112,7 @@ describe('the chat', () => {
     answer();
 
     await within(log()).findByText('17');
-    expect(sent).toEqual([{ text: ',d20' }]);
+    expect(sent).toEqual([{ text: ',d20', timezone }]);
   });
 
   it.each([
@@ -155,7 +157,10 @@ describe('the check', () => {
 
     await within(log()).findByText('17');
     expect(tokens).toEqual([{ token: 'token' }]);
-    expect(sent).toEqual([{ text: ',d20' }, { text: ',d20' }]);
+    expect(sent).toEqual([
+      { text: ',d20', timezone },
+      { text: ',d20', timezone },
+    ]);
     expect(window.turnstile.remove).toHaveBeenCalledWith('widget');
   });
 
