@@ -1,4 +1,5 @@
 import time
+from itertools import permutations
 
 import pytest
 
@@ -6,6 +7,14 @@ from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 
 # Linear patterns take milliseconds here; a backtracking one takes seconds.
 LINEAR_BUDGET_SECONDS = 0.5
+PIECES = (
+    'msg="invalid token:"',
+    'password="private-tail"',
+    "note='secret='",
+    'path="C:\\"',
+    "api_key='private-tail'",
+    'token: token: private-tail',
+)
 
 
 class TestSecrets:
@@ -324,7 +333,16 @@ class TestEscapedQuotes:
         assert 'private-tail' not in shown
         assert shown.endswith('status=ok')
 
-    @pytest.mark.parametrize('nested', ['a=\\"', """a="b='""", 'password="'])
+    # Every order of these pieces, since one of them can swallow the name of the next.
+    @pytest.mark.parametrize('pieces', permutations(PIECES))
+    def test_no_neighbour_uncovers_a_secret(self, pieces):
+        shown = TelemetryRedactor.text(' '.join(pieces))
+
+        assert 'private-tail' not in shown
+
+    @pytest.mark.parametrize(
+        'nested', ['a=\\"', """a="b='""", 'password="', 'token:"', "token:'secret="]
+    )
     def test_thousands_of_nested_quotes_cost_one_pass(self, nested):
         started = time.perf_counter()
 
