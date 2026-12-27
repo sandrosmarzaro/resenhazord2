@@ -74,7 +74,13 @@ async def lifespan(settings: Settings, fastapi_app: FastAPI) -> AsyncIterator[No
         asyncio.create_task(copy_hourly(*copies)),
     ]
     logger.info('app_started')
-    yield
+    try:
+        yield
+    finally:
+        await _stop(background, platforms)
+
+
+async def _stop(background: list[asyncio.Task[None]], platforms: PlatformSupervisor) -> None:
     for task in background:
         task.cancel()
     await asyncio.gather(*background, return_exceptions=True)

@@ -1,5 +1,3 @@
-from typing import ClassVar
-
 import httpx
 import structlog
 
@@ -12,13 +10,6 @@ class Translator:
     # Google blocks each client by IP on its own, and this one still answers from a datacenter.
     DICTIONARY_URL = 'https://translate.googleapis.com/translate_a/t'
     TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single'
-    _ERRORS: ClassVar[tuple[type[Exception], ...]] = (
-        httpx.HTTPError,
-        KeyError,
-        IndexError,
-        TypeError,
-        ValueError,
-    )
 
     def __init__(self, http: HttpPort) -> None:
         self._http = http
@@ -30,13 +21,13 @@ class Translator:
         params = {'sl': source, 'tl': target, 'q': text}
         try:
             return await self._translate_dictionary(params)
-        except self._ERRORS:
+        except httpx.HTTPError, LookupError, TypeError, ValueError:
             logger.warning(
                 'upstream_failed', upstream='google-dictionary', source=source, target=target
             )
         try:
             return await self._translate_web(params)
-        except self._ERRORS:
+        except httpx.HTTPError, LookupError, TypeError, ValueError:
             logger.warning(
                 'upstream_failed', upstream='google-translate', source=source, target=target
             )

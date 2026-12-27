@@ -98,17 +98,19 @@ class TestCommandRegistry:
     def test_two_commands_cannot_share_a_name(self):
         registry = CommandRegistry()
         registry.register(_named('ban', 'fora'))
+        repeated = _named('Fora')
 
         with pytest.raises(DuplicateNameError, match='fora'):
-            registry.register(_named('Fora'))
+            registry.register(repeated)
 
     def test_a_refused_command_leaves_nothing_behind(self):
         registry = CommandRegistry()
         ban = _named('ban')
         registry.register(ban)
+        repeated = _named('expulsar', 'ban')
 
         with pytest.raises(DuplicateNameError):
-            registry.register(_named('expulsar', 'ban'))
+            registry.register(repeated)
 
         assert (registry.get_all(), registry.get_by_name('expulsar')) == ([ban], None)
 

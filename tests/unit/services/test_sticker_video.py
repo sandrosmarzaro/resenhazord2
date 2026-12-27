@@ -144,9 +144,10 @@ class TestErrors:
     @pytest.mark.anyio
     async def test_raises_when_ffmpeg_fails(self, fake_ffmpeg):
         fake_ffmpeg(b'', returncode=1)
+        video = wired(StickerVideo)
 
         with pytest.raises(StickerVideoError):
-            await wired(StickerVideo).render(b'gif', b'not audio', animated=True)
+            await video.render(b'gif', b'not audio', animated=True)
 
 
 def _tone(seconds: int) -> bytes:

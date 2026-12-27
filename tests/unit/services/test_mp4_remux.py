@@ -80,9 +80,10 @@ class TestErrors:
     async def test_raises_when_ffmpeg_fails(self, fake_ffmpeg, source):
         fake_ffmpeg(b'', returncode=1)
         target = source.with_suffix('.mp4')
+        remux = wired(Mp4Remux)
 
         with pytest.raises(VideoRemuxError):
-            await wired(Mp4Remux).remux(source, target)
+            await remux.remux(source, target)
 
 
 def _encode(path: Path) -> Path:

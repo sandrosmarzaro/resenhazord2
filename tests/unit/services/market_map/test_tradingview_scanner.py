@@ -119,13 +119,15 @@ class TestErrors:
     @pytest.mark.anyio
     async def test_a_refused_scan_is_an_upstream_failure(self, respx_mock):
         respx_mock.post(BRAZIL_URL).mock(return_value=httpx.Response(403))
+        scanner = wired(TradingViewScanner)
 
         with pytest.raises(ExternalServiceError):
-            await wired(TradingViewScanner).scan(IBOVESPA, WEEK)
+            await scanner.scan(IBOVESPA, WEEK)
 
     @pytest.mark.anyio
     async def test_a_scan_without_the_index_is_an_upstream_failure(self, respx_mock):
         respx_mock.post(BRAZIL_URL).mock(return_value=_scan(PETR4_ROW))
+        scanner = wired(TradingViewScanner)
 
         with pytest.raises(ExternalServiceError):
-            await wired(TradingViewScanner).scan(IBOVESPA, WEEK)
+            await scanner.scan(IBOVESPA, WEEK)

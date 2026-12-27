@@ -9,11 +9,11 @@ def parse_opgg_text(text: str) -> dict:
         name.lower(): [field.strip() for field in names.split(',')]
         for name, names in re.findall(r'^class (\w+): (.+)', text, re.MULTILINE)
     }
-    value = re.search(r'(\w+)\(([\s\S]*)\)$', text.strip())
-    if value is None:
+    before, _, value = text.strip().partition('(')
+    if not before or not value.endswith(')'):
         return {}
-    root = value[1].lower()
-    return {root: _parse_nested(value[2], fields, root)}
+    root = before.split()[-1].lower()
+    return {root: _parse_nested(value[:-1], fields, root)}
 
 
 def _parse_nested(data_str: str, field_mapping: dict[str, list[str]], context: str) -> dict:

@@ -1,4 +1,4 @@
-from typing import Any, ClassVar
+from typing import Any
 
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import DuplicateKeyError
@@ -9,6 +9,14 @@ from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 def _lists() -> AsyncCollection[Any]:
     return MongoDBConnection.collection('groups_mentions')
+
+
+def _named(name: str) -> dict[str, Any]:
+    return {'groups.name': name}
+
+
+def _pull(path: str, what: object) -> dict[str, Any]:
+    return {'$pull': {path: what}}
 
 
 def _free(name: str) -> dict[str, Any]:
@@ -39,17 +47,15 @@ class MentionListStore:
 
     async def delete(self, chat_jid: str, name: str) -> bool:
         result = await _lists().update_one(
-            {'_id': chat_jid, 'groups.name': name}, {'$pull': {'groups': {'name': name}}}
+            {'_id': chat_jid, **_named(name)}, _pull('groups', {'name': name})
         )
         return result.modified_count > 0
 
 
 class MentionListEditor:
-    _NAME: ClassVar[str] = 'groups.name'
-
     async def rename(self, chat_jid: str, old_name: str, new_name: str) -> bool:
         # array_filters, since the positional $ is undefined next to a $ne on its array.
-        names = [{self._NAME: old_name}, _free(new_name)]
+        names = [_named(old_name), _free(new_name)]
         result = await _lists().update_one(
             {'_id': chat_jid, '$and': names},
             {'$set': {'groups.$[target].name': new_name}},
@@ -59,15 +65,15 @@ class MentionListEditor:
 
     async def add(self, chat_jid: str, name: str, jids: list[str]) -> bool:
         result = await _lists().update_one(
-            {'_id': chat_jid, self._NAME: name},
+            {'_id': chat_jid, **_named(name)},
             {'$addToSet': {'groups.$.participants': {'$each': jids}}},
         )
         return result.matched_count > 0
 
     async def remove(self, chat_jid: str, name: str, jids: list[str]) -> bool:
         result = await _lists().update_one(
-            {'_id': chat_jid, self._NAME: name},
-            {'$pull': {'groups.$.participants': {'$in': jids}}},
+            {'_id': chat_jid, **_named(name)},
+            _pull('groups.$.participants', {'$in': jids}),
         )
         return result.modified_count > 0
 
@@ -75,7 +81,7 @@ class MentionListEditor:
 class MentionNicknameStore:
     async def add(self, chat_jid: str, name: str, nickname: str) -> bool:
         result = await _lists().update_one(
-            {'_id': chat_jid, '$and': [{'groups.name': name}, _free(nickname)]},
+            {'_id': chat_jid, '$and': [_named(name), _free(nickname)]},
             {'$push': {'groups.$[target].nicknames': nickname}},
             array_filters=[{'target.name': name}],
         )
@@ -84,6 +90,6 @@ class MentionNicknameStore:
     async def remove(self, chat_jid: str, name: str, nickname: str) -> bool:
         result = await _lists().update_one(
             {'_id': chat_jid, 'groups': {'$elemMatch': {'name': name, 'nicknames': nickname}}},
-            {'$pull': {'groups.$.nicknames': nickname}},
+            _pull('groups.$.nicknames', nickname),
         )
         return result.modified_count > 0

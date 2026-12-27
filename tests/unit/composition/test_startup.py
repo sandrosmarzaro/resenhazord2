@@ -422,3 +422,15 @@ class TestLifespan:
 
         MongoDBConnection.close.assert_awaited_once_with()
         Database.close.assert_awaited_once_with()
+
+    @pytest.mark.anyio
+    async def test_closes_the_databases_when_the_app_fails(self, settings):
+        async def fail_while_running():
+            async with startup.lifespan(settings, FastAPI()):
+                raise RuntimeError
+
+        with pytest.raises(RuntimeError):
+            await fail_while_running()
+
+        MongoDBConnection.close.assert_awaited_once_with()
+        Database.close.assert_awaited_once_with()
