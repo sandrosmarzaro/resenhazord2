@@ -132,6 +132,15 @@ class TestRename:
         assert 'eng' in messages[0].content.text
 
     @pytest.mark.anyio
+    async def test_rename_refuses_a_reserved_name(self, command, mock_service):
+        [message] = await command.run(
+            GroupCommandDataFactory.build(text=',grupo rename devs list', jid=CHAT_JID)
+        )
+
+        assert message.content.text == 'O nome do grupo não pode ser um comando!'
+        mock_service.rename.assert_not_awaited()
+
+    @pytest.mark.anyio
     async def test_rename_missing_names(self, command, mock_service):
         data = GroupCommandDataFactory.build(text=',grupo rename devs', jid=CHAT_JID)
 
