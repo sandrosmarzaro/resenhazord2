@@ -7,6 +7,7 @@ from typing import ClassVar
 
 from bot.data.telemetry.secret_patterns import (
     NAME_PATTERN,
+    NEXT_VALUE,
     PHONE_MIN_DIGITS,
     QUERY_PATTERN,
     REDACTED,
@@ -99,13 +100,22 @@ class TelemetryRedactor:
                 end = cls._end_of_secret(text, value)
         return ''.join([*shown, text[end:]])
 
-    # In `"token:" password="x"` the value of token swallows the name of the next secret.
     @classmethod
     def _end_of_secret(cls, text: str, value: re.Match[str]) -> int:
-        content_end = value.end() - (value[0][-1] in '"\'')
+        while following := cls._value_after_swallowed_name(text, value):
+            value = following
+        return value.end()
+
+    # In `"token:" password="x"` token's value swallows the next name, so x is hidden with it.
+    @classmethod
+    def _value_after_swallowed_name(cls, text: str, value: re.Match[str]) -> re.Match[str] | None:
+        content_end = value.end() - value[0].endswith(('"', "'"))
         names = NAME_PATTERN.finditer(text, value.start(), content_end)
-        swallowed = (one.start() for one in names if one.end() == content_end)
-        return next(swallowed, value.end())
+        if not any(one.end() == content_end and cls._is_secret(one) for one in names):
+            return None
+        following = NEXT_VALUE.prefixmatch(text, content_end)
+        # The closing quote alone is no value.
+        return following if following and following.end() > value.end() else None
 
     @staticmethod
     def _is_secret(name: re.Match[str]) -> bool:
