@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { translate } from '../commands/catalog.js';
 import {
   chooseLanguage,
+  hasOneAddress,
   languages,
   tags,
   useBrowserLanguage,
@@ -35,8 +36,7 @@ export default function LanguagePicker() {
     setOpen(false);
     button.current?.focus();
     chooseLanguage(other);
-    // The login has one address for both.
-    if (pathname !== '/login' && other !== language) void navigate(translate(pathname, other));
+    if (!hasOneAddress(pathname) && other !== language) void navigate(translate(pathname, other));
   };
   const offered = !chosen && browser !== language ? browser : undefined;
   return (

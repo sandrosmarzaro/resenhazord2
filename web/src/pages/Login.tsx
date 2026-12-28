@@ -37,8 +37,7 @@ const texts = {
         'Too many attempts in a row. Wait a minute and open the link again, or ask for another:',
     },
     slash: 'On Discord and Telegram, /login',
-    inGroup:
-      'If you send it in a group, the link arrives in private and opens that group. The panel is in Portuguese.',
+    inGroup: 'If you send it in a group, the link arrives in private and opens that group.',
     back: 'Back to the home page',
   },
 };

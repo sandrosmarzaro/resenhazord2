@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { useStaff } from './Administration.js';
 import type { components } from './api/schema.js';
+import { useLanguage, type Texts } from './language.js';
 import Dialog from './ui/Dialog.js';
 import Icon from './ui/Icon.js';
 import type { IconName } from './ui/icons.js';
@@ -9,14 +10,19 @@ import Window from './ui/Window.js';
 import { useTitle } from './useTitle.js';
 
 type Scope = components['schemas']['OwnerScope'];
-type Section = { to: string; name: string; icon: IconName; scope?: Scope };
+type Section = { to: string; name: string | Texts; icon: IconName; scope?: Scope };
+
+const texts = {
+  pt: { sections: 'Painel', group: 'Painel do grupo' },
+  en: { sections: 'Panel', group: 'Group panel' },
+};
 
 const sections: Record<'member' | 'owner', Section[]> = {
   member: [
-    { to: '/panel', name: 'Configurações', icon: 'gear' },
-    { to: '/panel/stats', name: 'Mais usados', icon: 'chart' },
-    { to: '/panel/suggest', name: 'Ensinar o bot', icon: 'face' },
-    { to: '/panel/groups', name: 'Trocar de grupo', icon: 'folder' },
+    { to: '/panel', name: { pt: 'Configurações', en: 'Settings' }, icon: 'gear' },
+    { to: '/panel/stats', name: { pt: 'Mais usados', en: 'Most used' }, icon: 'chart' },
+    { to: '/panel/suggest', name: { pt: 'Ensinar o bot', en: 'Teach the bot' }, icon: 'face' },
+    { to: '/panel/groups', name: { pt: 'Trocar de grupo', en: 'Switch groups' }, icon: 'folder' },
   ],
   owner: [
     { to: '/ops', name: 'Plataformas', icon: 'globe', scope: 'ops' },
@@ -61,11 +67,13 @@ export default function Page({
 }) {
   const [refused, setRefused] = useState(false);
   const shown = useSections(of);
+  const language = useLanguage();
+  const say = texts[language];
   useTitle(`${title} | Resenhazord`);
   return (
     <Window title={title} icon={of === 'owner' ? 'flag' : 'gear'} className="page" status={status}>
       <div className="page-columns">
-        <nav className="sections" aria-label="Painel">
+        <nav className="sections" aria-label={say.sections}>
           {shown.map(({ to, name, icon }) => (
             <NavLink
               key={to}
@@ -78,14 +86,14 @@ export default function Page({
               }}
             >
               <Icon name={icon} />
-              {name}
+              {typeof name === 'string' ? name : name[language]}
             </NavLink>
           ))}
         </nav>
         <div className="page-body">{children}</div>
       </div>
       {refused && (
-        <Dialog title="Painel do grupo" onClose={() => setRefused(false)}>
+        <Dialog title={say.group} onClose={() => setRefused(false)}>
           {locked}
         </Dialog>
       )}

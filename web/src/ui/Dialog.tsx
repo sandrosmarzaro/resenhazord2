@@ -1,5 +1,11 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useTexts } from '../language.js';
 import Icon from './Icon.js';
+
+const texts = {
+  pt: { close: 'Fechar', cancel: 'Cancelar' },
+  en: { close: 'Close', cancel: 'Cancel' },
+};
 
 /** The box that stops everything to say what went wrong, or to ask before what can't be undone. */
 export default function Dialog({
@@ -14,6 +20,7 @@ export default function Dialog({
   accept?: { label: string; run: () => void };
   onClose: () => void;
 }) {
+  const say = useTexts(texts);
   const id = useId();
   const box = useRef<HTMLDialogElement>(null);
   const close = () => box.current?.close();
@@ -35,7 +42,7 @@ export default function Dialog({
       <header className="title-bar">
         <strong id={`${id}title`}>{title}</strong>
         <div className="controls">
-          <button type="button" className="close" aria-label="Fechar" onClick={close} />
+          <button type="button" className="close" aria-label={say.close} onClick={close} />
         </div>
       </header>
       <div className="message-body">
@@ -55,7 +62,7 @@ export default function Dialog({
           </button>
         )}
         <button ref={safe} type="button" onClick={close}>
-          {accept ? 'Cancelar' : 'OK'}
+          {accept ? say.cancel : 'OK'}
         </button>
       </div>
     </dialog>

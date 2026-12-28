@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { components } from './api/schema.js';
 import { api } from './api/client.js';
-import { categoryName } from './names.js';
+import { useCommandWords } from './commands/words.js';
+import { useLanguage } from './language.js';
+import { categoryNames } from './names.js';
 import Switch from './Switch.js';
 import GroupBox from './ui/GroupBox.js';
 import Tabs from './ui/Tabs.js';
@@ -11,11 +13,50 @@ type Schemas = components['schemas'];
 type Config = Schemas['ConfigResponse'];
 type Command = Schemas['CommandState'];
 
-const categories = Object.keys(categoryName) as Command['category'][];
-const tabs = { all: 'Todos', ...categoryName };
+const categories = Object.keys(categoryNames.pt) as Command['category'][];
 
-// The menu's text carries WhatsApp's bold.
-const plain = (description: string) => description.replaceAll('*', '');
+const texts = {
+  pt: {
+    readOnly: 'Só admin do grupo muda estas opções. Você pode ver tudo.',
+    general: 'Geral',
+    curated: 'Só o que for ligado',
+    curatedNote: 'Desliga todo comando que não foi ligado um por um.',
+    devs: 'Devs do bot configuram o grupo',
+    devsNote: 'Mesmo sem ser admin. Só um admin liga.',
+    blocked: 'Bloqueados',
+    unblock: 'Desbloquear',
+    all: 'Todos',
+    kinds: 'Tipos de comando',
+    search: 'Procurar comando',
+    filter: 'Filtrar +18',
+    everything: 'Com e sem +18',
+    adult: 'Só +18',
+    noAdult: 'Sem +18',
+    none: 'Nenhum comando assim.',
+    reset: 'Voltar ao padrão',
+    resetOne: (command: string) => `Voltar ${command} ao padrão`,
+  },
+  en: {
+    readOnly: 'Only an admin of the group changes these. You can see everything.',
+    general: 'General',
+    curated: 'Only what is turned on',
+    curatedNote: 'Turns off every command that was not turned on one by one.',
+    devs: 'Devs of the bot set up the group',
+    devsNote: 'Even without being an admin. Only an admin turns it on.',
+    blocked: 'Blocked',
+    unblock: 'Unblock',
+    all: 'All',
+    kinds: 'Kinds of command',
+    search: 'Search for a command',
+    filter: 'Filter 18+',
+    everything: 'With and without 18+',
+    adult: 'Only 18+',
+    noAdult: 'Without 18+',
+    none: 'No command like that.',
+    reset: 'Back to the default',
+    resetOne: (command: string) => `Put ${command} back to the default`,
+  },
+};
 
 // WhatsApp names someone by phone number or by an id of its own.
 const person = (member: string) => {
@@ -36,30 +77,40 @@ export default function GroupConfig({
   config: Config;
   role: Schemas['MemberRole'];
 }) {
+  const language = useLanguage();
+  const say = texts[language];
+  const words = useCommandWords();
+  const categoryName = categoryNames[language];
+  const tabs = { all: say.all, ...categoryName };
   const { busy, problem, change } = useChange();
   const [search, setSearch] = useState('');
   const [audience, setAudience] = useState('all');
-  const [tab, setTab] = useState<keyof typeof tabs>('all');
+  const [tab, setTab] = useState<'all' | Command['category']>('all');
   const locked = busy || role === 'member';
-  const found = config.commands.filter(
-    ({ name, description, nsfw, category }) =>
+  const listed = config.commands.map((command) => ({
+    ...command,
+    title: words.name(command.name),
+    about: words.about(command),
+  }));
+  const found = listed.filter(
+    ({ name, title, about, nsfw, category }) =>
       (tab === 'all' || tab === category) &&
       (audience === 'all' || nsfw === (audience === 'adult')) &&
-      `${name} ${description}`.toLowerCase().includes(search.trim().toLowerCase()),
+      `${name} ${title} ${about.text}`.toLowerCase().includes(search.trim().toLowerCase()),
   );
   return (
     <>
-      {role === 'member' && <p>Só admin do grupo muda estas opções. Você pode ver tudo.</p>}
+      {role === 'member' && <p>{say.readOnly}</p>}
       <p role="alert">{problem}</p>
-      <GroupBox title="Geral">
+      <GroupBox title={say.general}>
         <ul className="checks">
           <li>
             <div>
-              <strong>Só o que for ligado</strong>
-              <small>Desliga todo comando que não foi ligado um por um.</small>
+              <strong>{say.curated}</strong>
+              <small>{say.curatedNote}</small>
             </div>
             <Switch
-              label="Só o que for ligado"
+              label={say.curated}
               on={config.policy === 'curated'}
               disabled={locked}
               onChange={(on) =>
@@ -71,11 +122,11 @@ export default function GroupConfig({
           </li>
           <li>
             <div>
-              <strong>Devs do bot configuram o grupo</strong>
-              <small>Mesmo sem ser admin. Só um admin liga.</small>
+              <strong>{say.devs}</strong>
+              <small>{say.devsNote}</small>
             </div>
             <Switch
-              label="Devs do bot configuram o grupo"
+              label={say.devs}
               on={config.dev_admin}
               disabled={locked || (role === 'dev' && !config.dev_admin)}
               onChange={(enabled) =>
@@ -86,74 +137,74 @@ export default function GroupConfig({
         </ul>
       </GroupBox>
       {config.blocked.length > 0 && (
-        <GroupBox title="Bloqueados">
-          <ul className="rows" aria-label="Bloqueados">
+        <GroupBox title={say.blocked}>
+          <ul className="rows" aria-label={say.blocked}>
             {config.blocked.map((member) => (
               <li key={member}>
                 {person(member)}
                 <button
                   type="button"
-                  aria-label={`Desbloquear ${person(member)}`}
+                  aria-label={`${say.unblock} ${person(member)}`}
                   disabled={busy}
                   onClick={() =>
                     void change(() => api.POST('/v1/config/unblock', { body: { member } }))
                   }
                 >
-                  Desbloquear
+                  {say.unblock}
                 </button>
               </li>
             ))}
           </ul>
         </GroupBox>
       )}
-      <Tabs label="Tipos de comando" tabs={tabs} current={tab} onChange={setTab}>
+      <Tabs label={say.kinds} tabs={tabs} current={tab} onChange={setTab}>
         <div className="toolbar">
           <input
             type="search"
-            aria-label="Procurar comando"
-            placeholder="Procurar comando"
+            aria-label={say.search}
+            placeholder={say.search}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
           <select
-            aria-label="Filtrar +18"
+            aria-label={say.filter}
             value={audience}
             onChange={(event) => setAudience(event.target.value)}
           >
-            <option value="all">Com e sem +18</option>
-            <option value="adult">Só +18</option>
-            <option value="general">Sem +18</option>
+            <option value="all">{say.everything}</option>
+            <option value="adult">{say.adult}</option>
+            <option value="general">{say.noAdult}</option>
           </select>
         </div>
-        {found.length === 0 && <p>Nenhum comando assim.</p>}
+        {found.length === 0 && <p>{say.none}</p>}
         {categories.map((category) => {
           const commands = found.filter((command) => command.category === category);
           if (commands.length === 0) return null;
           return (
             <GroupBox key={category} title={categoryName[category]}>
               <ul className="checks" aria-label={categoryName[category]}>
-                {commands.map(({ name, description, nsfw, enabled, overridden }) => (
+                {commands.map(({ name, title, about, nsfw, enabled, overridden }) => (
                   <li key={name}>
                     <div>
                       <strong>
-                        ,{name}
+                        {title}
                         {nsfw && ' (+18)'}
                       </strong>
-                      <small>{plain(description)}</small>
+                      <small lang={about.lang}>{about.text}</small>
                       {overridden && role !== 'member' && (
                         <button
                           type="button"
                           className="quiet"
-                          aria-label={`Voltar ,${name} ao padrão`}
+                          aria-label={say.resetOne(title)}
                           disabled={busy}
                           onClick={() => void change(() => clearOverride(name))}
                         >
-                          Voltar ao padrão
+                          {say.reset}
                         </button>
                       )}
                     </div>
                     <Switch
-                      label={`,${name}`}
+                      label={title}
                       on={enabled}
                       disabled={locked}
                       onChange={(on) => void change(() => setOverride(name, on))}
