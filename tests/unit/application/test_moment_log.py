@@ -12,6 +12,7 @@ from bot.application.usage.origins import Origins
 from bot.domain.models.command.config import CommandConfig, CommandScope
 from bot.domain.models.usage.moment import Moment, Origin
 from bot.infrastructure.usage.moment_store import SqlMomentStore
+from bot.infrastructure.usage.pending_tally import PendingTally
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 D20 = CommandConfig(name='d20')
@@ -43,7 +44,8 @@ def store(mocker):
 
 @pytest.fixture
 def log(redis_server, store):
-    return MomentLog(FakeRedis(server=redis_server), store, Origins(People()))
+    redis = FakeRedis(server=redis_server)
+    return MomentLog(redis, PendingTally(redis, 'moments'), store, Origins(People()))
 
 
 def message(message_id='one', **fields):

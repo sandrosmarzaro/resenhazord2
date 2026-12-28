@@ -10,6 +10,7 @@ from bot.application.usage.usage_counter import UsageCounter
 from bot.domain.models.chats.chat_config import ChatKey, ChatType
 from bot.domain.models.command.config import CommandConfig, CommandScope
 from bot.domain.models.usage.usage import Usage
+from bot.infrastructure.usage.pending_tally import PendingTally
 from bot.infrastructure.usage.usage_store import SqlUsageStore
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
@@ -35,7 +36,8 @@ def store(mocker):
 
 @pytest.fixture
 def counter(redis_server, store):
-    return UsageCounter(FakeRedis(server=redis_server), store)
+    redis = FakeRedis(server=redis_server)
+    return UsageCounter(redis, PendingTally(redis, 'usage'), store)
 
 
 def message(message_id: str | None = 'one', **fields):

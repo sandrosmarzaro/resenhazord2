@@ -29,11 +29,11 @@ from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.broker.trace_propagation import extract_trace_context
 from bot.infrastructure.bug_report.command_trail import CommandTrail
-from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.observability.metrics import record_lane_wait, track_in_flight
 from bot.infrastructure.outside.media_links import MediaLinks
 from bot.ports.platform.broker_port import BrokerPort, Delivery
 from bot.ports.platform.command_inbox_port import CommandInboxPort
+from bot.ports.storage.bug_report_ports import ExecutionLogPort
 
 logger = structlog.get_logger()
 _tracer = trace.get_tracer(__name__)
@@ -57,7 +57,7 @@ class CommandConsumer:
         self,
         broker: BrokerPort,
         command_handler: CommandHandler,
-        executions: ExecutionStore,
+        executions: ExecutionLogPort,
         *,
         inbox: CommandInboxPort | None = None,
         media_links: MediaLinks | None = None,

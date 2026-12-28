@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, ClassVar, cast
 
@@ -11,8 +12,7 @@ from redisvl.exceptions import RedisVLError
 
 from bot.domain.models.agent.agent_decision import AgentOutcome
 from bot.domain.models.agent.conversation import TurnIntent
-from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
-from bot.infrastructure.llm.agent_turn import AgentTurnState, conversation_of
+from bot.ports.agent.agent_turn import AgentTurnState, Node, conversation_of
 
 if TYPE_CHECKING:
     from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -54,7 +54,7 @@ class GraphAgentOrchestrator:
         'fallback',
     )
 
-    def __init__(self, nodes: AgentGraphNodes, redis_url: str | None = None) -> None:
+    def __init__(self, nodes: Mapping[str, Node], redis_url: str | None = None) -> None:
         self._nodes = nodes
         checkpointer = self._build_checkpointer(redis_url)
         self._needs_setup = isinstance(checkpointer, AsyncRedisSaver)
@@ -91,7 +91,7 @@ class GraphAgentOrchestrator:
 
     def _build_graph(self, checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
         graph: StateGraph = StateGraph(AgentTurnState)
-        for name, node in self._nodes.nodes().items():
+        for name, node in self._nodes.items():
             graph.add_node(name, node)
         graph.add_edge(START, 'route_input')
         graph.add_conditional_edges(

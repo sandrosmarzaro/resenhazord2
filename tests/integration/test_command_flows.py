@@ -23,6 +23,7 @@ from bot.infrastructure.broker.command_inbox import RedisCommandInbox
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.settings import Settings
 from tests.fixtures.short_ladder import short_ladder
@@ -114,7 +115,7 @@ def core(settings, mock_whatsapp, mocker) -> BotCore:
 def handler(core, mocker) -> CommandHandler:
     agent = mocker.AsyncMock()
     agent.run.return_value = None
-    return CommandHandler(core.registry, ThrottledAgent(agent, None), core.config)
+    return CommandHandler(core.registry, ThrottledAgent(agent, None), core.config, MongoDevList())
 
 
 @pytest.fixture

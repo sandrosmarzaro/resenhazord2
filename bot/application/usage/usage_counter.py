@@ -14,8 +14,7 @@ from bot.domain.models.chats.chat_config import ChatKey, ChatType
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.usage.usage import Usage
-from bot.infrastructure.usage.pending_tally import PendingTally
-from bot.infrastructure.usage.usage_store import SqlUsageStore
+from bot.ports.storage.usage_ports import TallyPort, UsagePort
 
 logger = structlog.get_logger()
 
@@ -26,10 +25,10 @@ class UsageCounter:
     # A redelivery (ADR 0001) follows a crash within minutes; a day covers a long outage too.
     SEEN_SECONDS: ClassVar[int] = 86_400
 
-    def __init__(self, redis: Redis, store: SqlUsageStore) -> None:
+    def __init__(self, redis: Redis, pending: TallyPort, store: UsagePort) -> None:
         self._redis = redis
         self._store = store
-        self._pending = PendingTally(redis, 'usage')
+        self._pending = pending
         # The loop keeps only a weak reference to a task.
         self._counting: set[asyncio.Task[None]] = set()
 

@@ -7,7 +7,7 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.discord.handler import DiscordInteractionHandler
-from bot.application.commands.message_preprocess import preprocess_messages
+from bot.adapters.message_preprocess import preprocess_messages
 from bot.domain.commands.base import Command
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
@@ -123,9 +123,7 @@ class TestHandle:
         registry.get_strategy.return_value = strategy
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
-        mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get', return_value=mock_response
-        )
+        mocker.patch('bot.adapters.message_preprocess.HttpClient.get', return_value=mock_response)
 
         await handler.handle(port, interaction)
 
@@ -382,7 +380,7 @@ class TestNsfwAndGroupOnly:
 
     @pytest.mark.anyio
     async def test_nsfw_in_sfw_channel_counts_a_rejection(self, handler, port, mocker, registry):
-        rejections = mocker.patch('bot.infrastructure.observability.metrics._rejections')
+        rejections = mocker.patch('bot.application.commands.rejection_metrics._rejections')
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
         interaction.channel.is_nsfw.return_value = False
@@ -459,7 +457,7 @@ class TestPreprocessMessages:
         mock_response = mocker.MagicMock()
         mock_response.content = b'audio-bytes'
         mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get',
+            'bot.adapters.message_preprocess.HttpClient.get',
             return_value=mock_response,
         )
         messages = [
@@ -481,7 +479,7 @@ class TestPreprocessMessages:
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
         mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get',
+            'bot.adapters.message_preprocess.HttpClient.get',
             return_value=mock_response,
         )
         messages = [
@@ -506,7 +504,7 @@ class TestPreprocessMessages:
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
         mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get',
+            'bot.adapters.message_preprocess.HttpClient.get',
             return_value=mock_response,
         )
         messages = [
@@ -522,7 +520,7 @@ class TestPreprocessMessages:
 
     @pytest.mark.anyio
     async def test_text_content_passes_through(self, mocker):
-        mocker.patch('bot.application.commands.message_preprocess.HttpClient.get')
+        mocker.patch('bot.adapters.message_preprocess.HttpClient.get')
         messages = [BotMessage(jid=self.JID, content=TextContent(text='hello'))]
 
         result = await preprocess_messages(messages)
@@ -532,7 +530,7 @@ class TestPreprocessMessages:
     @pytest.mark.anyio
     async def test_audio_download_failure_falls_back_to_original(self, mocker):
         mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get',
+            'bot.adapters.message_preprocess.HttpClient.get',
             side_effect=httpx.ConnectError('network error'),
         )
         original = BotMessage(

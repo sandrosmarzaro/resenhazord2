@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import ClassVar
@@ -19,6 +20,20 @@ class SqlAuditStore:
         query = select(AuditEntryRow).order_by(AuditEntryRow.id.desc()).limit(MAX_LISTED)
         async with Database.session() as session:
             return [self._entry(row) for row in await session.scalars(query)]
+
+    @classmethod
+    async def around(cls, change: Change, make: Callable[[], Awaitable[bool]]) -> bool:
+        """Record a change made in MongoDB, which shares no transaction with this database.
+
+        The entry is written first and committed last, so an audit that can't be written
+        stops the change.
+        """
+        async with Database.session() as session:
+            await cls.record(session, change)
+            changed = await make()
+            if changed:
+                await session.commit()
+            return changed
 
     @classmethod
     async def record(cls, session: AsyncSession, change: Change) -> None:

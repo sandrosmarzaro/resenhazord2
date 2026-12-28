@@ -13,7 +13,7 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.contents.message import BotMessage
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.ports.storage.dev_list_port import DevCheckPort
 from bot.settings import Settings
 
 if TYPE_CHECKING:
@@ -28,10 +28,10 @@ class CommandHandler:
         registry: CommandRegistry,
         agent: ThrottledAgent,
         config_service: ConfigService,
-        dev_list: MongoDevList | None = None,
+        dev_list: DevCheckPort,
     ) -> None:
         self._registry = registry
-        self._gate = CommandGate(dev_list or MongoDevList(), config_service)
+        self._gate = CommandGate(dev_list, config_service)
         settings = Settings()
         self._agent_routing = AgentRouting(
             registry,

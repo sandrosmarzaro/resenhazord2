@@ -28,7 +28,7 @@ class _Scoped(Command):
 
 @pytest.fixture
 def rejections(mocker):
-    return mocker.patch('bot.infrastructure.observability.metrics._rejections')
+    return mocker.patch('bot.application.commands.rejection_metrics._rejections')
 
 
 @pytest.fixture

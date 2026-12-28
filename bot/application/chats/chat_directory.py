@@ -8,7 +8,7 @@ import structlog
 
 from bot.domain.models.chats.known_chat import KnownChat
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.ports.storage.chat_store_port import ChatStorePort
 
 logger = structlog.get_logger()
 
@@ -30,7 +30,7 @@ class ChatDirectory:
     CHECK_SECONDS: ClassVar[int] = 30
     TIMEOUT_SECONDS: ClassVar[int] = 60
 
-    def __init__(self, store: SqlChatStore) -> None:
+    def __init__(self, store: ChatStorePort) -> None:
         self._store = store
         self._platforms: dict[Platform, tuple[ChatLister, ChatLeaver]] = {}
         self._due_at: dict[Platform, float] = {}

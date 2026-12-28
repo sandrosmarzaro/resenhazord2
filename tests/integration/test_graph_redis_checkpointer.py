@@ -6,11 +6,11 @@ import pytest
 from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.example_selector import ExampleSelector
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
+from bot.application.conversation.agent_feedback import AgentFeedback
+from bot.application.conversation.agent_graph_nodes import AgentGraphNodes
 from bot.domain.models.agent.llm_response import LLMResponse
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.llm.agent_feedback import AgentFeedback
-from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 
 REDIS_URL = os.environ.get('REDIS_URL')
@@ -52,7 +52,7 @@ class TestRedisCheckpointer:
             AgentResponseTranslator(registry),
             AgentFeedback(registry),
         )
-        orchestrator = GraphAgentOrchestrator(nodes, REDIS_URL)
+        orchestrator = GraphAgentOrchestrator(nodes.nodes(), REDIS_URL)
 
         await orchestrator.run(CommandData(text='placar', jid=thread, sender_jid='u@x.net'))
         result = await orchestrator.run(CommandData(text='sim', jid=thread, sender_jid='u@x.net'))

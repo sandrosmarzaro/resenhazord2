@@ -10,7 +10,7 @@ from bot.domain.models.agent.agent_decision import AgentDecision
 from bot.domain.models.agent.conversation import Conversation
 from bot.domain.models.agent.curation_item import CurationItem, CurationSource
 from bot.domain.models.command.command_data import CommandData
-from bot.infrastructure.agent.curation_store import SqlCurationStore
+from bot.ports.storage.curation_port import CurationInboxPort
 
 logger = structlog.get_logger()
 
@@ -18,7 +18,7 @@ logger = structlog.get_logger()
 class CurationCapture:
     """Keeps the agent's uncertain and denied mappings for the owner to look at."""
 
-    def __init__(self, store: SqlCurationStore, secret: bytes) -> None:
+    def __init__(self, store: CurationInboxPort, secret: bytes) -> None:
         self._store = store
         self._secret = secret
         # The loop keeps only a weak reference to a task.
