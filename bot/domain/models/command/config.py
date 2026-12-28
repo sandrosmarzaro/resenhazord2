@@ -35,6 +35,7 @@ class Category(StrEnum):
 
 class CommandScope(StrEnum):
     PUBLIC = 'public'
+    # Runs only in the group of RESENHA_JID, and no list shows it.
     INTERNAL = 'internal'
     DISABLED = 'disabled'
     ADMIN = 'admin'

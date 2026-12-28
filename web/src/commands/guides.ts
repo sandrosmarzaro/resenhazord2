@@ -73,13 +73,6 @@ export const guides: Record<string, Guide> = {
       ['config bloquear @fulano', 'A pessoa marcada não usa mais o bot no grupo'],
     ],
   },
-  drive: {
-    title: 'Guardar mídia do WhatsApp no Discord',
-    text: 'Arquiva a mídia do grupo em um canal do Discord, na categoria que você escolher.',
-    examples: [
-      ['drive memes engraçados', 'A mídia vai para o canal engraçados, da categoria memes'],
-    ],
-  },
   grupo: {
     title: 'Marcar só uma parte do grupo',
     text: 'Cria listas de pessoas dentro do grupo e marca todas de uma vez, sem incomodar o resto. Bom para chamar quem joga ou quem vai no churrasco.',

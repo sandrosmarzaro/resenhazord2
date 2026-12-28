@@ -48,7 +48,7 @@ class WebChat:
     AUDIO_MAX_BYTES: ClassVar[int] = 1024 * 1024
     # Not even their names are given away.
     _SECRET: ClassVar[frozenset[CommandScope]] = frozenset(
-        {CommandScope.NSFW, CommandScope.DEV, CommandScope.DISABLED}
+        {CommandScope.NSFW, CommandScope.INTERNAL, CommandScope.DEV, CommandScope.DISABLED}
     )
 
     def __init__(
