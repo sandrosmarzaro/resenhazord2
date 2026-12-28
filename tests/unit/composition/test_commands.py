@@ -178,6 +178,22 @@ class TestDiscovery:
         modules = {type(command).__module__.rpartition('.')[2] for command in registry.commands}
         assert files - modules == {'base', 'card_booster'}
 
+    @pytest.mark.parametrize(
+        ('text', 'name'),
+        [
+            (',player', 'jogador'),
+            (',team full', 'time'),
+            (',announcements off', 'avisos'),
+            (',audio good morning', 'áudio'),
+        ],
+    )
+    def test_answers_to_the_english_names(self, factories, text, name):
+        registry = register_all_commands(Settings()).registry
+
+        command = registry.get_strategy(text)
+
+        assert command.config.name == name
+
 
 class TestLoginWiring:
     @pytest.fixture
