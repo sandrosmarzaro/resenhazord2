@@ -21,7 +21,7 @@ from bot.data.bot.web_chat import (
     WEB_COMMANDS,
 )
 from bot.domain.commands.base import Command
-from bot.domain.exceptions import BotError
+from bot.domain.exceptions import BotError, ResponseTooLargeError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandScope
 from bot.domain.models.contents.audio_content import AudioContent
@@ -30,7 +30,6 @@ from bot.domain.models.contents.message import ImageContent, TextContent
 from bot.domain.models.contents.web_answer import AnswerKind, Part, WebAnswer
 from bot.domain.models.usage.moment import Origin
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.outside.http_client import HttpClient, ResponseTooLargeError
 
 logger = structlog.get_logger()
 
@@ -56,7 +55,7 @@ class WebChat:
         self,
         registry: CommandRegistry,
         switches: BotSwitches,
-        fetch: Callable[[str, int], Awaitable[bytes]] = HttpClient.get_capped,
+        fetch: Callable[[str, int], Awaitable[bytes]],
     ) -> None:
         self._registry = registry
         self._switches = switches

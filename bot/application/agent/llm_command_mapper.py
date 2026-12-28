@@ -7,6 +7,10 @@ import structlog
 
 from bot.application.agent.agent_prompt import build_prompt
 from bot.application.agent.agent_response import AgentResponseTranslator
+from bot.application.agent.command_tools import (
+    build_tools_for_prompt,
+    get_command_list,
+)
 from bot.application.agent.text_tool_call import read_tool_call
 from bot.data.agent.agent_examples import SYSTEM_PROMPT_TEMPLATE
 from bot.data.agent.agent_meta_tools import (
@@ -22,10 +26,6 @@ from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.domain.models.agent.system_prompt import SystemPrompt
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.llm.tools import (
-    build_tools_for_prompt,
-    get_command_list,
-)
 from bot.ports.agent.llm_provider_port import LLMProviderError, LLMProviderPort
 from bot.ports.agent.prompt_registry_port import PromptRegistryError, PromptRegistryPort
 from bot.ports.agent.token_budget_port import TokenBudgetPort

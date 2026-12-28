@@ -11,7 +11,7 @@ from bot.domain.models.chats.chat_config import ChatKey
 from bot.domain.models.command.config import CommandScope
 from bot.domain.models.usage.traffic import Tally
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.usage.usage_store import SqlUsageStore
+from bot.ports.storage.usage_ports import UsagePort
 
 
 class UsageReport:
@@ -24,7 +24,7 @@ class UsageReport:
 
     def __init__(
         self,
-        store: SqlUsageStore,
+        store: UsagePort,
         everywhere: Callable[[datetime], Awaitable[list[Tally]]],
         registry: CommandRegistry,
         redis: Redis,

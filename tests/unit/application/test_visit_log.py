@@ -8,6 +8,7 @@ from structlog.testing import capture_logs
 
 from bot.application.usage.visit_log import VisitLog
 from bot.domain.models.usage.moment import Visit, VisitOutcome
+from bot.infrastructure.usage.pending_tally import PendingTally
 from bot.infrastructure.usage.visit_store import SqlVisitStore
 
 NOW = datetime(2026, 12, 27, 15, 42, tzinfo=UTC)
@@ -38,7 +39,7 @@ def store(mocker):
 
 @pytest.fixture
 def log(redis_server, store):
-    return VisitLog(FakeRedis(server=redis_server), store)
+    return VisitLog(PendingTally(FakeRedis(server=redis_server), 'visits'), store)
 
 
 @pytest.mark.anyio

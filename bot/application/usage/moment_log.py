@@ -14,8 +14,7 @@ from bot.data.telemetry.usage_fields import FIELD_SEPARATOR
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.domain.models.usage.moment import Moment, Origin
-from bot.infrastructure.usage.moment_store import SqlMomentStore
-from bot.infrastructure.usage.pending_tally import PendingTally
+from bot.ports.storage.usage_ports import MomentsPort, TallyPort
 
 logger = structlog.get_logger()
 
@@ -28,11 +27,13 @@ class MomentLog:
     _RUN: ClassVar[str] = 'run'
     _FAILURE: ClassVar[str] = 'failure'
 
-    def __init__(self, redis: Redis, store: SqlMomentStore, origins: Origins) -> None:
+    def __init__(
+        self, redis: Redis, pending: TallyPort, store: MomentsPort, origins: Origins
+    ) -> None:
         self._redis = redis
         self._store = store
         self._origins = origins
-        self._pending = PendingTally(redis, 'moments')
+        self._pending = pending
         # The loop keeps only a weak reference to a task.
         self._counting: set[asyncio.Task[None]] = set()
 

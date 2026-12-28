@@ -6,9 +6,9 @@ import structlog
 from bot.adapters.discord.member_standing import is_admin
 from bot.adapters.discord.nsfw_channel import nsfw_channel_rejection
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
+from bot.adapters.message_preprocess import preprocess_messages
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.command_gate import CommandGate
-from bot.application.commands.message_preprocess import preprocess_messages
 from bot.domain.commands.base import Command
 from bot.domain.constants import COMMAND_PREFIX
 from bot.domain.exceptions import BotError

@@ -4,14 +4,12 @@ from datetime import UTC, datetime, timedelta
 from typing import ClassVar
 
 import structlog
-from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from bot.data.telemetry.usage_fields import FIELD_SEPARATOR
 from bot.domain.models.usage.moment import Visit, VisitOutcome
 from bot.domain.services.visitor import visitor_of
-from bot.infrastructure.usage.pending_tally import PendingTally
-from bot.infrastructure.usage.visit_store import SqlVisitStore
+from bot.ports.storage.usage_ports import TallyPort, VisitsPort
 
 logger = structlog.get_logger()
 
@@ -21,9 +19,9 @@ class VisitLog:
 
     KEPT_DAYS: ClassVar[int] = 90
 
-    def __init__(self, redis: Redis, store: SqlVisitStore) -> None:
+    def __init__(self, pending: TallyPort, store: VisitsPort) -> None:
         self._store = store
-        self._pending = PendingTally(redis, 'visits')
+        self._pending = pending
         # The loop keeps only a weak reference to a task.
         self._writing: set[asyncio.Task[None]] = set()
 
