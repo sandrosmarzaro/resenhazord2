@@ -1,5 +1,6 @@
 import pytest
 
+from bot.adapters.telegram.groups import group_name, groups, leave
 from bot.application.chats.people import People
 from bot.composition import telegram
 from bot.composition.runtime import Runtime
@@ -30,7 +31,10 @@ class TestConnectTelegram:
         platform, standing = core.roles.register.call_args.args
         assert platform is Platform.TELEGRAM
         assert await standing('-1', '42') is MemberRole.ADMIN
-        for register in (core.group_names.register, chats.register):
-            platform, *lookups = register.call_args.args
-            assert platform is Platform.TELEGRAM
-            assert all(lookup.args == (client,) for lookup in lookups)
+        [_, name] = core.group_names.register.call_args.args
+        [_, lister, leaver] = chats.register.call_args.args
+        assert [(one.func, one.args) for one in (name, lister, leaver)] == [
+            (group_name, (client,)),
+            (groups, (client,)),
+            (leave, (client,)),
+        ]
