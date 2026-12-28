@@ -55,7 +55,7 @@ count, group or alert on. The other events explain one.
 | `agent_answered` | info | `model`, `tokens`, `seconds` | an LLM answered: which one, what it cost and how long it took |
 | `agent_examples_searched` | info | `kept`, `best`, `seconds` | the vector search ran. `kept` counts the examples close enough to go in the prompt, and `best` is the highest similarity |
 | `agent_examples_judged` | info | `outcome`, `hit` | a command ran, and `hit` says whether the search had brought an example of it |
-| `agent_provider_failed` | warning | `error` | an LLM provider failed. The chain tries the next one |
+| `agent_provider_failed` | warning | `error` | every LLM provider failed, so the chat got the "unavailable" text. `error` has one reason per provider |
 | `agent_over_budget`, `agent_rate_limited` | info | none | the agent refused a call to protect the token budget or the rate limit |
 | `platform_up`, `platform_failed`, `platform_retrying` | info, error, warning | `platform` | a platform adapter connected, crashed, or is backing off |
 | `dev_admin_bypass` | info | `chat`, `dev` | a dev who isn't an admin passed a `,config` check because the chat turned on `,config dev on`. The reply doesn't say so |

@@ -54,6 +54,8 @@ Cloudflare's account and zone ids, which are on the domain's **Overview** page:
   with its `sampleInterval`, how many it stands for, so the cards add that up and don't count rows.
 - **It shows network addresses**, so its link is for the owner only and it is never made public.
 
+Each Cloudflare query brings at most 10,000 rows, so a burst above that counts short.
+
 ## The databases dashboard
 
 [`observability/grafana/databases-dashboard.json`](../observability/grafana/databases-dashboard.json)
