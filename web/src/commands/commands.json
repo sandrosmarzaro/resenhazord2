@@ -55,7 +55,9 @@
   },
   {
     "name": "avisos",
-    "aliases": [],
+    "aliases": [
+      "announcements"
+    ],
     "category": "other",
     "platforms": [
       "all"
@@ -319,7 +321,9 @@
   },
   {
     "name": "jogador",
-    "aliases": [],
+    "aliases": [
+      "player"
+    ],
     "category": "random",
     "platforms": [
       "all"
@@ -559,7 +563,9 @@
   },
   {
     "name": "time",
-    "aliases": [],
+    "aliases": [
+      "team"
+    ],
     "category": "random",
     "platforms": [
       "all"
@@ -591,7 +597,9 @@
   },
   {
     "name": "áudio",
-    "aliases": [],
+    "aliases": [
+      "audio"
+    ],
     "category": "download",
     "platforms": [
       "all"

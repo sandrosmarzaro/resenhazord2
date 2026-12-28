@@ -56,6 +56,7 @@ class FootballTeamCommand(Command):
     def config(self) -> CommandConfig:
         return CommandConfig(
             name='time',
+            aliases=['team'],
             options=[
                 OptionDef(name='top', pattern=r'top\s?\d+'),
                 OptionDef(name='liga', values=MARKET_LEAGUE_CODES),
