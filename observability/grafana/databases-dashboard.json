@@ -730,7 +730,6 @@
           "unit": "locale",
           "decimals": 0,
           "min": 0,
-          "max": 11000,
           "noValue": "Sem dados no período",
           "color": {
             "mode": "fixed",
@@ -750,6 +749,7 @@
             ]
           },
           "custom": {
+            "axisSoftMax": 11000,
             "drawStyle": "line",
             "lineWidth": 2,
             "fillOpacity": 10,
