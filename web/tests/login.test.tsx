@@ -50,6 +50,8 @@ describe('login', () => {
     open('/login');
 
     expect(await screen.findByText(',login')).toBeTruthy();
+    expect(screen.getByText('No WhatsApp')).toBeTruthy();
+    expect(screen.getByText('/login')).toBeTruthy();
   });
 
   it('takes a new link pasted in the same tab', async () => {

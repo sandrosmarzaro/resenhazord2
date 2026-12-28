@@ -2,17 +2,80 @@ import { redirect, useLoaderData } from 'react-router';
 import { useStaff } from '../Administration.js';
 import type { components } from '../api/schema.js';
 import { api } from '../api/client.js';
-import { flagName, flagPlatformName, personName, platformName } from '../names.js';
+import { useCommandWords } from '../commands/words.js';
+import { useMoment, useTexts } from '../language.js';
+import { flagPlatformNames, personName, platformName } from '../names.js';
 import Page from '../Page.js';
 
 type Change = components['schemas']['Change'];
 
-const when = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+/** What a change was about, for the sentence that tells it. */
+type Facts = {
+  flag: string;
+  group: boolean;
+  platform: string;
+  on: boolean;
+  chats: string;
+  at: () => string;
+};
 
-const actorName = (actor: string, me?: string) => {
-  if (actor === me) return 'Você';
-  if (actor === 'bot') return 'O bot';
-  return actor === 'owner' ? 'O dono' : personName(actor);
+const texts = {
+  pt: {
+    title: 'Quem mudou o quê',
+    how: 'As últimas 100 mudanças. Cada uma fica guardada por um ano.',
+    none: 'Nenhuma mudança ainda.',
+    list: 'Mudanças',
+    actors: { me: 'Você', bot: 'O bot', owner: 'O dono' },
+    actions: {
+      'flag.set': ({ on, flag }) => `${on ? 'ligou' : 'desligou'} ${flag}`,
+      'flag.clear': ({ flag }) => `ligou ${flag}`,
+      'maintenance.set': ({ on }) => `${on ? 'ligou' : 'desligou'} a manutenção`,
+      'block.add': ({ group, platform }) =>
+        `bloqueou ${group ? 'um grupo' : 'uma pessoa'} no ${platform}`,
+      'block.remove': ({ group, platform }) =>
+        `desbloqueou ${group ? 'um grupo' : 'uma pessoa'} no ${platform}`,
+      'dev.add': ({ platform }) => `adicionou um dev no ${platform}`,
+      'dev.remove': ({ platform }) => `tirou um dev no ${platform}`,
+      'chat.leave': ({ platform }) => `tirou o bot de um grupo no ${platform}`,
+      'announcement.create': () => 'escreveu um aviso',
+      'announcement.edit': () => 'mudou um aviso',
+      'announcement.delete': () => 'apagou um aviso',
+      'announcement.send': ({ chats }) => `mandou um aviso para ${chats} chats`,
+      'announcement.schedule': ({ at }) => `agendou um aviso para ${at()}`,
+      'announcement.unschedule': () => 'cancelou o horário de um aviso',
+      'announcement.retract': () => 'mandou apagar um aviso para todos',
+      'announcement.stop': () => 'parou um aviso',
+      'announcement.resume': () => 'continuou um aviso',
+    } as Record<string, (facts: Facts) => string>,
+  },
+  en: {
+    title: 'Who changed what',
+    how: 'The last 100 changes. Each one is kept for a year.',
+    none: 'No changes yet.',
+    list: 'Changes',
+    actors: { me: 'You', bot: 'The bot', owner: 'The owner' },
+    actions: {
+      'flag.set': ({ on, flag }) => `turned ${on ? 'on' : 'off'} ${flag}`,
+      'flag.clear': ({ flag }) => `turned on ${flag}`,
+      'maintenance.set': ({ on }) => `${on ? 'started' : 'ended'} the maintenance`,
+      'block.add': ({ group, platform }) =>
+        `blocked ${group ? 'a group' : 'a person'} on ${platform}`,
+      'block.remove': ({ group, platform }) =>
+        `unblocked ${group ? 'a group' : 'a person'} on ${platform}`,
+      'dev.add': ({ platform }) => `added a dev on ${platform}`,
+      'dev.remove': ({ platform }) => `removed a dev on ${platform}`,
+      'chat.leave': ({ platform }) => `took the bot out of a group on ${platform}`,
+      'announcement.create': () => 'wrote an announcement',
+      'announcement.edit': () => 'changed an announcement',
+      'announcement.delete': () => 'deleted an announcement',
+      'announcement.send': ({ chats }) => `sent an announcement to ${chats} chats`,
+      'announcement.schedule': ({ at }) => `scheduled an announcement for ${at()}`,
+      'announcement.unschedule': () => 'canceled the time of an announcement',
+      'announcement.retract': () => 'asked to delete an announcement for everyone',
+      'announcement.stop': () => 'stopped an announcement',
+      'announcement.resume': () => 'resumed an announcement',
+    } as Record<string, (facts: Facts) => string>,
+  },
 };
 
 export async function auditLoader() {
@@ -24,42 +87,34 @@ export async function auditLoader() {
 
 const inside = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 
-const flagTarget = (target: string) => {
-  const [name = '', platform = ''] = target.split(':');
-  const places: Record<string, string> = flagPlatformName;
-  return `${inside(flagName(name))} (${inside(places[platform] ?? platform)})`;
-};
+/** Tells a change in the language of the page. */
+function useSentence() {
+  const { actors, actions } = useTexts(texts);
+  const places: Record<string, string> = useTexts(flagPlatformNames);
+  const { flag } = useCommandWords();
+  const moment = useMoment();
+  const me = useStaff()?.actor;
 
-const blockTarget = (target: string) => {
-  const [platform = '', kind = ''] = target.split(':');
-  return `${kind === 'group' ? 'um grupo' : 'uma pessoa'} no ${platformName(platform)}`;
-};
-
-const sentences: Record<string, (change: Change) => string> = {
-  'flag.set': ({ target, after }) =>
-    `${after?.enabled ? 'ligou' : 'desligou'} ${flagTarget(target)}`,
-  'flag.clear': ({ target }) => `ligou ${flagTarget(target)}`,
-  'maintenance.set': ({ after }) => `${after?.enabled ? 'ligou' : 'desligou'} a manutenção`,
-  'block.add': ({ target }) => `bloqueou ${blockTarget(target)}`,
-  'block.remove': ({ target }) => `desbloqueou ${blockTarget(target)}`,
-  'dev.add': ({ target }) => `adicionou um dev no ${platformName(target)}`,
-  'chat.leave': ({ target }) => `tirou o bot de um grupo no ${platformName(target)}`,
-  'announcement.create': () => 'escreveu um aviso',
-  'announcement.edit': () => 'mudou um aviso',
-  'announcement.delete': () => 'apagou um aviso',
-  'announcement.send': ({ after }) => `mandou um aviso para ${String(after?.chats)} chats`,
-  'announcement.schedule': ({ after }) =>
-    `agendou um aviso para ${when.format(new Date(String(after?.at)))}`,
-  'announcement.unschedule': () => 'cancelou o horário de um aviso',
-  'announcement.retract': () => 'mandou apagar um aviso para todos',
-  'announcement.stop': () => 'parou um aviso',
-  'announcement.resume': () => 'continuou um aviso',
-  'dev.remove': ({ target }) => `tirou um dev no ${platformName(target)}`,
-};
-
-// An action this version doesn't know yet still shows up, by its own name.
-const sentence = (change: Change) =>
-  sentences[change.action]?.(change) ?? `${change.action} ${change.target}`;
+  const actorName = (actor: string) => {
+    if (actor === me) return actors.me;
+    if (actor === 'bot') return actors.bot;
+    return actor === 'owner' ? actors.owner : personName(actor);
+  };
+  return ({ actor, action, target, after }: Change) => {
+    // A flag's target is its name and place, and the others' start with the platform.
+    const [first = '', second = ''] = target.split(':');
+    const told = actions[action]?.({
+      flag: `${inside(flag(first))} (${inside(places[second] ?? second)})`,
+      group: second === 'group',
+      platform: platformName(first),
+      on: Boolean(after?.enabled),
+      chats: String(after?.chats),
+      at: () => moment(String(after?.at)),
+    });
+    // An action this version doesn't know yet still shows up, by its own name.
+    return `${actorName(actor)} ${told ?? `${action} ${target}`}`;
+  };
+}
 
 const who = (values: Change['after']) => {
   const id = (values?.ids as string[] | undefined)?.[0] ?? values?.native_id;
@@ -79,21 +134,21 @@ const words = ({ before, after }: Change) =>
 
 export default function Audit() {
   const entries = useLoaderData<typeof auditLoader>();
-  const staff = useStaff();
+  const say = useTexts(texts);
+  const moment = useMoment();
+  const sentence = useSentence();
   return (
-    <Page of="owner" title="Quem mudou o quê">
-      <p>As últimas 100 mudanças. Cada uma fica guardada por um ano.</p>
-      {entries.length === 0 && <p>Nenhuma mudança ainda.</p>}
-      <ul className="rows" aria-label="Mudanças">
+    <Page of="owner" title={say.title}>
+      <p>{say.how}</p>
+      {entries.length === 0 && <p>{say.none}</p>}
+      <ul className="rows" aria-label={say.list}>
         {entries.map(({ change, at }) => (
           <li key={`${at} ${change.target}`}>
             <div>
-              <strong>
-                {actorName(change.actor, staff?.actor)} {sentence(change)}
-              </strong>
+              <strong>{sentence(change)}</strong>
               {words(change) && <small>{words(change)}</small>}
             </div>
-            <time dateTime={at}>{when.format(new Date(at))}</time>
+            <time dateTime={at}>{moment(at)}</time>
           </li>
         ))}
       </ul>

@@ -1,19 +1,26 @@
 import { useState } from 'react';
 import type { components } from './api/schema.js';
+import { useTexts } from './language.js';
 import { platformName } from './names.js';
 
 type Body = components['schemas']['PersonBody'];
 
 const platforms = ['whatsapp', 'discord', 'telegram'] as const satisfies Body['platform'][];
 
+const texts = {
+  pt: { where: 'Onde', phone: 'Número, com DDI e DDD', id: 'ID do usuário' },
+  en: { where: 'Where', phone: 'Number, with the country and area codes', id: 'User ID' },
+};
+
 /** Someone on one platform, by the number or the id that names them there. */
 export default function PersonFields({ busy }: { busy: boolean }) {
+  const say = useTexts(texts);
   const [platform, setPlatform] = useState<Body['platform']>('whatsapp');
   const phone = platform === 'whatsapp';
   return (
     <>
       <label>
-        Onde
+        {say.where}
         <select
           name="platform"
           disabled={busy}
@@ -28,7 +35,7 @@ export default function PersonFields({ busy }: { busy: boolean }) {
         </select>
       </label>
       <label>
-        {phone ? 'Número, com DDI e DDD' : 'ID do usuário'}
+        {phone ? say.phone : say.id}
         <input
           name="id"
           required

@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { NavLink, useLocation, useNavigation } from 'react-router';
 import { REPOSITORY } from '../invites.js';
-import { commandsIn, homeIn, isTranslated, useLanguage } from '../language.js';
+import { commandsIn, homeIn, useLanguage } from '../language.js';
 import Clock from './Clock.js';
 import Icon from './Icon.js';
 import type { IconName } from './icons.js';
@@ -94,7 +94,7 @@ export default function Taskbar() {
       ))}
       <div className="tray">
         {state !== 'idle' && <span className="loading" role="status" aria-label={say.loading} />}
-        {isTranslated(pathname) && <LanguagePicker />}
+        <LanguagePicker />
         <Clock />
       </div>
     </nav>
