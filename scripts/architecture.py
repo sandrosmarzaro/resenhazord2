@@ -36,6 +36,7 @@ FORBIDDEN = frozendict(
 )
 CONSTANT_NAME = re.compile(r'_?[A-Z][A-Z0-9_]+')
 SUPPRESSION = re.compile(r'#\s*(noqa|type:|fmt:|pragma|nosec)')
+PROPERTIES = frozenset({'property', 'cached_property'})
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
@@ -118,13 +119,23 @@ def class_lines(modules: list[Module]) -> Findings:
 
 def public_methods(modules: list[Module]) -> Findings:
     sizes = {
-        f'{module.name}:{node.name}': sum(
-            isinstance(item, FUNCTIONS) and not item.name.startswith('_') for item in node.body
-        )
+        f'{module.name}:{node.name}': sum(_is_behavior(item, node) for item in node.body)
         for module in modules
         for node in module.classes
     }
     return _over(sizes, PUBLIC_METHODS)
+
+
+def _is_behavior(item: ast.stmt, owner: ast.ClassDef) -> bool:
+    """A public method. A property is data, and a constructor makes the object."""
+    if not isinstance(item, FUNCTIONS) or item.name.startswith('_'):
+        return False
+    decorators = {ast.unparse(decorator) for decorator in item.decorator_list}
+    if decorators & PROPERTIES:
+        return False
+    returned = ast.walk(item.returns) if item.returns else ()
+    makes_one = any(isinstance(n, ast.Name) and n.id in {owner.name, 'Self'} for n in returned)
+    return not ('classmethod' in decorators and makes_one)
 
 
 def constants(modules: list[Module]) -> Findings:
