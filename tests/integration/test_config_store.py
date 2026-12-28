@@ -307,5 +307,7 @@ class TestConcurrentWrites:
 class TestUnknownChange:
     @pytest.mark.anyio
     async def test_is_refused(self, store):
+        key, change = group_key(), object()
+
         with pytest.raises(NotImplementedError):
-            await store.apply(group_key(), object())
+            await store.apply(key, change)

@@ -297,9 +297,10 @@ class TestRpcCutShort:
         before = _queues(rabbitmq_container)
         mocker.patch.object(RobustQueue, 'consume', never_answers)
 
+        call = client.rpc.call(COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', b'{}')
+
         with pytest.raises(TimeoutError):
-            async with asyncio.timeout(0.5):
-                await client.rpc.call(COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', b'{}')
+            await asyncio.wait_for(call, 0.5)
 
         assert declared.is_set()
         async with asyncio.timeout(10):
