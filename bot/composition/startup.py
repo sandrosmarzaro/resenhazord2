@@ -22,7 +22,7 @@ from bot.composition.media import media_links, media_spool, sweep_media
 from bot.composition.panel import member_auth, owner_auth, owner_contact, web_chat
 from bot.composition.runtime import Runtime
 from bot.composition.telegram import connect_telegram
-from bot.composition.usage import health_log, usage_copies, usage_report
+from bot.composition.usage import health_log, size_readers, usage_copies, usage_report
 from bot.composition.whatsapp import connect_whatsapp, whatsapp_link
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.agent.curation_store import SqlCurationInbox, SqlCurationVerdicts
@@ -31,6 +31,7 @@ from bot.infrastructure.database.chat_store import SqlChatStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.schema_migrator import SchemaMigrator
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
+from bot.infrastructure.observability.database_sizes import measure_hourly
 from bot.infrastructure.observability.runtime_metrics import LoopLagMonitor
 from bot.infrastructure.platform.platform_supervisor import PlatformSupervisor
 from bot.settings import Settings
@@ -68,6 +69,7 @@ async def lifespan(settings: Settings, fastapi_app: FastAPI) -> AsyncIterator[No
         asyncio.create_task(runtime.announcements.announcer.run()),
         asyncio.create_task(runtime.announcements.calendar.run()),
         asyncio.create_task(copy_hourly(*copies)),
+        asyncio.create_task(measure_hourly(size_readers(settings))),
     ]
     logger.info('app_started')
     try:

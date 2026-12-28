@@ -1,5 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
+from bot.infrastructure.observability.database_timings import time_postgres
+
 
 class Database:
     _POOL_SIZE = 5
@@ -24,6 +26,7 @@ class Database:
                 pool_pre_ping=True,
                 pool_recycle=cls._POOL_RECYCLE_SECONDS,
             )
+            time_postgres(cls._engine.sync_engine)
         return cls._engine
 
     @classmethod

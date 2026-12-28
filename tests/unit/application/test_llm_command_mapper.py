@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from structlog.testing import capture_logs
 
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
 from bot.domain.commands.adult.rule34 import Rule34Command
@@ -255,6 +256,21 @@ class TestPlainContent:
         decision = await mapper.map(_data('blah'), [])
 
         assert decision.outcome == AgentOutcome.UNRESOLVABLE
+
+
+class TestAnswerLog:
+    @pytest.mark.anyio
+    async def test_tells_which_model_answered_and_what_it_cost(self, mapper, provider):
+        provider.complete.return_value = LLMResponse(
+            content=',menu', provider='langchain', model='gpt-oss-120b', tokens=5133
+        )
+
+        with capture_logs() as logs:
+            await mapper.map(_data('me ajuda'), [])
+
+        answered = next(log for log in logs if log['event'] == 'agent_answered')
+        assert (answered['model'], answered['tokens']) == ('gpt-oss-120b', 5133)
+        assert answered['seconds'] >= 0
 
 
 class TestProviderFailure:

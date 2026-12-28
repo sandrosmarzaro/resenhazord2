@@ -54,6 +54,30 @@ Cloudflare's account and zone ids, which are on the domain's **Overview** page:
   with its `sampleInterval`, how many it stands for, so the cards add that up and don't count rows.
 - **It shows network addresses**, so its link is for the owner only and it is never made public.
 
+Each Cloudflare query brings at most 10,000 rows, so a burst above that counts short.
+
+## The databases dashboard
+
+[`observability/grafana/databases-dashboard.json`](../observability/grafana/databases-dashboard.json)
+shows how much of each free plan is gone, how long each database takes, and what the assistant costs
+and finds. It asks for Prometheus, Loki, the PostgreSQL connection of the access dashboard, and a
+second Infinity connection:
+
+| Connection | Reads | Secret |
+|---|---|---|
+| Infinity | `https://console.neon.tech/api/v2/projects/<id>`, set as the connection's URL | bearer token, a Neon API key. Allowed host `https://console.neon.tech` |
+
+- **Neon sleeps between uses**, and its free plan ends at 100 compute hours a month. So the bot times
+  only the queries it makes anyway, and Grafana asks for the sizes only while the page is open.
+- **Limits**, checked on 2026-12-28: [Neon](https://neon.com/docs/introduction/plans) 1 GB and 100
+  hours, [Atlas](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) 512 MB of
+  documents and indexes, [Redis Cloud](https://redis.io/docs/latest/operate/rc/subscriptions/view-essentials-subscription/essentials-plan-details/)
+  30 MB, [Upstash Vector](https://upstash.com/pricing/vector) 1 GB. They are written in the cards.
+- **The assistant's cards read the logs**, because a counter misses the first event of each series and
+  only a few requests arrive in a week.
+- **The Upstash Redis of the gateway isn't there.** It holds the group metadata cache and the sticker
+  audio, and only the gateway has its address.
+
 ## Metric reference
 
 | Signal | Metric | Labels of interest |
@@ -73,6 +97,8 @@ Cloudflare's account and zone ids, which are on the domain's **Overview** page:
 | Minors filter drops | `compliance_minors_dropped_total` | `source` (redgifs/rule34/hentai) |
 | Retries scheduled | `command_retries_total` | `service_name` |
 | Dead-lettered | `command_dlq_total` | `service_name` |
+| Database timings | `db_client_operation_duration_seconds` | `db_system` (postgresql/mongodb/redis), `db_operation_name` (`CONNECT` is opening a Postgres connection), `error_type` (only on a failure) |
+| Database size | `database_size_bytes` | `db_system` (mongodb/redis/upstash_vector), read once an hour |
 | Agent NL→command | `agent_mappings_total` | `agent_outcome` (command/direct/confirm/confirmed/denied/clarify/suggest/menu_hint/unresolvable/unavailable/over_budget), `agent_provider` (`langchain`; empty when unavailable), `agent_prompt_version` (LangSmith commit hash; empty for the in-code prompt) |
 | Agent retrieval (live) | `agent_retrievals_total` | `agent_outcome` (command/confirmed), `agent_retrieval_hit` (true/false) |
 | Agent retrieval (eval) | `agent_eval_recall` | `k`; `job="resenhazord2/prompt-eval"`, pushed by the prompt-eval workflow |
