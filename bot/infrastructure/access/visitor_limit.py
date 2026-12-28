@@ -11,7 +11,7 @@ class VisitorLimit:
     """How much the chat on the home may be used, by one visitor and by all of them."""
 
     BURST: ClassVar[Quota] = Quota('web_chat_burst', writes=10, seconds=600)
-    DAY: ClassVar[Quota] = Quota('web_chat_day', writes=40, seconds=86_400)
+    DAY: ClassVar[Quota] = Quota('web_chat_day', writes=100, seconds=86_400)
     SITE: ClassVar[Quota] = Quota('web_chat_site', writes=2000, seconds=86_400)
     CHECKS: ClassVar[Quota] = Quota('web_chat_check', writes=20, seconds=600)
 

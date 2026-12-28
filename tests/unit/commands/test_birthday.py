@@ -179,6 +179,51 @@ class TestList:
         assert 'Ninguém' in messages[0].content.text
 
 
+class TestNames:
+    @staticmethod
+    async def _listed(command, birthday_calendar, mock_whatsapp, *people: dict):
+        birthday_calendar.of_chat.return_value = [
+            Birthday(SENDER, day=1, month=1),
+            Birthday(ALICE, day=2, month=1),
+        ]
+        mock_whatsapp.group_metadata.return_value = {'participants': list(people)}
+        [message] = await command.run(_group(',niver'))
+        return message.content
+
+    @pytest.mark.anyio
+    async def test_only_who_has_no_known_name_is_mentioned(
+        self, command, birthday_calendar, mock_whatsapp
+    ):
+        content = await self._listed(
+            command,
+            birthday_calendar,
+            mock_whatsapp,
+            {'id': '7@lid', 'phoneNumber': SENDER, 'notify': 'Sandro'},
+            {'id': ALICE},
+        )
+
+        assert '- 01/01 Sandro\n- 02/01 @5511999990001\n' in content.text
+        assert content.mentions == [ALICE]
+
+    @pytest.mark.anyio
+    async def test_the_missing_come_by_name_then_by_number(
+        self, command, birthday_calendar, mock_whatsapp
+    ):
+        content = await self._listed(
+            command,
+            birthday_calendar,
+            mock_whatsapp,
+            {'id': '5511999990008@s.whatsapp.net'},
+            {'id': '7@lid', 'notify': 'bia'},
+            {'id': '8@lid', 'notify': 'Ana'},
+            {'id': '9@lid'},
+        )
+
+        assert content.text.endswith(
+            '🤷 *SEM DATA* 🤷\n\n- Ana\n- bia\n- +5511999990008\n- e mais 1'
+        )
+
+
 class TestWhoIsMissing:
     @staticmethod
     async def _listed(command, birthday_calendar, *known: str):
