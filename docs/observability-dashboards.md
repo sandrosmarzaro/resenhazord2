@@ -60,8 +60,8 @@ Each Cloudflare query brings at most 10,000 rows, so a burst above that counts s
 
 [`observability/grafana/databases-dashboard.json`](../observability/grafana/databases-dashboard.json)
 shows how much of each free plan is gone, how long each database takes, and what the assistant costs
-and finds. It asks for Prometheus, Loki, the PostgreSQL connection of the access dashboard, and a
-second Infinity connection:
+and finds. It asks for Prometheus, Loki, `grafanacloud-usage`, the PostgreSQL connection of the access
+dashboard, and a second Infinity connection:
 
 | Connection | Reads | Secret |
 |---|---|---|
@@ -73,6 +73,10 @@ second Infinity connection:
   hours, [Atlas](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) 512 MB of
   documents and indexes, [Redis Cloud](https://redis.io/docs/latest/operate/rc/subscriptions/view-essentials-subscription/essentials-plan-details/)
   30 MB, [Upstash Vector](https://upstash.com/pricing/vector) 1 GB. They are written in the cards.
+- **Grafana's own usage** comes from the `grafanacloud-usage` Prometheus source, which every Grafana Cloud
+  stack already has. Its limits are in `grafanacloud_org_*_included_*`. Active series rise
+  with each different command and page used, and a deploy starts the bot's count again. The peak was
+  9,340 of 10,000, on 2026-12-27. `span_self_time_milliseconds_bucket` is the bot's largest metric.
 - **The assistant's cards read the logs**, because a counter misses the first event of each series and
   only a few requests arrive in a week.
 - **The Upstash Redis of the gateway isn't there.** It holds the group metadata cache and the sticker
