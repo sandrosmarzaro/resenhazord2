@@ -39,7 +39,7 @@ export const guides: Record<string, Guide> = {
     called: 'audio',
     title: 'Turn text into speech',
     text: 'Write the message and the bot says it for you, with the voice of Google. You can change the language.',
-    examples: [['audio good morning, everyone', 'An audio saying it']],
+    examples: [['audio en-us good morning, everyone', 'An audio saying it in English']],
   },
   add: {
     title: 'Add a number to the group',
