@@ -19,14 +19,11 @@ export default class PersonNames {
   constructor(private readonly redis: Redis | null) {}
 
   async learn({ key, pushName }: WAMessage): Promise<void> {
-    if (!this.redis || key.fromMe || !key.remoteJid?.endsWith('@g.us')) return;
+    if (key.fromMe || !key.remoteJid?.endsWith('@g.us')) return;
     const name = PersonNames.clean(pushName ?? '');
     if (!name) return;
-    const people = PersonNames.ids(key).filter((id) => this.isNew(id, name));
-    const { redis } = this;
-    await Promise.all(
-      people.map((id) => redis.set(PersonNames.key(id), { name }, { ex: PersonNames.TTL_SECONDS })),
-    );
+    this.forgetYesterday();
+    await Promise.all(PersonNames.ids(key).map((id) => this.save(id, name)));
   }
 
   async fill(group: GroupMetadata): Promise<GroupMetadata> {
@@ -46,13 +43,17 @@ export default class PersonNames {
     }
   }
 
-  private isNew(id: string, name: string): boolean {
+  private async save(id: string, name: string): Promise<void> {
+    if (!this.redis || this.saved.get(id) === name) return;
+    await this.redis.set(PersonNames.key(id), { name }, { ex: PersonNames.TTL_SECONDS });
+    // Only now, so a write that failed is tried again on the next message.
+    this.saved.set(id, name);
+  }
+
+  private forgetYesterday(): void {
     const today = new Date().toISOString().slice(0, 10);
     if (today !== this.savedOn) this.saved.clear();
     this.savedOn = today;
-    if (this.saved.get(id) === name) return false;
-    this.saved.set(id, name);
-    return true;
   }
 
   private static ids({ participant, participantAlt }: WAMessage['key']): string[] {

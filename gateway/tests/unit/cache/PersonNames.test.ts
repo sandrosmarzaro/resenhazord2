@@ -78,12 +78,25 @@ describe('PersonNames', () => {
     const redis = mapBackedRedis();
     const names = new PersonNames(redis);
 
+    const written = () => vi.mocked(redis.set).mock.calls.map(([, value]) => value);
+
     for (const name of ['Ana', 'Ana', 'Ana Clara']) await names.learn(message(name));
-    expect(redis.set).toHaveBeenCalledTimes(2);
+    expect(written()).toEqual([{ name: 'Ana' }, { name: 'Ana Clara' }]);
 
     vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
     await names.learn(message('Ana Clara'));
-    expect(redis.set).toHaveBeenCalledTimes(3);
+    expect(written()).toEqual([{ name: 'Ana' }, { name: 'Ana Clara' }, { name: 'Ana Clara' }]);
+  });
+
+  it('tries again on the next message after a write that failed', async () => {
+    const redis = mapBackedRedis();
+    vi.mocked(redis.set).mockRejectedValueOnce(new TypeError('fetch failed'));
+    const names = new PersonNames(redis);
+
+    await expect(names.learn(message('Ana'))).rejects.toThrow('fetch failed');
+    await names.learn(message('Ana'));
+
+    expect(namesIn(await names.fill(group('1@lid')))).toEqual(['Ana']);
   });
 
   it('gives the group back as it came when Redis fails', async () => {
