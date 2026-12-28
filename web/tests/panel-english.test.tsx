@@ -103,6 +103,11 @@ describe('the group panel in English', () => {
       http.post('*/v1/suggestions', () => new HttpResponse(null, { status })),
     );
     open('/panel/suggest');
+    const asked = await screen.findByLabelText('When someone asks');
+    expect(asked.getAttribute('placeholder')).toBe('play some rock');
+    const runs = screen.getByLabelText<HTMLInputElement>('The bot runs');
+    expect(runs.placeholder).toBe(',music rock');
+    expect(runs.list?.options[0]?.value).toBe(',score');
     const suggest = async () => {
       await userEvent.type(await screen.findByLabelText('When someone asks'), 'quem ganhou?');
       await userEvent.type(screen.getByLabelText('The bot runs'), ',placar');

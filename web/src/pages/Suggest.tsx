@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
+import { useCommandWords } from '../commands/words.js';
 import { useTexts } from '../language.js';
-import { commandName } from '../names.js';
 import Page from '../Page.js';
 import { wayIn } from '../session.js';
 import { useChange } from '../useChange.js';
@@ -12,6 +12,8 @@ const texts = {
   pt: {
     title: 'Ensina o bot',
     how: 'Conta como você pediria e qual comando ele tinha que rodar. O dono do bot olha antes.',
+    asking: 'toca um rock aí',
+    running: ',música rock',
     asked: 'Quando alguém pedir',
     runs: 'O bot roda',
     send: 'Mandar',
@@ -23,7 +25,9 @@ const texts = {
   },
   en: {
     title: 'Teach the bot',
-    how: 'Tell how you would ask, in Portuguese, and which command it should run. The owner of the bot looks at it first.',
+    how: 'Tell how you would ask and which command it should run. The owner of the bot looks at it first.',
+    asking: 'play some rock',
+    running: ',music rock',
     asked: 'When someone asks',
     runs: 'The bot runs',
     send: 'Send',
@@ -46,6 +50,7 @@ export async function suggestLoader() {
 export default function Suggest() {
   const commands = useLoaderData<typeof suggestLoader>();
   const say = useTexts(texts);
+  const { name: called } = useCommandWords();
   const { busy, problem, change } = useChange(say.refusals);
   const [text, setText] = useState('');
   const [command, setCommand] = useState('');
@@ -73,7 +78,7 @@ export default function Suggest() {
         <label>
           {say.asked}
           <input
-            placeholder="toca um rock aí"
+            placeholder={say.asking}
             required
             disabled={busy}
             minLength={3}
@@ -85,7 +90,7 @@ export default function Suggest() {
         <label>
           {say.runs}
           <input
-            placeholder=",música rock"
+            placeholder={say.running}
             list="commands"
             required
             disabled={busy}
@@ -97,7 +102,7 @@ export default function Suggest() {
         </label>
         <datalist id="commands">
           {commands.map((name) => (
-            <option key={name} value={commandName(name)} />
+            <option key={name} value={called(name)} />
           ))}
         </datalist>
         <button className="primary" disabled={busy}>

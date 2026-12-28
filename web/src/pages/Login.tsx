@@ -18,7 +18,8 @@ const texts = {
       advice:
         'Foram muitas tentativas seguidas. Espera um minuto e abre o link de novo, ou pede outro:',
     },
-    slash: 'No Discord e no Telegram, /login',
+    comma: 'No WhatsApp',
+    slash: 'No Discord e no Telegram',
     inGroup: 'Se mandar num grupo, o link chega no privado e já abre nele.',
     back: 'Voltar ao início',
   },
@@ -36,7 +37,8 @@ const texts = {
       advice:
         'Too many attempts in a row. Wait a minute and open the link again, or ask for another:',
     },
-    slash: 'On Discord and Telegram, /login',
+    comma: 'On WhatsApp',
+    slash: 'On Discord and Telegram',
     inGroup: 'If you send it in a group, the link arrives in private and opens that group.',
     back: 'Back to the home page',
   },
@@ -57,13 +59,15 @@ export async function loginLoader() {
 export default function Login() {
   const { refusal } = useLoaderData<typeof loginLoader>();
   const language = useLanguage();
-  const { slash, inGroup, back, ...reasons } = texts[language];
+  const { comma, slash, inGroup, back, ...reasons } = texts[language];
   const { title, advice } = reasons[refusal];
   return (
     <Message title={title} icon={refusal === 'none' ? 'key' : 'warning'} program="gear">
       <p>{advice}</p>
       <p className="terminal">
         <b>,login</b>
+        <small>{comma}</small>
+        <b>/login</b>
         <small>{slash}</small>
       </p>
       <p>{inGroup}</p>
