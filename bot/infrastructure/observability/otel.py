@@ -32,6 +32,7 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.trace import Span
 
 from bot.infrastructure.bug_report.trail_capture import TrailSpanProcessor
+from bot.infrastructure.observability.database_timings import time_redis
 from bot.infrastructure.observability.runtime_metrics import register_process_gauges
 from bot.infrastructure.observability.self_time import SelfTimeProcessor
 from bot.settings import Settings
@@ -74,6 +75,7 @@ def _instrument(app: 'FastAPI') -> None:
         request_hook=_annotate_request, async_request_hook=_annotate_request_async
     )
     AioPikaInstrumentor().instrument()  # type: ignore[union-attr]
+    time_redis()
 
 
 def _annotate_request(span: Span, request: RequestInfo) -> None:
