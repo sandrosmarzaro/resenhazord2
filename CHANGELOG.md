@@ -2,6 +2,39 @@
 
 <!-- version list -->
 
+## v2.38.0 (2026-12-28)
+
+### Feat
+
+- **web**: bring the group panel to English
+- **chat**: let a visitor run 100 commands a day
+- **birthday**: name people in ,niver without mentioning them
+- **gateway**: keep the names of who writes in a group for 90 days
+- **stats**: count private chats and the site in the public ranking
+
+### Fix
+
+- **broker**: give up on a cancel without closing its channel
+- **announcements**: keep a new moment set while the old one gives up
+- **broker**: stop every consumer and expire an unused reply queue
+- **architecture**: count a method that returns many of its class
+- **gateway**: try again a name that could not be saved
+- **commands**: run a command only after a comma
+
+### Refactor
+
+- **platforms**: bring the last classes inside the method limit
+- **broker**: split the broker and the WhatsApp port by role
+- **chats**: save every config change through one method
+- **domain**: split the reply, the registry and the mention lists
+- **infra**: split the HTTP client and the databases
+- **domain**: bring seven classes inside the method limit
+- **gateway**: type each request from the core by its method
+- **stores**: split the announcement, curation and flag stores by role
+- **architecture**: move the agent's turn to the application layer
+- **architecture**: give the usage and chat services their ports
+- **broker**: write the caught errors in the except
+
 ## v2.37.0 (2026-12-27)
 
 ### Feat
