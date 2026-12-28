@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from bot.application.chats.config_service import is_on
-from bot.domain.models.chats.chat_config import ChatConfig, ChatKey
+from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, CommandToggle, Unblock
 from bot.domain.models.command.config import Category, CommandScope
 from bot.domain.models.people.blocked_member import BlockedMember
 from bot.domain.services.config.togglable_commands import TogglableCommands
@@ -49,10 +49,7 @@ class ChatSettings:
         name = self._commands.name_of(command)
         if name is None:
             raise UnknownCommandError(command)
-        if enabled is None:
-            await self.store.clear_override(key, name)
-            return
-        await self.store.set_override(key, name, enabled=enabled)
+        await self.store.apply(key, CommandToggle(name, enabled))
 
     async def unblock(self, key: ChatKey, member: str) -> None:
-        await self.store.unblock_members(key, [BlockedMember(key=member)])
+        await self.store.apply(key, Unblock((BlockedMember(key=member),)))

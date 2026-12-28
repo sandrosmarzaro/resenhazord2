@@ -1,25 +1,13 @@
-from collections.abc import Sequence
 from typing import Protocol
 
-from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy
+from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ConfigChange
 from bot.domain.models.chats.switches import Maintenance, Switches
-from bot.domain.models.people.blocked_member import BlockedMember
 
 
 class ConfigStorePort(Protocol):
     async def load(self, platform: str, native_id: str) -> ChatConfig: ...
 
-    async def set_override(self, key: ChatKey, command_name: str, *, enabled: bool) -> None: ...
-
-    async def clear_override(self, key: ChatKey, command_name: str) -> None: ...
-
-    async def set_policy(self, key: ChatKey, policy: ChatPolicy) -> None: ...
-
-    async def set_dev_admin(self, key: ChatKey, *, enabled: bool) -> None: ...
-
-    async def block_members(self, key: ChatKey, members: Sequence[BlockedMember]) -> None: ...
-
-    async def unblock_members(self, key: ChatKey, members: Sequence[BlockedMember]) -> None: ...
+    async def apply(self, key: ChatKey, change: ConfigChange) -> None: ...
 
 
 class SwitchStorePort(Protocol):

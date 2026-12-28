@@ -36,7 +36,7 @@ FORBIDDEN = frozendict(
 )
 CONSTANT_NAME = re.compile(r'_?[A-Z][A-Z0-9_]+')
 SUPPRESSION = re.compile(r'#\s*(noqa|type:|fmt:|pragma|nosec)')
-PROPERTIES = frozenset({'property', 'cached_property'})
+PROPERTIES = frozenset({'property', 'cached_property', 'setter'})
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
@@ -130,7 +130,7 @@ def _is_behavior(item: ast.stmt, owner: ast.ClassDef) -> bool:
     """A public method. A property is data, and a constructor makes the object."""
     if not isinstance(item, FUNCTIONS) or item.name.startswith('_'):
         return False
-    decorators = {ast.unparse(decorator) for decorator in item.decorator_list}
+    decorators = {ast.unparse(one).rpartition('.')[2] for one in item.decorator_list}
     if decorators & PROPERTIES:
         return False
     returned = ast.walk(item.returns) if item.returns else ()

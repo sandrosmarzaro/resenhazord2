@@ -10,6 +10,7 @@ from starlette.datastructures import State
 
 from bot.application.agent.curation import Curation
 from bot.application.chats.chat_directory import ChatDirectory
+from bot.application.chats.chat_refresh import keep_refreshed
 from bot.application.chats.people import People
 from bot.application.commands.switchable_commands import SwitchableCommands
 from bot.application.usage.usage_copy import copy_hourly
@@ -63,7 +64,7 @@ async def lifespan(settings: Settings, fastapi_app: FastAPI) -> AsyncIterator[No
         asyncio.create_task(sweep_media(spool)),
         asyncio.create_task(state.curation.run()),
         asyncio.create_task(switches.run()),
-        asyncio.create_task(runtime.chats.run()),
+        asyncio.create_task(keep_refreshed(runtime.chats)),
         asyncio.create_task(runtime.announcements.announcer.run()),
         asyncio.create_task(runtime.announcements.run()),
         asyncio.create_task(copy_hourly(*copies)),

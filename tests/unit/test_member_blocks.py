@@ -1,6 +1,6 @@
 import pytest
 
-from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatType
+from bot.domain.models.chats.chat_config import Block, ChatConfig, ChatKey, ChatType, Unblock
 from bot.domain.models.people.blocked_member import BlockedMember
 from bot.domain.services.config.member_blocks import MemberBlocks
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
@@ -49,16 +49,16 @@ class TestBlock:
     async def test_a_lid_mention_stores_the_phone_number_too(self, blocks, store, lid_group):
         await blocks.apply(group_data(LID), 'bloquear', lid_group)
 
-        store.block_members.assert_awaited_once_with(
-            group_key(), [BlockedMember(key=PN, alt_key=LID)]
+        store.apply.assert_awaited_once_with(
+            group_key(), Block((BlockedMember(key=PN, alt_key=LID),))
         )
 
     @pytest.mark.anyio
     async def test_a_phone_number_mention_stores_the_lid_too(self, blocks, store, lid_group):
         await blocks.apply(group_data(PN), 'bloquear', lid_group)
 
-        store.block_members.assert_awaited_once_with(
-            group_key(), [BlockedMember(key=PN, alt_key=LID)]
+        store.apply.assert_awaited_once_with(
+            group_key(), Block((BlockedMember(key=PN, alt_key=LID),))
         )
 
     @pytest.mark.anyio
@@ -69,7 +69,7 @@ class TestBlock:
 
         await blocks.apply(group_data(absent), 'bloquear', lid_group)
 
-        store.block_members.assert_awaited_once_with(group_key(), [BlockedMember(key=absent)])
+        store.apply.assert_awaited_once_with(group_key(), Block((BlockedMember(key=absent),)))
 
     @pytest.mark.anyio
     async def test_replies_mentioning_the_member(self, blocks, lid_group):
@@ -83,7 +83,7 @@ class TestBlock:
         reply = await blocks.apply(group_data(PN, ADMIN_PN), 'bloquear', lid_group)
 
         assert reply.content.text == '🙅 Admin não pode ser bloqueado.'
-        store.block_members.assert_not_called()
+        store.apply.assert_not_called()
 
     @pytest.mark.anyio
     async def test_without_a_mention_asks_for_one(self, blocks, store, lid_group):
@@ -91,7 +91,7 @@ class TestBlock:
 
         assert reply.content.text == NO_TARGET
         lid_group.group_metadata.assert_not_called()
-        store.block_members.assert_not_called()
+        store.apply.assert_not_called()
 
 
 class TestUnblock:
@@ -99,7 +99,7 @@ class TestUnblock:
     async def test_lifts_the_member_by_the_mentioned_form(self, blocks, store, lid_group):
         reply = await blocks.apply(group_data(LID), 'desbloquear', lid_group)
 
-        store.unblock_members.assert_awaited_once_with(group_key(), [BlockedMember(key=LID)])
+        store.apply.assert_awaited_once_with(group_key(), Unblock((BlockedMember(key=LID),)))
         assert reply.content.text == '✅ @123456789012345 liberado.'
 
     @pytest.mark.anyio
@@ -107,7 +107,7 @@ class TestUnblock:
         reply = await blocks.apply(group_data(), 'desbloquear', lid_group)
 
         assert reply.content.text == NO_TARGET
-        store.unblock_members.assert_not_called()
+        store.apply.assert_not_called()
 
 
 class TestList:
@@ -136,7 +136,7 @@ class TestUnsupported:
         reply = await blocks.apply(data, 'bloquear', mock_whatsapp)
 
         assert reply.content.text == UNSUPPORTED
-        store.block_members.assert_not_called()
+        store.apply.assert_not_called()
 
     @pytest.mark.anyio
     async def test_a_private_chat(self, blocks, mock_whatsapp):

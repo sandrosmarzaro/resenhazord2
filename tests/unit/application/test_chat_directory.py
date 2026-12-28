@@ -4,6 +4,7 @@ from uuid import UUID
 import pytest
 
 from bot.application.chats.chat_directory import ChatDirectory, ChatUnavailableError
+from bot.application.chats.chat_refresh import keep_refreshed, refresh_all
 from bot.domain.models.chats.known_chat import KnownChat
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.database.chat_store import SqlChatStore
@@ -73,7 +74,7 @@ class TestRefresh:
     async def test_tells_which_platforms_did_not_answer(self, directory, mocker):
         directory.register(Platform.WHATSAPP, mocker.AsyncMock(side_effect=OSError), mocker.Mock())
 
-        assert await directory.refresh_all() == [Platform.WHATSAPP]
+        assert await refresh_all(directory) == [Platform.WHATSAPP]
 
 
 class TestLeave:
@@ -115,7 +116,7 @@ class TestRun:
             await ticks.get()
 
         mocker.patch('bot.application.chats.chat_directory.asyncio.sleep', tick)
-        running = asyncio.create_task(directory.run())
+        running = asyncio.create_task(keep_refreshed(directory))
         await slept.get()
         assert lister.await_count == 1
 
@@ -146,7 +147,7 @@ class TestRun:
         lister.side_effect = connect_another
         mocker.patch('bot.application.chats.chat_directory.asyncio.sleep', sleep_forever)
 
-        running = asyncio.create_task(directory.run())
+        running = asyncio.create_task(keep_refreshed(directory))
         await asyncio.wait(
             [running, asyncio.create_task(slept.wait())], return_when='FIRST_COMPLETED'
         )

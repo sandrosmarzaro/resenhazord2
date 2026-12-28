@@ -11,7 +11,7 @@ from bot.data.bot.block_replies import (
     UNSUPPORTED,
 )
 from bot.domain.builders.reply import Reply
-from bot.domain.models.chats.chat_config import ChatKey, ChatType
+from bot.domain.models.chats.chat_config import Block, ChatKey, ChatType, Unblock
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Platform
 from bot.domain.models.contents.message import BotMessage
@@ -51,8 +51,8 @@ class MemberBlocks:
         entries = [self._entry(metadata['participants'], jid) for jid in mentioned]
         if any(entry.get('admin') for entry in entries):
             return Reply.to(data).text(ADMIN_REFUSED)
-        members = [BlockedMember.of_participant(entry) for entry in entries]
-        await self._store.block_members(self._key(data), members)
+        members = tuple(BlockedMember.of_participant(entry) for entry in entries)
+        await self._store.apply(self._key(data), Block(members))
         return self._mentioning(data, BLOCKED, mentioned)
 
     async def _unblock(self, data: CommandData, _whatsapp: WhatsAppPort) -> BotMessage:
@@ -60,8 +60,8 @@ class MemberBlocks:
         mentioned = normalize_jids(data.mentioned_jids)
         if not mentioned:
             return Reply.to(data).text(NO_TARGET)
-        members = [BlockedMember(key=jid) for jid in mentioned]
-        await self._store.unblock_members(self._key(data), members)
+        members = tuple(BlockedMember(key=jid) for jid in mentioned)
+        await self._store.apply(self._key(data), Unblock(members))
         return self._mentioning(data, UNBLOCKED, mentioned)
 
     async def _list(self, data: CommandData, _whatsapp: WhatsAppPort) -> BotMessage:
