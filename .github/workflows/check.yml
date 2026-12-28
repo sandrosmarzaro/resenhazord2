@@ -317,19 +317,20 @@ jobs:
       - run: uv run task architecture
 
   mutation-py:
-    name: Python mutation testing (${{ matrix.part }}/8)
+    name: Python mutation testing (${{ matrix.part }}/12)
     runs-on: ubuntu-latest
     # A runner tests about two mutants a second, and a big release has over 10,000.
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     needs: changes
     # Release and hotfix PRs only, so one run covers every module changed since the
     # last release instead of adding up to 12 minutes to each feature PR. mutmut runs
     # the suite itself as its baseline, so it starts beside the tests, not after them.
     if: github.base_ref == 'main' && needs.changes.outputs.python == 'true'
-    timeout-minutes: 30
+    # A change to the command base or its parser runs almost every test for each mutant.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
@@ -351,7 +352,7 @@ jobs:
           # makes mutmut abort when a data file is the only changed mutable file.
           # Keep this list in sync with do_not_mutate in setup.cfg.
           EXCLUDE='^bot/(infrastructure|adapters|ports|data|composition)/|^bot/(main|settings)\.py$|^bot/domain/services/outside/discord\.py$'
-          CHANGED=$(git diff --name-only "origin/$BASE_REF...HEAD" -- 'bot/**.py' | { grep -vE "$EXCLUDE" || true; } | awk -v part="$PART" 'NR % 8 == part % 8')
+          CHANGED=$(git diff --name-only "origin/$BASE_REF...HEAD" -- 'bot/**.py' | { grep -vE "$EXCLUDE" || true; } | awk -v part="$PART" 'NR % 12 == part % 12')
           if [ -z "$CHANGED" ]; then
             echo "No mutable Python files changed for this part, skipping mutation testing"
             echo "SKIP_MUTMUT=true" >> "$GITHUB_ENV"

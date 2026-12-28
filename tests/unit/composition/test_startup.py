@@ -206,7 +206,8 @@ class TestLifespan:
         copied = asyncio.Event()
         mocker.patch.object(UsageCounter, 'copy', side_effect=copied.set)
         command = OiCommand()
-        startup.register_all_commands.return_value.registry.commands = [command]
+        registry = startup.register_all_commands.return_value.registry
+        mocker.patch.object(registry, 'commands', [command])
         fastapi_app = FastAPI()
 
         async with startup.lifespan(settings, fastapi_app), asyncio.timeout(5):
@@ -221,9 +222,10 @@ class TestLifespan:
         record.assert_called_once_with('d20', None)
 
     @pytest.mark.anyio
-    async def test_counts_nothing_without_redis(self, settings):
+    async def test_counts_nothing_without_redis(self, settings, mocker):
         command = OiCommand()
-        startup.register_all_commands.return_value.registry.commands = [command]
+        registry = startup.register_all_commands.return_value.registry
+        mocker.patch.object(registry, 'commands', [command])
         fastapi_app = FastAPI()
 
         async with startup.lifespan(settings, fastapi_app):
