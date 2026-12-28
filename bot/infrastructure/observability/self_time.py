@@ -23,14 +23,14 @@ from bot.domain.shared.busy_time import busy_time
 class SelfTimeProcessor(SpanProcessor):
     NS_PER_MS = 1_000_000
     DEFAULT_KIND = 'io'
-    BUCKETS_MS = (5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000, 60000, 120000)
 
     def __init__(self, meter: Meter) -> None:
         self._histogram = meter.create_histogram(
             'span.self_time',
             unit='ms',
             description='Span duration minus the union of its awaited children',
-            explicit_bucket_boundaries_advisory=self.BUCKETS_MS,
+            # Only the sum is read, and each bucket is one more series per span name.
+            explicit_bucket_boundaries_advisory=(),
         )
         # Spans end on worker threads too (to_thread), so the open-span table is shared.
         self._lock = threading.Lock()

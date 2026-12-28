@@ -22,9 +22,9 @@ def tracer(reader):
     return provider.get_tracer('test')
 
 
-def _self_times(reader) -> dict[tuple[str, str], float]:
+def _points(reader) -> list:
     data = reader.get_metrics_data()
-    points = [
+    return [
         point
         for resource in data.resource_metrics
         for scope in resource.scope_metrics
@@ -32,9 +32,12 @@ def _self_times(reader) -> dict[tuple[str, str], float]:
         if metric.name == 'span.self_time'
         for point in metric.data.data_points
     ]
+
+
+def _self_times(reader) -> dict[tuple[str, str], float]:
     return {
         (point.attributes['span.name'], point.attributes['work.kind']): point.sum
-        for point in points
+        for point in _points(reader)
     }
 
 
@@ -45,6 +48,11 @@ def _child(tracer, parent, name, start, end, **attributes):
 
 
 class TestSelfTime:
+    def test_a_span_costs_a_single_bucket(self, tracer, reader):
+        tracer.start_span('GET', start_time=0).end(end_time=300 * MS)
+
+        assert [len(point.bucket_counts) for point in _points(reader)] == [1]
+
     def test_leaf_span_self_time_is_its_duration(self, tracer, reader):
         tracer.start_span('GET', start_time=0).end(end_time=300 * MS)
 
