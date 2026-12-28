@@ -89,6 +89,7 @@ class TestStartStop:
 
         cast('Any', bot._app.initialize).assert_called_once()
         cast('Any', bot._app.start).assert_called_once()
+        assert bot.client is bot._app.bot
         cast('Any', updater_mock.start_polling).assert_called_once()
 
     @pytest.mark.anyio
