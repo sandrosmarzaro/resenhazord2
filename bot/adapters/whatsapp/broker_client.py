@@ -1,11 +1,7 @@
 """WhatsApp operations over the broker.
 
-Writes are fire-and-forget actions published as ``wa.action.<method>`` (the gateway
-consumes and applies them via Baileys); only their *failure to publish* is observable,
-which matches how the commands use them (they check whether the call threw, not its
-return value). Reads (group_list, group_metadata, on_whatsapp) are RPCs published as
-``wa.rpc.<method>``. Both keys go through resenhazord.commands to the gateway's
-``wa_actions`` and ``wa_rpc`` queues (ADR 0017).
+An action is published as ``wa.action.<method>`` and the gateway applies it, so only a
+failure to publish is seen here. A lookup is a call to ``wa.rpc.<method>`` (ADR 0017).
 """
 
 import asyncio
@@ -14,77 +10,74 @@ import json
 from typing import Any, ClassVar
 
 from bot.data.platform.broker_topology import COMMANDS_EXCHANGE
-from bot.domain.exceptions import GatewayTimeoutError, MediaUnavailableError
-from bot.ports.platform.broker_port import BrokerPort
+from bot.domain.exceptions import GatewayTimeoutError
+from bot.ports.platform.broker_port import BrokerPort, RpcPort
+from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 
-class BrokerWhatsAppClient:
-    ACTION_KEY_PREFIX: ClassVar[str] = 'wa.action.'
-    RPC_KEY_PREFIX: ClassVar[str] = 'wa.rpc.'
-    RPC_TIMEOUT_SECONDS: ClassVar[float] = 30.0
-    MEDIA_UNAVAILABLE_MESSAGE: ClassVar[str] = '❌ Não consegui baixar essa mídia.'
+def broker_whatsapp(messages: BrokerPort, rpc: RpcPort) -> WhatsAppPort:
+    return WhatsAppPort(BrokerLookups(rpc), BrokerActions(messages), BrokerProfile(messages))
 
-    def __init__(self, broker: BrokerPort) -> None:
-        self._broker = broker
+
+class BrokerLookups:
+    KEY_PREFIX: ClassVar[str] = 'wa.rpc.'
+    TIMEOUT_SECONDS: ClassVar[float] = 30.0
+
+    def __init__(self, rpc: RpcPort) -> None:
+        self._rpc = rpc
 
     async def on_whatsapp(self, jids: list[str]) -> list[dict]:
-        return (await self._rpc('on_whatsapp', jids=jids)).get('results', [])
+        return (await self._ask('on_whatsapp', jids=jids)).get('results', [])
 
     async def group_metadata(self, jid: str) -> dict:
-        return await self._rpc('group_metadata', jid=jid)
+        return await self._ask('group_metadata', jid=jid)
 
     async def group_list(self) -> list[dict]:
-        return (await self._rpc('group_list'))['groups']
+        return (await self._ask('group_list'))['groups']
 
-    async def group_leave(self, jid: str) -> None:
-        await self._publish('group_leave', jid=jid)
-
-    async def download_media(self, message_id: str, source: str) -> bytes:
-        # The gateway already failed to download it, so asking again can't succeed.
-        raise MediaUnavailableError(
-            self.MEDIA_UNAVAILABLE_MESSAGE, detail=f'media not inlined: {message_id}/{source}'
-        )
-
-    async def _rpc(self, method: str, **data: Any) -> dict:
+    async def _ask(self, method: str, **data: Any) -> dict:
         request = json.dumps({'method': method, **data}).encode()
         # A reply that never comes takes the retry route, and the command runs again later.
         try:
-            async with asyncio.timeout(self.RPC_TIMEOUT_SECONDS):
-                reply = await self._broker.rpc_call(
-                    COMMANDS_EXCHANGE, self.RPC_KEY_PREFIX + method, request
-                )
+            async with asyncio.timeout(self.TIMEOUT_SECONDS):
+                reply = await self._rpc.call(COMMANDS_EXCHANGE, self.KEY_PREFIX + method, request)
         except TimeoutError as error:
             raise GatewayTimeoutError(method) from error
         return json.loads(reply)
 
+
+class BrokerActions:
+    def __init__(self, messages: BrokerPort) -> None:
+        self._messages = messages
+
+    async def send_message(self, jid: str, content: dict, options: dict | None = None) -> None:
+        await _act(self._messages, 'send_message', jid=jid, content=content, options=options)
+
     async def group_participants_update(
         self, jid: str, participants: list[str], action: str
-    ) -> list[dict]:
-        await self._publish(
-            'group_participants_update', jid=jid, participants=participants, action=action
-        )
-        return []
+    ) -> None:
+        change = {'jid': jid, 'participants': participants, 'action': action}
+        await _act(self._messages, 'group_participants_update', **change)
 
-    async def send_message(self, jid: str, content: dict, options: dict | None = None) -> dict:
-        await self._publish('send_message', jid=jid, content=content, options=options)
-        return {}
+    async def group_leave(self, jid: str) -> None:
+        await _act(self._messages, 'group_leave', jid=jid)
+
+
+class BrokerProfile:
+    def __init__(self, messages: BrokerPort) -> None:
+        self._messages = messages
 
     async def update_profile_picture(self, jid: str, image: bytes) -> None:
-        await self._publish(
-            'update_profile_picture', jid=jid, image=base64.b64encode(image).decode()
-        )
+        picture = base64.b64encode(image).decode()
+        await _act(self._messages, 'update_profile_picture', jid=jid, image=picture)
 
     async def group_update_subject(self, jid: str, subject: str) -> None:
-        await self._publish('group_update_subject', jid=jid, subject=subject)
+        await _act(self._messages, 'group_update_subject', jid=jid, subject=subject)
 
     async def group_update_description(self, jid: str, description: str) -> None:
-        await self._publish('group_update_description', jid=jid, description=description)
+        await _act(self._messages, 'group_update_description', jid=jid, description=description)
 
-    async def send_presence_update(self, presence_type: str, jid: str) -> None:
-        await self._publish('send_presence_update', type=presence_type, jid=jid)
 
-    async def _publish(self, method: str, **data: Any) -> None:
-        action = {'method': method, **data}
-        await self._broker.publish(
-            COMMANDS_EXCHANGE, self.ACTION_KEY_PREFIX + method, json.dumps(action).encode()
-        )
+async def _act(messages: BrokerPort, method: str, **data: Any) -> None:
+    body = json.dumps({'method': method, **data}).encode()
+    await messages.publish(COMMANDS_EXCHANGE, f'wa.action.{method}', body)

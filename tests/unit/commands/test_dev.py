@@ -20,7 +20,7 @@ def command(mock_service, mock_whatsapp):
 
 @pytest.fixture
 def lid_group(mock_whatsapp):
-    mock_whatsapp.group_metadata.return_value = {
+    mock_whatsapp.lookups.group_metadata.return_value = {
         'participants': [{'id': '999@lid'}, {'id': LID, 'phoneNumber': PHONE}]
     }
 
@@ -119,7 +119,7 @@ class TestAdd:
         await command.run(data)
 
         mock_service.add.assert_awaited_once_with(data.mentioned_jids)
-        mock_whatsapp.group_metadata.assert_not_called()
+        mock_whatsapp.lookups.group_metadata.assert_not_called()
 
     @pytest.mark.anyio
     async def test_add_no_mention(self, command, mock_service):

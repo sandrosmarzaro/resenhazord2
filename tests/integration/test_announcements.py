@@ -13,7 +13,7 @@ from bot.domain.models.chats.announcement import (
     DeliveryStatus,
     StopReason,
 )
-from bot.domain.models.chats.chat_config import ChatKey, ChatPolicy, ChatType
+from bot.domain.models.chats.chat_config import ChatKey, ChatPolicy, ChatType, CommandToggle
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.announcements.audience_store import SqlAudienceStore
@@ -82,15 +82,15 @@ async def audited():
 class TestAudience:
     @pytest.mark.anyio
     async def test_a_group_is_out_once_it_turns_announcements_off(self, announcements):
-        await SqlConfigStore().set_override(group('1@g.us'), 'avisos', enabled=False)
+        await SqlConfigStore().apply(group('1@g.us'), CommandToggle('avisos', enabled=False))
 
         assert [target.native_id for target in await audience()] == ['2@g.us']
 
     @pytest.mark.anyio
     async def test_follows_what_the_group_policy_shows(self, announcements):
         for native_id in ('1@g.us', '2@g.us'):
-            await SqlConfigStore().set_policy(group(native_id), ChatPolicy.CURATED)
-        await SqlConfigStore().set_override(group('1@g.us'), 'avisos', enabled=True)
+            await SqlConfigStore().apply(group(native_id), ChatPolicy.CURATED)
+        await SqlConfigStore().apply(group('1@g.us'), CommandToggle('avisos', enabled=True))
 
         assert [target.native_id for target in await audience()] == ['1@g.us']
 
@@ -159,7 +159,7 @@ class TestDelivery:
     async def test_who_turned_it_off_after_the_start_is_skipped(self, announcements, deliveries):
         await start(announcements)
         for native_id in ('1@g.us', '2@g.us'):
-            await SqlConfigStore().set_override(group(native_id), 'avisos', enabled=False)
+            await SqlConfigStore().apply(group(native_id), CommandToggle('avisos', enabled=False))
 
         assert await deliveries.queue.claim(Platform.WHATSAPP, 'id') is None
 

@@ -105,7 +105,7 @@ class CommandGate:
         return self._switches.current.off(name, data.platform or Platform.WHATSAPP)
 
     async def _told_once(self, reason: str, text: str, data: CommandData) -> Rejection:
-        first = await self._switches.first_notice(reason, data)
+        first = await self._config.notices.is_first(reason, data)
         return Rejection(reason, text if first else '')
 
     async def _is_blocked(self, data: CommandData) -> bool:

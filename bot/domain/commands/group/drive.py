@@ -108,7 +108,7 @@ class DriveCommand(Command):
                 ]
             target_channel = await self.discord.create_channel(channel, category_channel['id'])
 
-        buffer = await self._get_media(data)
+        buffer = self._media(data)
 
         if not data.media_type:
             return [Reply.to(data).text('Tipo de mídia não identificado.')]

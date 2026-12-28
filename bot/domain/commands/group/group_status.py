@@ -56,7 +56,7 @@ class GroupStatusCommand(Command):
         content = self.MEDIA_CONTENTS.get(data.media_type or '')
         if content is None:
             return [Reply.to(data).text(self.UNSUPPORTED_MEDIA)]
-        buffer = await self._get_media(data)
+        buffer = self._media(data)
         return [self._status(data, content(buffer, caption))]
 
     @staticmethod

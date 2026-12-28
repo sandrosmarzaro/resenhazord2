@@ -38,7 +38,7 @@ class BanCommand(Command):
         return 'Remove aleatoriamente um ou especificamente um ou mais participantes do grupo.'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        metadata = await self.whatsapp.group_metadata(data.jid)
+        metadata = await self.whatsapp.lookups.group_metadata(data.jid)
         participants = metadata['participants']
         owner = metadata.get('owner')
 
@@ -63,7 +63,7 @@ class BanCommand(Command):
             return [Reply.to(data).text(self.NOBODY_LEFT_MSG)]
         target = random.choice(candidates)
         try:
-            await self.whatsapp.group_participants_update(data.jid, [target], 'remove')
+            await self.whatsapp.actions.group_participants_update(data.jid, [target], 'remove')
         except Exception:
             logger.exception('ban_random_error', jid=data.jid)
             return []
@@ -84,7 +84,7 @@ class BanCommand(Command):
             if jid == owner and owner_is_admin:
                 continue
             try:
-                await self.whatsapp.group_participants_update(data.jid, [jid], 'remove')
+                await self.whatsapp.actions.group_participants_update(data.jid, [jid], 'remove')
             except Exception:
                 logger.exception('ban_mentioned_error', jid=data.jid, target=jid)
                 continue

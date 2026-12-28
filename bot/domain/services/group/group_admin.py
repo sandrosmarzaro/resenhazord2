@@ -45,7 +45,7 @@ class GroupAdminService:
             return data.is_admin
         if data.platform != Platform.WHATSAPP or whatsapp is None:
             return False
-        metadata = await whatsapp.group_metadata(data.jid)
+        metadata = await whatsapp.lookups.group_metadata(data.jid)
         return is_sender_admin(data, metadata['participants'])
 
     async def _is_trusted_dev(self, data: CommandData) -> bool:

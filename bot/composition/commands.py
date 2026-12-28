@@ -10,6 +10,7 @@ from bot.application.chats.chat_settings import ChatSettings
 from bot.application.chats.config_service import ConfigService
 from bot.application.chats.group_names import GroupNames
 from bot.application.chats.live_roles import LiveRoles
+from bot.application.commands.away_notices import AwayNotices
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.bot_switches import BotSwitches
 from bot.composition.agent import build_agent_graph, curation_capture
@@ -86,7 +87,9 @@ def register_all_commands(
     return BotCore(
         agent,
         executions,
-        ConfigService(config_store, BotSwitches(SqlSwitchStore(), redis_client(settings))),
+        ConfigService(
+            config_store, BotSwitches(SqlSwitchStore()), AwayNotices(redis_client(settings))
+        ),
         registry,
         LiveRoles(GroupAdminService(config_store, MongoDevCheck())),
         ChatSettings(config_store, TogglableCommands(registry)),

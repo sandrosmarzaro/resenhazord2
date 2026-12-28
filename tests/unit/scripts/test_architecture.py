@@ -54,6 +54,7 @@ class TestRules:
                     'domain/a.py': (
                         'class Wide:\n'
                         '    @property\n    def size(self) -> int: ...\n'
+                        '    @size.setter\n    def size(self, size: int) -> None: ...\n'
                         '    @classmethod\n    def of(cls) -> Wide | None: ...\n'
                         '    @classmethod\n    def new(cls) -> Self: ...\n'
                         '    @classmethod\n    def every(cls) -> list[Self]: ...\n'

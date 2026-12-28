@@ -7,4 +7,4 @@ class GroupWelcomeService:
         self._whatsapp = whatsapp
 
     async def run(self, data: dict) -> None:
-        await self._whatsapp.send_message(data['id'], {'text': WHATSAPP_WELCOME})
+        await self._whatsapp.actions.send_message(data['id'], {'text': WHATSAPP_WELCOME})

@@ -29,7 +29,7 @@ async def link(redis_url, rabbitmq_url, broker):
     redis = Redis.from_url(redis_url)
     await redis.flushdb()
     link = WhatsAppLink(redis, rabbitmq_url)
-    await SessionEventConsumer(broker, link).start()
+    await SessionEventConsumer(broker.messages, link).start()
     yield link
     await redis.aclose()
 
@@ -44,7 +44,7 @@ def alert_query() -> str:
 async def _tell(broker: RabbitBroker, event: str, **fields: str) -> None:
     # As the gateway's SessionLink publishes it.
     body = json.dumps({'event': event, 'at': AT, **fields}).encode()
-    await broker.publish(EVENTS_EXCHANGE, f'whatsapp.{event}', body)
+    await broker.messages.publish(EVENTS_EXCHANGE, f'whatsapp.{event}', body)
 
 
 async def _until(link: WhatsAppLink, status: LinkStatus) -> None:
@@ -82,7 +82,7 @@ class TestEvents:
     async def test_a_strange_event_does_not_stop_the_next(self, broker, link):
         with capture_logs() as logs:
             await _tell(broker, 'from_the_future')
-            await broker.publish(EVENTS_EXCHANGE, 'whatsapp.broken', b'{}')
+            await broker.messages.publish(EVENTS_EXCHANGE, 'whatsapp.broken', b'{}')
             await _tell(broker, 'session_open')
             await _until(link, LinkStatus.OPEN)
 

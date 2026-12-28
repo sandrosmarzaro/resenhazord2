@@ -24,7 +24,7 @@ class TestCommandPathOverBroker:
 
         broker = RabbitBroker()
         await broker.connect(rabbitmq_url)
-        await CommandConsumer(broker, handler, ExecutionStore(None)).start()
+        await CommandConsumer(broker.messages, handler, ExecutionStore(None)).start()
 
         replies: list[bytes] = []
         replied = asyncio.Event()
@@ -33,10 +33,12 @@ class TestCommandPathOverBroker:
             replies.append(delivery.body)
             replied.set()
 
-        await broker.consume(REPLIES_QUORUM_QUEUE, capture)
+        await broker.messages.consume(REPLIES_QUORUM_QUEUE, capture)
 
         envelope = {'id': 'corr-1', 'data': {'text': 'ping', 'jid': 'g@g.us', 'sender_jid': 'u@s'}}
-        await broker.publish(COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY, json.dumps(envelope).encode())
+        await broker.messages.publish(
+            COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY, json.dumps(envelope).encode()
+        )
 
         async with asyncio.timeout(10):
             await replied.wait()

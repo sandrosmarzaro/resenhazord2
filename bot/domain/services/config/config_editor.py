@@ -1,7 +1,16 @@
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import ClassVar
 
-from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
+from bot.data.bot.config_replies import DEV_REPLIES, TOGGLED
+from bot.domain.models.chats.chat_config import (
+    ChatConfig,
+    ChatKey,
+    ChatPolicy,
+    ChatType,
+    CommandToggle,
+    DevAccess,
+)
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.services.config.togglable_commands import TogglableCommands
 from bot.ports.storage.config_store_port import ConfigStorePort
@@ -18,12 +27,6 @@ class ConfigEditor:
     _INVALID: ClassVar[str] = '❓ Não reconheço *{token}* como comando ou tipo configurável.'
     _UNKNOWN_POLICY: ClassVar[str] = '❓ Política inválida. Use *open* ou *curated*.'
     _DEV_STATES: ClassVar[frozendict[str, bool]] = frozendict({'on': True, 'off': False})
-    _DEV_REPLIES: ClassVar[frozendict[bool, str]] = frozendict(
-        {
-            True: '✅ Devs podem configurar o bot neste grupo.',
-            False: '🚫 Devs voltam a precisar ser admin aqui.',
-        }
-    )
     _UNKNOWN_DEV_STATE: ClassVar[str] = '❓ Use *,config dev on* ou *,config dev off*.'
     _DEV_STATUS: ClassVar[str] = '🛠️ Devs podem configurar o bot aqui'
 
@@ -35,9 +38,9 @@ class ConfigEditor:
         self._store = store
         self._commands = commands
         self._verbs: dict[str, Handler] = {
-            'on': self._enable,
-            'off': self._disable,
-            'reset': self._reset,
+            'on': partial(self._toggle, enabled=True),
+            'off': partial(self._toggle, enabled=False),
+            'reset': partial(self._toggle, enabled=None),
             'policy': self._set_policy,
             'dev': self._set_dev_admin,
         }
@@ -52,45 +55,27 @@ class ConfigEditor:
         argument = tokens[1] if len(tokens) > 1 else ''
         return await handler(data, argument)
 
-    async def _enable(self, data: CommandData, token: str) -> str:
-        return await self._write_override(data, token, enabled=True, label='✅ Ativado')
-
-    async def _disable(self, data: CommandData, token: str) -> str:
-        return await self._write_override(data, token, enabled=False, label='🚫 Desativado')
-
-    async def _write_override(
-        self, data: CommandData, token: str, *, enabled: bool, label: str
-    ) -> str:
+    async def _toggle(self, data: CommandData, token: str, *, enabled: bool | None) -> str:
         targets = self._commands.resolve(token)
         if not targets:
             return self._INVALID.format(token=token)
-        key = self._key(data)
         for name in targets:
-            await self._store.set_override(key, name, enabled=enabled)
-        return f'{label}: {", ".join(targets)}'
-
-    async def _reset(self, data: CommandData, token: str) -> str:
-        targets = self._commands.resolve(token)
-        if not targets:
-            return self._INVALID.format(token=token)
-        key = self._key(data)
-        for name in targets:
-            await self._store.clear_override(key, name)
-        return f'↩️ Resetado ao padrão: {", ".join(targets)}'
+            await self._store.apply(self._key(data), CommandToggle(name, enabled))
+        return f'{TOGGLED[enabled]}: {", ".join(targets)}'
 
     async def _set_policy(self, data: CommandData, token: str) -> str:
         if token.lower() not in ChatPolicy.__members__.values():
             return self._UNKNOWN_POLICY
         policy = ChatPolicy(token.lower())
-        await self._store.set_policy(self._key(data), policy)
+        await self._store.apply(self._key(data), policy)
         return f'⚙️ Política deste chat: *{policy.value}*'
 
     async def _set_dev_admin(self, data: CommandData, token: str) -> str:
         enabled = self._DEV_STATES.get(token.lower())
         if enabled is None:
             return self._UNKNOWN_DEV_STATE
-        await self._store.set_dev_admin(self._key(data), enabled=enabled)
-        return self._DEV_REPLIES[enabled]
+        await self._store.apply(self._key(data), DevAccess(enabled))
+        return DEV_REPLIES[enabled]
 
     async def _render(self, data: CommandData) -> str:
         config = await self._store.load(data.platform or '', data.jid)

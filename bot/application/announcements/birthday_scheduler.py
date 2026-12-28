@@ -61,7 +61,9 @@ class BirthdayScheduler:
             text = await self._calendar.message_for(chat_jid) or DEFAULT_BIRTHDAY_MESSAGE
             mentions = ' '.join(f'@{strip_jid(jid)}' for jid in user_jids)
             greeting = BIRTHDAY_GREETING.format(mentions=mentions, text=text)
-            await self._whatsapp.send_message(chat_jid, {'text': greeting, 'mentions': user_jids})
+            await self._whatsapp.actions.send_message(
+                chat_jid, {'text': greeting, 'mentions': user_jids}
+            )
         except Exception:
             # An unsent greeting gives the claim back, so a restart the same day retries it.
             await self._release(chat_jid, today)

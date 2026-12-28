@@ -6,6 +6,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from structlog.testing import capture_logs
 
+from bot.application.commands.away_notices import AwayNotices
 from bot.application.commands.bot_switches import BotSwitches
 from bot.domain.models.chats.switches import Flag, Maintenance, Switches
 from bot.infrastructure.database.switch_store import SqlSwitchStore
@@ -133,27 +134,32 @@ class TestFirstNotice:
         redis = FakeRedis()
         data = GroupCommandDataFactory(jid='1@g.us')
 
-        assert await BotSwitches(store, redis).first_notice('maintenance', data) is True
-        assert await BotSwitches(store, redis).first_notice('maintenance', data) is False
-        assert await BotSwitches(store, redis).first_notice('agent', data) is True
+        assert await AwayNotices(redis).is_first('maintenance', data) is True
+        assert await AwayNotices(redis).is_first('maintenance', data) is False
+        assert await AwayNotices(redis).is_first('agent', data) is True
 
     @pytest.mark.anyio
     async def test_the_chat_is_told_again_hours_later(self, store):
         redis = FakeRedis()
         data = GroupCommandDataFactory(jid='1@g.us', platform='whatsapp')
 
-        await BotSwitches(store, redis).first_notice('maintenance', data)
+        await AwayNotices(redis).is_first('maintenance', data)
 
         (key,) = await redis.keys()
-        assert await redis.ttl(key) == BotSwitches.NOTICE_SECONDS
+        assert await redis.ttl(key) == AwayNotices.NOTICE_SECONDS
 
     @pytest.mark.anyio
     async def test_stays_quiet_when_redis_is_down(self, store, mocker):
         redis = mocker.AsyncMock()
         redis.set.side_effect = RedisError
 
-        told = await BotSwitches(store, redis).first_notice(
-            'maintenance', GroupCommandDataFactory()
-        )
+        told = await AwayNotices(redis).is_first('maintenance', GroupCommandDataFactory())
 
         assert told is False
+
+    @pytest.mark.anyio
+    async def test_tells_every_time_without_redis(self):
+        data = GroupCommandDataFactory()
+
+        assert await AwayNotices().is_first('maintenance', data)
+        assert await AwayNotices().is_first('maintenance', data)

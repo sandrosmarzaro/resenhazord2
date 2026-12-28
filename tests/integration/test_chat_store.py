@@ -8,7 +8,7 @@ from bot.domain.models.command.config import Platform
 from bot.domain.models.people.audit_entry import Change
 from bot.domain.models.usage.usage import Usage
 from bot.infrastructure.database.audit_store import SqlAuditStore
-from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.infrastructure.database.chat_store import SqlChatLookup, SqlChatStore
 from bot.infrastructure.database.config_store import SqlConfigStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base
@@ -30,7 +30,7 @@ async def store(postgres_url):
 
 
 async def named(store, name):
-    [chat] = [use.chat for use in await store.ranked(MONDAY) if use.chat.name == name]
+    [chat] = [use.chat for use in await SqlChatLookup().ranked(MONDAY) if use.chat.name == name]
     return chat
 
 
@@ -47,7 +47,7 @@ class TestReplace:
 
     @pytest.mark.anyio
     async def test_a_group_the_bot_comes_back_to_keeps_its_configuration(self, store):
-        await SqlConfigStore().set_policy(ONE, ChatPolicy.CURATED)
+        await SqlConfigStore().apply(ONE, ChatPolicy.CURATED)
         await store.replace(Platform.WHATSAPP, {'2@g.us': 'Outro'})
         assert '1@g.us' not in await store.names('whatsapp')
 
@@ -68,9 +68,9 @@ class TestReplace:
 class TestNames:
     @pytest.mark.anyio
     async def test_no_private_chat_and_no_name_yet(self, store):
-        await SqlConfigStore().set_policy(ONE, ChatPolicy.OPEN)
+        await SqlConfigStore().apply(ONE, ChatPolicy.OPEN)
         private = ChatKey('whatsapp', '55@lid', ChatType.PRIVATE)
-        await SqlConfigStore().set_policy(private, ChatPolicy.OPEN)
+        await SqlConfigStore().apply(private, ChatPolicy.OPEN)
 
         assert await store.names('whatsapp') == {'1@g.us': ''}
 
@@ -84,7 +84,7 @@ class TestRanked:
         # A copy that was late doesn't take the date back.
         await SqlUsageStore().save(MONDAY, [Usage(ONE, 'd20', 5)])
 
-        ranked = await store.ranked(TUESDAY)
+        ranked = await SqlChatLookup().ranked(TUESDAY)
 
         assert [(use.chat.name, use.uses, use.chat.last_seen_on) for use in ranked] == [
             ('Resenha', 3, TUESDAY),
@@ -98,11 +98,11 @@ class TestLeave:
     async def test_takes_it_off_the_list_and_records_who_did(self, store):
         await store.replace(Platform.WHATSAPP, {'1@g.us': 'Resenha', '2@g.us': 'Outro'})
         chat = await named(store, 'Resenha')
-        assert await store.find(chat.id) == chat
+        assert await SqlChatLookup().find(chat.id) == chat
 
         await store.leave('owner', chat)
 
-        assert await store.find(chat.id) is None
+        assert await SqlChatLookup().find(chat.id) is None
         assert await store.names('whatsapp') == {'2@g.us': 'Outro'}
         [entry] = await SqlAuditStore().latest()
         before = {'native_id': '1@g.us', 'name': 'Resenha'}

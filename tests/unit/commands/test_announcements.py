@@ -52,7 +52,9 @@ class TestAbout:
 class TestOn:
     @pytest.mark.anyio
     async def test_keeps_the_person_by_lid(self, command, subscribers, mock_whatsapp):
-        mock_whatsapp.on_whatsapp.return_value = [{'jid': NUMBER, 'exists': True, 'lid': LID}]
+        mock_whatsapp.lookups.on_whatsapp.return_value = [
+            {'jid': NUMBER, 'exists': True, 'lid': LID}
+        ]
 
         assert ',avisos off' in await answer(command, private(',avisos on'))
 
@@ -63,7 +65,7 @@ class TestOn:
     async def test_keeps_the_number_when_there_is_no_lid(
         self, command, subscribers, mock_whatsapp, found
     ):
-        mock_whatsapp.on_whatsapp.return_value = found
+        mock_whatsapp.lookups.on_whatsapp.return_value = found
 
         await answer(command, private(',avisos ON'))
 
@@ -85,7 +87,7 @@ class TestOn:
 
         jid, platform = sender
         subscribers.add.assert_awaited_once_with(Platform(platform), person, jid)
-        command.whatsapp.on_whatsapp.assert_not_awaited()
+        command.whatsapp.lookups.on_whatsapp.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_is_not_offered_without_the_keys(self):
@@ -102,7 +104,9 @@ class TestOff:
     async def test_forgets_the_person_by_either_id(
         self, command, subscribers, mock_whatsapp, was_there, words
     ):
-        mock_whatsapp.on_whatsapp.return_value = [{'jid': NUMBER, 'exists': True, 'lid': LID}]
+        mock_whatsapp.lookups.on_whatsapp.return_value = [
+            {'jid': NUMBER, 'exists': True, 'lid': LID}
+        ]
         subscribers.remove.return_value = was_there
 
         assert words in await answer(command, private(',avisos off'))

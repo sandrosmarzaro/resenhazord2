@@ -27,7 +27,6 @@ class ChatDirectory:
     # What changes in between comes from the platforms' own events.
     REFRESH_SECONDS: ClassVar[int] = 86_400
     RETRY_SECONDS: ClassVar[int] = 600
-    CHECK_SECONDS: ClassVar[int] = 30
     TIMEOUT_SECONDS: ClassVar[int] = 60
 
     def __init__(self, store: ChatStorePort) -> None:
@@ -38,6 +37,15 @@ class ChatDirectory:
         self._joined: defaultdict[Platform, set[str]] = defaultdict(set)
         # Without it, an older list could be saved over a newer one.
         self._changing: defaultdict[Platform, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+    @property
+    def platforms(self) -> list[Platform]:
+        return list(self._platforms)
+
+    @property
+    def due(self) -> list[Platform]:
+        """The platforms whose list is old enough to be read again."""
+        return [platform for platform, due_at in self._due_at.items() if monotonic() >= due_at]
 
     def register(self, platform: Platform, lister: ChatLister, leaver: ChatLeaver) -> None:
         self._platforms[platform] = (lister, leaver)
@@ -53,14 +61,6 @@ class ChatDirectory:
         self._due_at[platform] = monotonic() + wait
         return refreshed
 
-    async def refresh_all(self) -> list[Platform]:
-        """Read every platform's groups again, and tell which ones didn't answer."""
-        platforms = list(self._platforms)
-        answers = await asyncio.gather(*(self.refresh(platform) for platform in platforms))
-        return [
-            platform for platform, answered in zip(platforms, answers, strict=True) if not answered
-        ]
-
     async def leave(self, actor: str, chat: KnownChat) -> None:
         async with self._changing[chat.platform]:
             try:
@@ -71,13 +71,6 @@ class ChatDirectory:
                 logger.warning('chat_not_left', error_type=type(error).__name__)
                 raise ChatUnavailableError from error
             await self._store.leave(actor, chat)
-
-    async def run(self) -> None:
-        while True:
-            for platform, due_at in self._due_at.copy().items():
-                if monotonic() >= due_at:
-                    await self.refresh(platform)
-            await asyncio.sleep(self.CHECK_SECONDS)
 
     async def _refresh(self, platform: Platform, lister: ChatLister) -> bool:
         joined = frozenset(self._joined[platform])

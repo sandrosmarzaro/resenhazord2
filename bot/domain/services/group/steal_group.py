@@ -52,7 +52,7 @@ class StealGroupService:
         return participant.get('phoneNumber') or participant['id']
 
     async def _steal(self, group_jid: str) -> None:
-        metadata = await self._whatsapp.group_metadata(group_jid)
+        metadata = await self._whatsapp.lookups.group_metadata(group_jid)
         participants = metadata.get('participants', [])
 
         admins = [p for p in participants if p.get('admin') and not self._is_bot(p)]
@@ -62,7 +62,7 @@ class StealGroupService:
             return
 
         admin_jids = [p['id'] for p in admins]
-        await self._whatsapp.group_participants_update(group_jid, admin_jids, 'demote')
+        await self._whatsapp.actions.group_participants_update(group_jid, admin_jids, 'demote')
 
         # Keyed by group: a redelivered promote event doesn't claim a second colony.
         colony_number = await self._colonies.increment(group_jid)
@@ -71,17 +71,17 @@ class StealGroupService:
         subject = metadata.get('subject', '')
         desc = metadata.get('desc', '')
 
-        await self._whatsapp.group_update_subject(
+        await self._whatsapp.profile.group_update_subject(
             group_jid, f'Colônia da Resenha {roman} {self.COLONY_EMOJI}'
         )
-        await self._whatsapp.send_message(
+        await self._whatsapp.actions.send_message(
             self._resenha_jid,
             {'text': f'Colônia obtida!\n\n*{subject}\n*{desc}'},
             {'ephemeralExpiration': self.NOTIFICATION_EXPIRATION},
         )
-        await self._whatsapp.group_update_description(group_jid, self.COLONY_DESCRIPTION)
+        await self._whatsapp.profile.group_update_description(group_jid, self.COLONY_DESCRIPTION)
 
         image_buffer = await self._http.get_buffer(self.LOREMFLICKR_URL)
-        await self._whatsapp.update_profile_picture(group_jid, image_buffer)
+        await self._whatsapp.profile.update_profile_picture(group_jid, image_buffer)
 
         logger.debug('group_stolen', group_jid=group_jid, colony=roman)

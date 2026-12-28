@@ -117,7 +117,7 @@ class StickerCommand(Command):
 
     async def _source(self, data: CommandData, link: str | None, seconds: int) -> bytes:
         if link is None:
-            return await self._get_media(data)
+            return self._media(data)
         # A sticker plays at most its first seconds, so only those are downloaded.
         media = await self._downloader.download(link, seconds)
         return media.video or media.photos[0]

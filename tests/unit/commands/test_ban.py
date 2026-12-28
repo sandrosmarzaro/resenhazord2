@@ -41,7 +41,7 @@ class TestBotNotAdmin:
 
     @pytest.mark.anyio
     async def test_bot_not_admin(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, '5511999990001@s.whatsapp.net', bot_admin=False
         )
         data = GroupCommandDataFactory.build(is_admin=True, text=',ban', jid=self.CHAT_JID)
@@ -59,7 +59,7 @@ class TestBanRandom:
     @pytest.mark.anyio
     async def test_bans_random_participant(self, command, mock_whatsapp):
         target_jid = '5511999990001@s.whatsapp.net'
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, target_jid
         )
         data = GroupCommandDataFactory.build(is_admin=True, text=',ban', jid=self.CHAT_JID)
@@ -70,16 +70,16 @@ class TestBanRandom:
         assert 'Já era!' in messages[0].content.text
         assert '@5511999990001' in messages[0].content.text
         assert messages[0].content.mentions == [target_jid]
-        mock_whatsapp.group_participants_update.assert_called_once_with(
+        mock_whatsapp.actions.group_participants_update.assert_called_once_with(
             self.CHAT_JID, [target_jid], 'remove'
         )
 
     @pytest.mark.anyio
     async def test_a_failed_removal_logs_the_chat_and_replies_nothing(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, '5511999990001@s.whatsapp.net'
         )
-        mock_whatsapp.group_participants_update.side_effect = RuntimeError('not allowed')
+        mock_whatsapp.actions.group_participants_update.side_effect = RuntimeError('not allowed')
         data = GroupCommandDataFactory.build(is_admin=True, text=',ban', jid=self.CHAT_JID)
 
         with capture_logs() as logs:
@@ -93,7 +93,7 @@ class TestBanRandom:
     @pytest.mark.anyio
     async def test_skips_bot_and_owner(self, command, mock_whatsapp):
         target_jid = '5511999990001@s.whatsapp.net'
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, self.OWNER_JID, target_jid, owner=self.OWNER_JID
         )
         data = GroupCommandDataFactory.build(is_admin=True, text=',ban', jid=self.CHAT_JID)
@@ -102,7 +102,7 @@ class TestBanRandom:
 
         # Should skip bot and owner, ban the target
         assert len(messages) == 1
-        call_args = mock_whatsapp.group_participants_update.call_args
+        call_args = mock_whatsapp.actions.group_participants_update.call_args
         assert call_args[0][1] == [target_jid]
 
 
@@ -115,7 +115,7 @@ class TestBanMentioned:
     async def test_bans_mentioned_participants(self, command, mock_whatsapp):
         target1 = '5511999990001@s.whatsapp.net'
         target2 = '5511999990002@s.whatsapp.net'
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, target1, target2
         )
         data = GroupCommandDataFactory.build(
@@ -128,11 +128,11 @@ class TestBanMentioned:
         messages = await command.run(data)
 
         assert len(messages) == 2
-        assert mock_whatsapp.group_participants_update.call_count == 2
+        assert mock_whatsapp.actions.group_participants_update.call_count == 2
 
     @pytest.mark.anyio
     async def test_skips_bot_in_mentioned(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(self.BOT_JID)
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(self.BOT_JID)
         data = GroupCommandDataFactory.build(
             is_admin=True,
             text=',ban @5500000000000',
@@ -143,11 +143,11 @@ class TestBanMentioned:
         messages = await command.run(data)
 
         assert len(messages) == 0
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_skips_admin_owner_in_mentioned(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, self.OWNER_JID, owner=self.OWNER_JID, owner_admin=True
         )
         data = GroupCommandDataFactory.build(
@@ -160,11 +160,11 @@ class TestBanMentioned:
         messages = await command.run(data)
 
         assert len(messages) == 0
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_allows_non_admin_owner_in_mentioned(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, self.OWNER_JID, owner=self.OWNER_JID, owner_admin=False
         )
         data = GroupCommandDataFactory.build(
@@ -177,12 +177,14 @@ class TestBanMentioned:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        mock_whatsapp.group_participants_update.assert_called_once()
+        mock_whatsapp.actions.group_participants_update.assert_called_once()
 
     @pytest.mark.anyio
     async def test_strips_jid_suffix(self, command, mock_whatsapp):
         target = '5511999990001@lid'
-        mock_whatsapp.group_metadata.return_value = make_group_participants(self.BOT_JID, target)
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
+            self.BOT_JID, target
+        )
         data = GroupCommandDataFactory.build(
             is_admin=True,
             text=',ban @5511999990001',
@@ -202,10 +204,10 @@ class TestBanError:
     @pytest.mark.anyio
     async def test_random_ban_error(self, command, mock_whatsapp):
         target_jid = '5511999990001@s.whatsapp.net'
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, target_jid
         )
-        mock_whatsapp.group_participants_update.side_effect = Exception('API error')
+        mock_whatsapp.actions.group_participants_update.side_effect = Exception('API error')
         data = GroupCommandDataFactory.build(is_admin=True, text=',ban', jid=self.CHAT_JID)
 
         messages = await command.run(data)
@@ -217,10 +219,10 @@ class TestBanError:
     async def test_mentioned_ban_error_continues(self, command, mock_whatsapp):
         target1 = '5511999990001@s.whatsapp.net'
         target2 = '5511999990002@s.whatsapp.net'
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, target1, target2
         )
-        mock_whatsapp.group_participants_update.side_effect = [
+        mock_whatsapp.actions.group_participants_update.side_effect = [
             Exception('API error'),
             [],
         ]
@@ -245,7 +247,7 @@ class TestAdminOnly:
 
     @pytest.mark.anyio
     async def test_a_member_is_refused(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, self.MEMBER_JID, self.TARGET_JID
         )
         data = GroupCommandDataFactory.build(
@@ -255,11 +257,11 @@ class TestAdminOnly:
         messages = await command.run(data)
 
         assert messages[0].content.text == 'Só admin pode usar esse comando. 🙅'
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_an_admin_found_in_the_group_is_allowed(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, self.MEMBER_JID, self.TARGET_JID, owner=self.MEMBER_JID, owner_admin=True
         )
         data = GroupCommandDataFactory.build(
@@ -268,7 +270,7 @@ class TestAdminOnly:
 
         await command.run(data)
 
-        mock_whatsapp.group_participants_update.assert_called_once()
+        mock_whatsapp.actions.group_participants_update.assert_called_once()
 
 
 class TestNobodyLeftToBan:
@@ -277,7 +279,7 @@ class TestNobodyLeftToBan:
 
     @pytest.mark.anyio
     async def test_says_so_when_only_the_bot_and_the_owner_are_left(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, self.OWNER_JID, owner=self.OWNER_JID, owner_admin=True
         )
         data = GroupCommandDataFactory.build(text=',ban', is_admin=True)
@@ -285,7 +287,7 @@ class TestNobodyLeftToBan:
         messages = await command.run(data)
 
         assert messages[0].content.text == 'Não sobrou ninguém pra eu banir! 🤷'
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()
 
 
 class TestMentionedBans:
@@ -302,15 +304,15 @@ class TestMentionedBans:
 
     @pytest.mark.anyio
     async def test_reads_the_metadata_of_the_chat(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(self.BOT_JID)
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(self.BOT_JID)
 
         await command.run(self.admin_bans(self.FIRST_JID))
 
-        mock_whatsapp.group_metadata.assert_awaited_once_with(self.CHAT_JID)
+        mock_whatsapp.lookups.group_metadata.assert_awaited_once_with(self.CHAT_JID)
 
     @pytest.mark.anyio
     async def test_a_bot_missing_from_the_group_is_not_admin(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(self.FIRST_JID)
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(self.FIRST_JID)
 
         messages = await command.run(self.admin_bans(self.FIRST_JID))
 
@@ -320,11 +322,11 @@ class TestMentionedBans:
     async def test_removes_each_mentioned_member_from_the_chat(
         self, command, mock_whatsapp, mocker
     ):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(self.BOT_JID)
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(self.BOT_JID)
 
         await command.run(self.admin_bans(self.FIRST_JID, self.SECOND_JID))
 
-        assert mock_whatsapp.group_participants_update.await_args_list == [
+        assert mock_whatsapp.actions.group_participants_update.await_args_list == [
             mocker.call(self.CHAT_JID, [self.FIRST_JID], 'remove'),
             mocker.call(self.CHAT_JID, [self.SECOND_JID], 'remove'),
         ]
@@ -334,20 +336,23 @@ class TestMentionedBans:
     async def test_sparing_the_bot_or_the_admin_owner_still_bans_the_rest(
         self, command, mock_whatsapp, spared
     ):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(
             self.BOT_JID, self.OWNER_JID, owner=self.OWNER_JID, owner_admin=True
         )
 
         await command.run(self.admin_bans(spared, self.FIRST_JID))
 
-        mock_whatsapp.group_participants_update.assert_awaited_once_with(
+        mock_whatsapp.actions.group_participants_update.assert_awaited_once_with(
             self.CHAT_JID, [self.FIRST_JID], 'remove'
         )
 
     @pytest.mark.anyio
     async def test_a_failed_removal_logs_it_and_moves_on(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = make_group_participants(self.BOT_JID)
-        mock_whatsapp.group_participants_update.side_effect = [RuntimeError('not allowed'), []]
+        mock_whatsapp.lookups.group_metadata.return_value = make_group_participants(self.BOT_JID)
+        mock_whatsapp.actions.group_participants_update.side_effect = [
+            RuntimeError('not allowed'),
+            [],
+        ]
 
         with capture_logs() as logs:
             messages = await command.run(self.admin_bans(self.FIRST_JID, self.SECOND_JID))

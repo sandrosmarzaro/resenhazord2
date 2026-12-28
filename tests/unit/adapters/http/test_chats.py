@@ -11,7 +11,7 @@ from bot.application.chats.chat_directory import ChatDirectory, ChatUnavailableE
 from bot.domain.models.chats.known_chat import ChatUse, KnownChat
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.access.owner_tokens import OwnerTokens
-from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.infrastructure.database.chat_store import SqlChatLookup
 
 ORIGIN = 'https://panel.test'
 TOKENS = OwnerTokens(b's' * 32)
@@ -26,7 +26,7 @@ def anyio_backend():
 
 @pytest.fixture
 def store(mocker):
-    store = mocker.create_autospec(SqlChatStore, instance=True)
+    store = mocker.create_autospec(SqlChatLookup, instance=True)
     store.find.return_value = CHAT
     store.ranked.return_value = [ChatUse(CHAT, 7)]
     return store
@@ -42,7 +42,7 @@ async def anyone(mocker, store, directory):
     auth = OwnerAuth(mocker.Mock(), TOKENS, frozenset(), ORIGIN)
     mocker.patch.object(app.state, 'owner_auth', auth, create=True)
     mocker.patch.object(app.state, 'chats', directory, create=True)
-    app.dependency_overrides[SqlChatStore] = lambda: store
+    app.dependency_overrides[SqlChatLookup] = lambda: store
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url='https://api.test') as client:
         yield client
@@ -92,7 +92,8 @@ async def test_lists_the_groups_without_their_ids_in_the_platform(owner):
 
 @pytest.mark.anyio
 async def test_imports_now_and_tells_who_did_not_answer(owner, directory):
-    directory.refresh_all.return_value = [Platform.WHATSAPP]
+    directory.platforms = [Platform.WHATSAPP, Platform.DISCORD]
+    directory.refresh.side_effect = lambda platform: platform is Platform.DISCORD
 
     response = await owner.post('/v1/chats/import')
 

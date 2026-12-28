@@ -31,6 +31,6 @@ class People:
             method = 'on_whatsapp'
             raise GatewayTimeoutError(method)
         # WhatsApp decides whether a Brazilian number has the ninth digit.
-        found = await self.whatsapp.on_whatsapp([number])
+        found = await self.whatsapp.lookups.on_whatsapp([number])
         person = next((one for one in found if one.get('exists')), None)
         return normalize_jids([person['jid'], person.get('lid')]) if person else []
