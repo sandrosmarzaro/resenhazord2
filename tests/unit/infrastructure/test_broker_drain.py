@@ -62,13 +62,20 @@ class TestStopConsumingWithFailures:
     async def test_a_broker_that_never_answers_does_not_hold_the_shutdown(self, consuming, mocker):
         mocker.patch.object(BrokerMessages, 'CANCEL_SECONDS', 0)
 
+        answer = asyncio.Event()
+        answered = asyncio.Event()
+
         async def never(_tag):
-            await asyncio.Event().wait()
+            await answer.wait()
+            answered.set()
 
         messages, _ = await consuming(never)
 
         async with asyncio.timeout(2):
             await messages.stop_consuming()
+            # Given up on, but not cancelled, which would close the channel.
+            answer.set()
+            await answered.wait()
 
     @pytest.mark.anyio
     async def test_without_a_broker_it_does_not_wait_for_what_nobody_can_ack(

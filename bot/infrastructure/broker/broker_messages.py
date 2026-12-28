@@ -59,7 +59,8 @@ class BrokerMessages:
     async def _cancel(self, queue: aio_pika.abc.AbstractQueue, tag: str) -> bool:
         try:
             async with asyncio.timeout(self.CANCEL_SECONDS):
-                await queue.cancel(tag)
+                # A cancelled cancel closes the channel the handled messages are acked on.
+                await asyncio.shield(queue.cancel(tag))
         except (
             aio_pika.exceptions.AMQPError,
             aio_pika.exceptions.ChannelInvalidStateError,

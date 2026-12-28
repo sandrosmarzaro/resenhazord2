@@ -286,7 +286,10 @@ class TestRpcCutShort:
     ):
         mocker.patch.object(BrokerRpc, 'UNUSED_QUEUE_MILLISECONDS', 500)
 
+        declared = asyncio.Event()
+
         async def never_answers(*_args, **_kwargs):
+            declared.set()
             await asyncio.Event().wait()
 
         client = RabbitBroker()
@@ -298,6 +301,7 @@ class TestRpcCutShort:
             async with asyncio.timeout(0.5):
                 await client.rpc.call(COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', b'{}')
 
+        assert declared.is_set()
         async with asyncio.timeout(10):
             while await asyncio.to_thread(_queues, rabbitmq_container) != before:
                 pass
