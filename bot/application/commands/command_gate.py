@@ -91,14 +91,14 @@ class CommandGate:
     async def _refused(
         self, command: Command, data: CommandData, *, is_dev: bool
     ) -> Rejection | None:
-        if flag := self._flag_off(command.config.name, data):
-            return Rejection('flag_off', flag.reason or self._COMMAND_OFF_TEXT)
         scope = command.config.scope
-        if scope == CommandScope.DISABLED:
-            return self._DISABLED
         if scope == CommandScope.INTERNAL and not (self._home and data.jid == self._home):
             # No reply, so other groups don't learn that it exists.
             return Rejection('internal', '')
+        if flag := self._flag_off(command.config.name, data):
+            return Rejection('flag_off', flag.reason or self._COMMAND_OFF_TEXT)
+        if scope == CommandScope.DISABLED:
+            return self._DISABLED
         if scope == CommandScope.DEV and not is_dev:
             return self._DEV_ONLY
         if not await self._config.is_enabled(data, command.config):
