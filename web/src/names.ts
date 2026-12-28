@@ -12,10 +12,9 @@ const platformNames: Record<string, string> = {
 
 export const platformName = (platform = '') => platformNames[platform] ?? platform;
 
-export const roleName: Record<Schemas['MemberRole'], string> = {
-  admin: 'admin',
-  dev: 'dev do bot',
-  member: 'membro',
+export const roleNames: Texts<Record<Schemas['MemberRole'], string>> = {
+  pt: { admin: 'admin', dev: 'dev do bot', member: 'membro' },
+  en: { admin: 'an admin', dev: 'a dev of the bot', member: 'a member' },
 };
 
 export const statusName: Record<Schemas['PlatformStatus'], string> = {
@@ -42,7 +41,6 @@ export const categoryNames: Texts<Record<Schemas['Category'], string>> = {
     other: 'Others',
   },
 };
-export const categoryName = categoryNames.pt;
 
 export const commandName = (name: string) => `,${name}`;
 
