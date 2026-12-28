@@ -33,6 +33,25 @@ by integration and the latency SLO, whose two alerts could no longer fire. To co
 bucket `le="+Inf"`, which keeps `span_name` and `command_name`. When a query comes back empty, run it
 without the aggregation: the answer names the labels that are gone.
 
+## The access dashboard
+
+[`observability/grafana/access-dashboard.json`](../observability/grafana/access-dashboard.json) shows who
+visits the site, what the decoys caught, what Cloudflare blocked, and when each command runs. It
+replaced the panel's **Acessos** and **Uso** screens. The import asks for two data sources and for
+Cloudflare's account and zone ids, which are on the domain's **Overview** page:
+
+| Data source | Reads | Set up |
+|---|---|---|
+| Infinity | Cloudflare's GraphQL and Analytics Engine APIs | bearer token ([cloudflare.md](cloudflare.md#the-token-of-the-access-dashboard)), allowed host `https://api.cloudflare.com` |
+| PostgreSQL | `command_moment` and `chat_visit` in Neon | TLS `require`, no idle connections |
+
+- **It never refreshes by itself.** A refresh every few minutes would keep Neon awake and spend its
+  free hours.
+- **How far back it goes:** Cloudflare answers up to 30 days, the decoys are kept for three months, the
+  chat's visitors for 90 days and the commands forever. With more than 30 days chosen, the cards of
+  visits and of blocked requests give an error.
+- **It shows network addresses**, so its link is for the owner only and it is never made public.
+
 ## Metric reference
 
 | Signal | Metric | Labels of interest |

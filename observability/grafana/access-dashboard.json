@@ -1,0 +1,2642 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_CLOUDFLARE",
+      "label": "Infinity",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "yesoreyeram-infinity-datasource",
+      "pluginName": "Infinity"
+    },
+    {
+      "name": "DS_POSTGRES",
+      "label": "PostgreSQL",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "grafana-postgresql-datasource",
+      "pluginName": "PostgreSQL"
+    },
+    {
+      "name": "VAR_CONTA",
+      "label": "Cloudflare account ID",
+      "description": "",
+      "type": "constant",
+      "value": ""
+    },
+    {
+      "name": "VAR_ZONA",
+      "label": "Cloudflare zone ID",
+      "description": "",
+      "type": "constant",
+      "value": ""
+    }
+  ],
+  "__requires": [],
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "graphTooltip": 0,
+  "refresh": "",
+  "schemaVersion": 39,
+  "version": 1,
+  "uid": "rz2-access",
+  "links": [
+    {
+      "title": "Saúde do bot",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/sab4sbb",
+      "keepTime": true
+    }
+  ],
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": []
+  },
+  "timezone": "America/Sao_Paulo",
+  "title": "Resenhazord2: acessos e uso",
+  "tags": [
+    "resenhazord2"
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "plataforma",
+        "label": "Plataforma",
+        "type": "custom",
+        "query": "Todas : all, Site : web, WhatsApp : whatsapp, Telegram : telegram, Discord : discord",
+        "current": {
+          "text": "Todas",
+          "value": "all"
+        },
+        "options": [
+          {
+            "text": "Todas",
+            "value": "all",
+            "selected": true
+          },
+          {
+            "text": "Site",
+            "value": "web",
+            "selected": false
+          },
+          {
+            "text": "WhatsApp",
+            "value": "whatsapp",
+            "selected": false
+          },
+          {
+            "text": "Telegram",
+            "value": "telegram",
+            "selected": false
+          },
+          {
+            "text": "Discord",
+            "value": "discord",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "pais",
+        "label": "País",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${DS_POSTGRES}"
+        },
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": "all",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "query": "SELECT CASE country WHEN '' THEN 'Não informado' ELSE country END AS __text, CASE country WHEN '' THEN '-' ELSE country END AS __value FROM command_moment GROUP BY country ORDER BY sum(runs) DESC"
+      },
+      {
+        "name": "conta",
+        "type": "constant",
+        "hide": 2,
+        "query": "${VAR_CONTA}",
+        "current": {
+          "text": "${VAR_CONTA}",
+          "value": "${VAR_CONTA}"
+        },
+        "options": [
+          {
+            "text": "${VAR_CONTA}",
+            "value": "${VAR_CONTA}",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "zona",
+        "type": "constant",
+        "hide": 2,
+        "query": "${VAR_ZONA}",
+        "current": {
+          "text": "${VAR_ZONA}",
+          "value": "${VAR_ZONA}"
+        },
+        "options": [
+          {
+            "text": "${VAR_ZONA}",
+            "value": "${VAR_ZONA}",
+            "selected": true
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Visitas ao site",
+      "description": "Páginas e arquivos entregues, robôs incluídos. É uma estimativa da Cloudflare. A Cloudflare responde por até 30 dias.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_CLOUDFLARE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "/^Vezes$/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_CLOUDFLARE}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "root_selector": "data.viewer.zones.0.rows",
+          "columns": [
+            {
+              "selector": "dimensions.datetimeHour",
+              "text": "Hora",
+              "type": "timestamp"
+            },
+            {
+              "selector": "dimensions.clientCountryName",
+              "text": "País",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Vezes",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": \"{ viewer { zones(filter: {zoneTag: \\\"${zona}\\\"}) { rows: httpRequestsAdaptiveGroups(limit: 10000, filter: {datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\", clientRequestHTTPHost: \\\"resenhazord.smarzaro.dev\\\", requestSource: \\\"eyeball\\\", edgeResponseStatus_lt: 400, AND: [{clientRequestPath_notlike: \\\"/.env%\\\"}, {clientRequestPath_notlike: \\\"/backup%\\\"}]}) { count dimensions { datetimeHour clientCountryName } } } } }\"}"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Comandos",
+      "description": "Comandos do período, com os filtros de plataforma e país. Chegam de hora em hora.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Comandos$/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(runs), 0) AS \"Comandos\" FROM command_moment WHERE $__timeFilter(hour) AND ('${plataforma}' = 'all' OR platform = '${plataforma}') AND ('${pais}' = 'all' OR country = replace('${pais}', '-', ''))"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Pessoas no chat do site",
+      "description": "Endereços diferentes que pediram algum comando no chat do site.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 0
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Pessoas$/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(DISTINCT address) AS \"Pessoas\" FROM chat_visit WHERE $__timeFilter(hour)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Acima do limite",
+      "description": "Pedidos do chat do site recusados por excesso.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Recusados$/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(count) FILTER (WHERE outcome = 'refused'), 0) AS \"Recusados\" FROM chat_visit WHERE $__timeFilter(hour)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Iscas",
+      "description": "Tentativas de abrir arquivos que só robôs de ataque procuram. Guardadas por três meses.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 0
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_CLOUDFLARE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "/^Vezes$/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_CLOUDFLARE}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/accounts/${conta}/analytics_engine/sql",
+          "root_selector": "data",
+          "columns": [
+            {
+              "selector": "hour",
+              "text": "Hora",
+              "type": "timestamp_epoch_s"
+            },
+            {
+              "selector": "hits",
+              "text": "Vezes",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "text/plain",
+            "data": "SELECT intDiv(toUInt32(timestamp), 3600) * 3600 AS hour, SUM(_sample_interval) AS hits FROM decoy_probes WHERE timestamp >= toDateTime(${__from:date:seconds}) AND timestamp < toDateTime(${__to:date:seconds}) GROUP BY hour ORDER BY hour FORMAT JSON"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Barrados",
+      "description": "Pedidos que a Cloudflare parou antes de chegar em qualquer lugar. A lista vai até 10 mil. A Cloudflare responde por até 30 dias.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 0
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_CLOUDFLARE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "count"
+          ],
+          "fields": "/^Quem$/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_CLOUDFLARE}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "root_selector": "data.viewer.zones.0.rows",
+          "columns": [
+            {
+              "selector": "datetime",
+              "text": "Hora",
+              "type": "timestamp"
+            },
+            {
+              "selector": "clientRequestPath",
+              "text": "Endereço",
+              "type": "string"
+            },
+            {
+              "selector": "clientCountryName",
+              "text": "País",
+              "type": "string"
+            },
+            {
+              "selector": "clientASNDescription",
+              "text": "Rede",
+              "type": "string"
+            },
+            {
+              "selector": "source",
+              "text": "Quem",
+              "type": "string"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": \"{ viewer { zones(filter: {zoneTag: \\\"${zona}\\\"}) { rows: firewallEventsAdaptive(limit: 10000, filter: {datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\", action_in: [\\\"block\\\", \\\"challenge\\\", \\\"jschallenge\\\", \\\"managed_challenge\\\"]}) { datetime clientRequestPath clientCountryName clientASNDescription source } } } }\"}"
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "barchart",
+      "title": "Visitas por dia",
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 4
+      },
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#ff0080"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "Dia",
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "showValue": "auto",
+        "barWidth": 0.8,
+        "text": {
+          "valueSize": 13
+        },
+        "xTickLabelSpacing": 80,
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 1,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "timeField": "Hora",
+            "outputFormat": "YYYY-MM-DD",
+            "timezone": "America/Sao_Paulo"
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Hora": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Vezes": {
+                "aggregations": [
+                  "sum"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Hora"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "Hora": "Dia",
+              "Vezes (sum)": "Vezes"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "barchart",
+      "title": "Iscas por dia",
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 4
+      },
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "Dia",
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "showValue": "auto",
+        "barWidth": 0.8,
+        "text": {
+          "valueSize": 13
+        },
+        "xTickLabelSpacing": 80,
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 5,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "timeField": "Hora",
+            "outputFormat": "YYYY-MM-DD",
+            "timezone": "America/Sao_Paulo"
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Hora": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Vezes": {
+                "aggregations": [
+                  "sum"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Hora"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "Hora": "Dia",
+              "Vezes (sum)": "Vezes"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "barchart",
+      "title": "Barrados por dia",
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 4
+      },
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "Dia",
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "showValue": "auto",
+        "barWidth": 0.8,
+        "text": {
+          "valueSize": 13
+        },
+        "xTickLabelSpacing": 80,
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 6,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "formatTime",
+          "options": {
+            "timeField": "Hora",
+            "outputFormat": "YYYY-MM-DD",
+            "timezone": "America/Sao_Paulo"
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Hora": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Quem": {
+                "aggregations": [
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Hora"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "Hora": "Dia",
+              "Quem (count)": "Vezes"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Uso do bot",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "A que horas usam cada comando",
+      "description": "Hora de Brasília. Quanto mais forte a cor, mais pedidos.",
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "",
+          "color": {
+            "mode": "continuous-purples"
+          },
+          "custom": {
+            "align": "center",
+            "width": 52,
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Comando"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ',' || command_name AS \"Comando\", sum(runs) FILTER (WHERE at = 0) AS \"0\", sum(runs) FILTER (WHERE at = 1) AS \"1\", sum(runs) FILTER (WHERE at = 2) AS \"2\", sum(runs) FILTER (WHERE at = 3) AS \"3\", sum(runs) FILTER (WHERE at = 4) AS \"4\", sum(runs) FILTER (WHERE at = 5) AS \"5\", sum(runs) FILTER (WHERE at = 6) AS \"6\", sum(runs) FILTER (WHERE at = 7) AS \"7\", sum(runs) FILTER (WHERE at = 8) AS \"8\", sum(runs) FILTER (WHERE at = 9) AS \"9\", sum(runs) FILTER (WHERE at = 10) AS \"10\", sum(runs) FILTER (WHERE at = 11) AS \"11\", sum(runs) FILTER (WHERE at = 12) AS \"12\", sum(runs) FILTER (WHERE at = 13) AS \"13\", sum(runs) FILTER (WHERE at = 14) AS \"14\", sum(runs) FILTER (WHERE at = 15) AS \"15\", sum(runs) FILTER (WHERE at = 16) AS \"16\", sum(runs) FILTER (WHERE at = 17) AS \"17\", sum(runs) FILTER (WHERE at = 18) AS \"18\", sum(runs) FILTER (WHERE at = 19) AS \"19\", sum(runs) FILTER (WHERE at = 20) AS \"20\", sum(runs) FILTER (WHERE at = 21) AS \"21\", sum(runs) FILTER (WHERE at = 22) AS \"22\", sum(runs) FILTER (WHERE at = 23) AS \"23\", sum(runs) AS \"Total\" FROM (SELECT command_name, runs, extract(hour FROM timezone('America/Sao_Paulo', hour))::int AS at FROM command_moment WHERE $__timeFilter(hour) AND ('${plataforma}' = 'all' OR platform = '${plataforma}') AND ('${pais}' = 'all' OR country = replace('${pais}', '-', ''))) AS moments GROUP BY command_name ORDER BY \"Total\" DESC, command_name"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "De onde pedem",
+      "description": "O país vem do número no WhatsApp, e da conexão no site.",
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 25
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ff0080"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "País"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {"AC": {"text": "🇦🇨 Ilha de Ascensão"}, "AD": {"text": "🇦🇩 Andorra"}, "AE": {"text": "🇦🇪 Emirados Árabes Unidos"}, "AF": {"text": "🇦🇫 Afeganistão"}, "AG": {"text": "🇦🇬 Antígua e Barbuda"}, "AI": {"text": "🇦🇮 Anguila"}, "AL": {"text": "🇦🇱 Albânia"}, "AM": {"text": "🇦🇲 Armênia"}, "AN": {"text": "🇦🇳 Curaçao"}, "AO": {"text": "🇦🇴 Angola"}, "AQ": {"text": "🇦🇶 Antártida"}, "AR": {"text": "🇦🇷 Argentina"}, "AS": {"text": "🇦🇸 Samoa Americana"}, "AT": {"text": "🇦🇹 Áustria"}, "AU": {"text": "🇦🇺 Austrália"}, "AW": {"text": "🇦🇼 Aruba"}, "AX": {"text": "🇦🇽 Ilhas Aland"}, "AZ": {"text": "🇦🇿 Azerbaijão"}, "BA": {"text": "🇧🇦 Bósnia e Herzegovina"}, "BB": {"text": "🇧🇧 Barbados"}, "BD": {"text": "🇧🇩 Bangladesh"}, "BE": {"text": "🇧🇪 Bélgica"}, "BF": {"text": "🇧🇫 Burquina Faso"}, "BG": {"text": "🇧🇬 Bulgária"}, "BH": {"text": "🇧🇭 Barein"}, "BI": {"text": "🇧🇮 Burundi"}, "BJ": {"text": "🇧🇯 Benin"}, "BL": {"text": "🇧🇱 São Bartolomeu"}, "BM": {"text": "🇧🇲 Bermudas"}, "BN": {"text": "🇧🇳 Brunei"}, "BO": {"text": "🇧🇴 Bolívia"}, "BQ": {"text": "🇧🇶 Países Baixos Caribenhos"}, "BR": {"text": "🇧🇷 Brasil"}, "BS": {"text": "🇧🇸 Bahamas"}, "BT": {"text": "🇧🇹 Butão"}, "BU": {"text": "🇧🇺 Mianmar (Birmânia)"}, "BV": {"text": "🇧🇻 Ilha Bouvet"}, "BW": {"text": "🇧🇼 Botsuana"}, "BY": {"text": "🇧🇾 Bielorrússia"}, "BZ": {"text": "🇧🇿 Belize"}, "CA": {"text": "🇨🇦 Canadá"}, "CC": {"text": "🇨🇨 Ilhas Cocos (Keeling)"}, "CD": {"text": "🇨🇩 Congo - Kinshasa"}, "CF": {"text": "🇨🇫 República Centro-Africana"}, "CG": {"text": "🇨🇬 República do Congo"}, "CH": {"text": "🇨🇭 Suíça"}, "CI": {"text": "🇨🇮 Costa do Marfim"}, "CK": {"text": "🇨🇰 Ilhas Cook"}, "CL": {"text": "🇨🇱 Chile"}, "CM": {"text": "🇨🇲 Camarões"}, "CN": {"text": "🇨🇳 China"}, "CO": {"text": "🇨🇴 Colômbia"}, "CP": {"text": "🇨🇵 Ilha de Clipperton"}, "CR": {"text": "🇨🇷 Costa Rica"}, "CS": {"text": "🇨🇸 Sérvia"}, "CU": {"text": "🇨🇺 Cuba"}, "CV": {"text": "🇨🇻 Cabo Verde"}, "CW": {"text": "🇨🇼 Curaçao"}, "CX": {"text": "🇨🇽 Ilha Christmas"}, "CY": {"text": "🇨🇾 Chipre"}, "CZ": {"text": "🇨🇿 Tchéquia"}, "DD": {"text": "🇩🇩 Alemanha"}, "DE": {"text": "🇩🇪 Alemanha"}, "DG": {"text": "🇩🇬 Diego Garcia"}, "DJ": {"text": "🇩🇯 Djibuti"}, "DK": {"text": "🇩🇰 Dinamarca"}, "DM": {"text": "🇩🇲 Dominica"}, "DO": {"text": "🇩🇴 República Dominicana"}, "DY": {"text": "🇩🇾 Benin"}, "DZ": {"text": "🇩🇿 Argélia"}, "EA": {"text": "🇪🇦 Ceuta e Melilla"}, "EC": {"text": "🇪🇨 Equador"}, "EE": {"text": "🇪🇪 Estônia"}, "EG": {"text": "🇪🇬 Egito"}, "EH": {"text": "🇪🇭 Saara Ocidental"}, "ER": {"text": "🇪🇷 Eritreia"}, "ES": {"text": "🇪🇸 Espanha"}, "ET": {"text": "🇪🇹 Etiópia"}, "FI": {"text": "🇫🇮 Finlândia"}, "FJ": {"text": "🇫🇯 Fiji"}, "FK": {"text": "🇫🇰 Ilhas Malvinas"}, "FM": {"text": "🇫🇲 Micronésia"}, "FO": {"text": "🇫🇴 Ilhas Faroé"}, "FR": {"text": "🇫🇷 França"}, "FX": {"text": "🇫🇽 França"}, "GA": {"text": "🇬🇦 Gabão"}, "GB": {"text": "🇬🇧 Reino Unido"}, "GD": {"text": "🇬🇩 Granada"}, "GE": {"text": "🇬🇪 Geórgia"}, "GF": {"text": "🇬🇫 Guiana Francesa"}, "GG": {"text": "🇬🇬 Guernsey"}, "GH": {"text": "🇬🇭 Gana"}, "GI": {"text": "🇬🇮 Gibraltar"}, "GL": {"text": "🇬🇱 Groenlândia"}, "GM": {"text": "🇬🇲 Gâmbia"}, "GN": {"text": "🇬🇳 Guiné"}, "GP": {"text": "🇬🇵 Guadalupe"}, "GQ": {"text": "🇬🇶 Guiné Equatorial"}, "GR": {"text": "🇬🇷 Grécia"}, "GS": {"text": "🇬🇸 Ilhas Geórgia do Sul e Sandwich do Sul"}, "GT": {"text": "🇬🇹 Guatemala"}, "GU": {"text": "🇬🇺 Guam"}, "GW": {"text": "🇬🇼 Guiné-Bissau"}, "GY": {"text": "🇬🇾 Guiana"}, "HK": {"text": "🇭🇰 Hong Kong, RAE da China"}, "HM": {"text": "🇭🇲 Ilhas Heard e McDonald"}, "HN": {"text": "🇭🇳 Honduras"}, "HR": {"text": "🇭🇷 Croácia"}, "HT": {"text": "🇭🇹 Haiti"}, "HU": {"text": "🇭🇺 Hungria"}, "HV": {"text": "🇭🇻 Burquina Faso"}, "IC": {"text": "🇮🇨 Ilhas Canárias"}, "ID": {"text": "🇮🇩 Indonésia"}, "IE": {"text": "🇮🇪 Irlanda"}, "IL": {"text": "🇮🇱 Israel"}, "IM": {"text": "🇮🇲 Ilha de Man"}, "IN": {"text": "🇮🇳 Índia"}, "IO": {"text": "🇮🇴 Território Britânico do Oceano Índico"}, "IQ": {"text": "🇮🇶 Iraque"}, "IR": {"text": "🇮🇷 Irã"}, "IS": {"text": "🇮🇸 Islândia"}, "IT": {"text": "🇮🇹 Itália"}, "JE": {"text": "🇯🇪 Jersey"}, "JM": {"text": "🇯🇲 Jamaica"}, "JO": {"text": "🇯🇴 Jordânia"}, "JP": {"text": "🇯🇵 Japão"}, "KE": {"text": "🇰🇪 Quênia"}, "KG": {"text": "🇰🇬 Quirguistão"}, "KH": {"text": "🇰🇭 Camboja"}, "KI": {"text": "🇰🇮 Quiribati"}, "KM": {"text": "🇰🇲 Comores"}, "KN": {"text": "🇰🇳 São Cristóvão e Névis"}, "KP": {"text": "🇰🇵 Coreia do Norte"}, "KR": {"text": "🇰🇷 Coreia do Sul"}, "KW": {"text": "🇰🇼 Kuwait"}, "KY": {"text": "🇰🇾 Ilhas Cayman"}, "KZ": {"text": "🇰🇿 Cazaquistão"}, "LA": {"text": "🇱🇦 Laos"}, "LB": {"text": "🇱🇧 Líbano"}, "LC": {"text": "🇱🇨 Santa Lúcia"}, "LI": {"text": "🇱🇮 Liechtenstein"}, "LK": {"text": "🇱🇰 Sri Lanka"}, "LR": {"text": "🇱🇷 Libéria"}, "LS": {"text": "🇱🇸 Lesoto"}, "LT": {"text": "🇱🇹 Lituânia"}, "LU": {"text": "🇱🇺 Luxemburgo"}, "LV": {"text": "🇱🇻 Letônia"}, "LY": {"text": "🇱🇾 Líbia"}, "MA": {"text": "🇲🇦 Marrocos"}, "MC": {"text": "🇲🇨 Mônaco"}, "MD": {"text": "🇲🇩 Moldávia"}, "ME": {"text": "🇲🇪 Montenegro"}, "MF": {"text": "🇲🇫 São Martinho"}, "MG": {"text": "🇲🇬 Madagascar"}, "MH": {"text": "🇲🇭 Ilhas Marshall"}, "MK": {"text": "🇲🇰 Macedônia do Norte"}, "ML": {"text": "🇲🇱 Mali"}, "MM": {"text": "🇲🇲 Mianmar (Birmânia)"}, "MN": {"text": "🇲🇳 Mongólia"}, "MO": {"text": "🇲🇴 Macau, RAE da China"}, "MP": {"text": "🇲🇵 Ilhas Marianas do Norte"}, "MQ": {"text": "🇲🇶 Martinica"}, "MR": {"text": "🇲🇷 Mauritânia"}, "MS": {"text": "🇲🇸 Montserrat"}, "MT": {"text": "🇲🇹 Malta"}, "MU": {"text": "🇲🇺 Maurício"}, "MV": {"text": "🇲🇻 Maldivas"}, "MW": {"text": "🇲🇼 Malaui"}, "MX": {"text": "🇲🇽 México"}, "MY": {"text": "🇲🇾 Malásia"}, "MZ": {"text": "🇲🇿 Moçambique"}, "NA": {"text": "🇳🇦 Namíbia"}, "NC": {"text": "🇳🇨 Nova Caledônia"}, "NE": {"text": "🇳🇪 Níger"}, "NF": {"text": "🇳🇫 Ilha Norfolk"}, "NG": {"text": "🇳🇬 Nigéria"}, "NH": {"text": "🇳🇭 Vanuatu"}, "NI": {"text": "🇳🇮 Nicarágua"}, "NL": {"text": "🇳🇱 Países Baixos"}, "NO": {"text": "🇳🇴 Noruega"}, "NP": {"text": "🇳🇵 Nepal"}, "NR": {"text": "🇳🇷 Nauru"}, "NU": {"text": "🇳🇺 Niue"}, "NZ": {"text": "🇳🇿 Nova Zelândia"}, "OM": {"text": "🇴🇲 Omã"}, "PA": {"text": "🇵🇦 Panamá"}, "PE": {"text": "🇵🇪 Peru"}, "PF": {"text": "🇵🇫 Polinésia Francesa"}, "PG": {"text": "🇵🇬 Papua-Nova Guiné"}, "PH": {"text": "🇵🇭 Filipinas"}, "PK": {"text": "🇵🇰 Paquistão"}, "PL": {"text": "🇵🇱 Polônia"}, "PM": {"text": "🇵🇲 São Pedro e Miquelão"}, "PN": {"text": "🇵🇳 Ilhas Pitcairn"}, "PR": {"text": "🇵🇷 Porto Rico"}, "PS": {"text": "🇵🇸 Territórios palestinos"}, "PT": {"text": "🇵🇹 Portugal"}, "PW": {"text": "🇵🇼 Palau"}, "PY": {"text": "🇵🇾 Paraguai"}, "QA": {"text": "🇶🇦 Catar"}, "RE": {"text": "🇷🇪 Reunião"}, "RH": {"text": "🇷🇭 Zimbábue"}, "RO": {"text": "🇷🇴 Romênia"}, "RS": {"text": "🇷🇸 Sérvia"}, "RU": {"text": "🇷🇺 Rússia"}, "RW": {"text": "🇷🇼 Ruanda"}, "SA": {"text": "🇸🇦 Arábia Saudita"}, "SB": {"text": "🇸🇧 Ilhas Salomão"}, "SC": {"text": "🇸🇨 Seicheles"}, "SD": {"text": "🇸🇩 Sudão"}, "SE": {"text": "🇸🇪 Suécia"}, "SG": {"text": "🇸🇬 Singapura"}, "SH": {"text": "🇸🇭 Santa Helena"}, "SI": {"text": "🇸🇮 Eslovênia"}, "SJ": {"text": "🇸🇯 Svalbard e Jan Mayen"}, "SK": {"text": "🇸🇰 Eslováquia"}, "SL": {"text": "🇸🇱 Serra Leoa"}, "SM": {"text": "🇸🇲 San Marino"}, "SN": {"text": "🇸🇳 Senegal"}, "SO": {"text": "🇸🇴 Somália"}, "SR": {"text": "🇸🇷 Suriname"}, "SS": {"text": "🇸🇸 Sudão do Sul"}, "ST": {"text": "🇸🇹 São Tomé e Príncipe"}, "SU": {"text": "🇸🇺 Rússia"}, "SV": {"text": "🇸🇻 El Salvador"}, "SX": {"text": "🇸🇽 Sint Maarten"}, "SY": {"text": "🇸🇾 Síria"}, "SZ": {"text": "🇸🇿 Essuatíni"}, "TA": {"text": "🇹🇦 Tristão da Cunha"}, "TC": {"text": "🇹🇨 Ilhas Turcas e Caicos"}, "TD": {"text": "🇹🇩 Chade"}, "TF": {"text": "🇹🇫 Territórios Franceses do Sul"}, "TG": {"text": "🇹🇬 Togo"}, "TH": {"text": "🇹🇭 Tailândia"}, "TJ": {"text": "🇹🇯 Tadjiquistão"}, "TK": {"text": "🇹🇰 Tokelau"}, "TL": {"text": "🇹🇱 Timor-Leste"}, "TM": {"text": "🇹🇲 Turcomenistão"}, "TN": {"text": "🇹🇳 Tunísia"}, "TO": {"text": "🇹🇴 Tonga"}, "TP": {"text": "🇹🇵 Timor-Leste"}, "TR": {"text": "🇹🇷 Turquia"}, "TT": {"text": "🇹🇹 Trinidad e Tobago"}, "TV": {"text": "🇹🇻 Tuvalu"}, "TW": {"text": "🇹🇼 Taiwan"}, "TZ": {"text": "🇹🇿 Tanzânia"}, "UA": {"text": "🇺🇦 Ucrânia"}, "UG": {"text": "🇺🇬 Uganda"}, "UK": {"text": "🇺🇰 Reino Unido"}, "UM": {"text": "🇺🇲 Ilhas Menores Distantes dos EUA"}, "US": {"text": "🇺🇸 Estados Unidos"}, "UY": {"text": "🇺🇾 Uruguai"}, "UZ": {"text": "🇺🇿 Uzbequistão"}, "VA": {"text": "🇻🇦 Cidade do Vaticano"}, "VC": {"text": "🇻🇨 São Vicente e Granadinas"}, "VD": {"text": "🇻🇩 Vietnã"}, "VE": {"text": "🇻🇪 Venezuela"}, "VG": {"text": "🇻🇬 Ilhas Virgens Britânicas"}, "VI": {"text": "🇻🇮 Ilhas Virgens Americanas"}, "VN": {"text": "🇻🇳 Vietnã"}, "VU": {"text": "🇻🇺 Vanuatu"}, "WF": {"text": "🇼🇫 Wallis e Futuna"}, "WS": {"text": "🇼🇸 Samoa"}, "XK": {"text": "🇽🇰 Kosovo"}, "YD": {"text": "🇾🇩 Iêmen"}, "YE": {"text": "🇾🇪 Iêmen"}, "YT": {"text": "🇾🇹 Mayotte"}, "YU": {"text": "🇾🇺 Sérvia"}, "ZA": {"text": "🇿🇦 África do Sul"}, "ZM": {"text": "🇿🇲 Zâmbia"}, "ZR": {"text": "🇿🇷 Congo - Kinshasa"}, "ZW": {"text": "🇿🇼 Zimbábue"}, "": {"text": "Não informado"}, "T1": {"text": "Rede Tor"}}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT country AS \"País\", sum(runs) AS \"Vezes\" FROM command_moment WHERE $__timeFilter(hour) AND ('${plataforma}' = 'all' OR platform = '${plataforma}') AND ('${pais}' = 'all' OR country = replace('${pais}', '-', '')) GROUP BY country"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Quem usa o chat do site",
+      "description": "Os 50 endereços que mais pediram. São dados pessoais e somem depois de 90 dias.",
+      "gridPos": {
+        "h": 9,
+        "w": 16,
+        "x": 8,
+        "y": 25
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Ninguém no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Última hora"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:DD/MM/YYYY HH:mm"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Endereço"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 330
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT address AS \"Endereço\", sum(count) AS \"Pedidos\", coalesce(sum(count) FILTER (WHERE outcome = 'refused'), 0) AS \"Acima do limite\", max(hour) AS \"Última hora\" FROM chat_visit WHERE $__timeFilter(hour) GROUP BY address ORDER BY \"Pedidos\" DESC, address LIMIT 50"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "Visitas e iscas",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "panels": []
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "Países das visitas",
+      "description": "",
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 35
+      },
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ff0080"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "País"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {"AC": {"text": "🇦🇨 Ilha de Ascensão"}, "AD": {"text": "🇦🇩 Andorra"}, "AE": {"text": "🇦🇪 Emirados Árabes Unidos"}, "AF": {"text": "🇦🇫 Afeganistão"}, "AG": {"text": "🇦🇬 Antígua e Barbuda"}, "AI": {"text": "🇦🇮 Anguila"}, "AL": {"text": "🇦🇱 Albânia"}, "AM": {"text": "🇦🇲 Armênia"}, "AN": {"text": "🇦🇳 Curaçao"}, "AO": {"text": "🇦🇴 Angola"}, "AQ": {"text": "🇦🇶 Antártida"}, "AR": {"text": "🇦🇷 Argentina"}, "AS": {"text": "🇦🇸 Samoa Americana"}, "AT": {"text": "🇦🇹 Áustria"}, "AU": {"text": "🇦🇺 Austrália"}, "AW": {"text": "🇦🇼 Aruba"}, "AX": {"text": "🇦🇽 Ilhas Aland"}, "AZ": {"text": "🇦🇿 Azerbaijão"}, "BA": {"text": "🇧🇦 Bósnia e Herzegovina"}, "BB": {"text": "🇧🇧 Barbados"}, "BD": {"text": "🇧🇩 Bangladesh"}, "BE": {"text": "🇧🇪 Bélgica"}, "BF": {"text": "🇧🇫 Burquina Faso"}, "BG": {"text": "🇧🇬 Bulgária"}, "BH": {"text": "🇧🇭 Barein"}, "BI": {"text": "🇧🇮 Burundi"}, "BJ": {"text": "🇧🇯 Benin"}, "BL": {"text": "🇧🇱 São Bartolomeu"}, "BM": {"text": "🇧🇲 Bermudas"}, "BN": {"text": "🇧🇳 Brunei"}, "BO": {"text": "🇧🇴 Bolívia"}, "BQ": {"text": "🇧🇶 Países Baixos Caribenhos"}, "BR": {"text": "🇧🇷 Brasil"}, "BS": {"text": "🇧🇸 Bahamas"}, "BT": {"text": "🇧🇹 Butão"}, "BU": {"text": "🇧🇺 Mianmar (Birmânia)"}, "BV": {"text": "🇧🇻 Ilha Bouvet"}, "BW": {"text": "🇧🇼 Botsuana"}, "BY": {"text": "🇧🇾 Bielorrússia"}, "BZ": {"text": "🇧🇿 Belize"}, "CA": {"text": "🇨🇦 Canadá"}, "CC": {"text": "🇨🇨 Ilhas Cocos (Keeling)"}, "CD": {"text": "🇨🇩 Congo - Kinshasa"}, "CF": {"text": "🇨🇫 República Centro-Africana"}, "CG": {"text": "🇨🇬 República do Congo"}, "CH": {"text": "🇨🇭 Suíça"}, "CI": {"text": "🇨🇮 Costa do Marfim"}, "CK": {"text": "🇨🇰 Ilhas Cook"}, "CL": {"text": "🇨🇱 Chile"}, "CM": {"text": "🇨🇲 Camarões"}, "CN": {"text": "🇨🇳 China"}, "CO": {"text": "🇨🇴 Colômbia"}, "CP": {"text": "🇨🇵 Ilha de Clipperton"}, "CR": {"text": "🇨🇷 Costa Rica"}, "CS": {"text": "🇨🇸 Sérvia"}, "CU": {"text": "🇨🇺 Cuba"}, "CV": {"text": "🇨🇻 Cabo Verde"}, "CW": {"text": "🇨🇼 Curaçao"}, "CX": {"text": "🇨🇽 Ilha Christmas"}, "CY": {"text": "🇨🇾 Chipre"}, "CZ": {"text": "🇨🇿 Tchéquia"}, "DD": {"text": "🇩🇩 Alemanha"}, "DE": {"text": "🇩🇪 Alemanha"}, "DG": {"text": "🇩🇬 Diego Garcia"}, "DJ": {"text": "🇩🇯 Djibuti"}, "DK": {"text": "🇩🇰 Dinamarca"}, "DM": {"text": "🇩🇲 Dominica"}, "DO": {"text": "🇩🇴 República Dominicana"}, "DY": {"text": "🇩🇾 Benin"}, "DZ": {"text": "🇩🇿 Argélia"}, "EA": {"text": "🇪🇦 Ceuta e Melilla"}, "EC": {"text": "🇪🇨 Equador"}, "EE": {"text": "🇪🇪 Estônia"}, "EG": {"text": "🇪🇬 Egito"}, "EH": {"text": "🇪🇭 Saara Ocidental"}, "ER": {"text": "🇪🇷 Eritreia"}, "ES": {"text": "🇪🇸 Espanha"}, "ET": {"text": "🇪🇹 Etiópia"}, "FI": {"text": "🇫🇮 Finlândia"}, "FJ": {"text": "🇫🇯 Fiji"}, "FK": {"text": "🇫🇰 Ilhas Malvinas"}, "FM": {"text": "🇫🇲 Micronésia"}, "FO": {"text": "🇫🇴 Ilhas Faroé"}, "FR": {"text": "🇫🇷 França"}, "FX": {"text": "🇫🇽 França"}, "GA": {"text": "🇬🇦 Gabão"}, "GB": {"text": "🇬🇧 Reino Unido"}, "GD": {"text": "🇬🇩 Granada"}, "GE": {"text": "🇬🇪 Geórgia"}, "GF": {"text": "🇬🇫 Guiana Francesa"}, "GG": {"text": "🇬🇬 Guernsey"}, "GH": {"text": "🇬🇭 Gana"}, "GI": {"text": "🇬🇮 Gibraltar"}, "GL": {"text": "🇬🇱 Groenlândia"}, "GM": {"text": "🇬🇲 Gâmbia"}, "GN": {"text": "🇬🇳 Guiné"}, "GP": {"text": "🇬🇵 Guadalupe"}, "GQ": {"text": "🇬🇶 Guiné Equatorial"}, "GR": {"text": "🇬🇷 Grécia"}, "GS": {"text": "🇬🇸 Ilhas Geórgia do Sul e Sandwich do Sul"}, "GT": {"text": "🇬🇹 Guatemala"}, "GU": {"text": "🇬🇺 Guam"}, "GW": {"text": "🇬🇼 Guiné-Bissau"}, "GY": {"text": "🇬🇾 Guiana"}, "HK": {"text": "🇭🇰 Hong Kong, RAE da China"}, "HM": {"text": "🇭🇲 Ilhas Heard e McDonald"}, "HN": {"text": "🇭🇳 Honduras"}, "HR": {"text": "🇭🇷 Croácia"}, "HT": {"text": "🇭🇹 Haiti"}, "HU": {"text": "🇭🇺 Hungria"}, "HV": {"text": "🇭🇻 Burquina Faso"}, "IC": {"text": "🇮🇨 Ilhas Canárias"}, "ID": {"text": "🇮🇩 Indonésia"}, "IE": {"text": "🇮🇪 Irlanda"}, "IL": {"text": "🇮🇱 Israel"}, "IM": {"text": "🇮🇲 Ilha de Man"}, "IN": {"text": "🇮🇳 Índia"}, "IO": {"text": "🇮🇴 Território Britânico do Oceano Índico"}, "IQ": {"text": "🇮🇶 Iraque"}, "IR": {"text": "🇮🇷 Irã"}, "IS": {"text": "🇮🇸 Islândia"}, "IT": {"text": "🇮🇹 Itália"}, "JE": {"text": "🇯🇪 Jersey"}, "JM": {"text": "🇯🇲 Jamaica"}, "JO": {"text": "🇯🇴 Jordânia"}, "JP": {"text": "🇯🇵 Japão"}, "KE": {"text": "🇰🇪 Quênia"}, "KG": {"text": "🇰🇬 Quirguistão"}, "KH": {"text": "🇰🇭 Camboja"}, "KI": {"text": "🇰🇮 Quiribati"}, "KM": {"text": "🇰🇲 Comores"}, "KN": {"text": "🇰🇳 São Cristóvão e Névis"}, "KP": {"text": "🇰🇵 Coreia do Norte"}, "KR": {"text": "🇰🇷 Coreia do Sul"}, "KW": {"text": "🇰🇼 Kuwait"}, "KY": {"text": "🇰🇾 Ilhas Cayman"}, "KZ": {"text": "🇰🇿 Cazaquistão"}, "LA": {"text": "🇱🇦 Laos"}, "LB": {"text": "🇱🇧 Líbano"}, "LC": {"text": "🇱🇨 Santa Lúcia"}, "LI": {"text": "🇱🇮 Liechtenstein"}, "LK": {"text": "🇱🇰 Sri Lanka"}, "LR": {"text": "🇱🇷 Libéria"}, "LS": {"text": "🇱🇸 Lesoto"}, "LT": {"text": "🇱🇹 Lituânia"}, "LU": {"text": "🇱🇺 Luxemburgo"}, "LV": {"text": "🇱🇻 Letônia"}, "LY": {"text": "🇱🇾 Líbia"}, "MA": {"text": "🇲🇦 Marrocos"}, "MC": {"text": "🇲🇨 Mônaco"}, "MD": {"text": "🇲🇩 Moldávia"}, "ME": {"text": "🇲🇪 Montenegro"}, "MF": {"text": "🇲🇫 São Martinho"}, "MG": {"text": "🇲🇬 Madagascar"}, "MH": {"text": "🇲🇭 Ilhas Marshall"}, "MK": {"text": "🇲🇰 Macedônia do Norte"}, "ML": {"text": "🇲🇱 Mali"}, "MM": {"text": "🇲🇲 Mianmar (Birmânia)"}, "MN": {"text": "🇲🇳 Mongólia"}, "MO": {"text": "🇲🇴 Macau, RAE da China"}, "MP": {"text": "🇲🇵 Ilhas Marianas do Norte"}, "MQ": {"text": "🇲🇶 Martinica"}, "MR": {"text": "🇲🇷 Mauritânia"}, "MS": {"text": "🇲🇸 Montserrat"}, "MT": {"text": "🇲🇹 Malta"}, "MU": {"text": "🇲🇺 Maurício"}, "MV": {"text": "🇲🇻 Maldivas"}, "MW": {"text": "🇲🇼 Malaui"}, "MX": {"text": "🇲🇽 México"}, "MY": {"text": "🇲🇾 Malásia"}, "MZ": {"text": "🇲🇿 Moçambique"}, "NA": {"text": "🇳🇦 Namíbia"}, "NC": {"text": "🇳🇨 Nova Caledônia"}, "NE": {"text": "🇳🇪 Níger"}, "NF": {"text": "🇳🇫 Ilha Norfolk"}, "NG": {"text": "🇳🇬 Nigéria"}, "NH": {"text": "🇳🇭 Vanuatu"}, "NI": {"text": "🇳🇮 Nicarágua"}, "NL": {"text": "🇳🇱 Países Baixos"}, "NO": {"text": "🇳🇴 Noruega"}, "NP": {"text": "🇳🇵 Nepal"}, "NR": {"text": "🇳🇷 Nauru"}, "NU": {"text": "🇳🇺 Niue"}, "NZ": {"text": "🇳🇿 Nova Zelândia"}, "OM": {"text": "🇴🇲 Omã"}, "PA": {"text": "🇵🇦 Panamá"}, "PE": {"text": "🇵🇪 Peru"}, "PF": {"text": "🇵🇫 Polinésia Francesa"}, "PG": {"text": "🇵🇬 Papua-Nova Guiné"}, "PH": {"text": "🇵🇭 Filipinas"}, "PK": {"text": "🇵🇰 Paquistão"}, "PL": {"text": "🇵🇱 Polônia"}, "PM": {"text": "🇵🇲 São Pedro e Miquelão"}, "PN": {"text": "🇵🇳 Ilhas Pitcairn"}, "PR": {"text": "🇵🇷 Porto Rico"}, "PS": {"text": "🇵🇸 Territórios palestinos"}, "PT": {"text": "🇵🇹 Portugal"}, "PW": {"text": "🇵🇼 Palau"}, "PY": {"text": "🇵🇾 Paraguai"}, "QA": {"text": "🇶🇦 Catar"}, "RE": {"text": "🇷🇪 Reunião"}, "RH": {"text": "🇷🇭 Zimbábue"}, "RO": {"text": "🇷🇴 Romênia"}, "RS": {"text": "🇷🇸 Sérvia"}, "RU": {"text": "🇷🇺 Rússia"}, "RW": {"text": "🇷🇼 Ruanda"}, "SA": {"text": "🇸🇦 Arábia Saudita"}, "SB": {"text": "🇸🇧 Ilhas Salomão"}, "SC": {"text": "🇸🇨 Seicheles"}, "SD": {"text": "🇸🇩 Sudão"}, "SE": {"text": "🇸🇪 Suécia"}, "SG": {"text": "🇸🇬 Singapura"}, "SH": {"text": "🇸🇭 Santa Helena"}, "SI": {"text": "🇸🇮 Eslovênia"}, "SJ": {"text": "🇸🇯 Svalbard e Jan Mayen"}, "SK": {"text": "🇸🇰 Eslováquia"}, "SL": {"text": "🇸🇱 Serra Leoa"}, "SM": {"text": "🇸🇲 San Marino"}, "SN": {"text": "🇸🇳 Senegal"}, "SO": {"text": "🇸🇴 Somália"}, "SR": {"text": "🇸🇷 Suriname"}, "SS": {"text": "🇸🇸 Sudão do Sul"}, "ST": {"text": "🇸🇹 São Tomé e Príncipe"}, "SU": {"text": "🇸🇺 Rússia"}, "SV": {"text": "🇸🇻 El Salvador"}, "SX": {"text": "🇸🇽 Sint Maarten"}, "SY": {"text": "🇸🇾 Síria"}, "SZ": {"text": "🇸🇿 Essuatíni"}, "TA": {"text": "🇹🇦 Tristão da Cunha"}, "TC": {"text": "🇹🇨 Ilhas Turcas e Caicos"}, "TD": {"text": "🇹🇩 Chade"}, "TF": {"text": "🇹🇫 Territórios Franceses do Sul"}, "TG": {"text": "🇹🇬 Togo"}, "TH": {"text": "🇹🇭 Tailândia"}, "TJ": {"text": "🇹🇯 Tadjiquistão"}, "TK": {"text": "🇹🇰 Tokelau"}, "TL": {"text": "🇹🇱 Timor-Leste"}, "TM": {"text": "🇹🇲 Turcomenistão"}, "TN": {"text": "🇹🇳 Tunísia"}, "TO": {"text": "🇹🇴 Tonga"}, "TP": {"text": "🇹🇵 Timor-Leste"}, "TR": {"text": "🇹🇷 Turquia"}, "TT": {"text": "🇹🇹 Trinidad e Tobago"}, "TV": {"text": "🇹🇻 Tuvalu"}, "TW": {"text": "🇹🇼 Taiwan"}, "TZ": {"text": "🇹🇿 Tanzânia"}, "UA": {"text": "🇺🇦 Ucrânia"}, "UG": {"text": "🇺🇬 Uganda"}, "UK": {"text": "🇺🇰 Reino Unido"}, "UM": {"text": "🇺🇲 Ilhas Menores Distantes dos EUA"}, "US": {"text": "🇺🇸 Estados Unidos"}, "UY": {"text": "🇺🇾 Uruguai"}, "UZ": {"text": "🇺🇿 Uzbequistão"}, "VA": {"text": "🇻🇦 Cidade do Vaticano"}, "VC": {"text": "🇻🇨 São Vicente e Granadinas"}, "VD": {"text": "🇻🇩 Vietnã"}, "VE": {"text": "🇻🇪 Venezuela"}, "VG": {"text": "🇻🇬 Ilhas Virgens Britânicas"}, "VI": {"text": "🇻🇮 Ilhas Virgens Americanas"}, "VN": {"text": "🇻🇳 Vietnã"}, "VU": {"text": "🇻🇺 Vanuatu"}, "WF": {"text": "🇼🇫 Wallis e Futuna"}, "WS": {"text": "🇼🇸 Samoa"}, "XK": {"text": "🇽🇰 Kosovo"}, "YD": {"text": "🇾🇩 Iêmen"}, "YE": {"text": "🇾🇪 Iêmen"}, "YT": {"text": "🇾🇹 Mayotte"}, "YU": {"text": "🇾🇺 Sérvia"}, "ZA": {"text": "🇿🇦 África do Sul"}, "ZM": {"text": "🇿🇲 Zâmbia"}, "ZR": {"text": "🇿🇷 Congo - Kinshasa"}, "ZW": {"text": "🇿🇼 Zimbábue"}, "": {"text": "Não informado"}, "T1": {"text": "Rede Tor"}}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 1,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "País": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Vezes": {
+                "aggregations": [
+                  "sum"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "Vezes (sum)": "Vezes"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Arquivos procurados",
+      "description": "O que os robôs tentaram abrir.",
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 35
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_CLOUDFLARE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Arquivo"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_CLOUDFLARE}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/accounts/${conta}/analytics_engine/sql",
+          "root_selector": "data",
+          "columns": [
+            {
+              "selector": "name",
+              "text": "Arquivo",
+              "type": "string"
+            },
+            {
+              "selector": "hits",
+              "text": "Vezes",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "text/plain",
+            "data": "SELECT blob2 AS name, SUM(_sample_interval) AS hits FROM decoy_probes WHERE timestamp >= toDateTime(${__from:date:seconds}) AND timestamp < toDateTime(${__to:date:seconds}) GROUP BY name ORDER BY hits DESC LIMIT 50 FORMAT JSON"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "table",
+      "title": "Países das iscas",
+      "description": "",
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 35
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_CLOUDFLARE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "País"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {"AC": {"text": "🇦🇨 Ilha de Ascensão"}, "AD": {"text": "🇦🇩 Andorra"}, "AE": {"text": "🇦🇪 Emirados Árabes Unidos"}, "AF": {"text": "🇦🇫 Afeganistão"}, "AG": {"text": "🇦🇬 Antígua e Barbuda"}, "AI": {"text": "🇦🇮 Anguila"}, "AL": {"text": "🇦🇱 Albânia"}, "AM": {"text": "🇦🇲 Armênia"}, "AN": {"text": "🇦🇳 Curaçao"}, "AO": {"text": "🇦🇴 Angola"}, "AQ": {"text": "🇦🇶 Antártida"}, "AR": {"text": "🇦🇷 Argentina"}, "AS": {"text": "🇦🇸 Samoa Americana"}, "AT": {"text": "🇦🇹 Áustria"}, "AU": {"text": "🇦🇺 Austrália"}, "AW": {"text": "🇦🇼 Aruba"}, "AX": {"text": "🇦🇽 Ilhas Aland"}, "AZ": {"text": "🇦🇿 Azerbaijão"}, "BA": {"text": "🇧🇦 Bósnia e Herzegovina"}, "BB": {"text": "🇧🇧 Barbados"}, "BD": {"text": "🇧🇩 Bangladesh"}, "BE": {"text": "🇧🇪 Bélgica"}, "BF": {"text": "🇧🇫 Burquina Faso"}, "BG": {"text": "🇧🇬 Bulgária"}, "BH": {"text": "🇧🇭 Barein"}, "BI": {"text": "🇧🇮 Burundi"}, "BJ": {"text": "🇧🇯 Benin"}, "BL": {"text": "🇧🇱 São Bartolomeu"}, "BM": {"text": "🇧🇲 Bermudas"}, "BN": {"text": "🇧🇳 Brunei"}, "BO": {"text": "🇧🇴 Bolívia"}, "BQ": {"text": "🇧🇶 Países Baixos Caribenhos"}, "BR": {"text": "🇧🇷 Brasil"}, "BS": {"text": "🇧🇸 Bahamas"}, "BT": {"text": "🇧🇹 Butão"}, "BU": {"text": "🇧🇺 Mianmar (Birmânia)"}, "BV": {"text": "🇧🇻 Ilha Bouvet"}, "BW": {"text": "🇧🇼 Botsuana"}, "BY": {"text": "🇧🇾 Bielorrússia"}, "BZ": {"text": "🇧🇿 Belize"}, "CA": {"text": "🇨🇦 Canadá"}, "CC": {"text": "🇨🇨 Ilhas Cocos (Keeling)"}, "CD": {"text": "🇨🇩 Congo - Kinshasa"}, "CF": {"text": "🇨🇫 República Centro-Africana"}, "CG": {"text": "🇨🇬 República do Congo"}, "CH": {"text": "🇨🇭 Suíça"}, "CI": {"text": "🇨🇮 Costa do Marfim"}, "CK": {"text": "🇨🇰 Ilhas Cook"}, "CL": {"text": "🇨🇱 Chile"}, "CM": {"text": "🇨🇲 Camarões"}, "CN": {"text": "🇨🇳 China"}, "CO": {"text": "🇨🇴 Colômbia"}, "CP": {"text": "🇨🇵 Ilha de Clipperton"}, "CR": {"text": "🇨🇷 Costa Rica"}, "CS": {"text": "🇨🇸 Sérvia"}, "CU": {"text": "🇨🇺 Cuba"}, "CV": {"text": "🇨🇻 Cabo Verde"}, "CW": {"text": "🇨🇼 Curaçao"}, "CX": {"text": "🇨🇽 Ilha Christmas"}, "CY": {"text": "🇨🇾 Chipre"}, "CZ": {"text": "🇨🇿 Tchéquia"}, "DD": {"text": "🇩🇩 Alemanha"}, "DE": {"text": "🇩🇪 Alemanha"}, "DG": {"text": "🇩🇬 Diego Garcia"}, "DJ": {"text": "🇩🇯 Djibuti"}, "DK": {"text": "🇩🇰 Dinamarca"}, "DM": {"text": "🇩🇲 Dominica"}, "DO": {"text": "🇩🇴 República Dominicana"}, "DY": {"text": "🇩🇾 Benin"}, "DZ": {"text": "🇩🇿 Argélia"}, "EA": {"text": "🇪🇦 Ceuta e Melilla"}, "EC": {"text": "🇪🇨 Equador"}, "EE": {"text": "🇪🇪 Estônia"}, "EG": {"text": "🇪🇬 Egito"}, "EH": {"text": "🇪🇭 Saara Ocidental"}, "ER": {"text": "🇪🇷 Eritreia"}, "ES": {"text": "🇪🇸 Espanha"}, "ET": {"text": "🇪🇹 Etiópia"}, "FI": {"text": "🇫🇮 Finlândia"}, "FJ": {"text": "🇫🇯 Fiji"}, "FK": {"text": "🇫🇰 Ilhas Malvinas"}, "FM": {"text": "🇫🇲 Micronésia"}, "FO": {"text": "🇫🇴 Ilhas Faroé"}, "FR": {"text": "🇫🇷 França"}, "FX": {"text": "🇫🇽 França"}, "GA": {"text": "🇬🇦 Gabão"}, "GB": {"text": "🇬🇧 Reino Unido"}, "GD": {"text": "🇬🇩 Granada"}, "GE": {"text": "🇬🇪 Geórgia"}, "GF": {"text": "🇬🇫 Guiana Francesa"}, "GG": {"text": "🇬🇬 Guernsey"}, "GH": {"text": "🇬🇭 Gana"}, "GI": {"text": "🇬🇮 Gibraltar"}, "GL": {"text": "🇬🇱 Groenlândia"}, "GM": {"text": "🇬🇲 Gâmbia"}, "GN": {"text": "🇬🇳 Guiné"}, "GP": {"text": "🇬🇵 Guadalupe"}, "GQ": {"text": "🇬🇶 Guiné Equatorial"}, "GR": {"text": "🇬🇷 Grécia"}, "GS": {"text": "🇬🇸 Ilhas Geórgia do Sul e Sandwich do Sul"}, "GT": {"text": "🇬🇹 Guatemala"}, "GU": {"text": "🇬🇺 Guam"}, "GW": {"text": "🇬🇼 Guiné-Bissau"}, "GY": {"text": "🇬🇾 Guiana"}, "HK": {"text": "🇭🇰 Hong Kong, RAE da China"}, "HM": {"text": "🇭🇲 Ilhas Heard e McDonald"}, "HN": {"text": "🇭🇳 Honduras"}, "HR": {"text": "🇭🇷 Croácia"}, "HT": {"text": "🇭🇹 Haiti"}, "HU": {"text": "🇭🇺 Hungria"}, "HV": {"text": "🇭🇻 Burquina Faso"}, "IC": {"text": "🇮🇨 Ilhas Canárias"}, "ID": {"text": "🇮🇩 Indonésia"}, "IE": {"text": "🇮🇪 Irlanda"}, "IL": {"text": "🇮🇱 Israel"}, "IM": {"text": "🇮🇲 Ilha de Man"}, "IN": {"text": "🇮🇳 Índia"}, "IO": {"text": "🇮🇴 Território Britânico do Oceano Índico"}, "IQ": {"text": "🇮🇶 Iraque"}, "IR": {"text": "🇮🇷 Irã"}, "IS": {"text": "🇮🇸 Islândia"}, "IT": {"text": "🇮🇹 Itália"}, "JE": {"text": "🇯🇪 Jersey"}, "JM": {"text": "🇯🇲 Jamaica"}, "JO": {"text": "🇯🇴 Jordânia"}, "JP": {"text": "🇯🇵 Japão"}, "KE": {"text": "🇰🇪 Quênia"}, "KG": {"text": "🇰🇬 Quirguistão"}, "KH": {"text": "🇰🇭 Camboja"}, "KI": {"text": "🇰🇮 Quiribati"}, "KM": {"text": "🇰🇲 Comores"}, "KN": {"text": "🇰🇳 São Cristóvão e Névis"}, "KP": {"text": "🇰🇵 Coreia do Norte"}, "KR": {"text": "🇰🇷 Coreia do Sul"}, "KW": {"text": "🇰🇼 Kuwait"}, "KY": {"text": "🇰🇾 Ilhas Cayman"}, "KZ": {"text": "🇰🇿 Cazaquistão"}, "LA": {"text": "🇱🇦 Laos"}, "LB": {"text": "🇱🇧 Líbano"}, "LC": {"text": "🇱🇨 Santa Lúcia"}, "LI": {"text": "🇱🇮 Liechtenstein"}, "LK": {"text": "🇱🇰 Sri Lanka"}, "LR": {"text": "🇱🇷 Libéria"}, "LS": {"text": "🇱🇸 Lesoto"}, "LT": {"text": "🇱🇹 Lituânia"}, "LU": {"text": "🇱🇺 Luxemburgo"}, "LV": {"text": "🇱🇻 Letônia"}, "LY": {"text": "🇱🇾 Líbia"}, "MA": {"text": "🇲🇦 Marrocos"}, "MC": {"text": "🇲🇨 Mônaco"}, "MD": {"text": "🇲🇩 Moldávia"}, "ME": {"text": "🇲🇪 Montenegro"}, "MF": {"text": "🇲🇫 São Martinho"}, "MG": {"text": "🇲🇬 Madagascar"}, "MH": {"text": "🇲🇭 Ilhas Marshall"}, "MK": {"text": "🇲🇰 Macedônia do Norte"}, "ML": {"text": "🇲🇱 Mali"}, "MM": {"text": "🇲🇲 Mianmar (Birmânia)"}, "MN": {"text": "🇲🇳 Mongólia"}, "MO": {"text": "🇲🇴 Macau, RAE da China"}, "MP": {"text": "🇲🇵 Ilhas Marianas do Norte"}, "MQ": {"text": "🇲🇶 Martinica"}, "MR": {"text": "🇲🇷 Mauritânia"}, "MS": {"text": "🇲🇸 Montserrat"}, "MT": {"text": "🇲🇹 Malta"}, "MU": {"text": "🇲🇺 Maurício"}, "MV": {"text": "🇲🇻 Maldivas"}, "MW": {"text": "🇲🇼 Malaui"}, "MX": {"text": "🇲🇽 México"}, "MY": {"text": "🇲🇾 Malásia"}, "MZ": {"text": "🇲🇿 Moçambique"}, "NA": {"text": "🇳🇦 Namíbia"}, "NC": {"text": "🇳🇨 Nova Caledônia"}, "NE": {"text": "🇳🇪 Níger"}, "NF": {"text": "🇳🇫 Ilha Norfolk"}, "NG": {"text": "🇳🇬 Nigéria"}, "NH": {"text": "🇳🇭 Vanuatu"}, "NI": {"text": "🇳🇮 Nicarágua"}, "NL": {"text": "🇳🇱 Países Baixos"}, "NO": {"text": "🇳🇴 Noruega"}, "NP": {"text": "🇳🇵 Nepal"}, "NR": {"text": "🇳🇷 Nauru"}, "NU": {"text": "🇳🇺 Niue"}, "NZ": {"text": "🇳🇿 Nova Zelândia"}, "OM": {"text": "🇴🇲 Omã"}, "PA": {"text": "🇵🇦 Panamá"}, "PE": {"text": "🇵🇪 Peru"}, "PF": {"text": "🇵🇫 Polinésia Francesa"}, "PG": {"text": "🇵🇬 Papua-Nova Guiné"}, "PH": {"text": "🇵🇭 Filipinas"}, "PK": {"text": "🇵🇰 Paquistão"}, "PL": {"text": "🇵🇱 Polônia"}, "PM": {"text": "🇵🇲 São Pedro e Miquelão"}, "PN": {"text": "🇵🇳 Ilhas Pitcairn"}, "PR": {"text": "🇵🇷 Porto Rico"}, "PS": {"text": "🇵🇸 Territórios palestinos"}, "PT": {"text": "🇵🇹 Portugal"}, "PW": {"text": "🇵🇼 Palau"}, "PY": {"text": "🇵🇾 Paraguai"}, "QA": {"text": "🇶🇦 Catar"}, "RE": {"text": "🇷🇪 Reunião"}, "RH": {"text": "🇷🇭 Zimbábue"}, "RO": {"text": "🇷🇴 Romênia"}, "RS": {"text": "🇷🇸 Sérvia"}, "RU": {"text": "🇷🇺 Rússia"}, "RW": {"text": "🇷🇼 Ruanda"}, "SA": {"text": "🇸🇦 Arábia Saudita"}, "SB": {"text": "🇸🇧 Ilhas Salomão"}, "SC": {"text": "🇸🇨 Seicheles"}, "SD": {"text": "🇸🇩 Sudão"}, "SE": {"text": "🇸🇪 Suécia"}, "SG": {"text": "🇸🇬 Singapura"}, "SH": {"text": "🇸🇭 Santa Helena"}, "SI": {"text": "🇸🇮 Eslovênia"}, "SJ": {"text": "🇸🇯 Svalbard e Jan Mayen"}, "SK": {"text": "🇸🇰 Eslováquia"}, "SL": {"text": "🇸🇱 Serra Leoa"}, "SM": {"text": "🇸🇲 San Marino"}, "SN": {"text": "🇸🇳 Senegal"}, "SO": {"text": "🇸🇴 Somália"}, "SR": {"text": "🇸🇷 Suriname"}, "SS": {"text": "🇸🇸 Sudão do Sul"}, "ST": {"text": "🇸🇹 São Tomé e Príncipe"}, "SU": {"text": "🇸🇺 Rússia"}, "SV": {"text": "🇸🇻 El Salvador"}, "SX": {"text": "🇸🇽 Sint Maarten"}, "SY": {"text": "🇸🇾 Síria"}, "SZ": {"text": "🇸🇿 Essuatíni"}, "TA": {"text": "🇹🇦 Tristão da Cunha"}, "TC": {"text": "🇹🇨 Ilhas Turcas e Caicos"}, "TD": {"text": "🇹🇩 Chade"}, "TF": {"text": "🇹🇫 Territórios Franceses do Sul"}, "TG": {"text": "🇹🇬 Togo"}, "TH": {"text": "🇹🇭 Tailândia"}, "TJ": {"text": "🇹🇯 Tadjiquistão"}, "TK": {"text": "🇹🇰 Tokelau"}, "TL": {"text": "🇹🇱 Timor-Leste"}, "TM": {"text": "🇹🇲 Turcomenistão"}, "TN": {"text": "🇹🇳 Tunísia"}, "TO": {"text": "🇹🇴 Tonga"}, "TP": {"text": "🇹🇵 Timor-Leste"}, "TR": {"text": "🇹🇷 Turquia"}, "TT": {"text": "🇹🇹 Trinidad e Tobago"}, "TV": {"text": "🇹🇻 Tuvalu"}, "TW": {"text": "🇹🇼 Taiwan"}, "TZ": {"text": "🇹🇿 Tanzânia"}, "UA": {"text": "🇺🇦 Ucrânia"}, "UG": {"text": "🇺🇬 Uganda"}, "UK": {"text": "🇺🇰 Reino Unido"}, "UM": {"text": "🇺🇲 Ilhas Menores Distantes dos EUA"}, "US": {"text": "🇺🇸 Estados Unidos"}, "UY": {"text": "🇺🇾 Uruguai"}, "UZ": {"text": "🇺🇿 Uzbequistão"}, "VA": {"text": "🇻🇦 Cidade do Vaticano"}, "VC": {"text": "🇻🇨 São Vicente e Granadinas"}, "VD": {"text": "🇻🇩 Vietnã"}, "VE": {"text": "🇻🇪 Venezuela"}, "VG": {"text": "🇻🇬 Ilhas Virgens Britânicas"}, "VI": {"text": "🇻🇮 Ilhas Virgens Americanas"}, "VN": {"text": "🇻🇳 Vietnã"}, "VU": {"text": "🇻🇺 Vanuatu"}, "WF": {"text": "🇼🇫 Wallis e Futuna"}, "WS": {"text": "🇼🇸 Samoa"}, "XK": {"text": "🇽🇰 Kosovo"}, "YD": {"text": "🇾🇩 Iêmen"}, "YE": {"text": "🇾🇪 Iêmen"}, "YT": {"text": "🇾🇹 Mayotte"}, "YU": {"text": "🇾🇺 Sérvia"}, "ZA": {"text": "🇿🇦 África do Sul"}, "ZM": {"text": "🇿🇲 Zâmbia"}, "ZR": {"text": "🇿🇷 Congo - Kinshasa"}, "ZW": {"text": "🇿🇼 Zimbábue"}, "": {"text": "Não informado"}, "T1": {"text": "Rede Tor"}}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_CLOUDFLARE}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/accounts/${conta}/analytics_engine/sql",
+          "root_selector": "data",
+          "columns": [
+            {
+              "selector": "name",
+              "text": "País",
+              "type": "string"
+            },
+            {
+              "selector": "hits",
+              "text": "Vezes",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "text/plain",
+            "data": "SELECT blob5 AS name, SUM(_sample_interval) AS hits FROM decoy_probes WHERE timestamp >= toDateTime(${__from:date:seconds}) AND timestamp < toDateTime(${__to:date:seconds}) GROUP BY name ORDER BY hits DESC LIMIT 50 FORMAT JSON"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "IPs",
+      "description": "De onde vieram as tentativas. São dados pessoais.",
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 44
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_CLOUDFLARE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IP"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "País"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 50
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_CLOUDFLARE}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/accounts/${conta}/analytics_engine/sql",
+          "root_selector": "data",
+          "columns": [
+            {
+              "selector": "name",
+              "text": "IP",
+              "type": "string"
+            },
+            {
+              "selector": "country",
+              "text": "País",
+              "type": "string"
+            },
+            {
+              "selector": "hits",
+              "text": "Vezes",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "text/plain",
+            "data": "SELECT blob4 AS name, blob5 AS country, SUM(_sample_interval) AS hits FROM decoy_probes WHERE timestamp >= toDateTime(${__from:date:seconds}) AND timestamp < toDateTime(${__to:date:seconds}) GROUP BY name, country ORDER BY hits DESC LIMIT 50 FORMAT JSON"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "Redes das iscas",
+      "description": "O provedor de cada robô.",
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 44
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_CLOUDFLARE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rede"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_CLOUDFLARE}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/accounts/${conta}/analytics_engine/sql",
+          "root_selector": "data",
+          "columns": [
+            {
+              "selector": "name",
+              "text": "Rede",
+              "type": "string"
+            },
+            {
+              "selector": "hits",
+              "text": "Vezes",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "text/plain",
+            "data": "SELECT blob7 AS name, SUM(_sample_interval) AS hits FROM decoy_probes WHERE timestamp >= toDateTime(${__from:date:seconds}) AND timestamp < toDateTime(${__to:date:seconds}) GROUP BY name ORDER BY hits DESC LIMIT 50 FORMAT JSON"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "Regiões",
+      "description": "",
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 44
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_CLOUDFLARE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Região"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "País"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 50
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_CLOUDFLARE}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/accounts/${conta}/analytics_engine/sql",
+          "root_selector": "data",
+          "columns": [
+            {
+              "selector": "name",
+              "text": "Região",
+              "type": "string"
+            },
+            {
+              "selector": "country",
+              "text": "País",
+              "type": "string"
+            },
+            {
+              "selector": "hits",
+              "text": "Vezes",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "text/plain",
+            "data": "SELECT blob6 AS name, blob5 AS country, SUM(_sample_interval) AS hits FROM decoy_probes WHERE timestamp >= toDateTime(${__from:date:seconds}) AND timestamp < toDateTime(${__to:date:seconds}) GROUP BY name, country ORDER BY hits DESC LIMIT 50 FORMAT JSON"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Programas",
+      "description": "Como cada robô se apresentou. Eles podem mentir.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 53
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_CLOUDFLARE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Programa"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 1000
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_CLOUDFLARE}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/accounts/${conta}/analytics_engine/sql",
+          "root_selector": "data",
+          "columns": [
+            {
+              "selector": "name",
+              "text": "Programa",
+              "type": "string"
+            },
+            {
+              "selector": "hits",
+              "text": "Vezes",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "text/plain",
+            "data": "SELECT blob8 AS name, SUM(_sample_interval) AS hits FROM decoy_probes WHERE timestamp >= toDateTime(${__from:date:seconds}) AND timestamp < toDateTime(${__to:date:seconds}) GROUP BY name ORDER BY hits DESC LIMIT 50 FORMAT JSON"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Barrados pela Cloudflare",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 61
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "table",
+      "title": "Endereços barrados",
+      "description": "",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 62
+      },
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Endereço"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 330
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 6,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Endereço": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Hora": {
+                "aggregations": [
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "Hora (count)": "Vezes"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "table",
+      "title": "Países barrados",
+      "description": "",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 62
+      },
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "País"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 330
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {"AC": {"text": "🇦🇨 Ilha de Ascensão"}, "AD": {"text": "🇦🇩 Andorra"}, "AE": {"text": "🇦🇪 Emirados Árabes Unidos"}, "AF": {"text": "🇦🇫 Afeganistão"}, "AG": {"text": "🇦🇬 Antígua e Barbuda"}, "AI": {"text": "🇦🇮 Anguila"}, "AL": {"text": "🇦🇱 Albânia"}, "AM": {"text": "🇦🇲 Armênia"}, "AN": {"text": "🇦🇳 Curaçao"}, "AO": {"text": "🇦🇴 Angola"}, "AQ": {"text": "🇦🇶 Antártida"}, "AR": {"text": "🇦🇷 Argentina"}, "AS": {"text": "🇦🇸 Samoa Americana"}, "AT": {"text": "🇦🇹 Áustria"}, "AU": {"text": "🇦🇺 Austrália"}, "AW": {"text": "🇦🇼 Aruba"}, "AX": {"text": "🇦🇽 Ilhas Aland"}, "AZ": {"text": "🇦🇿 Azerbaijão"}, "BA": {"text": "🇧🇦 Bósnia e Herzegovina"}, "BB": {"text": "🇧🇧 Barbados"}, "BD": {"text": "🇧🇩 Bangladesh"}, "BE": {"text": "🇧🇪 Bélgica"}, "BF": {"text": "🇧🇫 Burquina Faso"}, "BG": {"text": "🇧🇬 Bulgária"}, "BH": {"text": "🇧🇭 Barein"}, "BI": {"text": "🇧🇮 Burundi"}, "BJ": {"text": "🇧🇯 Benin"}, "BL": {"text": "🇧🇱 São Bartolomeu"}, "BM": {"text": "🇧🇲 Bermudas"}, "BN": {"text": "🇧🇳 Brunei"}, "BO": {"text": "🇧🇴 Bolívia"}, "BQ": {"text": "🇧🇶 Países Baixos Caribenhos"}, "BR": {"text": "🇧🇷 Brasil"}, "BS": {"text": "🇧🇸 Bahamas"}, "BT": {"text": "🇧🇹 Butão"}, "BU": {"text": "🇧🇺 Mianmar (Birmânia)"}, "BV": {"text": "🇧🇻 Ilha Bouvet"}, "BW": {"text": "🇧🇼 Botsuana"}, "BY": {"text": "🇧🇾 Bielorrússia"}, "BZ": {"text": "🇧🇿 Belize"}, "CA": {"text": "🇨🇦 Canadá"}, "CC": {"text": "🇨🇨 Ilhas Cocos (Keeling)"}, "CD": {"text": "🇨🇩 Congo - Kinshasa"}, "CF": {"text": "🇨🇫 República Centro-Africana"}, "CG": {"text": "🇨🇬 República do Congo"}, "CH": {"text": "🇨🇭 Suíça"}, "CI": {"text": "🇨🇮 Costa do Marfim"}, "CK": {"text": "🇨🇰 Ilhas Cook"}, "CL": {"text": "🇨🇱 Chile"}, "CM": {"text": "🇨🇲 Camarões"}, "CN": {"text": "🇨🇳 China"}, "CO": {"text": "🇨🇴 Colômbia"}, "CP": {"text": "🇨🇵 Ilha de Clipperton"}, "CR": {"text": "🇨🇷 Costa Rica"}, "CS": {"text": "🇨🇸 Sérvia"}, "CU": {"text": "🇨🇺 Cuba"}, "CV": {"text": "🇨🇻 Cabo Verde"}, "CW": {"text": "🇨🇼 Curaçao"}, "CX": {"text": "🇨🇽 Ilha Christmas"}, "CY": {"text": "🇨🇾 Chipre"}, "CZ": {"text": "🇨🇿 Tchéquia"}, "DD": {"text": "🇩🇩 Alemanha"}, "DE": {"text": "🇩🇪 Alemanha"}, "DG": {"text": "🇩🇬 Diego Garcia"}, "DJ": {"text": "🇩🇯 Djibuti"}, "DK": {"text": "🇩🇰 Dinamarca"}, "DM": {"text": "🇩🇲 Dominica"}, "DO": {"text": "🇩🇴 República Dominicana"}, "DY": {"text": "🇩🇾 Benin"}, "DZ": {"text": "🇩🇿 Argélia"}, "EA": {"text": "🇪🇦 Ceuta e Melilla"}, "EC": {"text": "🇪🇨 Equador"}, "EE": {"text": "🇪🇪 Estônia"}, "EG": {"text": "🇪🇬 Egito"}, "EH": {"text": "🇪🇭 Saara Ocidental"}, "ER": {"text": "🇪🇷 Eritreia"}, "ES": {"text": "🇪🇸 Espanha"}, "ET": {"text": "🇪🇹 Etiópia"}, "FI": {"text": "🇫🇮 Finlândia"}, "FJ": {"text": "🇫🇯 Fiji"}, "FK": {"text": "🇫🇰 Ilhas Malvinas"}, "FM": {"text": "🇫🇲 Micronésia"}, "FO": {"text": "🇫🇴 Ilhas Faroé"}, "FR": {"text": "🇫🇷 França"}, "FX": {"text": "🇫🇽 França"}, "GA": {"text": "🇬🇦 Gabão"}, "GB": {"text": "🇬🇧 Reino Unido"}, "GD": {"text": "🇬🇩 Granada"}, "GE": {"text": "🇬🇪 Geórgia"}, "GF": {"text": "🇬🇫 Guiana Francesa"}, "GG": {"text": "🇬🇬 Guernsey"}, "GH": {"text": "🇬🇭 Gana"}, "GI": {"text": "🇬🇮 Gibraltar"}, "GL": {"text": "🇬🇱 Groenlândia"}, "GM": {"text": "🇬🇲 Gâmbia"}, "GN": {"text": "🇬🇳 Guiné"}, "GP": {"text": "🇬🇵 Guadalupe"}, "GQ": {"text": "🇬🇶 Guiné Equatorial"}, "GR": {"text": "🇬🇷 Grécia"}, "GS": {"text": "🇬🇸 Ilhas Geórgia do Sul e Sandwich do Sul"}, "GT": {"text": "🇬🇹 Guatemala"}, "GU": {"text": "🇬🇺 Guam"}, "GW": {"text": "🇬🇼 Guiné-Bissau"}, "GY": {"text": "🇬🇾 Guiana"}, "HK": {"text": "🇭🇰 Hong Kong, RAE da China"}, "HM": {"text": "🇭🇲 Ilhas Heard e McDonald"}, "HN": {"text": "🇭🇳 Honduras"}, "HR": {"text": "🇭🇷 Croácia"}, "HT": {"text": "🇭🇹 Haiti"}, "HU": {"text": "🇭🇺 Hungria"}, "HV": {"text": "🇭🇻 Burquina Faso"}, "IC": {"text": "🇮🇨 Ilhas Canárias"}, "ID": {"text": "🇮🇩 Indonésia"}, "IE": {"text": "🇮🇪 Irlanda"}, "IL": {"text": "🇮🇱 Israel"}, "IM": {"text": "🇮🇲 Ilha de Man"}, "IN": {"text": "🇮🇳 Índia"}, "IO": {"text": "🇮🇴 Território Britânico do Oceano Índico"}, "IQ": {"text": "🇮🇶 Iraque"}, "IR": {"text": "🇮🇷 Irã"}, "IS": {"text": "🇮🇸 Islândia"}, "IT": {"text": "🇮🇹 Itália"}, "JE": {"text": "🇯🇪 Jersey"}, "JM": {"text": "🇯🇲 Jamaica"}, "JO": {"text": "🇯🇴 Jordânia"}, "JP": {"text": "🇯🇵 Japão"}, "KE": {"text": "🇰🇪 Quênia"}, "KG": {"text": "🇰🇬 Quirguistão"}, "KH": {"text": "🇰🇭 Camboja"}, "KI": {"text": "🇰🇮 Quiribati"}, "KM": {"text": "🇰🇲 Comores"}, "KN": {"text": "🇰🇳 São Cristóvão e Névis"}, "KP": {"text": "🇰🇵 Coreia do Norte"}, "KR": {"text": "🇰🇷 Coreia do Sul"}, "KW": {"text": "🇰🇼 Kuwait"}, "KY": {"text": "🇰🇾 Ilhas Cayman"}, "KZ": {"text": "🇰🇿 Cazaquistão"}, "LA": {"text": "🇱🇦 Laos"}, "LB": {"text": "🇱🇧 Líbano"}, "LC": {"text": "🇱🇨 Santa Lúcia"}, "LI": {"text": "🇱🇮 Liechtenstein"}, "LK": {"text": "🇱🇰 Sri Lanka"}, "LR": {"text": "🇱🇷 Libéria"}, "LS": {"text": "🇱🇸 Lesoto"}, "LT": {"text": "🇱🇹 Lituânia"}, "LU": {"text": "🇱🇺 Luxemburgo"}, "LV": {"text": "🇱🇻 Letônia"}, "LY": {"text": "🇱🇾 Líbia"}, "MA": {"text": "🇲🇦 Marrocos"}, "MC": {"text": "🇲🇨 Mônaco"}, "MD": {"text": "🇲🇩 Moldávia"}, "ME": {"text": "🇲🇪 Montenegro"}, "MF": {"text": "🇲🇫 São Martinho"}, "MG": {"text": "🇲🇬 Madagascar"}, "MH": {"text": "🇲🇭 Ilhas Marshall"}, "MK": {"text": "🇲🇰 Macedônia do Norte"}, "ML": {"text": "🇲🇱 Mali"}, "MM": {"text": "🇲🇲 Mianmar (Birmânia)"}, "MN": {"text": "🇲🇳 Mongólia"}, "MO": {"text": "🇲🇴 Macau, RAE da China"}, "MP": {"text": "🇲🇵 Ilhas Marianas do Norte"}, "MQ": {"text": "🇲🇶 Martinica"}, "MR": {"text": "🇲🇷 Mauritânia"}, "MS": {"text": "🇲🇸 Montserrat"}, "MT": {"text": "🇲🇹 Malta"}, "MU": {"text": "🇲🇺 Maurício"}, "MV": {"text": "🇲🇻 Maldivas"}, "MW": {"text": "🇲🇼 Malaui"}, "MX": {"text": "🇲🇽 México"}, "MY": {"text": "🇲🇾 Malásia"}, "MZ": {"text": "🇲🇿 Moçambique"}, "NA": {"text": "🇳🇦 Namíbia"}, "NC": {"text": "🇳🇨 Nova Caledônia"}, "NE": {"text": "🇳🇪 Níger"}, "NF": {"text": "🇳🇫 Ilha Norfolk"}, "NG": {"text": "🇳🇬 Nigéria"}, "NH": {"text": "🇳🇭 Vanuatu"}, "NI": {"text": "🇳🇮 Nicarágua"}, "NL": {"text": "🇳🇱 Países Baixos"}, "NO": {"text": "🇳🇴 Noruega"}, "NP": {"text": "🇳🇵 Nepal"}, "NR": {"text": "🇳🇷 Nauru"}, "NU": {"text": "🇳🇺 Niue"}, "NZ": {"text": "🇳🇿 Nova Zelândia"}, "OM": {"text": "🇴🇲 Omã"}, "PA": {"text": "🇵🇦 Panamá"}, "PE": {"text": "🇵🇪 Peru"}, "PF": {"text": "🇵🇫 Polinésia Francesa"}, "PG": {"text": "🇵🇬 Papua-Nova Guiné"}, "PH": {"text": "🇵🇭 Filipinas"}, "PK": {"text": "🇵🇰 Paquistão"}, "PL": {"text": "🇵🇱 Polônia"}, "PM": {"text": "🇵🇲 São Pedro e Miquelão"}, "PN": {"text": "🇵🇳 Ilhas Pitcairn"}, "PR": {"text": "🇵🇷 Porto Rico"}, "PS": {"text": "🇵🇸 Territórios palestinos"}, "PT": {"text": "🇵🇹 Portugal"}, "PW": {"text": "🇵🇼 Palau"}, "PY": {"text": "🇵🇾 Paraguai"}, "QA": {"text": "🇶🇦 Catar"}, "RE": {"text": "🇷🇪 Reunião"}, "RH": {"text": "🇷🇭 Zimbábue"}, "RO": {"text": "🇷🇴 Romênia"}, "RS": {"text": "🇷🇸 Sérvia"}, "RU": {"text": "🇷🇺 Rússia"}, "RW": {"text": "🇷🇼 Ruanda"}, "SA": {"text": "🇸🇦 Arábia Saudita"}, "SB": {"text": "🇸🇧 Ilhas Salomão"}, "SC": {"text": "🇸🇨 Seicheles"}, "SD": {"text": "🇸🇩 Sudão"}, "SE": {"text": "🇸🇪 Suécia"}, "SG": {"text": "🇸🇬 Singapura"}, "SH": {"text": "🇸🇭 Santa Helena"}, "SI": {"text": "🇸🇮 Eslovênia"}, "SJ": {"text": "🇸🇯 Svalbard e Jan Mayen"}, "SK": {"text": "🇸🇰 Eslováquia"}, "SL": {"text": "🇸🇱 Serra Leoa"}, "SM": {"text": "🇸🇲 San Marino"}, "SN": {"text": "🇸🇳 Senegal"}, "SO": {"text": "🇸🇴 Somália"}, "SR": {"text": "🇸🇷 Suriname"}, "SS": {"text": "🇸🇸 Sudão do Sul"}, "ST": {"text": "🇸🇹 São Tomé e Príncipe"}, "SU": {"text": "🇸🇺 Rússia"}, "SV": {"text": "🇸🇻 El Salvador"}, "SX": {"text": "🇸🇽 Sint Maarten"}, "SY": {"text": "🇸🇾 Síria"}, "SZ": {"text": "🇸🇿 Essuatíni"}, "TA": {"text": "🇹🇦 Tristão da Cunha"}, "TC": {"text": "🇹🇨 Ilhas Turcas e Caicos"}, "TD": {"text": "🇹🇩 Chade"}, "TF": {"text": "🇹🇫 Territórios Franceses do Sul"}, "TG": {"text": "🇹🇬 Togo"}, "TH": {"text": "🇹🇭 Tailândia"}, "TJ": {"text": "🇹🇯 Tadjiquistão"}, "TK": {"text": "🇹🇰 Tokelau"}, "TL": {"text": "🇹🇱 Timor-Leste"}, "TM": {"text": "🇹🇲 Turcomenistão"}, "TN": {"text": "🇹🇳 Tunísia"}, "TO": {"text": "🇹🇴 Tonga"}, "TP": {"text": "🇹🇵 Timor-Leste"}, "TR": {"text": "🇹🇷 Turquia"}, "TT": {"text": "🇹🇹 Trinidad e Tobago"}, "TV": {"text": "🇹🇻 Tuvalu"}, "TW": {"text": "🇹🇼 Taiwan"}, "TZ": {"text": "🇹🇿 Tanzânia"}, "UA": {"text": "🇺🇦 Ucrânia"}, "UG": {"text": "🇺🇬 Uganda"}, "UK": {"text": "🇺🇰 Reino Unido"}, "UM": {"text": "🇺🇲 Ilhas Menores Distantes dos EUA"}, "US": {"text": "🇺🇸 Estados Unidos"}, "UY": {"text": "🇺🇾 Uruguai"}, "UZ": {"text": "🇺🇿 Uzbequistão"}, "VA": {"text": "🇻🇦 Cidade do Vaticano"}, "VC": {"text": "🇻🇨 São Vicente e Granadinas"}, "VD": {"text": "🇻🇩 Vietnã"}, "VE": {"text": "🇻🇪 Venezuela"}, "VG": {"text": "🇻🇬 Ilhas Virgens Britânicas"}, "VI": {"text": "🇻🇮 Ilhas Virgens Americanas"}, "VN": {"text": "🇻🇳 Vietnã"}, "VU": {"text": "🇻🇺 Vanuatu"}, "WF": {"text": "🇼🇫 Wallis e Futuna"}, "WS": {"text": "🇼🇸 Samoa"}, "XK": {"text": "🇽🇰 Kosovo"}, "YD": {"text": "🇾🇩 Iêmen"}, "YE": {"text": "🇾🇪 Iêmen"}, "YT": {"text": "🇾🇹 Mayotte"}, "YU": {"text": "🇾🇺 Sérvia"}, "ZA": {"text": "🇿🇦 África do Sul"}, "ZM": {"text": "🇿🇲 Zâmbia"}, "ZR": {"text": "🇿🇷 Congo - Kinshasa"}, "ZW": {"text": "🇿🇼 Zimbábue"}, "": {"text": "Não informado"}, "T1": {"text": "Rede Tor"}}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 6,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "País": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Hora": {
+                "aggregations": [
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "Hora (count)": "Vezes"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "table",
+      "title": "Redes barradas",
+      "description": "",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 71
+      },
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rede"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 330
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 6,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Rede": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Hora": {
+                "aggregations": [
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "Hora (count)": "Vezes"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "table",
+      "title": "Quem barrou",
+      "description": "",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 71
+      },
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nada no período"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vezes"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Quem"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 330
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "firewallManaged": {
+                        "text": "Regras prontas da Cloudflare"
+                      },
+                      "firewallCustom": {
+                        "text": "Nossas regras"
+                      },
+                      "bic": {
+                        "text": "Navegador suspeito"
+                      },
+                      "botFight": {
+                        "text": "Bot Fight Mode"
+                      },
+                      "ratelimit": {
+                        "text": "Limite de pedidos"
+                      },
+                      "securitylevel": {
+                        "text": "Nível de segurança"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 6,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Quem": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Hora": {
+                "aggregations": [
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "Hora (count)": "Vezes"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Vezes",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 50
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -27,6 +27,15 @@
   "schemaVersion": 39,
   "version": 1,
   "uid": "sab4sbb",
+  "links": [
+    {
+      "title": "Acessos e uso",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/rz2-access",
+      "keepTime": true
+    }
+  ],
   "time": {
     "from": "now-7d",
     "to": "now"
