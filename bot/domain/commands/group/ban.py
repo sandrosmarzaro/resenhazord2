@@ -67,7 +67,7 @@ class BanCommand(Command):
         except Exception:
             logger.exception('ban_random_error', jid=data.jid)
             return []
-        return [Reply.to(data).text_with(f'Já era! @{strip_jid(target)} 👋😅', [target])]
+        return [Reply.to(data).text(f'Já era! @{strip_jid(target)} 👋😅', [target])]
 
     async def _ban_mentioned(
         self,
@@ -89,5 +89,5 @@ class BanCommand(Command):
                 logger.exception('ban_mentioned_error', jid=data.jid, target=jid)
                 continue
             phone = strip_jid(jid)
-            messages.append(Reply.to(data).text_with(f'Já era! @{phone} 👋😅', [jid]))
+            messages.append(Reply.to(data).text(f'Já era! @{phone} 👋😅', [jid]))
         return messages

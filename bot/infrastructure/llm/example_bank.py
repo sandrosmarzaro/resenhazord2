@@ -49,7 +49,7 @@ def build_example_bank(
     for text, target in examples:
         _dedup_add(bank, seen, RetrievedExample(text=text, command=target))
 
-    for command in registry.get_all():
+    for command in registry.commands:
         if not _BankBuilder.is_included(command):
             continue
         for example in _BankBuilder.baseline_for(command):

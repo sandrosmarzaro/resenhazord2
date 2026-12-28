@@ -83,7 +83,7 @@ class BirthdayCommand(Command):
         await self._book.register(data.jid, birthdays)
         lines = [f'- @{strip_jid(b.user_jid)} {b.when}' for b in birthdays]
         mentions = [birthday.user_jid for birthday in birthdays]
-        return [Reply.to(data).text_with('🎂 Anotado!\n\n' + '\n'.join(lines), mentions)]
+        return [Reply.to(data).text('🎂 Anotado!\n\n' + '\n'.join(lines), mentions)]
 
     def _parse(self, data: CommandData, rest: str) -> list[Birthday]:
         if not data.mentioned_jids:
@@ -123,7 +123,7 @@ class BirthdayCommand(Command):
             key=lambda b: ((b.month, b.day) < (today.month, today.day), b.month, b.day),
         )
         listed = BirthdayList(upcoming, await self._participants(data.jid), self._bot_jid)
-        return [Reply.to(data).text_with(str(listed), listed.mentions)]
+        return [Reply.to(data).text(str(listed), listed.mentions)]
 
     async def _participants(self, group_jid: str) -> list[dict]:
         try:

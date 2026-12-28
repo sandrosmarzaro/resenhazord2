@@ -13,6 +13,7 @@ from bot.domain.commands.games.playing_card import PlayingCardCommand
 from bot.domain.exceptions import ExternalServiceError, ResponseTooLargeError
 from bot.domain.models.chats.switches import Flag, Maintenance, Switches
 from bot.domain.models.command.config import CommandScope, Platform
+from bot.domain.models.contents.message import AudioContent, MediaUrl, StickerContent
 from bot.domain.models.contents.web_answer import AnswerKind, Part, WebAnswer
 from bot.domain.models.usage.moment import Origin
 from tests.factories.command_data import PrivateCommandDataFactory
@@ -63,7 +64,7 @@ class TestList:
 
         shown = {
             command.config.name
-            for command in registry.get_all()
+            for command in registry.commands
             if f'- *,{command.config.name}*' in answer.parts[0].text
         }
         assert shown == WEB_COMMANDS
@@ -88,7 +89,7 @@ class TestAnswer:
 
     @pytest.mark.anyio
     async def test_shows_an_image_the_command_already_has(self, chat, d20, fetch):
-        d20.return_value = [Reply.to(DATA).image_buffer(b'dog')]
+        d20.return_value = [Reply.to(DATA).image(b'dog')]
 
         assert (await chat.answer(',d20', NOWHERE)).parts == (Part('', b'dog'),)
         fetch.assert_not_awaited()
@@ -105,7 +106,7 @@ class TestAnswer:
 
     @pytest.mark.anyio
     async def test_brings_the_audio_itself(self, chat, d20, fetch):
-        d20.return_value = [Reply.to(DATA).audio('https://songs.test/a.mp3')]
+        d20.return_value = [Reply.to(DATA).send(AudioContent(MediaUrl('https://songs.test/a.mp3')))]
         fetch.return_value = b'mp3'
 
         assert (await chat.answer(',d20', NOWHERE)).parts == (Part(audio=b'mp3'),)
@@ -125,7 +126,7 @@ class TestAnswer:
     async def test_says_why_the_audio_does_not_come(self, chat, d20, fetch, failure, text):
         d20.return_value = [
             Reply.to(DATA).text('A capa'),
-            Reply.to(DATA).audio('https://songs.test/a.mp3'),
+            Reply.to(DATA).send(AudioContent(MediaUrl('https://songs.test/a.mp3'))),
         ]
         fetch.side_effect = failure
 
@@ -208,7 +209,7 @@ class TestFailures:
 
     @pytest.mark.anyio
     async def test_apologizes_for_what_the_chat_can_not_show(self, chat, d20):
-        d20.return_value = [Reply.to(DATA).sticker(b'webp')]
+        d20.return_value = [Reply.to(DATA).send(StickerContent(b'webp'))]
 
         assert 'Deu ruim' in (await chat.answer(',d20', NOWHERE)).parts[0].text
 

@@ -37,3 +37,8 @@ class SpooledFile:
 
     def to_dict(self) -> dict:
         return {}
+
+
+def held(data: bytes | Path) -> Buffer | SpooledFile:
+    # A download in the reply spool stays a file, never read into memory (#437).
+    return SpooledFile(data) if isinstance(data, Path) else Buffer(data)

@@ -60,7 +60,7 @@ class PokemonTCGCommand(Command):
             image_buffer = await self._http.get_buffer(
                 f'{card["image"]}/high.webp', timeout=self.TIMEOUT
             )
-            return [Reply.to(data).image_buffer(image_buffer, caption)]
+            return [Reply.to(data).image(image_buffer, caption)]
         except Exception:
             logger.exception('upstream_failed', upstream='tcgdex')
             return [

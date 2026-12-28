@@ -105,7 +105,8 @@ def core(settings, mock_whatsapp, mocker) -> BotCore:
     # The agent graph is the LLM, an external service; nothing here routes to it.
     mocker.patch('bot.composition.commands.build_agent_graph')
     core = register_all_commands(settings)
-    core.registry.set_whatsapp(mock_whatsapp)
+    for command in core.registry.commands:
+        command.whatsapp = mock_whatsapp
     return core
 
 

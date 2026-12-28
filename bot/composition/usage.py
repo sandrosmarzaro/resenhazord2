@@ -23,9 +23,10 @@ def usage_copies(
     if redis is None:
         return []
     usage = UsageCounter(redis, PendingTally(redis, 'usage'), SqlUsageStore())
-    registry.on_success(usage.record)
     moments = MomentLog(redis, PendingTally(redis, 'moments'), SqlMomentStore(), Origins(people))
-    registry.on_end(moments.record)
+    for command in registry.commands:
+        command.on_success = usage.record
+        command.on_end.append(moments.record)
     return [usage.copy, moments.copy, *([web_chat.visits.copy] if web_chat else [])]
 
 
@@ -34,7 +35,8 @@ def health_log(settings: Settings, registry: CommandRegistry) -> HealthLog | Non
     if redis is None:
         return None
     log = HealthLog(redis)
-    registry.on_end(lambda config, _, failure: log.record(config.name, failure))
+    for command in registry.commands:
+        command.on_end.append(lambda config, _, failure: log.record(config.name, failure))
     return log
 
 

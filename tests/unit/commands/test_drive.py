@@ -17,14 +17,9 @@ EXISTING_CHANNEL = {
 @pytest.fixture
 def mock_discord(mocker):
     mock = mocker.AsyncMock(spec=DiscordService)
-    mock.CATEGORY_TYPE = DiscordService.CATEGORY_TYPE
-    mock.TEXT_CHANNEL_TYPE = DiscordService.TEXT_CHANNEL_TYPE
     mock.get_channels = mocker.AsyncMock(return_value=[])
-    mock.find_category = DiscordService.find_category.__get__(mock)
-    mock.find_channel = DiscordService.find_channel.__get__(mock)
-    mock.create_category = mocker.AsyncMock(return_value={'id': 'cat-1', 'name': '2026', 'type': 4})
-    mock.create_channel = mocker.AsyncMock(
-        return_value={'id': 'ch-1', 'name': 'churrasco', 'type': 0, 'parent_id': 'cat-1'}
+    mock.create_channel.side_effect = lambda _, parent_id=None: (
+        EXISTING_CHANNEL if parent_id else EXISTING_CATEGORY
     )
     mock.upload_media = mocker.AsyncMock(return_value=None)
     return mock
@@ -50,7 +45,7 @@ class TestMatches:
         ],
     )
     def test_matches(self, command, text, expected):
-        assert command.matches(text) is expected
+        assert command.parser.matches(text) is expected
 
 
 class TestGroupOnly:
@@ -135,8 +130,8 @@ class TestNewFlag:
 
         messages = await command.run(data)
 
-        mock_discord.create_category.assert_called_once_with('2026')
-        mock_discord.create_channel.assert_called_once_with('churrasco', 'cat-1')
+        created = [call.args for call in mock_discord.create_channel.await_args_list]
+        assert created == [('2026',), ('churrasco', 'cat-1')]
         mock_discord.upload_media.assert_called_once()
         assert '2026' in messages[0].content.text
         assert 'churrasco' in messages[0].content.text
@@ -155,7 +150,6 @@ class TestNewFlag:
 
         await command.run(data)
 
-        mock_discord.create_category.assert_not_called()
         mock_discord.create_channel.assert_called_once_with('churrasco', 'cat-1')
 
 

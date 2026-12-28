@@ -30,4 +30,4 @@ class AdmCommand(Command):
         swearing = random.choice(SWEARINGS)
         logger.info('adm_command', jid=data.jid, admin_count=len(admins))
         text = f'Fala, administração! 😏\nVocê é {swearing}\n{"".join(admin_mentions)}'
-        return [Reply.to(data).text_with(text, admin_jids)]
+        return [Reply.to(data).text(text, admin_jids)]

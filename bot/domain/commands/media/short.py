@@ -18,7 +18,9 @@ from bot.domain.models.command.config import (
     ParsedCommand,
     Platform,
 )
+from bot.domain.models.contents.media_source import held
 from bot.domain.models.contents.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.media.download_target import DownloadTarget
 from bot.domain.services.media.mp4 import Mp4
 from bot.domain.services.media.youtube_shorts import YouTubeShorts
@@ -94,5 +96,7 @@ class ShortCommand(Command):
                     logger.warning('short_skipped', url=url)
                     continue
                 silent = Mp4.is_silent(video)
-                return [Reply.to(data).video_buffer(video, caption, gif_playback=silent)]
+                return [
+                    Reply.to(data).send(VideoContent(held(video), caption, gif_playback=silent))
+                ]
         return [Reply.to(data).text(self.LINK.format(url=urls[0]))]

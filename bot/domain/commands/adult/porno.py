@@ -23,7 +23,9 @@ from bot.domain.models.command.config import (
     ParsedCommand,
     Platform,
 )
+from bot.domain.models.contents.media_source import MediaUrl, held
 from bot.domain.models.contents.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.media.download_target import DownloadTarget
 from bot.domain.services.adult.minors_filter import MinorsFilter
 from bot.domain.services.adult.redgifs import RedGifs
@@ -96,7 +98,7 @@ class PornoCommand(Command):
         if media.is_video:
             target = DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes)
             video = await self._redgifs.download(media.url, target)
-            return [Reply.to(data).video_buffer(video, 'Aqui está seu vídeo 🤤')]
+            return [Reply.to(data).send(VideoContent(held(video), 'Aqui está seu vídeo 🤤'))]
         return [Reply.to(data).image(media.url, 'Aqui está sua imagem 🤤')]
 
     @staticmethod
@@ -109,7 +111,11 @@ class PornoCommand(Command):
             result = await self._scrape_random_video()
             thumbnail_url = result.get('thumbnail_url')
             return [
-                Reply.to(data).video(result['url'], result['title'], thumbnail_url=thumbnail_url)
+                Reply.to(data).send(
+                    VideoContent(
+                        MediaUrl(result['url']), result['title'], thumbnail_url=thumbnail_url
+                    )
+                )
             ]
         except Exception:
             logger.exception('upstream_failed', upstream='xvideos')

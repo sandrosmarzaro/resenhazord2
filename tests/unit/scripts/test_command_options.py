@@ -16,7 +16,7 @@ from bot.settings import Settings
 OPTIONS = json.loads(Path('web/src/commands/options.json').read_text(encoding='utf-8'))
 COMMANDS = {
     command.config.name: command.config
-    for command in register_all_commands(Settings.model_construct()).registry.get_all()
+    for command in register_all_commands(Settings.model_construct()).registry.commands
 }
 # These take free text, and look the value up in a table of their own.
 LOOKED_UP = {

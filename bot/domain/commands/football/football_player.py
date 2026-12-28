@@ -72,7 +72,7 @@ class FootballPlayerCommand(Command):
         player = random.choice(pool)
         caption = self._build_caption(player, league, await self._market_dataset.season())
         buffer = await self._http.get_buffer(player.photo_url)
-        return [Reply.to(data).image_buffer(buffer, caption)]
+        return [Reply.to(data).image(buffer, caption)]
 
     async def _fifa_card(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         if parsed.options.get('liga'):
@@ -82,7 +82,7 @@ class FootballPlayerCommand(Command):
         top_n = parsed.number('top')
         player = random.choice(players[:top_n] if top_n else players)
         card = await self._http.get_buffer(player.card_url)
-        return [Reply.to(data).image_buffer(card, f'*{player.name}* — ⭐ {player.overall}')]
+        return [Reply.to(data).image(card, f'*{player.name}* — ⭐ {player.overall}')]
 
     def _pool_size(self, top_n: int, league: LeagueInfo | None) -> int:
         if top_n > 0:

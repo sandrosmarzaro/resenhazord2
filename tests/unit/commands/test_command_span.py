@@ -13,7 +13,6 @@ from bot.domain.exceptions import BotError, ExternalServiceError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, ParsedCommand, Platform
 from bot.domain.models.contents.message import BotMessage
-from bot.domain.shared.command_registry import CommandRegistry
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 UPSTREAM_DOWN = ExternalServiceError('fora do ar')
@@ -180,10 +179,8 @@ class TestListener:
     )
     async def test_hears_only_of_the_runs_that_succeed(self, failure, told):
         heard: list[tuple[str, str]] = []
-        registry = CommandRegistry()
         command = _Echo(failure)
-        registry.register(command)
-        registry.on_success(lambda config, data: heard.append((config.name, data.text)))
+        command.on_success = lambda config, data: heard.append((config.name, data.text))
 
         with contextlib.suppress(BotError, RuntimeError, asyncio.CancelledError):
             await command.run(GroupCommandDataFactory(text=',eco'))
@@ -204,10 +201,8 @@ class TestListener:
     )
     async def test_hears_what_broke_each_run_that_ended(self, failure, told):
         heard: list[tuple[str, BaseException | None]] = []
-        registry = CommandRegistry()
         command = _Echo(failure)
-        registry.register(command)
-        registry.on_end(lambda config, _, broken: heard.append((config.name, broken)))
+        command.on_end.append(lambda config, _, broken: heard.append((config.name, broken)))
 
         with contextlib.suppress(BotError, RuntimeError, asyncio.CancelledError):
             await command.run(GroupCommandDataFactory(text=',eco'))

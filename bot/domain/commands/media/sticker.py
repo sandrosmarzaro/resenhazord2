@@ -15,6 +15,7 @@ from bot.domain.models.command.config import (
     ParsedCommand,
 )
 from bot.domain.models.contents.message import BotMessage
+from bot.domain.models.contents.sticker_content import StickerContent
 from bot.domain.services.media.media_downloader import MediaDownloader
 from bot.domain.services.sticker.media_format import MediaFormat
 from bot.domain.services.sticker.sticker_audio import StickerAudio
@@ -69,7 +70,7 @@ class StickerCommand(Command):
 
     def is_exclusive(self, data: CommandData) -> bool:
         # A link's video is a download as heavy as ,dl's; attached media runs alongside.
-        return self._link(data, self.parse(data.text)) is not None
+        return self._link(data, self.parser.parse(data.text)) is not None
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         link = self._link(data, parsed)
@@ -102,7 +103,7 @@ class StickerCommand(Command):
         buffer = await self._source(data, link, seconds)
         sticker = await self._creator.create(buffer, sticker_type, quality_reduction, seconds)
         audio = None if self.MUTE in parsed.flags else await self._audio(data, buffer, seconds)
-        return [Reply.to(data).sticker(sticker, pack=pack, author=author, audio=audio)]
+        return [Reply.to(data).send(StickerContent(sticker, pack, author, audio))]
 
     def _has_sticker_media(self, data: CommandData) -> bool:
         return data.has_media and data.media_type in self.MEDIA_TYPES

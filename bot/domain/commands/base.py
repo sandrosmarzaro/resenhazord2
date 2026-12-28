@@ -39,9 +39,9 @@ class Command(ABC):
         self._whatsapp = whatsapp
         self._parser: CommandParser | None = None
         # Told of every run that succeeds, on every platform.
-        self._on_success: Callable[[CommandConfig, CommandData], None] | None = None
+        self.on_success: Callable[[CommandConfig, CommandData], None] | None = None
         # Told of every run that ends, with what broke it. A user's mistake breaks nothing.
-        self._on_end: list[EndListener] = []
+        self.on_end: list[EndListener] = []
 
     @property
     def parser(self) -> CommandParser:
@@ -56,12 +56,6 @@ class Command(ABC):
     @property
     @abstractmethod
     def menu_description(self) -> str: ...
-
-    def matches(self, text: str) -> bool:
-        return self.parser.matches(text)
-
-    def parse(self, text: str) -> ParsedCommand:
-        return self.parser.parse(text)
 
     # Per run, for a command whose memory cost depends on its input (,stic with a link).
     def is_exclusive(self, data: CommandData) -> bool:
@@ -126,10 +120,10 @@ class Command(ABC):
                 self._tell(data, outcome, failure if error_type else None)
 
     def _tell(self, data: CommandData, outcome: str, broken: BaseException | None) -> None:
-        if outcome == 'success' and self._on_success:
-            self._on_success(self.config, data)
+        if outcome == 'success' and self.on_success:
+            self.on_success(self.config, data)
         if outcome != 'cancelled':
-            for listener in self._on_end:
+            for listener in self.on_end:
                 listener(self.config, data, broken)
 
     async def _run(self, data: CommandData) -> list[BotMessage]:
@@ -162,6 +156,10 @@ class Command(ABC):
             msg = f'{type(self).__name__} requires WhatsAppPort but none was injected'
             raise RuntimeError(msg)
         return self._whatsapp
+
+    @whatsapp.setter
+    def whatsapp(self, whatsapp: WhatsAppPort) -> None:
+        self._whatsapp = whatsapp
 
     async def _get_media(self, data: CommandData) -> bytes:
         """Return proactively-downloaded media buffer, or fall back to wa_call."""

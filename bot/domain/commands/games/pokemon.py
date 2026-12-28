@@ -87,7 +87,7 @@ class PokemonCommand(Command):
             f'⚡ {stats.get("speed", "?")}'
         )
         buffer = await self._http.get_buffer(image_url)
-        return [Reply.to(data).image_buffer(buffer, caption)]
+        return [Reply.to(data).image(buffer, caption)]
 
     @staticmethod
     def _format_types(types: list[dict]) -> str:

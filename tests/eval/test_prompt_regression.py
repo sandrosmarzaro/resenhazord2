@@ -106,7 +106,7 @@ def _runs_as(registry: CommandRegistry, answer: str, expected: str) -> bool:
     command = registry.get_strategy(expected)
     if command is None or registry.get_strategy(answer) is not command:
         return False
-    wanted, got = command.parse(expected), command.parse(answer)
+    wanted, got = command.parser.parse(expected), command.parser.parse(answer)
     return (
         wanted.flags <= got.flags
         and wanted.options.items() <= got.options.items()

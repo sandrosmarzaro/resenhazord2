@@ -62,7 +62,7 @@ def build_tools_for_prompt(
     min_priority = _ToolBuilder.SCOPE_PRIORITY.get(include_scope, 0)
 
     tools: list[dict] = []
-    for command in registry.get_all():
+    for command in registry.commands:
         scope = command.config.scope
         if command.config.private or scope in excluded or scope == CommandScope.DISABLED:
             continue
@@ -76,12 +76,12 @@ def build_tools_for_prompt(
 
 
 def get_command_names(registry: CommandRegistry) -> list[str]:
-    return [cmd.config.name for cmd in registry.get_all()]
+    return [cmd.config.name for cmd in registry.commands]
 
 
 def get_command_list(registry: CommandRegistry) -> str:
     # Names and aliases only: each tool already carries its command's description.
-    configs = [command.config for command in registry.get_all() if not command.config.private]
+    configs = [command.config for command in registry.commands if not command.config.private]
     return ', '.join(
         f'{config.name} ({", ".join(config.aliases)})' if config.aliases else config.name
         for config in configs

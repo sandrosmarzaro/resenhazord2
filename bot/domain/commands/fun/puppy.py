@@ -53,14 +53,14 @@ class PuppyCommand(Command):
         image_url = response.json()['message']
         breed = self._extract_breed(image_url)
         buffer = await self._http.get_buffer(image_url)
-        return [Reply.to(data).image_buffer(buffer, f'🐶 {breed}')]
+        return [Reply.to(data).image(buffer, f'🐶 {breed}')]
 
     async def _fetch_cat(self, data: CommandData) -> list[BotMessage]:
         response = await self._http.get('https://cataas.com/cat?json=true')
         response.raise_for_status()
         image_url = response.json()['url']
         buffer = await self._http.get_buffer(image_url, headers={'Accept': '*/*'})
-        return [Reply.to(data).image_buffer(buffer, '🐱 Gato')]
+        return [Reply.to(data).image(buffer, '🐱 Gato')]
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         try:

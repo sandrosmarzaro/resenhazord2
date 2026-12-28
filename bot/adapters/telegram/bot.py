@@ -115,7 +115,7 @@ class TelegramBot:
 
     def _register_handlers(self) -> None:
         callback = self._make_callback(self._handler.handle)
-        for command in self._registry.get_all():
+        for command in self._registry.commands:
             if not Platform.supports(command.config.platforms, Platform.TELEGRAM):
                 continue
             self._add_command(command.config.name, callback)
@@ -164,7 +164,7 @@ class TelegramBot:
                 command=self._normalize_name(command.config.name),
                 description=command.menu_description[:DESCRIPTION_MAX_LENGTH],
             )
-            for command in self._registry.get_all()
+            for command in self._registry.commands
             if self._is_menu_eligible(command)
         ]
         if left_out := commands[MAX_COMMANDS:]:

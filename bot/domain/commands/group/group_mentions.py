@@ -7,8 +7,11 @@ from bot.domain.models.chats.removal_targets import RemovalTargets
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.contents.message import BotMessage
-from bot.domain.services.group.group_mentions import GroupMentionsService, Outcome
+from bot.domain.services.group.mention_list_members import MentionListMembers
+from bot.domain.services.group.mention_list_owner import MentionListOwner
+from bot.domain.services.group.mention_list_reader import MentionListReader
 from bot.domain.services.group.mention_nicknames import MentionNicknames
+from bot.domain.services.group.mention_outcome import Outcome
 from bot.domain.shared.jid import strip_jid
 
 SubHandler = Callable[[CommandData, str], Awaitable[list[BotMessage]]]
@@ -21,9 +24,17 @@ _MAX_NAME_LENGTH = 15
 class GroupMentionsCommand(Command):
     MENTION_PATTERN = re.compile(r'\s*@\d+\s*')
 
-    def __init__(self, service: GroupMentionsService, nicknames: MentionNicknames) -> None:
+    def __init__(
+        self,
+        reader: MentionListReader,
+        owner: MentionListOwner,
+        members: MentionListMembers,
+        nicknames: MentionNicknames,
+    ) -> None:
         super().__init__()
-        self._service = service
+        self._reader = reader
+        self._owner = owner
+        self._members = members
         self._nicknames = nicknames
         self._handlers: dict[str, SubHandler] = {
             'create': self._handle_create,
@@ -65,7 +76,7 @@ class GroupMentionsCommand(Command):
         if refusal := _refusal(group_name):
             return [Reply.to(data).text(refusal)]
 
-        result = await self._service.create(
+        result = await self._owner.create(
             data.jid, data.sender_jid, group_name, data.mentioned_jids
         )
         return _answer(data, result, 'Grupo *{group_name}* criado com sucesso! 🎉')
@@ -79,7 +90,7 @@ class GroupMentionsCommand(Command):
             return [Reply.to(data).text(refusal)]
 
         name = await self._nicknames.name_of(data.jid, old_name)
-        result = await self._service.rename(data.jid, name, new_name)
+        result = await self._owner.rename(data.jid, name, new_name)
         return _answer(
             data, result, 'Grupo *{old_name}* renomeado para *{new_name}* com sucesso! 🎉'
         )
@@ -98,29 +109,25 @@ class GroupMentionsCommand(Command):
             return [Reply.to(data).text(_MISSING_NAME)]
         if name := await self._nicknames.drop(data.jid, group_name):
             return [Reply.to(data).text(f'O grupo *{name}* perdeu o apelido *{group_name}*! 🎉')]
-        result = await self._service.delete(data.jid, group_name)
+        result = await self._owner.delete(data.jid, group_name)
         return _answer(data, result, 'Grupo *{group_name}* deletado com sucesso! 🎉')
 
     async def _handle_list(self, data: CommandData, rest: str) -> list[BotMessage]:
         group_name = rest.lower()
         if not group_name:
-            result = await self._service.list_all(data.jid)
+            result = await self._reader.list_all(data.jid)
             if not result['ok']:
                 return [Reply.to(data).text(result['message'])]
             lines = [_line(group) for group in result['groups']]
             return [Reply.to(data).text('📜 *GRUPOS* 📜\n\n' + '\n'.join(lines))]
 
         name = await self._nicknames.name_of(data.jid, group_name)
-        result = await self._service.list_one(data.jid, name)
+        result = await self._reader.list_one(data.jid, name)
         if not result['ok']:
             return [Reply.to(data).text(result['message'])]
         lines = [f'- {i + 1}º @{strip_jid(p)}' for i, p in enumerate(result['participants'])]
-        return [
-            Reply.to(data).text_with(
-                f'📜 *{name.upper()}* 📜\n\n' + '\n'.join(lines),
-                result['participants'],
-            )
-        ]
+        text = f'📜 *{name.upper()}* 📜\n\n' + '\n'.join(lines)
+        return [Reply.to(data).text(text, result['participants'])]
 
     async def _handle_add(self, data: CommandData, rest: str) -> list[BotMessage]:
         group_name = self.MENTION_PATTERN.sub('', rest).lower()
@@ -128,7 +135,7 @@ class GroupMentionsCommand(Command):
             return [Reply.to(data).text(_MISSING_NAME)]
 
         name = await self._nicknames.name_of(data.jid, group_name)
-        result = await self._service.add(data.jid, name, data.sender_jid, data.mentioned_jids)
+        result = await self._members.add(data.jid, name, data.sender_jid, data.mentioned_jids)
         who = 'Você foi adicionado' if result.get('self_only') else 'Participantes adicionados'
         return _answer(data, result, who + ' ao grupo *{group_name}* com sucesso! 🎉')
 
@@ -142,7 +149,7 @@ class GroupMentionsCommand(Command):
         targets = RemovalTargets(indices=indices, mentioned=data.mentioned_jids)
 
         name = await self._nicknames.name_of(data.jid, group_name)
-        result = await self._service.exit(data.jid, name, data.sender_jid, targets)
+        result = await self._members.exit(data.jid, name, data.sender_jid, targets)
         who = 'Você foi removido' if result.get('self_only') else 'Participantes removidos'
         return _answer(data, result, who + ' do grupo *{group_name}* com sucesso! 🎉')
 
@@ -154,14 +161,14 @@ class GroupMentionsCommand(Command):
         text = parts[1] if len(parts) > 1 else ''
 
         name = await self._nicknames.name_of(data.jid, group_name)
-        result = await self._service.mention(data.jid, name)
+        result = await self._reader.mention(data.jid, name)
         if not result['ok']:
             return [Reply.to(data).text(result['message'])]
 
         participants = result['participants']
         mentions = [f'@{strip_jid(p)}' for p in participants]
         prefix = f'{text}\n\n' if text else ''
-        return [Reply.to(data).text_with(f'{prefix}{" ".join(mentions)}', participants)]
+        return [Reply.to(data).text(f'{prefix}{" ".join(mentions)}', participants)]
 
 
 def _answer(data: CommandData, result: Outcome, done: str) -> list[BotMessage]:

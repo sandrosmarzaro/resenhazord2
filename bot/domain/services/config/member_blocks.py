@@ -80,7 +80,7 @@ class MemberBlocks:
     @staticmethod
     def _mentioning(data: CommandData, template: str, jids: list[str]) -> BotMessage:
         mentions = ', '.join(f'@{strip_jid(jid)}' for jid in jids)
-        return Reply.to(data).text_with(template.format(mentions=mentions), jids)
+        return Reply.to(data).text(template.format(mentions=mentions), jids)
 
     @staticmethod
     def _key(data: CommandData) -> ChatKey:

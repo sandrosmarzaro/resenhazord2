@@ -38,7 +38,7 @@ class TestMatches:
     def test_matches(self, text, expected):
         command = LinksCommand(WHATSAPP_JID, DISCORD_APP_ID, TELEGRAM_USERNAME)
 
-        assert command.matches(text) is expected
+        assert command.parser.matches(text) is expected
 
 
 class TestRun:
