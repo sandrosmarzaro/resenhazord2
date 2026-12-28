@@ -210,16 +210,6 @@
     "in_chat": false
   },
   {
-    "name": "drive",
-    "aliases": [],
-    "category": "group",
-    "platforms": [
-      "whatsapp"
-    ],
-    "group_only": true,
-    "in_chat": false
-  },
-  {
     "name": "extrair",
     "aliases": [
       "extract"

@@ -64,6 +64,13 @@ class TestRejectionCounts:
         _counted(rejections, 'dev_only', CommandScope.DEV)
 
     @pytest.mark.anyio
+    async def test_refuses_an_internal_command_while_there_is_no_home(self, gate, rejections):
+        data = GroupCommandDataFactory(jid='')
+
+        assert await gate.rejection_text(_Scoped(CommandScope.INTERNAL), data) == ''
+        _counted(rejections, 'internal', CommandScope.INTERNAL)
+
+    @pytest.mark.anyio
     async def test_counts_a_command_the_chat_turned_off(
         self, gate, rejections, mock_config_service
     ):

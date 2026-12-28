@@ -6,7 +6,12 @@ from bot.data.media.drive import EXTENSIONS
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData
-from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
+from bot.domain.models.command.config import (
+    ArgType,
+    CommandConfig,
+    CommandScope,
+    ParsedCommand,
+)
 from bot.domain.models.contents.message import BotMessage
 from bot.domain.services.outside.discord import DiscordService, find_category, find_channel
 
@@ -36,7 +41,7 @@ class DriveCommand(Command):
             args=ArgType.REQUIRED,
             args_label='categoria canal',
             group_only=True,
-            category=Category.GROUP,
+            scope=CommandScope.INTERNAL,
         )
 
     @property

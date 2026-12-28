@@ -33,10 +33,11 @@ class CommandGate:
     _AGENT_OFF_TEXT: ClassVar[str] = 'A IA está desligada por enquanto. Os comandos funcionam. 🚧'
     _MAINTENANCE_TEXT: ClassVar[str] = 'Estou em manutenção e já volto. 🛠️'
 
-    def __init__(self, dev_list: DevCheckPort, config: ConfigService) -> None:
+    def __init__(self, dev_list: DevCheckPort, config: ConfigService, home: str = '') -> None:
         self._dev_list = dev_list
         self._config = config
         self._switches = config.switches
+        self._home = home
 
     async def admit(
         self, command: Command, data: CommandData, repeat: int
@@ -95,6 +96,9 @@ class CommandGate:
         scope = command.config.scope
         if scope == CommandScope.DISABLED:
             return self._DISABLED
+        if scope == CommandScope.INTERNAL and not (self._home and data.jid == self._home):
+            # No reply, so other groups don't learn that it exists.
+            return Rejection('internal', '')
         if scope == CommandScope.DEV and not is_dev:
             return self._DEV_ONLY
         if not await self._config.is_enabled(data, command.config):

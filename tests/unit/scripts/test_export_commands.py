@@ -10,8 +10,8 @@ def test_the_site_has_the_current_commands():
     assert committed == render(), 'Run `uv run task web:commands`'
 
 
-def test_leaves_out_what_is_adult_or_only_for_devs():
+def test_leaves_out_what_is_adult_internal_or_only_for_devs():
     names = {command['name'] for command in json.loads(render())}
 
-    assert names.isdisjoint({'porno', 'hentai', 'rule 34', 'fuck', 'bug', 'dev'})
+    assert names.isdisjoint({'porno', 'hentai', 'rule 34', 'fuck', 'bug', 'dev', 'drive'})
     assert {'dl', 'stic', 'config'} <= names

@@ -247,9 +247,9 @@ class TestFormatOptions:
 
     @pytest.mark.anyio
     async def test_shows_required_args(self, command, registry):
-        from bot.domain.commands.group.drive import DriveCommand
+        from bot.domain.commands.adult.fuck import FuckCommand
 
-        registry.register(DriveCommand())
+        registry.register(wired(FuckCommand))
         registry.register(command)
         data = GroupCommandDataFactory.build(text=',menu')
 
