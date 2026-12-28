@@ -7,7 +7,7 @@ async def group_name(whatsapp: WhatsAppPort, chat: str) -> str | None:
     # Someone's private chat has no name here.
     if not chat.endswith('@g.us'):
         return None
-    return (await whatsapp.group_metadata(chat)).get('subject')
+    return (await whatsapp.lookups.group_metadata(chat)).get('subject')
 
 
 async def standing(whatsapp: WhatsAppPort, chat: str, person: str) -> MemberRole | None:
@@ -27,5 +27,5 @@ async def other_id(whatsapp: WhatsAppPort, chat: str, person: str) -> str | None
 async def _participant(whatsapp: WhatsAppPort, chat: str, person: str) -> dict | None:
     # The session may hold the phone number while the group lists people by LID.
     jid = normalize_jid(person)
-    metadata = await whatsapp.group_metadata(chat)
+    metadata = await whatsapp.lookups.group_metadata(chat)
     return next((one for one in metadata['participants'] if jid in participant_jids(one)), None)

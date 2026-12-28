@@ -57,19 +57,19 @@ class TestIgnoredActions:
     async def test_ignores_non_promote(self, service, mock_whatsapp):
         await service.run(_group_event(action='demote'))
 
-        mock_whatsapp.group_metadata.assert_not_called()
+        mock_whatsapp.lookups.group_metadata.assert_not_called()
 
     @pytest.mark.anyio
     async def test_ignores_other_participant_promoted(self, service, mock_whatsapp):
         await service.run(_group_event(participants=[{'id': 'other@s.whatsapp.net'}]))
 
-        mock_whatsapp.group_metadata.assert_not_called()
+        mock_whatsapp.lookups.group_metadata.assert_not_called()
 
 
 class TestOwnerIsAdmin:
     @pytest.mark.anyio
     async def test_skips_if_owner_is_admin(self, service, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = _metadata(
+        mock_whatsapp.lookups.group_metadata.return_value = _metadata(
             participants=[
                 {'id': 'bot@s.whatsapp.net', 'admin': 'superadmin'},
                 {'id': 'owner@s.whatsapp.net', 'admin': 'admin'},
@@ -79,7 +79,7 @@ class TestOwnerIsAdmin:
 
         await service.run(_group_event())
 
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()
 
 
 class TestStealExecution:
@@ -90,29 +90,31 @@ class TestStealExecution:
     async def test_demotes_admins_and_renames(
         self, service, mock_whatsapp, colony_collection, loremflickr_route
     ):
-        mock_whatsapp.group_metadata.return_value = _metadata()
+        mock_whatsapp.lookups.group_metadata.return_value = _metadata()
 
         await service.run(_group_event())
 
-        mock_whatsapp.group_participants_update.assert_called_once_with(
+        mock_whatsapp.actions.group_participants_update.assert_called_once_with(
             self.GROUP_JID, ['admin1@s.whatsapp.net'], 'demote'
         )
-        mock_whatsapp.group_update_subject.assert_called_once_with(
+        mock_whatsapp.profile.group_update_subject.assert_called_once_with(
             self.GROUP_JID, 'Colônia da Resenha I 🐮🎣🍆'
         )
-        mock_whatsapp.send_message.assert_called_once()
-        call_args = mock_whatsapp.send_message.call_args
+        mock_whatsapp.actions.send_message.assert_called_once()
+        call_args = mock_whatsapp.actions.send_message.call_args
         assert call_args[0][0] == self.RESENHA_JID
         assert 'Colônia obtida!' in call_args[0][1]['text']
         assert 'Target Group' in call_args[0][1]['text']
-        mock_whatsapp.group_update_description.assert_called_once()
-        mock_whatsapp.update_profile_picture.assert_called_once_with(self.GROUP_JID, b'image-data')
+        mock_whatsapp.profile.group_update_description.assert_called_once()
+        mock_whatsapp.profile.update_profile_picture.assert_called_once_with(
+            self.GROUP_JID, b'image-data'
+        )
 
     @pytest.mark.anyio
     async def test_roman_numeral_increments(
         self, service, mock_whatsapp, colony_collection, loremflickr_route
     ):
-        mock_whatsapp.group_metadata.return_value = _metadata(
+        mock_whatsapp.lookups.group_metadata.return_value = _metadata(
             participants=[{'id': 'bot@s.whatsapp.net', 'admin': 'superadmin'}],
             owner='',
         )
@@ -120,12 +122,12 @@ class TestStealExecution:
 
         await service.run(_group_event())
 
-        subject_call = mock_whatsapp.group_update_subject.call_args[0][1]
+        subject_call = mock_whatsapp.profile.group_update_subject.call_args[0][1]
         assert 'XLII' in subject_call
 
     @pytest.mark.anyio
     async def test_counts_each_group_once(self, service, mock_whatsapp, loremflickr_route, mocker):
-        mock_whatsapp.group_metadata.return_value = _metadata()
+        mock_whatsapp.lookups.group_metadata.return_value = _metadata()
         increment = mocker.patch.object(service._colonies, 'increment', return_value=1)
 
         await service.run(_group_event())
@@ -134,7 +136,7 @@ class TestStealExecution:
 
     @pytest.mark.anyio
     async def test_error_does_not_propagate(self, service, mock_whatsapp):
-        mock_whatsapp.group_metadata.side_effect = RuntimeError('network error')
+        mock_whatsapp.lookups.group_metadata.side_effect = RuntimeError('network error')
 
         # Should not raise
         await service.run(_group_event())
@@ -162,20 +164,20 @@ class TestLidAddressedGroup:
     async def test_demotes_other_admins_when_bot_promoted(
         self, service, mock_whatsapp, colony_collection, loremflickr_route
     ):
-        mock_whatsapp.group_metadata.return_value = self._lid_metadata()
+        mock_whatsapp.lookups.group_metadata.return_value = self._lid_metadata()
 
         await service.run(_group_event(participants=[self.BOT_PARTICIPANT]))
 
-        mock_whatsapp.group_participants_update.assert_called_once_with(
+        mock_whatsapp.actions.group_participants_update.assert_called_once_with(
             'target@g.us', ['admin-lid@lid'], 'demote'
         )
 
     @pytest.mark.anyio
     async def test_skips_when_owner_is_admin(self, service, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = self._lid_metadata(
+        mock_whatsapp.lookups.group_metadata.return_value = self._lid_metadata(
             owner='admin1@s.whatsapp.net'
         )
 
         await service.run(_group_event(participants=[self.BOT_PARTICIPANT]))
 
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()

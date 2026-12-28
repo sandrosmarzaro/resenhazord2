@@ -166,7 +166,7 @@ class TestSettle:
         await broker.connect(rabbitmq_url)
         await DeadLetters(rabbitmq_url).settle({'corr-ping': REPLAY, 'corr-pong': REPLAY})
 
-        await broker.consume(CommandConsumer.COMMANDS_QUEUE, record)
+        await broker.messages.consume(CommandConsumer.COMMANDS_QUEUE, record)
         async with asyncio.timeout(10):
             await both.wait()
         await broker.close()

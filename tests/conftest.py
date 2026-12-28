@@ -17,6 +17,12 @@ from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.switch_store import SqlSwitchStore
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.infrastructure.outside.http_session import HttpSession
+from bot.ports.platform.whatsapp_port import (
+    WhatsAppActionPort,
+    WhatsAppLookupPort,
+    WhatsAppPort,
+    WhatsAppProfilePort,
+)
 
 TEST_BOT_JID = '5500000000000@s.whatsapp.net'
 
@@ -81,21 +87,12 @@ def mock_config_service(mocker):
 
 
 @pytest.fixture
-def mock_whatsapp(mocker):
-    mock = mocker.AsyncMock()
-    mock.group_metadata = mocker.AsyncMock(
-        return_value={'participants': [], 'subject': 'Test Group'}
-    )
-    mock.group_participants_update = mocker.AsyncMock(return_value=[])
-    mock.on_whatsapp = mocker.AsyncMock(return_value=[])
-    mock.send_message = mocker.AsyncMock(return_value={})
-    mock.update_profile_picture = mocker.AsyncMock(return_value=None)
-    mock.group_update_subject = mocker.AsyncMock(return_value=None)
-    mock.group_update_description = mocker.AsyncMock(return_value=None)
-    mock.send_presence_update = mocker.AsyncMock(return_value=None)
-    mock.download_media = mocker.AsyncMock(return_value=b'mock-media-buffer')
-    mock.create_sticker = mocker.AsyncMock(return_value=b'mock-sticker-buffer')
-    return mock
+def mock_whatsapp(mocker) -> WhatsAppPort:
+    parts = (WhatsAppLookupPort, WhatsAppActionPort, WhatsAppProfilePort)
+    whatsapp = WhatsAppPort(*(mocker.create_autospec(part, instance=True) for part in parts))
+    whatsapp.lookups.group_metadata.return_value = {'participants': [], 'subject': 'Test Group'}
+    whatsapp.lookups.on_whatsapp.return_value = []
+    return whatsapp
 
 
 @pytest.fixture

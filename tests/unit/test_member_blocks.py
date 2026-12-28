@@ -27,7 +27,7 @@ def blocks(store):
 
 @pytest.fixture
 def lid_group(mock_whatsapp):
-    mock_whatsapp.group_metadata.return_value = {
+    mock_whatsapp.lookups.group_metadata.return_value = {
         'participants': [
             {'id': LID, 'phoneNumber': PN, 'admin': None},
             {'id': '999@lid', 'phoneNumber': ADMIN_PN, 'admin': 'admin'},
@@ -90,7 +90,7 @@ class TestBlock:
         reply = await blocks.apply(group_data(), 'bloquear', lid_group)
 
         assert reply.content.text == NO_TARGET
-        lid_group.group_metadata.assert_not_called()
+        lid_group.lookups.group_metadata.assert_not_called()
         store.apply.assert_not_called()
 
 

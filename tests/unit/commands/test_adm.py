@@ -40,7 +40,7 @@ class TestGroupOnly:
 class TestExecute:
     @pytest.mark.anyio
     async def test_insults_admins(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = {
+        mock_whatsapp.lookups.group_metadata.return_value = {
             'participants': [
                 {'id': '5511999990000@s.whatsapp.net', 'admin': 'admin'},
                 {'id': '5511999990001@s.whatsapp.net', 'admin': 'superadmin'},
@@ -62,7 +62,7 @@ class TestExecute:
 
     @pytest.mark.anyio
     async def test_includes_random_swearing(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = {
+        mock_whatsapp.lookups.group_metadata.return_value = {
             'participants': [
                 {'id': '5511999990000@s.whatsapp.net', 'admin': 'admin'},
             ],
@@ -76,7 +76,7 @@ class TestExecute:
 
     @pytest.mark.anyio
     async def test_strips_jid_suffix(self, command, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = {
+        mock_whatsapp.lookups.group_metadata.return_value = {
             'participants': [
                 {'id': '5511999990000@lid', 'admin': 'admin'},
             ],

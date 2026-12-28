@@ -118,10 +118,10 @@ class TestChannelNotFound:
 
 class TestNewFlag:
     @pytest.mark.anyio
-    async def test_creates_both(self, command, mock_discord, mock_whatsapp):
+    async def test_creates_both(self, command, mock_discord):
         mock_discord.get_channels.return_value = []
-        mock_whatsapp.download_media.return_value = b'img-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img-data',
             text=',drive 2026 churrasco new',
             media_type='image',
             media_source='direct',
@@ -138,10 +138,10 @@ class TestNewFlag:
         assert '✅' in messages[0].content.text
 
     @pytest.mark.anyio
-    async def test_creates_only_channel(self, command, mock_discord, mock_whatsapp):
+    async def test_creates_only_channel(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY]
-        mock_whatsapp.download_media.return_value = b'img-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img-data',
             text=',drive 2026 churrasco new',
             media_type='image',
             media_source='direct',
@@ -155,10 +155,10 @@ class TestNewFlag:
 
 class TestSuccessfulUpload:
     @pytest.mark.anyio
-    async def test_image_upload(self, command, mock_discord, mock_whatsapp):
+    async def test_image_upload(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'img-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img-data',
             text=',drive 2026 churrasco',
             media_type='image',
             media_source='direct',
@@ -176,10 +176,10 @@ class TestSuccessfulUpload:
         assert '✅' in messages[0].content.text
 
     @pytest.mark.anyio
-    async def test_video_upload(self, command, mock_discord, mock_whatsapp):
+    async def test_video_upload(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'vid-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'vid-data',
             text=',drive 2026 churrasco',
             media_type='video',
             media_source='quoted',
@@ -193,10 +193,10 @@ class TestSuccessfulUpload:
         assert call_args[0][2].endswith('.mp4')
 
     @pytest.mark.anyio
-    async def test_audio_upload(self, command, mock_discord, mock_whatsapp):
+    async def test_audio_upload(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'aud-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'aud-data',
             text=',drive 2026 churrasco',
             media_type='audio',
             media_source='direct',
@@ -209,29 +209,14 @@ class TestSuccessfulUpload:
         assert call_args[0][2].startswith('audio_')
         assert call_args[0][2].endswith('.ogg')
 
-    @pytest.mark.anyio
-    async def test_calls_download_media(self, command, mock_discord, mock_whatsapp):
-        mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'data'
-        data = GroupCommandDataFactory.build(
-            text=',drive 2026 churrasco',
-            media_type='image',
-            media_source='quoted',
-            message_id=MESSAGE_ID,
-        )
-
-        await command.run(data)
-
-        mock_whatsapp.download_media.assert_called_once_with(MESSAGE_ID, 'quoted')
-
 
 class TestUploadError:
     @pytest.mark.anyio
-    async def test_returns_error_on_failure(self, command, mock_discord, mock_whatsapp):
+    async def test_returns_error_on_failure(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'data'
         mock_discord.upload_media.side_effect = RuntimeError('upload failed')
         data = GroupCommandDataFactory.build(
+            media_buffer=b'data',
             text=',drive 2026 churrasco',
             media_type='image',
             media_source='direct',

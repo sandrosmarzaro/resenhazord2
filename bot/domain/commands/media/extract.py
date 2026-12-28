@@ -47,7 +47,7 @@ class ExtractCommand(Command):
 
         # An extraction is meant to be kept, so it skips the bot's view-once default.
         try:
-            buffer = await self._get_media(data)
+            buffer = self._media(data)
             # From the bytes: WhatsApp Web quotes a sticker without its isAnimated flag.
             animated = MediaFormat.is_animated_webp(buffer)
             convert = self._convert_to_gif if animated else self._convert_to_png

@@ -127,7 +127,7 @@ class BirthdayCommand(Command):
 
     async def _participants(self, group_jid: str) -> list[dict]:
         try:
-            return (await self.whatsapp.group_metadata(group_jid))['participants']
+            return (await self.whatsapp.lookups.group_metadata(group_jid))['participants']
         except GatewayTimeoutError:
             return []
 

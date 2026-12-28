@@ -75,7 +75,7 @@ class AnnouncementsCommand(Command):
         person = normalize_jid(DevKey.of(data))
         if self._platform(data) is not Platform.WHATSAPP or person.endswith('@lid'):
             return [person]
-        [known, *_] = await self.whatsapp.on_whatsapp([person]) or [{}]
+        [known, *_] = await self.whatsapp.lookups.on_whatsapp([person]) or [{}]
         return normalize_jids([person, known.get('lid')])
 
     @staticmethod

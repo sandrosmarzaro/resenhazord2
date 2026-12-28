@@ -47,7 +47,7 @@ class MemberBlocks:
         mentioned = normalize_jids(data.mentioned_jids)
         if not mentioned:
             return Reply.to(data).text(NO_TARGET)
-        metadata = await whatsapp.group_metadata(data.jid)
+        metadata = await whatsapp.lookups.group_metadata(data.jid)
         entries = [self._entry(metadata['participants'], jid) for jid in mentioned]
         if any(entry.get('admin') for entry in entries):
             return Reply.to(data).text(ADMIN_REFUSED)

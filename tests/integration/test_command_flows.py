@@ -126,7 +126,7 @@ async def bot(stores, handler, flows_rabbitmq_url, redis_url, respx_mock):
     structlog.configure(processors=[under_test.logs])
     await under_test.start(
         CommandConsumer(
-            broker,
+            broker.messages,
             handler,
             ExecutionStore(None),
             inbox=RedisCommandInbox.from_url(redis_url),
@@ -141,7 +141,7 @@ async def bot(stores, handler, flows_rabbitmq_url, redis_url, respx_mock):
 
 @pytest.fixture
 def admins_group(mock_whatsapp):
-    mock_whatsapp.group_metadata.return_value = group_metadata(
+    mock_whatsapp.lookups.group_metadata.return_value = group_metadata(
         participant(BOT_JID, admin='admin'),
         participant(OWNER_JID, admin='superadmin'),
         participant(ADMIN_JID, admin='admin'),
@@ -381,7 +381,7 @@ class TestDevAdmin:
 class TestMemberBlocks:
     @pytest.fixture
     def lid_group(self, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = group_metadata(
+        mock_whatsapp.lookups.group_metadata.return_value = group_metadata(
             {'id': ADMIN_LID, 'phoneNumber': ADMIN_JID, 'admin': 'admin'},
             {'id': MEMBER_LID, 'phoneNumber': MEMBER_JID, 'admin': None},
         )
@@ -475,27 +475,27 @@ class TestMemberBlocks:
 class TestBan:
     @pytest.mark.anyio
     async def test_refuses_when_the_bot_is_not_admin(self, bot, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = group_metadata(
+        mock_whatsapp.lookups.group_metadata.return_value = group_metadata(
             participant(BOT_JID), participant(ADMIN_JID, admin='admin'), participant(MEMBER_JID)
         )
 
         reply = await bot.send(',ban', sender=ADMIN_JID, mentioned=[MEMBER_JID])
 
         assert texts(reply) == [BanCommand.BOT_NOT_ADMIN_MSG]
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_a_member_cannot_ban(self, bot, admins_group):
         reply = await bot.send(',ban', sender=MEMBER_JID, mentioned=[OTHER_JID])
 
         assert texts(reply) == [ADMIN_ONLY]
-        admins_group.group_participants_update.assert_not_called()
+        admins_group.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_an_admin_bans_the_mentioned_member(self, bot, admins_group):
         await bot.send(',ban', sender=ADMIN_JID, mentioned=[MEMBER_JID])
 
-        admins_group.group_participants_update.assert_awaited_once_with(
+        admins_group.actions.group_participants_update.assert_awaited_once_with(
             GROUP_A, [MEMBER_JID], 'remove'
         )
 
@@ -503,13 +503,13 @@ class TestBan:
     async def test_never_bans_the_bot_or_an_admin_owner(self, bot, admins_group):
         await bot.send(',ban', sender=ADMIN_JID, mentioned=[BOT_JID, OWNER_JID])
 
-        admins_group.group_participants_update.assert_not_called()
+        admins_group.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_a_random_ban_spares_the_bot_and_the_owner(self, bot, admins_group):
         await bot.send(',ban', sender=ADMIN_JID)
 
-        removed = admins_group.group_participants_update.await_args.args[1]
+        removed = admins_group.actions.group_participants_update.await_args.args[1]
         assert removed[0] not in {BOT_JID, OWNER_JID}
 
     # A busy loop never yields to the event loop, so no asyncio timeout can stop it. A
@@ -530,37 +530,39 @@ class TestBan:
 class TestAdd:
     @pytest.mark.anyio
     async def test_refuses_when_the_bot_is_not_admin(self, bot, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = group_metadata(
+        mock_whatsapp.lookups.group_metadata.return_value = group_metadata(
             participant(BOT_JID), participant(ADMIN_JID, admin='admin')
         )
 
         reply = await bot.send(',add 27999990000', sender=ADMIN_JID)
 
         assert texts(reply) == [AddCommand.BOT_NOT_ADMIN_MSG]
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_a_member_cannot_add(self, bot, admins_group):
         reply = await bot.send(',add 27999990000', sender=MEMBER_JID)
 
         assert texts(reply) == [ADMIN_ONLY]
-        admins_group.on_whatsapp.assert_not_called()
+        admins_group.lookups.on_whatsapp.assert_not_called()
 
     @pytest.mark.anyio
     async def test_an_invalid_area_code_is_refused_before_whatsapp(self, bot, admins_group):
         reply = await bot.send(',add 00999990000', sender=ADMIN_JID)
 
         assert texts(reply) == [AddCommand.INVALID_DDD_MSG]
-        admins_group.on_whatsapp.assert_not_called()
+        admins_group.lookups.on_whatsapp.assert_not_called()
 
     @pytest.mark.anyio
     async def test_an_admin_adds_a_number(self, bot, admins_group):
         added = '5527999990000@s.whatsapp.net'
-        admins_group.on_whatsapp.return_value = [{'exists': True, 'jid': added}]
+        admins_group.lookups.on_whatsapp.return_value = [{'exists': True, 'jid': added}]
 
         await bot.send(',add 27999990000', sender=ADMIN_JID)
 
-        admins_group.group_participants_update.assert_awaited_once_with(GROUP_A, [added], 'add')
+        admins_group.actions.group_participants_update.assert_awaited_once_with(
+            GROUP_A, [added], 'add'
+        )
 
 
 class TestMentionLists:

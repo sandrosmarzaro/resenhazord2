@@ -37,7 +37,7 @@ class Origins:
         if whatsapp is None:
             return Origin()
         try:
-            metadata = await whatsapp.group_metadata(group)
+            metadata = await whatsapp.lookups.group_metadata(group)
         except Exception as error:  # noqa: BLE001
             logger.warning('group_owner_unavailable', error_type=type(error).__name__)
             return Origin()

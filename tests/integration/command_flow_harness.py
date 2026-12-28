@@ -18,6 +18,7 @@ from bot.domain.commands.group.ban import BanCommand
 from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.broker.broker import RabbitBroker
 from bot.ports.platform.broker_port import Delivery
+from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 BOT_JID = '5500000000001@s.whatsapp.net'
 OWNER_JID = '5527900000001@s.whatsapp.net'
@@ -92,8 +93,8 @@ class BotUnderTest:
 
     async def start(self, consumer: CommandConsumer) -> None:
         await consumer.start()
-        await self._broker.consume(REPLIES_QUORUM_QUEUE, self.replies.capture)
-        await self._broker.consume(CommandConsumer.DLQ_QUEUE, self.dead_letters.capture)
+        await self._broker.messages.consume(REPLIES_QUORUM_QUEUE, self.replies.capture)
+        await self._broker.messages.consume(CommandConsumer.DLQ_QUEUE, self.dead_letters.capture)
 
     @staticmethod
     def envelope(text: str, **fields: Any) -> dict[str, Any]:
@@ -111,7 +112,7 @@ class BotUnderTest:
         return {'id': uuid.uuid4().hex, 'data': data}
 
     async def publish(self, envelope: dict[str, Any]) -> None:
-        await self._broker.publish(
+        await self._broker.messages.publish(
             COMMANDS_EXCHANGE, WHATSAPP_COMMAND_KEY, json.dumps(envelope).encode()
         )
 
@@ -130,7 +131,7 @@ def texts(reply: dict[str, Any]) -> list[str]:
 
 
 class FakeWhatsApp:
-    """Stands in for the WhatsApp port in a child process, where mocks don't travel."""
+    """Stands in for the WhatsApp ports in a child process, where mocks don't travel."""
 
     def __init__(self, metadata: dict[str, Any]) -> None:
         self._metadata = metadata
@@ -138,15 +139,16 @@ class FakeWhatsApp:
     async def group_metadata(self, jid: str) -> dict[str, Any]:
         return self._metadata
 
-    async def group_participants_update(self, jid: str, jids: list[str], action: str) -> list:
-        return []
+    async def group_participants_update(self, jid: str, jids: list[str], action: str) -> None:
+        pass
 
 
 def ban_in_a_group_of_only_bot_and_owner() -> None:
     metadata = group_metadata(
         participant(BOT_JID, admin='admin'), participant(OWNER_JID, admin='superadmin')
     )
-    command = BanCommand(bot_jid=BOT_JID, whatsapp=FakeWhatsApp(metadata))
+    fake = FakeWhatsApp(metadata)
+    command = BanCommand(bot_jid=BOT_JID, whatsapp=WhatsAppPort(fake, fake, fake))
     data = CommandData(
         text=',ban', jid=GROUP_A, sender_jid=OWNER_JID, participant=OWNER_JID, is_group=True
     )

@@ -11,7 +11,7 @@ from opentelemetry.trace import StatusCode, Tracer
 
 from bot.domain.builders.reply import Reply
 from bot.domain.constants import MS_PER_SECOND
-from bot.domain.exceptions import BotError, ExternalServiceError
+from bot.domain.exceptions import BotError, ExternalServiceError, MediaUnavailableError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.contents.message import BotMessage
@@ -31,6 +31,7 @@ class Command(ABC):
     _TRACER: ClassVar[Tracer] = trace.get_tracer(__name__)
     _OUTCOME: ClassVar[str] = 'command.outcome'
     STATUS_ONLY_IN_GROUPS: ClassVar[str] = 'O *status* só funciona em grupo do WhatsApp! 📸'
+    MEDIA_UNAVAILABLE: ClassVar[str] = '❌ Não consegui baixar essa mídia.'
     UPSTREAM_UNAVAILABLE: ClassVar[str] = (
         'O serviço desse comando não respondeu, tenta de novo daqui a pouco! ⏳'
     )
@@ -161,11 +162,10 @@ class Command(ABC):
     def whatsapp(self, whatsapp: WhatsAppPort) -> None:
         self._whatsapp = whatsapp
 
-    async def _get_media(self, data: CommandData) -> bytes:
-        """Return proactively-downloaded media buffer, or fall back to wa_call."""
-        if data.media_buffer is not None:
-            return data.media_buffer
-        if data.message_id is None or data.media_source is None:
-            msg = 'No media buffer and no message_id/media_source to download from'
-            raise RuntimeError(msg)
-        return await self.whatsapp.download_media(data.message_id, data.media_source)
+    @staticmethod
+    def _media(data: CommandData) -> bytes:
+        """What the gateway downloaded with the message. It already failed to when it's missing."""
+        if data.media_buffer is None:
+            detail = f'media not inlined: {data.message_id}/{data.media_source}'
+            raise MediaUnavailableError(Command.MEDIA_UNAVAILABLE, detail=detail)
+        return data.media_buffer

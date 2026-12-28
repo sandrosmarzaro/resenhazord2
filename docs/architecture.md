@@ -265,9 +265,10 @@ infrastructure:
   binary. In a unit test, `wired(SomeCommand)` (`tests/wiring.py`) builds the class with the
   real client, and `respx` answers in place of the network.
 
-- **`WhatsAppPort`** — operations the WhatsApp gateway exposes: `send_message`,
-  `group_metadata`, `group_participants_update`, `on_whatsapp`,
-  `update_profile_picture`, `download_media`, etc.
+- **`WhatsAppPort`**: what the WhatsApp gateway does, in three parts. `lookups` asks
+  (`group_metadata`, `group_list`, `on_whatsapp`), `actions` acts (`send_message`,
+  `group_participants_update`, `group_leave`), and `profile` changes a group's picture, name
+  and description.
 - **`DiscordPort`** — operations a live Discord interaction exposes:
   `send_message`, `defer`, `send_followup`, `is_deferred`.
 - **`TelegramPort`** — `send(TelegramOutbound)` and `send_typing(chat_id)`.
@@ -277,10 +278,10 @@ infrastructure:
 
 Adapters:
 
-- **`BrokerWhatsAppClient`** (`bot/adapters/whatsapp/broker_client.py`) implements
-  `WhatsAppPort` over RabbitMQ: writes publish fire-and-forget to `wa_actions`,
-  `on_whatsapp`/`group_metadata` round-trip over `wa_rpc`. The gateway's
-  `WaActionConsumer`/`WaRpcConsumer` apply them through `BaileysAdapter`.
+- **`broker_whatsapp`** (`bot/adapters/whatsapp/broker_client.py`) builds `WhatsAppPort`
+  over RabbitMQ: actions and profile changes publish fire-and-forget to `wa_actions`, and
+  lookups round-trip over `wa_rpc`. The gateway's `WaActionConsumer`/`WaRpcConsumer` apply
+  them through `BaileysAdapter`.
 - **`DiscordInteractionAdapter`** (`bot/adapters/discord/adapter.py`) wraps a
   `discord.Interaction` and exposes `DiscordPort`.
 - **`TelegramBotAdapter`** (`bot/adapters/telegram/adapter.py`) wraps
@@ -295,8 +296,8 @@ gives the broker client to every registered command at bot startup.
 
 Media is downloaded **proactively by the TS gateway** when a WhatsApp message
 arrives; small media rides base64-inline in the command payload. Python commands
-access media via `self._get_media(data)` which returns the proactive buffer
-(large media over the broker is a deferred dedicated `media` queue).
+read it with `self._media(data)`, which answers that the media is unavailable when the
+gateway couldn't download it.
 
 Reply media rides base64-inline in the reply JSON too, so a reply is capped at 24 MiB
 encoded. The core swaps a larger reply for a short notice (`ReplyCeiling`), and the

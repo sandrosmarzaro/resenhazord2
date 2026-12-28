@@ -58,7 +58,7 @@ class TestCelebrate:
     async def test_mentions_the_celebrants_above_the_group_text(self, scheduler, mock_whatsapp):
         await scheduler.celebrate(TODAY)
 
-        mock_whatsapp.send_message.assert_awaited_once_with(
+        mock_whatsapp.actions.send_message.assert_awaited_once_with(
             CHAT_JID,
             {
                 'text': '🎂 @5511999990001 @123456789012345\n\nfeliz aniversário cara',
@@ -74,7 +74,7 @@ class TestCelebrate:
 
         await scheduler.celebrate(TODAY)
 
-        content = mock_whatsapp.send_message.await_args.args[1]
+        content = mock_whatsapp.actions.send_message.await_args.args[1]
         assert content['text'].endswith(DEFAULT_BIRTHDAY_MESSAGE)
 
     @pytest.mark.anyio
@@ -82,14 +82,14 @@ class TestCelebrate:
         await scheduler.celebrate(TODAY)
         await scheduler.celebrate(TODAY)
 
-        assert mock_whatsapp.send_message.await_count == 1
+        assert mock_whatsapp.actions.send_message.await_count == 1
 
     @pytest.mark.anyio
     async def test_greets_again_on_another_day(self, scheduler, mock_whatsapp):
         await scheduler.celebrate(TODAY)
         await scheduler.celebrate(date(2027, 2, 21))
 
-        assert mock_whatsapp.send_message.await_count == 2
+        assert mock_whatsapp.actions.send_message.await_count == 2
 
     @pytest.mark.anyio
     async def test_greets_without_redis(self, mock_whatsapp, birthday_calendar):
@@ -97,7 +97,7 @@ class TestCelebrate:
 
         await scheduler.celebrate(TODAY)
 
-        assert mock_whatsapp.send_message.await_count == 1
+        assert mock_whatsapp.actions.send_message.await_count == 1
 
     @pytest.mark.anyio
     async def test_greets_when_redis_is_down(self, mock_whatsapp, birthday_calendar):
@@ -106,18 +106,18 @@ class TestCelebrate:
 
         await scheduler.celebrate(TODAY)
 
-        assert mock_whatsapp.send_message.await_count == 1
+        assert mock_whatsapp.actions.send_message.await_count == 1
 
     @pytest.mark.anyio
     async def test_one_failed_chat_still_greets_the_next(
         self, scheduler, birthday_calendar, mock_whatsapp
     ):
         birthday_calendar.on.return_value = {CHAT_JID: [ALICE], OTHER_CHAT_JID: [BOB]}
-        mock_whatsapp.send_message.side_effect = [RuntimeError('broker down'), {}]
+        mock_whatsapp.actions.send_message.side_effect = [RuntimeError('broker down'), {}]
 
         await scheduler.celebrate(TODAY)
 
-        assert mock_whatsapp.send_message.await_args.args[0] == OTHER_CHAT_JID
+        assert mock_whatsapp.actions.send_message.await_args.args[0] == OTHER_CHAT_JID
 
     @pytest.mark.anyio
     # A factory, not an instance: one built at collection would keep the greeted key
@@ -127,7 +127,7 @@ class TestCelebrate:
         self, make_redis, mock_whatsapp, birthday_calendar, mocker
     ):
         scheduler = BirthdayScheduler(mock_whatsapp, make_redis(), birthday_calendar)
-        mock_whatsapp.send_message.side_effect = [RuntimeError('broker down'), {}]
+        mock_whatsapp.actions.send_message.side_effect = [RuntimeError('broker down'), {}]
 
         await scheduler.celebrate(TODAY)
         await scheduler.celebrate(TODAY)
@@ -139,7 +139,7 @@ class TestCelebrate:
                 'mentions': [ALICE, BOB],
             },
         )
-        assert mock_whatsapp.send_message.await_args_list == [greeting, greeting]
+        assert mock_whatsapp.actions.send_message.await_args_list == [greeting, greeting]
 
 
 class TestRun:
