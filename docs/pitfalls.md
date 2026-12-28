@@ -245,7 +245,7 @@ longer explanation lives here. A decision with alternatives goes to an [ADR](adr
   core node a second interpreter that re-imports the bot, the slowest part of a boot under CPU
   steal.
 
-- `bot/infrastructure/llm/agent_graph_nodes.py`: Async with nothing to await: LangGraph runs a
+- `bot/application/conversation/agent_graph_nodes.py`: Async with nothing to await: LangGraph runs a
   plain node in a thread, where the capture couldn't start its background save.
 
 - `bot/infrastructure/llm/langchain_provider.py`: Groq refuses a text answer to a forced call,

@@ -134,13 +134,16 @@ class TestConnect:
         from_url = mocker.patch.object(AgentRateLimiter, 'from_url')
         throttled = mocker.patch.object(whatsapp, 'ThrottledAgent')
         handler = mocker.patch.object(whatsapp, 'CommandHandler')
+        devs = mocker.patch.object(whatsapp, 'MongoDevList')
         core = mocker.Mock()
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core))
 
         from_url.assert_called_once_with('redis://cache')
         throttled.assert_called_once_with(core.agent, from_url.return_value)
-        handler.assert_called_once_with(core.registry, throttled.return_value, core.config)
+        handler.assert_called_once_with(
+            core.registry, throttled.return_value, core.config, devs.return_value
+        )
 
     @pytest.mark.anyio
     async def test_agent_runs_unthrottled_without_redis(self, settings, mocker, broker, consumers):

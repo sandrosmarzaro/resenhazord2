@@ -1,14 +1,12 @@
-from collections.abc import Iterable
-
 import structlog
 
 from bot.application.agent.curation_capture import CurationCapture
-from bot.domain.commands.base import Command
+from bot.application.conversation.agent_metrics import record_agent_retrieval
+from bot.application.conversation.recall import recalls
 from bot.domain.models.agent.agent_decision import AgentDecision, AgentOutcome
 from bot.domain.models.agent.conversation import Conversation
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.observability.metrics import record_agent_retrieval
 
 logger = structlog.get_logger()
 
@@ -40,15 +38,5 @@ class AgentFeedback:
         # Neither the direct match nor the static fallback says anything about recall.
         if outcome == AgentOutcome.DIRECT or any(score == 0 for *_, score in examples):
             return
-        hit = self.recalls([example_command for _, example_command, _ in examples], command)
+        hit = recalls(self._registry, [example for _, example, _ in examples], command)
         record_agent_retrieval(outcome, hit=hit)
-
-    def recalls(self, example_commands: Iterable[str], command: str) -> bool:
-        # Examples use aliases, so both sides resolve through the bot's own routing.
-        target = self._resolve(command)
-        return target is not None and any(
-            self._resolve(example) is target for example in example_commands
-        )
-
-    def _resolve(self, command: str) -> Command | None:
-        return self._registry.get_strategy(command)

@@ -39,7 +39,6 @@
     "bot/infrastructure/database/config_store.py:SqlConfigStore": 7,
     "bot/infrastructure/database/database.py:Database": 5,
     "bot/infrastructure/database/switch_store.py:SqlSwitchStore": 4,
-    "bot/infrastructure/llm/agent_feedback.py:AgentFeedback": 4,
     "bot/infrastructure/llm/upstash_retriever.py:UpstashExampleRetriever": 4,
     "bot/infrastructure/mongo/dev_list_store.py:MongoDevList": 4,
     "bot/infrastructure/mongo/mongodb.py:MongoDBConnection": 6,
@@ -61,12 +60,6 @@
     "bot/application/announcements/announcement_audience.py": 2,
     "bot/application/announcements/announcements.py": 1,
     "bot/application/announcements/announcer.py": 2,
-    "bot/application/chats/dev_roster.py": 3,
-    "bot/application/commands/bot_core.py": 1,
-    "bot/application/commands/bot_switches.py": 1,
-    "bot/application/commands/command_gate.py": 2,
-    "bot/application/commands/command_handler.py": 1,
-    "bot/infrastructure/llm/agent_feedback.py": 1,
-    "bot/infrastructure/llm/agent_graph_nodes.py": 3
+    "bot/application/commands/bot_switches.py": 1
   }
 }

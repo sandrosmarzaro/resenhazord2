@@ -9,6 +9,7 @@ from bot.domain.models.people.dev import Dev
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 IDS = ['5511@s.whatsapp.net', '77@lid']
@@ -25,7 +26,8 @@ async def roster(mongo_uri, postgres_url):
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
         await connection.execute(text('TRUNCATE audit_entry'))
-    yield DevRoster()
+    devs = MongoDevList()
+    yield DevRoster(devs, devs, SqlAuditStore.around)
     await Database.close()
     await MongoDBConnection.close()
 

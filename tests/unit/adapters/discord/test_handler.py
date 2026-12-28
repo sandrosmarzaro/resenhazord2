@@ -380,7 +380,7 @@ class TestNsfwAndGroupOnly:
 
     @pytest.mark.anyio
     async def test_nsfw_in_sfw_channel_counts_a_rejection(self, handler, port, mocker, registry):
-        rejections = mocker.patch('bot.infrastructure.observability.metrics._rejections')
+        rejections = mocker.patch('bot.application.commands.rejection_metrics._rejections')
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
         interaction.channel.is_nsfw.return_value = False
