@@ -134,7 +134,7 @@ class TestConnect:
         from_url = mocker.patch.object(AgentRateLimiter, 'from_url')
         throttled = mocker.patch.object(whatsapp, 'ThrottledAgent')
         handler = mocker.patch.object(whatsapp, 'CommandHandler')
-        devs = mocker.patch.object(whatsapp, 'MongoDevList')
+        devs = mocker.patch.object(whatsapp, 'MongoDevCheck')
         core = mocker.Mock()
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core))

@@ -20,7 +20,6 @@ ROUNDS = 20
 
 @pytest.fixture
 async def collection(mongo_uri):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name=DATABASE)
     yield MongoDBConnection.collection(COLLECTION)
     await MongoDBConnection.close()

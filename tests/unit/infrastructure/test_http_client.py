@@ -3,14 +3,17 @@ import httpx
 import pytest
 import respx
 
-from bot.infrastructure.outside.http_client import HttpClient, ResponseTooLargeError
+from bot.domain.exceptions import ResponseTooLargeError
+from bot.infrastructure.outside.http_client import HttpClient
+from bot.infrastructure.outside.http_downloads import HttpDownloads
+from bot.infrastructure.outside.http_session import HttpSession
 
 
 @pytest.fixture(autouse=True)
 def reset_client():
-    HttpClient.reset()
+    HttpSession.reset()
     yield
-    HttpClient.reset()
+    HttpSession.reset()
 
 
 class TestGet:
@@ -52,7 +55,7 @@ class TestPost:
 
 class TestTimeouts:
     def test_connect_gives_up_before_the_read_timeout(self):
-        timeout = HttpClient.client().timeout
+        timeout = HttpSession.client().timeout
 
         assert timeout.connect < timeout.read
 
@@ -103,7 +106,7 @@ class TestDownload:
         respx_mock.get(self.URL).mock(return_value=httpx.Response(200, content=b'video-bytes'))
         file = tmp_path / 'video'
 
-        await HttpClient.download(self.URL, file, max_bytes=1024)
+        await HttpDownloads.download(self.URL, file, max_bytes=1024)
 
         assert file.read_bytes() == b'video-bytes'
 
@@ -116,7 +119,7 @@ class TestDownload:
         file = tmp_path / 'video'
 
         with pytest.raises(ResponseTooLargeError):
-            await HttpClient.download(self.URL, file, max_bytes=len(b'video') * 2)
+            await HttpDownloads.download(self.URL, file, max_bytes=len(b'video') * 2)
 
         assert (len(sent), file.exists()) == (3, False)
 
@@ -126,7 +129,7 @@ class TestDownload:
         file = tmp_path / 'video'
 
         with pytest.raises(httpx.HTTPStatusError):
-            await HttpClient.download(self.URL, file, max_bytes=1024)
+            await HttpDownloads.download(self.URL, file, max_bytes=1024)
 
         assert not file.exists()
 
@@ -144,7 +147,7 @@ class TestDownload:
         file = tmp_path / 'video'
 
         async with anyio.create_task_group() as task_group:
-            task_group.start_soon(HttpClient.download, self.URL, file, 1024)
+            task_group.start_soon(HttpDownloads.download, self.URL, file, 1024)
             await streaming.wait()
             task_group.cancel_scope.cancel()
 
@@ -157,7 +160,7 @@ class TestGetCapped:
         with respx.mock() as mock:
             mock.get('https://example.com/a.png').respond(content=b'12345')
 
-            assert await HttpClient.get_capped('https://example.com/a.png', 5) == b'12345'
+            assert await HttpDownloads.get_capped('https://example.com/a.png', 5) == b'12345'
 
     @pytest.mark.anyio
     async def test_gives_up_on_what_does_not(self):
@@ -165,4 +168,4 @@ class TestGetCapped:
             mock.get('https://example.com/a.png').respond(content=b'123456')
 
             with pytest.raises(ResponseTooLargeError):
-                await HttpClient.get_capped('https://example.com/a.png', 5)
+                await HttpDownloads.get_capped('https://example.com/a.png', 5)

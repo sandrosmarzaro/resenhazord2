@@ -9,7 +9,7 @@ from bot.domain.models.chats.announcement import AnnouncementStatus
 from bot.domain.models.people.audit_entry import Change
 from bot.infrastructure.announcements.announcement_tables import AnnouncementRow
 from bot.infrastructure.database.audit_store import SqlAuditStore
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 
 
 class AnnouncementChange:
@@ -26,7 +26,7 @@ class AnnouncementChange:
         cls, announcement_id: UUID, *expected: AnnouncementStatus
     ) -> AsyncIterator[Self | None]:
         """None when it is gone or its status isn't one of the expected."""
-        async with Database.session() as session:
+        async with database_session() as session:
             row = await session.get(AnnouncementRow, announcement_id, with_for_update=True)
             yield cls(session, row) if row and row.status in expected else None
 

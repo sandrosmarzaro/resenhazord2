@@ -10,7 +10,7 @@ from bot.domain.models.command.config import Platform
 from bot.domain.models.people.global_block import BlockKind
 from bot.infrastructure.announcements.announcement_tables import SubscriberRow
 from bot.infrastructure.announcements.contact_cipher import ContactCipher
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 from bot.infrastructure.database.switch_tables import GlobalBlockRow
 
 
@@ -27,7 +27,7 @@ class SqlSubscriberStore:
             contact_hash=self._cipher.fingerprint(person),
             contact_encrypted=self._cipher.encrypt(address),
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             await session.execute(
                 new.on_conflict_do_update(
                     constraint='uq_subscriber_platform_contact',
@@ -42,7 +42,7 @@ class SqlSubscriberStore:
             SubscriberRow.platform == platform,
             SubscriberRow.contact_hash.in_([self._cipher.fingerprint(one) for one in person]),
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             removed = await session.scalars(gone.returning(SubscriberRow.id))
             found = bool(removed.all())
             await session.commit()
@@ -56,7 +56,7 @@ class SqlSubscriberContacts:
         self._cipher = cipher
 
     async def targets(self, platform: Platform) -> list[Target]:
-        async with Database.session() as session:
+        async with database_session() as session:
             query = await self._heard(session, platform)
             rows = await session.scalars(query.order_by(SubscriberRow.id))
             return [Target(row.id, platform, '') for row in rows]

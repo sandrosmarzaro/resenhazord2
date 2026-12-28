@@ -23,7 +23,7 @@ from bot.infrastructure.broker.command_inbox import RedisCommandInbox
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.settings import Settings
 from tests.fixtures.short_ladder import short_ladder
@@ -83,10 +83,8 @@ def settings(monkeypatch, mongo_uri, postgres_url, redis_url, flows_rabbitmq_url
 
 @pytest.fixture
 async def stores(settings, mongo_uri, postgres_url, redis_url):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name=FLOWS_DB)
-    await MongoDBConnection.client().drop_database(FLOWS_DB)
-    Database.reset()
+    await MongoDBConnection.collection('any').database.client.drop_database(FLOWS_DB)
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -115,7 +113,7 @@ def core(settings, mock_whatsapp, mocker) -> BotCore:
 def handler(core, mocker) -> CommandHandler:
     agent = mocker.AsyncMock()
     agent.run.return_value = None
-    return CommandHandler(core.registry, ThrottledAgent(agent, None), core.config, MongoDevList())
+    return CommandHandler(core.registry, ThrottledAgent(agent, None), core.config, MongoDevCheck())
 
 
 @pytest.fixture

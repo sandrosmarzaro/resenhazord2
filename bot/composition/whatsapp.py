@@ -24,7 +24,7 @@ from bot.infrastructure.announcements.delivery_log import SqlDeliveryLog
 from bot.infrastructure.broker.broker import RabbitBroker
 from bot.infrastructure.broker.command_inbox import RedisCommandInbox
 from bot.infrastructure.mongo.birthday_store import BirthdayCalendar
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 from bot.infrastructure.mongo.idempotent_counter import IdempotentCounter
 from bot.infrastructure.outside.http_client import HttpClient
 from bot.infrastructure.outside.media_links import MediaLinks
@@ -51,7 +51,7 @@ async def connect_whatsapp(settings: Settings, runtime: Runtime) -> Shutdown:
         core.group_names.register(Platform.WHATSAPP, partial(whatsapp_group_name, whatsapp))
         chats.register(Platform.WHATSAPP, partial(whatsapp_groups, whatsapp), whatsapp.group_leave)
         handler = CommandHandler(
-            core.registry, _throttled(settings, core.agent), core.config, MongoDevList()
+            core.registry, _throttled(settings, core.agent), core.config, MongoDevCheck()
         )
         await CommandConsumer(
             broker, handler, core.executions, inbox=_inbox(settings), media_links=media_links

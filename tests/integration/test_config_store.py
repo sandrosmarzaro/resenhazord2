@@ -24,7 +24,6 @@ def database_url():
 
 @pytest.fixture
 async def store(database_url):
-    Database.reset()
     Database.configure(database_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)

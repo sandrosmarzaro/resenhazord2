@@ -16,7 +16,7 @@ from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.switch_store import SqlSwitchStore
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
-from bot.infrastructure.outside.http_client import HttpClient
+from bot.infrastructure.outside.http_session import HttpSession
 
 TEST_BOT_JID = '5500000000000@s.whatsapp.net'
 
@@ -48,13 +48,13 @@ def test_settings() -> TestSettings:
 
 @pytest.fixture(autouse=True)
 def _reset_singletons():
-    HttpClient.reset()
-    MongoDBConnection.reset()
-    Database.reset()
+    HttpSession.reset()
+    MongoDBConnection.configure('')
+    Database.configure('')
     yield
-    HttpClient.reset()
-    MongoDBConnection.reset()
-    Database.reset()
+    HttpSession.reset()
+    MongoDBConnection.configure('')
+    Database.configure('')
 
 
 @pytest.fixture

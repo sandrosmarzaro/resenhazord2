@@ -8,7 +8,7 @@ from sqlalchemy import text
 from bot.domain.models.agent.curation_item import CurationItem, CurationSource
 from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.infrastructure.agent.curation_store import SqlCurationInbox, SqlCurationVerdicts
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import Database, database_session
 from bot.infrastructure.database.models import Base
 
 MONDAY = date(2026, 12, 21)
@@ -34,7 +34,6 @@ VERDICTS = SqlCurationVerdicts()
 
 @pytest.fixture
 async def inbox(postgres_url):
-    Database.reset()
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -64,7 +63,7 @@ class TestAdd:
     async def test_keeps_no_time_of_day(self, inbox):
         await inbox.add(item())
 
-        async with Database.session() as session:
+        async with database_session() as session:
             query = text('SELECT created_at, updated_at FROM curation_item')
             [times] = await session.execute(query)
 

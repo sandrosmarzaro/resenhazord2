@@ -19,7 +19,6 @@ ARGENTINA = Origin('AR', 'America/Buenos_Aires')
 
 @pytest.fixture(autouse=True)
 async def database(postgres_url):
-    Database.reset()
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)

@@ -341,35 +341,6 @@ class TestRenderRaw:
         assert reply.embed.description is None
 
 
-class TestRenderMany:
-    def test_empty_list(self, renderer):
-        assert renderer.render_many([]) == []
-
-    def test_multiple_messages(self, renderer):
-        messages = [
-            make_message(TextContent(text='first')),
-            make_message(TextContent(text='second')),
-        ]
-
-        replies = renderer.render_many(messages)
-
-        assert len(replies) == 2
-        assert replies[0].embed.description == 'first'
-        assert replies[1].embed.description == 'second'
-
-    def test_mixed_content_types(self, renderer):
-        messages = [
-            make_message(TextContent(text='caption')),
-            make_message(ImageContent(Buffer(b'img'))),
-        ]
-
-        replies = renderer.render_many(messages)
-
-        assert replies[0].embed.description == 'caption'
-        assert replies[1].file is not None
-        assert replies[1].embed is not None
-
-
 class TestRenderManyAsync:
     @pytest.mark.anyio
     async def test_empty_list(self, renderer):

@@ -22,7 +22,7 @@ class UpstashExampleRetriever:
         self._index = index
 
     @classmethod
-    def from_credentials(cls, url: str, token: str) -> 'UpstashExampleRetriever':
+    def from_credentials(cls, url: str, token: str) -> UpstashExampleRetriever:
         return cls(AsyncIndex(url=url, token=token))
 
     async def retrieve(self, query: str, top_k: int) -> list[RetrievedExample]:

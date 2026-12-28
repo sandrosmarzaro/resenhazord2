@@ -15,7 +15,7 @@ from bot.infrastructure.announcements.announcement_change import (
     described,
 )
 from bot.infrastructure.announcements.announcement_tables import AnnouncementRow, AttachmentRow
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 
 
 class SqlDraftStore:
@@ -23,7 +23,7 @@ class SqlDraftStore:
 
     async def write(self, actor: str, draft: Announcement) -> bool:
         """Save a new draft or change it. False once it was sent."""
-        async with Database.session() as session:
+        async with database_session() as session:
             row = await session.get(AnnouncementRow, draft.id, with_for_update=True)
             if row and row.status != AnnouncementStatus.DRAFT:
                 return False
@@ -70,7 +70,7 @@ class SqlAttachmentStore:
 
     async def of(self, announcement_id: UUID) -> Attachment | None:
         query = select(AttachmentRow).where(AttachmentRow.announcement_id == announcement_id)
-        async with Database.session() as session:
+        async with database_session() as session:
             row = await session.scalar(query)
             if row is None:
                 return None

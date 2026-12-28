@@ -23,7 +23,7 @@ from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.access.session_tokens import SessionTokens
 from bot.infrastructure.access.write_limit import WriteLimit
 from bot.infrastructure.database.switch_store import SqlSwitchStore
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 
 ORIGIN = 'https://panel.test'
 COOKIE = '__Host-member'
@@ -48,7 +48,7 @@ def names():
 def auth(mocker, standing, names):
     store = mocker.AsyncMock(load=mocker.AsyncMock(return_value=ChatConfig()))
     known = mocker.AsyncMock(return_value={'120363@g.us': 'Resenha', '777@g.us': 'Bola'})
-    roles = LiveRoles(GroupAdminService(store, MongoDevList()))
+    roles = LiveRoles(GroupAdminService(store, MongoDevCheck()))
     roles.register(Platform.WHATSAPP, standing)
     app.state.member_auth = MemberAuth(
         tokens=SessionTokens(b's' * 32),
@@ -60,8 +60,9 @@ def auth(mocker, standing, names):
         ),
         origin=ORIGIN,
     )
+    app.state.group_names = names
     yield app.state.member_auth
-    del app.state.member_auth
+    del app.state.member_auth, app.state.group_names
 
 
 @pytest.fixture

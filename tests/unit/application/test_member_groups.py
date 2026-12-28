@@ -16,7 +16,7 @@ from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.domain.models.people.member_session import MemberRole, MemberSession
 from bot.domain.services.group.group_admin import GroupAdminService
 from bot.infrastructure.database.switch_store import SqlSwitchStore
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 
 PERSON = MemberSession(sub='telegram:42', chat='telegram:', role=MemberRole.MEMBER, login_at=0)
 
@@ -46,7 +46,7 @@ def store(mocker, configs):
 
 @pytest.fixture
 def roles(store):
-    return LiveRoles(GroupAdminService(store, MongoDevList()))
+    return LiveRoles(GroupAdminService(store, MongoDevCheck()))
 
 
 @pytest.fixture

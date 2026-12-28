@@ -8,7 +8,7 @@ from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.message import BotMessage, Buffer, MediaUrl
 from bot.domain.models.contents.raw_content import RawContent
 from bot.domain.models.contents.video_content import VideoContent
-from bot.infrastructure.outside.http_client import HttpClient
+from bot.infrastructure.outside.http_session import HttpSession
 
 JID = '123@s.whatsapp.net'
 AUDIO_URL = 'https://example.com/song.mp3'
@@ -18,9 +18,9 @@ VIDEO_URL = 'https://example.com/clip.mp4'
 
 @pytest.fixture(autouse=True)
 def reset_client():
-    HttpClient.reset()
+    HttpSession.reset()
     yield
-    HttpClient.reset()
+    HttpSession.reset()
 
 
 def _msg(content):

@@ -11,7 +11,7 @@ from bot.domain.models.people.audit_entry import Change
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.config_store import upsert_chat
 from bot.infrastructure.database.config_tables import ChatRow
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 from bot.infrastructure.usage.usage_tables import CommandUsageRow
 
 
@@ -23,7 +23,7 @@ class SqlChatStore:
         query = select(ChatRow.native_id, ChatRow.name).where(
             ChatRow.platform == platform, *self._present()
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             return {native_id: name or '' for native_id, name in await session.execute(query)}
 
     async def ranked(self, since: date) -> list[ChatUse]:
@@ -39,12 +39,12 @@ class SqlChatStore:
             .group_by(ChatRow.id)
             .order_by(uses.desc(), func.lower(ChatRow.name).nulls_last(), ChatRow.id)
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             return [ChatUse(self._chat(row), count) for row, count in await session.execute(query)]
 
     async def replace(self, platform: Platform, names: dict[str, str]) -> None:
         """Keep these groups, and count the platform's others as left."""
-        async with Database.session() as session:
+        async with database_session() as session:
             await self._leave(session, platform, ChatRow.native_id.not_in(names))
             for native_id, name in names.items():
                 key = ChatKey(platform, native_id, ChatType.GROUP)
@@ -53,12 +53,12 @@ class SqlChatStore:
 
     async def find(self, chat_id: UUID) -> KnownChat | None:
         query = select(ChatRow).where(ChatRow.id == chat_id, *self._present())
-        async with Database.session() as session:
+        async with database_session() as session:
             row = await session.scalar(query)
             return self._chat(row) if row else None
 
     async def leave(self, actor: str, chat: KnownChat) -> None:
-        async with Database.session() as session:
+        async with database_session() as session:
             await self._leave(session, chat.platform, ChatRow.id == chat.id)
             before = {'native_id': chat.native_id, 'name': chat.name}
             change = Change(actor, 'chat.leave', chat.platform, before, None)

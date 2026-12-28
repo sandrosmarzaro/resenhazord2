@@ -31,7 +31,7 @@ from bot.infrastructure.database.config_store import SqlConfigStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.switch_store import SqlSwitchStore
 from bot.infrastructure.mongo.birthday_store import BirthdayBook, BirthdayCalendar
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck, MongoDevList
 from bot.infrastructure.mongo.idempotent_counter import IdempotentCounter
 from bot.infrastructure.mongo.mention_list_store import (
     MentionListEditor,
@@ -41,6 +41,7 @@ from bot.infrastructure.mongo.mention_list_store import (
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.infrastructure.outside.child_process import run_process
 from bot.infrastructure.outside.http_client import HttpClient
+from bot.infrastructure.outside.http_downloads import HttpDownloads
 from bot.ports.outside.download_port import DownloadPort
 from bot.ports.outside.http_port import HttpPort
 from bot.ports.outside.issue_tracker_port import IssueTrackerPort
@@ -87,7 +88,7 @@ def register_all_commands(
         executions,
         ConfigService(config_store, BotSwitches(SqlSwitchStore(), redis_client(settings))),
         registry,
-        LiveRoles(GroupAdminService(config_store, MongoDevList())),
+        LiveRoles(GroupAdminService(config_store, MongoDevCheck())),
         ChatSettings(config_store, TogglableCommands(registry)),
         GroupNames(),
     )
@@ -113,7 +114,7 @@ def _adapters(settings: Settings) -> dict[type, object]:
     token = settings.github_issues_token
     return {
         HttpPort: http,
-        DownloadPort: http,
+        DownloadPort: HttpDownloads(),
         ProcessPort: run_process,
         DiscordService: DiscordService(
             http, settings.discord_token, settings.discord_drive_guild_id
@@ -129,12 +130,11 @@ def _adapters(settings: Settings) -> dict[type, object]:
 
 
 def mongo_stores() -> dict[type, object]:
-    devs = MongoDevList()
     return {
         BirthdayBookPort: BirthdayBook(),
         BirthdayCalendarPort: BirthdayCalendar(),
-        DevCheckPort: devs,
-        DevListPort: devs,
+        DevCheckPort: MongoDevCheck(),
+        DevListPort: MongoDevList(),
         MentionListEditsPort: MentionListEditor(),
         MentionListsPort: MentionListStore(),
         MentionNicknamesPort: MentionNicknameStore(),

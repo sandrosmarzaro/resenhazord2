@@ -9,7 +9,7 @@ from bot.domain.models.people.dev import Dev
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 IDS = ['5511@s.whatsapp.net', '77@lid']
@@ -18,15 +18,13 @@ DEV = Dev('5511@s.whatsapp.net', Platform.WHATSAPP)
 
 @pytest.fixture
 async def roster(mongo_uri, postgres_url):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name='dev_roster_test')
-    await MongoDBConnection.client().drop_database('dev_roster_test')
-    Database.reset()
+    await MongoDBConnection.collection('any').database.client.drop_database('dev_roster_test')
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
         await connection.execute(text('TRUNCATE audit_entry'))
-    yield dev_roster(MongoDevList())
+    yield dev_roster()
     await Database.close()
     await MongoDBConnection.close()
 
@@ -42,8 +40,8 @@ class TestAdd:
         await roster.add('owner', IDS)
 
         assert await roster.all() == [DEV]
-        assert await roster.has_any(['88@lid', '77@lid']) is True
-        assert await roster.has_any(['88@lid']) is False
+        assert await MongoDevCheck().is_dev('88@lid', '77@lid') is True
+        assert await MongoDevCheck().is_dev('88@lid') is False
         assert await audit() == [('owner', 'dev.add', 'whatsapp', None, {'ids': IDS})]
 
     @pytest.mark.anyio
@@ -64,5 +62,5 @@ class TestRemove:
         assert await roster.remove('owner', DEV) is True
         assert await roster.remove('owner', DEV) is False
 
-        assert await roster.has_any(IDS) is False
+        assert await MongoDevCheck().is_dev(*IDS) is False
         assert [action for _, action, *_ in await audit()] == ['dev.add', 'dev.remove']

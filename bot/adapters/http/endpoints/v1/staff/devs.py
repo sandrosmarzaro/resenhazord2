@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from bot.adapters.http.auth.owner_auth import owner_from_the_panel
-from bot.adapters.http.auth.staff_auth import Devs, Staff, staff, staff_with
+from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
 from bot.adapters.http.schemas.staff import PersonBody
 from bot.application.chats.dev_roster import DevRoster
 from bot.application.chats.people import People
@@ -15,14 +15,15 @@ from bot.domain.models.command.config import Platform
 from bot.domain.models.people.dev import Dev
 from bot.domain.models.people.owner_scope import OwnerScope
 from bot.infrastructure.database.audit_store import SqlAuditStore
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 Person = Annotated[Staff, Depends(staff)]
 
 router = APIRouter(prefix='/v1/devs', dependencies=[Depends(staff_with(OwnerScope.DEVS))])
 
 
-def dev_roster(devs: Devs) -> DevRoster:
-    return DevRoster(devs, devs, SqlAuditStore.around)
+def dev_roster() -> DevRoster:
+    return DevRoster(MongoDevList(), SqlAuditStore.around)
 
 
 Roster = Annotated[DevRoster, Depends(dev_roster)]

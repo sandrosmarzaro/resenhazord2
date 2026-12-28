@@ -28,7 +28,7 @@ from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.block_store import SqlBlockStore
 from bot.infrastructure.database.chat_store import SqlChatStore
 from bot.infrastructure.database.config_store import SqlConfigStore
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import Database, database_session
 from bot.infrastructure.database.models import Base
 from bot.ports.storage.announcement_ports import Deliveries
 
@@ -43,7 +43,6 @@ def group(native_id):
 
 @pytest.fixture
 async def announcements(postgres_url):
-    Database.reset()
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -374,7 +373,7 @@ class TestSubscribers:
 
         [person] = await contacts.targets(Platform.WHATSAPP)
         assert await contacts.targets(Platform.TELEGRAM) == []
-        async with Database.session() as session:
+        async with database_session() as session:
             assert await contacts.address(session, Platform.WHATSAPP, person.id) == LID
             [row] = await session.execute(text('SELECT * FROM subscriber'))
         assert not any('777' in str(value) for value in row[1:3])

@@ -15,7 +15,6 @@ NICKNAMES = MentionNicknameStore()
 
 @pytest.fixture(autouse=True)
 async def two_lists(mongo_uri):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name='mention_nicknames_test')
     collection = MongoDBConnection.collection('groups_mentions')
     # As the lists saved before nicknames existed.

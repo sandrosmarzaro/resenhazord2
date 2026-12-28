@@ -10,7 +10,7 @@ from bot.domain.models.command.config import Platform
 from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.block_store import SqlBlockStore
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import Database, database_session
 from bot.infrastructure.database.flag_store import SqlFlagStore
 from bot.infrastructure.database.models import Base
 from bot.infrastructure.database.switch_store import SqlSwitchStore
@@ -24,7 +24,6 @@ SPAMMER = GlobalBlock(UUID(int=1), Platform.WHATSAPP, BlockKind.PERSON, 'a', 'b'
 
 @pytest.fixture
 async def store(postgres_url):
-    Database.reset()
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -126,7 +125,7 @@ class TestAudit:
     @pytest.mark.anyio
     async def test_an_entry_lasts_a_year(self, store):
         now = datetime.now(UTC)
-        async with Database.session() as session:
+        async with database_session() as session:
             session.add_all(
                 AuditEntryRow(
                     actor='owner', action=age, target='', before=None, after=None, created_at=at

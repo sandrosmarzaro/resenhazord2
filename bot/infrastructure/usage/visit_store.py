@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import Insert, insert
 
 from bot.domain.models.usage.moment import Visit, VisitOutcome
 from bot.domain.models.usage.usage_map import Visitor
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 from bot.infrastructure.usage.moment_tables import ChatVisitRow
 
 
@@ -19,7 +19,7 @@ class SqlVisitStore:
 
     async def save(self, visits: Sequence[Visit]) -> None:
         """Set the hours' totals. Saving the same ones twice changes nothing."""
-        async with Database.session() as session:
+        async with database_session() as session:
             for batch in batched(visits, self.BATCH, strict=False):
                 await session.execute(self._upsert(batch))
             await session.commit()
@@ -56,7 +56,7 @@ class SqlVisitStore:
             .order_by(asked.desc(), ChatVisitRow.address)
             .limit(self.LISTED)
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             rows = await session.execute(query)
             return [
                 Visitor(address=address, asked=total, refused=over, last_hour=last)
@@ -64,6 +64,6 @@ class SqlVisitStore:
             ]
 
     async def forget(self, before: datetime) -> None:
-        async with Database.session() as session:
+        async with database_session() as session:
             await session.execute(delete(ChatVisitRow).where(ChatVisitRow.hour < before))
             await session.commit()
