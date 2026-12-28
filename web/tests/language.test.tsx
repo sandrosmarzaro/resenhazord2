@@ -89,17 +89,6 @@ describe('choosing the language', () => {
     await screen.findByRole('heading', { name: 'Every command of the bot' });
     expect(offer()).toBeNull();
   });
-
-  it('is not offered where there is only Portuguese', async () => {
-    server.use(
-      http.get('*/v1/ops/platforms', () => new HttpResponse(null, { status: 403 })),
-      http.get('*/v1/ops/whatsapp', () => new HttpResponse(null, { status: 403 })),
-    );
-    open('/ops');
-
-    await screen.findByRole('button', { name: 'Iniciar' });
-    expect(screen.queryByRole('button', { name: /Idioma/ })).toBeNull();
-  });
 });
 
 describe('the first visit', () => {

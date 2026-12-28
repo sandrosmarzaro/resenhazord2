@@ -72,12 +72,11 @@ The classes that need no component: `button`, `.primary` for the one main action
 
 ## Languages
 
-The public pages and the group's panel are in Portuguese and in English. The administration is only
-in Portuguese, and so is the bot.
+The whole site is in Portuguese and in English. The bot itself speaks only Portuguese.
 
-- The address says the language: `/commands/placar` and `/en/commands/score`. `/login` and
-  `/panel` have one address, because the bot sends the same link to everyone, and follow the last
-  choice.
+- The address says the language: `/commands/placar` and `/en/commands/score`. `/login`,
+  `/panel` and `/ops` have one address, because the bot sends the same link to everyone, and follow
+  the last choice.
 - A component keeps its texts beside it, in a `texts` object with `pt` and `en`, and reads them
   with `useLanguage`. TypeScript refuses a text that exists in only one of them.
 - A command is shown in English by one of its aliases, set with `called` in

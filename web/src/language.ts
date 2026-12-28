@@ -54,11 +54,8 @@ export const useBrowserLanguage = () =>
     () => undefined,
   );
 
-/** The administration is only in Portuguese. */
-export const isTranslated = (pathname: string) => !/^\/ops(\/|$)/.test(pathname);
-
-/** The login and the group's panel, where the bot's link takes everyone, whatever they read. */
-export const hasOneAddress = (pathname: string) => /^\/(login|panel)(\/|$)/.test(pathname);
+/** The login and the panels, where the bot's link takes everyone, whatever they read. */
+export const hasOneAddress = (pathname: string) => /^\/(login|panel|ops)(\/|$)/.test(pathname);
 
 /** The address says the language, or the last choice does where there is one for both. */
 export function useLanguage(): Language {
@@ -69,3 +66,12 @@ export function useLanguage(): Language {
 }
 
 export const useTexts = <T>(texts: Texts<T>) => texts[useLanguage()];
+
+const momentIn = (tag: string) => {
+  const format = new Intl.DateTimeFormat(tag, { dateStyle: 'short', timeStyle: 'short' });
+  return (moment: string) => format.format(new Date(moment));
+};
+const moments = { pt: momentIn(tags.pt), en: momentIn(tags.en) };
+
+/** Writes a day and its time as the language of the page does. */
+export const useMoment = () => useTexts(moments);

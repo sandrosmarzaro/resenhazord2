@@ -1,9 +1,35 @@
 import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { api } from '../api/client.js';
-import { commandName } from '../names.js';
+import { useCommandWords } from '../commands/words.js';
+import { tags, useLanguage } from '../language.js';
 import Page from '../Page.js';
 
-const percent = new Intl.NumberFormat('pt-BR', { style: 'percent' });
+const texts = {
+  pt: {
+    title: 'Quais comandos quebram',
+    period: 'Período',
+    day: 'Últimas 24 horas',
+    week: 'Últimos 7 dias',
+    runs: (count: string) =>
+      `${count} execuções no período. Cada nova tentativa conta, e erro de quem digitou não.`,
+    none: 'Nenhuma falha.',
+    list: 'Comandos com falha',
+    common: (error?: string | null) => `O erro mais comum é ${error}.`,
+    share: (failures: string, runs: string) => `${failures} de ${runs}`,
+  },
+  en: {
+    title: 'Which commands break',
+    period: 'Period',
+    day: 'Last 24 hours',
+    week: 'Last 7 days',
+    runs: (count: string) =>
+      `${count} runs in the period. Each retry counts, and a typing mistake does not.`,
+    none: 'No failures.',
+    list: 'Commands with failures',
+    common: (error?: string | null) => `The most common error is ${error}.`,
+    share: (failures: string, runs: string) => `${failures} of ${runs}`,
+  },
+};
 
 export async function healthLoader({ request }: LoaderFunctionArgs) {
   const days = Number(new URL(request.url).searchParams.get('days') ?? 1);
@@ -17,33 +43,34 @@ export async function healthLoader({ request }: LoaderFunctionArgs) {
 
 export default function Health() {
   const { days, commands } = useLoaderData<typeof healthLoader>();
+  const language = useLanguage();
+  const say = texts[language];
+  const { name: called } = useCommandWords();
+  const written = (count: number) => count.toLocaleString(tags[language]);
+  const percent = (share: number) => share.toLocaleString(tags[language], { style: 'percent' });
   const broken = commands.filter(({ failures }) => failures > 0);
   const runs = commands.reduce((total, command) => total + command.runs, 0);
   return (
-    <Page of="owner" title="Quais comandos quebram">
-      <nav className="periods" aria-label="Período">
+    <Page of="owner" title={say.title}>
+      <nav className="periods" aria-label={say.period}>
         <Link to="?days=1" aria-current={days === 1 ? 'page' : undefined}>
-          Últimas 24 horas
+          {say.day}
         </Link>
         <Link to="?days=7" aria-current={days === 7 ? 'page' : undefined}>
-          Últimos 7 dias
+          {say.week}
         </Link>
       </nav>
-      <p>
-        {runs.toLocaleString('pt-BR')} execuções no período. Cada nova tentativa conta, e erro de
-        quem digitou não.
-      </p>
-      {broken.length === 0 && <p>Nenhuma falha.</p>}
-      <ul className="rows" aria-label="Comandos com falha">
+      <p>{say.runs(written(runs))}</p>
+      {broken.length === 0 && <p>{say.none}</p>}
+      <ul className="rows" aria-label={say.list}>
         {broken.map(({ name, runs, failures, common_error }) => (
           <li key={name}>
             <div>
-              <strong>{commandName(name)}</strong>
-              <small>O erro mais comum é {common_error}.</small>
+              <strong>{called(name)}</strong>
+              <small>{say.common(common_error)}</small>
             </div>
             <span>
-              {failures.toLocaleString('pt-BR')} de {runs.toLocaleString('pt-BR')} (
-              {percent.format(failures / runs)})
+              {say.share(written(failures), written(runs))} ({percent(failures / runs)})
             </span>
           </li>
         ))}

@@ -17,11 +17,9 @@ export const roleNames: Texts<Record<Schemas['MemberRole'], string>> = {
   en: { admin: 'an admin', dev: 'a dev of the bot', member: 'a member' },
 };
 
-export const statusName: Record<Schemas['PlatformStatus'], string> = {
-  starting: 'iniciando',
-  retrying: 'reconectando',
-  up: 'no ar',
-  failed: 'fora do ar',
+export const statusNames: Texts<Record<Schemas['PlatformStatus'], string>> = {
+  pt: { starting: 'iniciando', retrying: 'reconectando', up: 'no ar', failed: 'fora do ar' },
+  en: { starting: 'starting', retrying: 'reconnecting', up: 'up', failed: 'down' },
 };
 
 // In the order the panel lists them.
@@ -51,14 +49,23 @@ export const personName = (id: string) => {
   return id.endsWith('@lid') ? `LID ${name}` : name;
 };
 
-export const flagPlatformName: Record<Schemas['Platform'], string> = {
-  all: 'Em todo lugar',
-  whatsapp: 'Só no WhatsApp',
-  discord: 'Só no Discord',
-  telegram: 'Só no Telegram',
+export const flagPlatformNames: Texts<Record<Schemas['Platform'], string>> = {
+  pt: {
+    all: 'Em todo lugar',
+    whatsapp: 'Só no WhatsApp',
+    discord: 'Só no Discord',
+    telegram: 'Só no Telegram',
+  },
+  en: {
+    all: 'Everywhere',
+    whatsapp: 'Only on WhatsApp',
+    discord: 'Only on Discord',
+    telegram: 'Only on Telegram',
+  },
 };
 
 // The flags that aren't commands.
-const otherFlags: Record<string, string> = { agent: 'A IA', 'web-chat': 'O chat do site' };
-
-export const flagName = (name: string) => otherFlags[name] ?? commandName(name);
+export const otherFlags: Texts<Record<string, string>> = {
+  pt: { agent: 'A IA', 'web-chat': 'O chat do site' },
+  en: { agent: 'The AI', 'web-chat': 'The chat of the site' },
+};

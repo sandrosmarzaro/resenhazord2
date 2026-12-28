@@ -2,15 +2,49 @@ import { useState } from 'react';
 import { redirect, useLoaderData } from 'react-router';
 import type { components } from '../api/schema.js';
 import { api } from '../api/client.js';
+import { tags, useLanguage, useTexts, type Language } from '../language.js';
 import Page from '../Page.js';
 import { useChange } from '../useChange.js';
 
 type Item = components['schemas']['CurationItem'];
 
-const sourceName: Record<Item['source'], string> = {
-  suggestion: 'Alguém sugeriu',
-  low_confidence: 'O bot ficou na dúvida',
-  denied: 'O bot errou',
+const texts = {
+  pt: {
+    title: 'O que ensinar pro bot',
+    how: 'O que você aprovar vira exemplo na hora. O resto some em 30 dias.',
+    none: 'Nada para olhar.',
+    list: 'Pedidos',
+    sources: {
+      suggestion: 'Alguém sugeriu',
+      low_confidence: 'O bot ficou na dúvida',
+      denied: 'O bot errou',
+    } satisfies Record<Item['source'], string>,
+    sure: (percent: number) => `${percent}% de certeza`,
+    denied: (command: string) => `A pessoa disse não para ${command}`,
+    commandFor: (text: string) => `Comando para: ${text}`,
+    right: 'O comando certo',
+    approve: 'Aprovar',
+    refuse: 'Recusar',
+    refusals: { 422: 'Esse comando não existe.' },
+  },
+  en: {
+    title: 'What to teach the bot',
+    how: 'What you approve becomes an example right away. The rest goes away in 30 days.',
+    none: 'Nothing to look at.',
+    list: 'Requests',
+    sources: {
+      suggestion: 'Someone suggested',
+      low_confidence: 'The bot was in doubt',
+      denied: 'The bot got it wrong',
+    } satisfies Record<Item['source'], string>,
+    sure: (percent: number) => `${percent}% sure`,
+    denied: (command: string) => `The person said no to ${command}`,
+    commandFor: (text: string) => `Command for: ${text}`,
+    right: 'The right command',
+    approve: 'Approve',
+    refuse: 'Refuse',
+    refusals: { 422: 'That command does not exist.' },
+  },
 };
 
 export async function curationLoader() {
@@ -20,14 +54,25 @@ export async function curationLoader() {
   throw response;
 }
 
-const about = ({ source, confidence, day }: Item) =>
-  [
-    sourceName[source],
-    confidence !== null && `${Math.round(confidence * 100)}% de certeza`,
-    day.split('-').reverse().join('/'),
+// The day comes without a time, so it is read and shown in the same time zone.
+const dayOf = (day: string, language: Language) =>
+  new Date(day).toLocaleDateString(tags[language], {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+const about = ({ source, confidence, day }: Item, language: Language) => {
+  const say = texts[language];
+  return [
+    say.sources[source],
+    confidence !== null && say.sure(Math.round(confidence * 100)),
+    dayOf(day, language),
   ]
     .filter(Boolean)
     .join(', ');
+};
 
 function Pending({
   item,
@@ -38,6 +83,8 @@ function Pending({
   busy: boolean;
   change: ReturnType<typeof useChange>['change'];
 }) {
+  const language = useLanguage();
+  const say = texts[language];
   const denied = item.source === 'denied';
   const [command, setCommand] = useState(denied ? '' : item.command);
   const params = { path: { item_id: item.id } };
@@ -52,29 +99,29 @@ function Pending({
         }}
       >
         <strong>{item.text}</strong>
-        <small>{about(item)}</small>
-        {denied && <small>A pessoa disse não para {item.command}</small>}
+        <small>{about(item, language)}</small>
+        {denied && <small>{say.denied(item.command)}</small>}
         <input
-          aria-label={`Comando para: ${item.text}`}
-          placeholder="O comando certo"
+          aria-label={say.commandFor(item.text)}
+          placeholder={say.right}
           required
           maxLength={200}
           value={command}
           onChange={(event) => setCommand(event.target.value)}
         />
         <div className="buttons">
-          <button aria-label={`Aprovar: ${item.text}`} disabled={busy}>
-            Aprovar
+          <button aria-label={`${say.approve}: ${item.text}`} disabled={busy}>
+            {say.approve}
           </button>
           <button
             type="button"
-            aria-label={`Recusar: ${item.text}`}
+            aria-label={`${say.refuse}: ${item.text}`}
             disabled={busy}
             onClick={() =>
               void change(() => api.DELETE('/v1/curation/items/{item_id}', { params }))
             }
           >
-            Recusar
+            {say.refuse}
           </button>
         </div>
       </form>
@@ -84,13 +131,14 @@ function Pending({
 
 export default function Curation() {
   const items = useLoaderData<typeof curationLoader>();
-  const { busy, problem, change } = useChange({ 422: 'Esse comando não existe.' });
+  const say = useTexts(texts);
+  const { busy, problem, change } = useChange(say.refusals);
   return (
-    <Page of="owner" title="O que ensinar pro bot">
-      <p>O que você aprovar vira exemplo na hora. O resto some em 30 dias.</p>
+    <Page of="owner" title={say.title}>
+      <p>{say.how}</p>
       <p role="alert">{problem}</p>
-      {items.length === 0 && <p>Nada para olhar.</p>}
-      <ul className="cards" aria-label="Pedidos">
+      {items.length === 0 && <p>{say.none}</p>}
+      <ul className="cards" aria-label={say.list}>
         {items.map((item) => (
           <Pending key={item.id} item={item} busy={busy} change={change} />
         ))}

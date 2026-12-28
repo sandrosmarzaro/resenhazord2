@@ -52,6 +52,11 @@ describe('audit', () => {
       change('block.remove', { target: 'telegram:group', before: { native_id: '-3' } }),
       'Você desbloqueou um grupo no Telegram-3',
     ],
+    [change('block.add', { target: 'discord:group' }), 'Você bloqueou um grupo no Discord'],
+    [
+      change('block.remove', { target: 'discord:person' }),
+      'Você desbloqueou uma pessoa no Discord',
+    ],
     [
       change('dev.add', { target: 'whatsapp', after: { ids: ['77@lid'] } }),
       'Você adicionou um dev no WhatsAppLID 77',

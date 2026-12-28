@@ -10,7 +10,7 @@ import Window from './ui/Window.js';
 import { useTitle } from './useTitle.js';
 
 type Scope = components['schemas']['OwnerScope'];
-type Section = { to: string; name: string | Texts; icon: IconName; scope?: Scope };
+type Section = { to: string; name: Texts; icon: IconName; scope?: Scope };
 
 const texts = {
   pt: { sections: 'Painel', group: 'Painel do grupo' },
@@ -25,20 +25,39 @@ const sections: Record<'member' | 'owner', Section[]> = {
     { to: '/panel/groups', name: { pt: 'Trocar de grupo', en: 'Switch groups' }, icon: 'folder' },
   ],
   owner: [
-    { to: '/ops', name: 'Plataformas', icon: 'globe', scope: 'ops' },
-    { to: '/ops/flags', name: 'Ligar e desligar', icon: 'gear', scope: 'flags' },
-    { to: '/ops/people', name: 'Pessoas', icon: 'face', scope: 'blocks' },
-    { to: '/ops/chats', name: 'Chats', icon: 'chat', scope: 'chats' },
-    { to: '/ops/announcements', name: 'Avisos', icon: 'horn', scope: 'announcements' },
-    { to: '/ops/health', name: 'Saúde', icon: 'chart', scope: 'health' },
-    { to: '/ops/dlq', name: 'Falhas', icon: 'terminal', scope: 'ops' },
-    { to: '/ops/curation', name: 'Curadoria', icon: 'mail', scope: 'curation' },
-    { to: '/ops/audit', name: 'Histórico', icon: 'clock', scope: 'audit' },
+    { to: '/ops', name: { pt: 'Plataformas', en: 'Platforms' }, icon: 'globe', scope: 'ops' },
+    {
+      to: '/ops/flags',
+      name: { pt: 'Ligar e desligar', en: 'On and off' },
+      icon: 'gear',
+      scope: 'flags',
+    },
+    { to: '/ops/people', name: { pt: 'Pessoas', en: 'People' }, icon: 'face', scope: 'blocks' },
+    { to: '/ops/chats', name: { pt: 'Chats', en: 'Chats' }, icon: 'chat', scope: 'chats' },
+    {
+      to: '/ops/announcements',
+      name: { pt: 'Avisos', en: 'Announcements' },
+      icon: 'horn',
+      scope: 'announcements',
+    },
+    { to: '/ops/health', name: { pt: 'Saúde', en: 'Health' }, icon: 'chart', scope: 'health' },
+    { to: '/ops/dlq', name: { pt: 'Falhas', en: 'Failures' }, icon: 'terminal', scope: 'ops' },
+    {
+      to: '/ops/curation',
+      name: { pt: 'Curadoria', en: 'Curation' },
+      icon: 'mail',
+      scope: 'curation',
+    },
+    { to: '/ops/audit', name: { pt: 'Histórico', en: 'History' }, icon: 'clock', scope: 'audit' },
   ],
 };
 
 // A dev came from their groups, and has no other way back to them here.
-const groups: Section = { to: '/panel/groups', name: 'Meus grupos', icon: 'folder' };
+const groups: Section = {
+  to: '/panel/groups',
+  name: { pt: 'Meus grupos', en: 'My groups' },
+  icon: 'folder',
+};
 
 /** Only what this person may open. The API refuses the rest anyway. */
 function useSections(of: keyof typeof sections) {
@@ -84,7 +103,7 @@ export default function Page({
               }}
             >
               <Icon name={icon} />
-              {typeof name === 'string' ? name : name[language]}
+              {name[language]}
             </NavLink>
           ))}
         </nav>
