@@ -469,7 +469,7 @@
       "id": 6,
       "type": "stat",
       "title": "Barrados",
-      "description": "Pedidos que a Cloudflare parou antes de chegar em qualquer lugar. A lista vai até 10 mil. A Cloudflare responde por até 30 dias.",
+      "description": "Pedidos que a Cloudflare parou antes de chegar em qualquer lugar. Exato até uns 7 dias. Em períodos maiores a Cloudflare manda uma amostra, e o número é estimado. A Cloudflare responde por até 30 dias.",
       "gridPos": {
         "h": 4,
         "w": 4,
@@ -495,9 +495,9 @@
       "options": {
         "reduceOptions": {
           "calcs": [
-            "count"
+            "sum"
           ],
-          "fields": "/^Quem$/",
+          "fields": "/^Vezes$/",
           "values": false
         },
         "colorMode": "value",
@@ -542,13 +542,18 @@
               "selector": "source",
               "text": "Quem",
               "type": "string"
+            },
+            {
+              "selector": "sampleInterval",
+              "text": "Vezes",
+              "type": "number"
             }
           ],
           "url_options": {
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\": \"{ viewer { zones(filter: {zoneTag: \\\"${zona}\\\"}) { rows: firewallEventsAdaptive(limit: 10000, filter: {datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\", action_in: [\\\"block\\\", \\\"challenge\\\", \\\"jschallenge\\\", \\\"managed_challenge\\\"]}) { datetime clientRequestPath clientCountryName clientASNDescription source } } } }\"}"
+            "data": "{\"query\": \"{ viewer { zones(filter: {zoneTag: \\\"${zona}\\\"}) { rows: firewallEventsAdaptive(limit: 10000, filter: {datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\", action_in: [\\\"block\\\", \\\"challenge\\\", \\\"jschallenge\\\", \\\"managed_challenge\\\"]}) { datetime clientRequestPath clientCountryName clientASNDescription source sampleInterval } } } }\"}"
           }
         }
       ]
@@ -845,9 +850,9 @@
                 "aggregations": [],
                 "operation": "groupby"
               },
-              "Quem": {
+              "Vezes": {
                 "aggregations": [
-                  "count"
+                  "sum"
                 ],
                 "operation": "aggregate"
               }
@@ -871,7 +876,7 @@
             "excludeByName": {},
             "renameByName": {
               "Hora": "Dia",
-              "Quem (count)": "Vezes"
+              "Vezes (sum)": "Vezes"
             }
           }
         }
@@ -916,7 +921,7 @@
           },
           "custom": {
             "align": "center",
-            "width": 52,
+            "width": 54,
             "cellOptions": {
               "type": "color-background",
               "mode": "basic"
@@ -932,7 +937,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 150
+                "value": 130
               },
               {
                 "id": "custom.align",
@@ -954,7 +959,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 70
+                "value": 76
               },
               {
                 "id": "custom.cellOptions",
@@ -1632,7 +1637,16 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 50
+                "value": 75
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {"AC": {"text": "🇦🇨 AC"}, "AD": {"text": "🇦🇩 AD"}, "AE": {"text": "🇦🇪 AE"}, "AF": {"text": "🇦🇫 AF"}, "AG": {"text": "🇦🇬 AG"}, "AI": {"text": "🇦🇮 AI"}, "AL": {"text": "🇦🇱 AL"}, "AM": {"text": "🇦🇲 AM"}, "AN": {"text": "🇦🇳 AN"}, "AO": {"text": "🇦🇴 AO"}, "AQ": {"text": "🇦🇶 AQ"}, "AR": {"text": "🇦🇷 AR"}, "AS": {"text": "🇦🇸 AS"}, "AT": {"text": "🇦🇹 AT"}, "AU": {"text": "🇦🇺 AU"}, "AW": {"text": "🇦🇼 AW"}, "AX": {"text": "🇦🇽 AX"}, "AZ": {"text": "🇦🇿 AZ"}, "BA": {"text": "🇧🇦 BA"}, "BB": {"text": "🇧🇧 BB"}, "BD": {"text": "🇧🇩 BD"}, "BE": {"text": "🇧🇪 BE"}, "BF": {"text": "🇧🇫 BF"}, "BG": {"text": "🇧🇬 BG"}, "BH": {"text": "🇧🇭 BH"}, "BI": {"text": "🇧🇮 BI"}, "BJ": {"text": "🇧🇯 BJ"}, "BL": {"text": "🇧🇱 BL"}, "BM": {"text": "🇧🇲 BM"}, "BN": {"text": "🇧🇳 BN"}, "BO": {"text": "🇧🇴 BO"}, "BQ": {"text": "🇧🇶 BQ"}, "BR": {"text": "🇧🇷 BR"}, "BS": {"text": "🇧🇸 BS"}, "BT": {"text": "🇧🇹 BT"}, "BU": {"text": "🇧🇺 BU"}, "BV": {"text": "🇧🇻 BV"}, "BW": {"text": "🇧🇼 BW"}, "BY": {"text": "🇧🇾 BY"}, "BZ": {"text": "🇧🇿 BZ"}, "CA": {"text": "🇨🇦 CA"}, "CC": {"text": "🇨🇨 CC"}, "CD": {"text": "🇨🇩 CD"}, "CF": {"text": "🇨🇫 CF"}, "CG": {"text": "🇨🇬 CG"}, "CH": {"text": "🇨🇭 CH"}, "CI": {"text": "🇨🇮 CI"}, "CK": {"text": "🇨🇰 CK"}, "CL": {"text": "🇨🇱 CL"}, "CM": {"text": "🇨🇲 CM"}, "CN": {"text": "🇨🇳 CN"}, "CO": {"text": "🇨🇴 CO"}, "CP": {"text": "🇨🇵 CP"}, "CR": {"text": "🇨🇷 CR"}, "CS": {"text": "🇨🇸 CS"}, "CU": {"text": "🇨🇺 CU"}, "CV": {"text": "🇨🇻 CV"}, "CW": {"text": "🇨🇼 CW"}, "CX": {"text": "🇨🇽 CX"}, "CY": {"text": "🇨🇾 CY"}, "CZ": {"text": "🇨🇿 CZ"}, "DD": {"text": "🇩🇩 DD"}, "DE": {"text": "🇩🇪 DE"}, "DG": {"text": "🇩🇬 DG"}, "DJ": {"text": "🇩🇯 DJ"}, "DK": {"text": "🇩🇰 DK"}, "DM": {"text": "🇩🇲 DM"}, "DO": {"text": "🇩🇴 DO"}, "DY": {"text": "🇩🇾 DY"}, "DZ": {"text": "🇩🇿 DZ"}, "EA": {"text": "🇪🇦 EA"}, "EC": {"text": "🇪🇨 EC"}, "EE": {"text": "🇪🇪 EE"}, "EG": {"text": "🇪🇬 EG"}, "EH": {"text": "🇪🇭 EH"}, "ER": {"text": "🇪🇷 ER"}, "ES": {"text": "🇪🇸 ES"}, "ET": {"text": "🇪🇹 ET"}, "FI": {"text": "🇫🇮 FI"}, "FJ": {"text": "🇫🇯 FJ"}, "FK": {"text": "🇫🇰 FK"}, "FM": {"text": "🇫🇲 FM"}, "FO": {"text": "🇫🇴 FO"}, "FR": {"text": "🇫🇷 FR"}, "FX": {"text": "🇫🇽 FX"}, "GA": {"text": "🇬🇦 GA"}, "GB": {"text": "🇬🇧 GB"}, "GD": {"text": "🇬🇩 GD"}, "GE": {"text": "🇬🇪 GE"}, "GF": {"text": "🇬🇫 GF"}, "GG": {"text": "🇬🇬 GG"}, "GH": {"text": "🇬🇭 GH"}, "GI": {"text": "🇬🇮 GI"}, "GL": {"text": "🇬🇱 GL"}, "GM": {"text": "🇬🇲 GM"}, "GN": {"text": "🇬🇳 GN"}, "GP": {"text": "🇬🇵 GP"}, "GQ": {"text": "🇬🇶 GQ"}, "GR": {"text": "🇬🇷 GR"}, "GS": {"text": "🇬🇸 GS"}, "GT": {"text": "🇬🇹 GT"}, "GU": {"text": "🇬🇺 GU"}, "GW": {"text": "🇬🇼 GW"}, "GY": {"text": "🇬🇾 GY"}, "HK": {"text": "🇭🇰 HK"}, "HM": {"text": "🇭🇲 HM"}, "HN": {"text": "🇭🇳 HN"}, "HR": {"text": "🇭🇷 HR"}, "HT": {"text": "🇭🇹 HT"}, "HU": {"text": "🇭🇺 HU"}, "HV": {"text": "🇭🇻 HV"}, "IC": {"text": "🇮🇨 IC"}, "ID": {"text": "🇮🇩 ID"}, "IE": {"text": "🇮🇪 IE"}, "IL": {"text": "🇮🇱 IL"}, "IM": {"text": "🇮🇲 IM"}, "IN": {"text": "🇮🇳 IN"}, "IO": {"text": "🇮🇴 IO"}, "IQ": {"text": "🇮🇶 IQ"}, "IR": {"text": "🇮🇷 IR"}, "IS": {"text": "🇮🇸 IS"}, "IT": {"text": "🇮🇹 IT"}, "JE": {"text": "🇯🇪 JE"}, "JM": {"text": "🇯🇲 JM"}, "JO": {"text": "🇯🇴 JO"}, "JP": {"text": "🇯🇵 JP"}, "KE": {"text": "🇰🇪 KE"}, "KG": {"text": "🇰🇬 KG"}, "KH": {"text": "🇰🇭 KH"}, "KI": {"text": "🇰🇮 KI"}, "KM": {"text": "🇰🇲 KM"}, "KN": {"text": "🇰🇳 KN"}, "KP": {"text": "🇰🇵 KP"}, "KR": {"text": "🇰🇷 KR"}, "KW": {"text": "🇰🇼 KW"}, "KY": {"text": "🇰🇾 KY"}, "KZ": {"text": "🇰🇿 KZ"}, "LA": {"text": "🇱🇦 LA"}, "LB": {"text": "🇱🇧 LB"}, "LC": {"text": "🇱🇨 LC"}, "LI": {"text": "🇱🇮 LI"}, "LK": {"text": "🇱🇰 LK"}, "LR": {"text": "🇱🇷 LR"}, "LS": {"text": "🇱🇸 LS"}, "LT": {"text": "🇱🇹 LT"}, "LU": {"text": "🇱🇺 LU"}, "LV": {"text": "🇱🇻 LV"}, "LY": {"text": "🇱🇾 LY"}, "MA": {"text": "🇲🇦 MA"}, "MC": {"text": "🇲🇨 MC"}, "MD": {"text": "🇲🇩 MD"}, "ME": {"text": "🇲🇪 ME"}, "MF": {"text": "🇲🇫 MF"}, "MG": {"text": "🇲🇬 MG"}, "MH": {"text": "🇲🇭 MH"}, "MK": {"text": "🇲🇰 MK"}, "ML": {"text": "🇲🇱 ML"}, "MM": {"text": "🇲🇲 MM"}, "MN": {"text": "🇲🇳 MN"}, "MO": {"text": "🇲🇴 MO"}, "MP": {"text": "🇲🇵 MP"}, "MQ": {"text": "🇲🇶 MQ"}, "MR": {"text": "🇲🇷 MR"}, "MS": {"text": "🇲🇸 MS"}, "MT": {"text": "🇲🇹 MT"}, "MU": {"text": "🇲🇺 MU"}, "MV": {"text": "🇲🇻 MV"}, "MW": {"text": "🇲🇼 MW"}, "MX": {"text": "🇲🇽 MX"}, "MY": {"text": "🇲🇾 MY"}, "MZ": {"text": "🇲🇿 MZ"}, "NA": {"text": "🇳🇦 NA"}, "NC": {"text": "🇳🇨 NC"}, "NE": {"text": "🇳🇪 NE"}, "NF": {"text": "🇳🇫 NF"}, "NG": {"text": "🇳🇬 NG"}, "NH": {"text": "🇳🇭 NH"}, "NI": {"text": "🇳🇮 NI"}, "NL": {"text": "🇳🇱 NL"}, "NO": {"text": "🇳🇴 NO"}, "NP": {"text": "🇳🇵 NP"}, "NR": {"text": "🇳🇷 NR"}, "NU": {"text": "🇳🇺 NU"}, "NZ": {"text": "🇳🇿 NZ"}, "OM": {"text": "🇴🇲 OM"}, "PA": {"text": "🇵🇦 PA"}, "PE": {"text": "🇵🇪 PE"}, "PF": {"text": "🇵🇫 PF"}, "PG": {"text": "🇵🇬 PG"}, "PH": {"text": "🇵🇭 PH"}, "PK": {"text": "🇵🇰 PK"}, "PL": {"text": "🇵🇱 PL"}, "PM": {"text": "🇵🇲 PM"}, "PN": {"text": "🇵🇳 PN"}, "PR": {"text": "🇵🇷 PR"}, "PS": {"text": "🇵🇸 PS"}, "PT": {"text": "🇵🇹 PT"}, "PW": {"text": "🇵🇼 PW"}, "PY": {"text": "🇵🇾 PY"}, "QA": {"text": "🇶🇦 QA"}, "RE": {"text": "🇷🇪 RE"}, "RH": {"text": "🇷🇭 RH"}, "RO": {"text": "🇷🇴 RO"}, "RS": {"text": "🇷🇸 RS"}, "RU": {"text": "🇷🇺 RU"}, "RW": {"text": "🇷🇼 RW"}, "SA": {"text": "🇸🇦 SA"}, "SB": {"text": "🇸🇧 SB"}, "SC": {"text": "🇸🇨 SC"}, "SD": {"text": "🇸🇩 SD"}, "SE": {"text": "🇸🇪 SE"}, "SG": {"text": "🇸🇬 SG"}, "SH": {"text": "🇸🇭 SH"}, "SI": {"text": "🇸🇮 SI"}, "SJ": {"text": "🇸🇯 SJ"}, "SK": {"text": "🇸🇰 SK"}, "SL": {"text": "🇸🇱 SL"}, "SM": {"text": "🇸🇲 SM"}, "SN": {"text": "🇸🇳 SN"}, "SO": {"text": "🇸🇴 SO"}, "SR": {"text": "🇸🇷 SR"}, "SS": {"text": "🇸🇸 SS"}, "ST": {"text": "🇸🇹 ST"}, "SU": {"text": "🇸🇺 SU"}, "SV": {"text": "🇸🇻 SV"}, "SX": {"text": "🇸🇽 SX"}, "SY": {"text": "🇸🇾 SY"}, "SZ": {"text": "🇸🇿 SZ"}, "TA": {"text": "🇹🇦 TA"}, "TC": {"text": "🇹🇨 TC"}, "TD": {"text": "🇹🇩 TD"}, "TF": {"text": "🇹🇫 TF"}, "TG": {"text": "🇹🇬 TG"}, "TH": {"text": "🇹🇭 TH"}, "TJ": {"text": "🇹🇯 TJ"}, "TK": {"text": "🇹🇰 TK"}, "TL": {"text": "🇹🇱 TL"}, "TM": {"text": "🇹🇲 TM"}, "TN": {"text": "🇹🇳 TN"}, "TO": {"text": "🇹🇴 TO"}, "TP": {"text": "🇹🇵 TP"}, "TR": {"text": "🇹🇷 TR"}, "TT": {"text": "🇹🇹 TT"}, "TV": {"text": "🇹🇻 TV"}, "TW": {"text": "🇹🇼 TW"}, "TZ": {"text": "🇹🇿 TZ"}, "UA": {"text": "🇺🇦 UA"}, "UG": {"text": "🇺🇬 UG"}, "UK": {"text": "🇺🇰 UK"}, "UM": {"text": "🇺🇲 UM"}, "US": {"text": "🇺🇸 US"}, "UY": {"text": "🇺🇾 UY"}, "UZ": {"text": "🇺🇿 UZ"}, "VA": {"text": "🇻🇦 VA"}, "VC": {"text": "🇻🇨 VC"}, "VD": {"text": "🇻🇩 VD"}, "VE": {"text": "🇻🇪 VE"}, "VG": {"text": "🇻🇬 VG"}, "VI": {"text": "🇻🇮 VI"}, "VN": {"text": "🇻🇳 VN"}, "VU": {"text": "🇻🇺 VU"}, "WF": {"text": "🇼🇫 WF"}, "WS": {"text": "🇼🇸 WS"}, "XK": {"text": "🇽🇰 XK"}, "YD": {"text": "🇾🇩 YD"}, "YE": {"text": "🇾🇪 YE"}, "YT": {"text": "🇾🇹 YT"}, "YU": {"text": "🇾🇺 YU"}, "ZA": {"text": "🇿🇦 ZA"}, "ZM": {"text": "🇿🇲 ZM"}, "ZR": {"text": "🇿🇷 ZR"}, "ZW": {"text": "🇿🇼 ZW"}}
+                  }
+                ]
               }
             ]
           }
@@ -1893,7 +1907,16 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 50
+                "value": 75
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {"AC": {"text": "🇦🇨 AC"}, "AD": {"text": "🇦🇩 AD"}, "AE": {"text": "🇦🇪 AE"}, "AF": {"text": "🇦🇫 AF"}, "AG": {"text": "🇦🇬 AG"}, "AI": {"text": "🇦🇮 AI"}, "AL": {"text": "🇦🇱 AL"}, "AM": {"text": "🇦🇲 AM"}, "AN": {"text": "🇦🇳 AN"}, "AO": {"text": "🇦🇴 AO"}, "AQ": {"text": "🇦🇶 AQ"}, "AR": {"text": "🇦🇷 AR"}, "AS": {"text": "🇦🇸 AS"}, "AT": {"text": "🇦🇹 AT"}, "AU": {"text": "🇦🇺 AU"}, "AW": {"text": "🇦🇼 AW"}, "AX": {"text": "🇦🇽 AX"}, "AZ": {"text": "🇦🇿 AZ"}, "BA": {"text": "🇧🇦 BA"}, "BB": {"text": "🇧🇧 BB"}, "BD": {"text": "🇧🇩 BD"}, "BE": {"text": "🇧🇪 BE"}, "BF": {"text": "🇧🇫 BF"}, "BG": {"text": "🇧🇬 BG"}, "BH": {"text": "🇧🇭 BH"}, "BI": {"text": "🇧🇮 BI"}, "BJ": {"text": "🇧🇯 BJ"}, "BL": {"text": "🇧🇱 BL"}, "BM": {"text": "🇧🇲 BM"}, "BN": {"text": "🇧🇳 BN"}, "BO": {"text": "🇧🇴 BO"}, "BQ": {"text": "🇧🇶 BQ"}, "BR": {"text": "🇧🇷 BR"}, "BS": {"text": "🇧🇸 BS"}, "BT": {"text": "🇧🇹 BT"}, "BU": {"text": "🇧🇺 BU"}, "BV": {"text": "🇧🇻 BV"}, "BW": {"text": "🇧🇼 BW"}, "BY": {"text": "🇧🇾 BY"}, "BZ": {"text": "🇧🇿 BZ"}, "CA": {"text": "🇨🇦 CA"}, "CC": {"text": "🇨🇨 CC"}, "CD": {"text": "🇨🇩 CD"}, "CF": {"text": "🇨🇫 CF"}, "CG": {"text": "🇨🇬 CG"}, "CH": {"text": "🇨🇭 CH"}, "CI": {"text": "🇨🇮 CI"}, "CK": {"text": "🇨🇰 CK"}, "CL": {"text": "🇨🇱 CL"}, "CM": {"text": "🇨🇲 CM"}, "CN": {"text": "🇨🇳 CN"}, "CO": {"text": "🇨🇴 CO"}, "CP": {"text": "🇨🇵 CP"}, "CR": {"text": "🇨🇷 CR"}, "CS": {"text": "🇨🇸 CS"}, "CU": {"text": "🇨🇺 CU"}, "CV": {"text": "🇨🇻 CV"}, "CW": {"text": "🇨🇼 CW"}, "CX": {"text": "🇨🇽 CX"}, "CY": {"text": "🇨🇾 CY"}, "CZ": {"text": "🇨🇿 CZ"}, "DD": {"text": "🇩🇩 DD"}, "DE": {"text": "🇩🇪 DE"}, "DG": {"text": "🇩🇬 DG"}, "DJ": {"text": "🇩🇯 DJ"}, "DK": {"text": "🇩🇰 DK"}, "DM": {"text": "🇩🇲 DM"}, "DO": {"text": "🇩🇴 DO"}, "DY": {"text": "🇩🇾 DY"}, "DZ": {"text": "🇩🇿 DZ"}, "EA": {"text": "🇪🇦 EA"}, "EC": {"text": "🇪🇨 EC"}, "EE": {"text": "🇪🇪 EE"}, "EG": {"text": "🇪🇬 EG"}, "EH": {"text": "🇪🇭 EH"}, "ER": {"text": "🇪🇷 ER"}, "ES": {"text": "🇪🇸 ES"}, "ET": {"text": "🇪🇹 ET"}, "FI": {"text": "🇫🇮 FI"}, "FJ": {"text": "🇫🇯 FJ"}, "FK": {"text": "🇫🇰 FK"}, "FM": {"text": "🇫🇲 FM"}, "FO": {"text": "🇫🇴 FO"}, "FR": {"text": "🇫🇷 FR"}, "FX": {"text": "🇫🇽 FX"}, "GA": {"text": "🇬🇦 GA"}, "GB": {"text": "🇬🇧 GB"}, "GD": {"text": "🇬🇩 GD"}, "GE": {"text": "🇬🇪 GE"}, "GF": {"text": "🇬🇫 GF"}, "GG": {"text": "🇬🇬 GG"}, "GH": {"text": "🇬🇭 GH"}, "GI": {"text": "🇬🇮 GI"}, "GL": {"text": "🇬🇱 GL"}, "GM": {"text": "🇬🇲 GM"}, "GN": {"text": "🇬🇳 GN"}, "GP": {"text": "🇬🇵 GP"}, "GQ": {"text": "🇬🇶 GQ"}, "GR": {"text": "🇬🇷 GR"}, "GS": {"text": "🇬🇸 GS"}, "GT": {"text": "🇬🇹 GT"}, "GU": {"text": "🇬🇺 GU"}, "GW": {"text": "🇬🇼 GW"}, "GY": {"text": "🇬🇾 GY"}, "HK": {"text": "🇭🇰 HK"}, "HM": {"text": "🇭🇲 HM"}, "HN": {"text": "🇭🇳 HN"}, "HR": {"text": "🇭🇷 HR"}, "HT": {"text": "🇭🇹 HT"}, "HU": {"text": "🇭🇺 HU"}, "HV": {"text": "🇭🇻 HV"}, "IC": {"text": "🇮🇨 IC"}, "ID": {"text": "🇮🇩 ID"}, "IE": {"text": "🇮🇪 IE"}, "IL": {"text": "🇮🇱 IL"}, "IM": {"text": "🇮🇲 IM"}, "IN": {"text": "🇮🇳 IN"}, "IO": {"text": "🇮🇴 IO"}, "IQ": {"text": "🇮🇶 IQ"}, "IR": {"text": "🇮🇷 IR"}, "IS": {"text": "🇮🇸 IS"}, "IT": {"text": "🇮🇹 IT"}, "JE": {"text": "🇯🇪 JE"}, "JM": {"text": "🇯🇲 JM"}, "JO": {"text": "🇯🇴 JO"}, "JP": {"text": "🇯🇵 JP"}, "KE": {"text": "🇰🇪 KE"}, "KG": {"text": "🇰🇬 KG"}, "KH": {"text": "🇰🇭 KH"}, "KI": {"text": "🇰🇮 KI"}, "KM": {"text": "🇰🇲 KM"}, "KN": {"text": "🇰🇳 KN"}, "KP": {"text": "🇰🇵 KP"}, "KR": {"text": "🇰🇷 KR"}, "KW": {"text": "🇰🇼 KW"}, "KY": {"text": "🇰🇾 KY"}, "KZ": {"text": "🇰🇿 KZ"}, "LA": {"text": "🇱🇦 LA"}, "LB": {"text": "🇱🇧 LB"}, "LC": {"text": "🇱🇨 LC"}, "LI": {"text": "🇱🇮 LI"}, "LK": {"text": "🇱🇰 LK"}, "LR": {"text": "🇱🇷 LR"}, "LS": {"text": "🇱🇸 LS"}, "LT": {"text": "🇱🇹 LT"}, "LU": {"text": "🇱🇺 LU"}, "LV": {"text": "🇱🇻 LV"}, "LY": {"text": "🇱🇾 LY"}, "MA": {"text": "🇲🇦 MA"}, "MC": {"text": "🇲🇨 MC"}, "MD": {"text": "🇲🇩 MD"}, "ME": {"text": "🇲🇪 ME"}, "MF": {"text": "🇲🇫 MF"}, "MG": {"text": "🇲🇬 MG"}, "MH": {"text": "🇲🇭 MH"}, "MK": {"text": "🇲🇰 MK"}, "ML": {"text": "🇲🇱 ML"}, "MM": {"text": "🇲🇲 MM"}, "MN": {"text": "🇲🇳 MN"}, "MO": {"text": "🇲🇴 MO"}, "MP": {"text": "🇲🇵 MP"}, "MQ": {"text": "🇲🇶 MQ"}, "MR": {"text": "🇲🇷 MR"}, "MS": {"text": "🇲🇸 MS"}, "MT": {"text": "🇲🇹 MT"}, "MU": {"text": "🇲🇺 MU"}, "MV": {"text": "🇲🇻 MV"}, "MW": {"text": "🇲🇼 MW"}, "MX": {"text": "🇲🇽 MX"}, "MY": {"text": "🇲🇾 MY"}, "MZ": {"text": "🇲🇿 MZ"}, "NA": {"text": "🇳🇦 NA"}, "NC": {"text": "🇳🇨 NC"}, "NE": {"text": "🇳🇪 NE"}, "NF": {"text": "🇳🇫 NF"}, "NG": {"text": "🇳🇬 NG"}, "NH": {"text": "🇳🇭 NH"}, "NI": {"text": "🇳🇮 NI"}, "NL": {"text": "🇳🇱 NL"}, "NO": {"text": "🇳🇴 NO"}, "NP": {"text": "🇳🇵 NP"}, "NR": {"text": "🇳🇷 NR"}, "NU": {"text": "🇳🇺 NU"}, "NZ": {"text": "🇳🇿 NZ"}, "OM": {"text": "🇴🇲 OM"}, "PA": {"text": "🇵🇦 PA"}, "PE": {"text": "🇵🇪 PE"}, "PF": {"text": "🇵🇫 PF"}, "PG": {"text": "🇵🇬 PG"}, "PH": {"text": "🇵🇭 PH"}, "PK": {"text": "🇵🇰 PK"}, "PL": {"text": "🇵🇱 PL"}, "PM": {"text": "🇵🇲 PM"}, "PN": {"text": "🇵🇳 PN"}, "PR": {"text": "🇵🇷 PR"}, "PS": {"text": "🇵🇸 PS"}, "PT": {"text": "🇵🇹 PT"}, "PW": {"text": "🇵🇼 PW"}, "PY": {"text": "🇵🇾 PY"}, "QA": {"text": "🇶🇦 QA"}, "RE": {"text": "🇷🇪 RE"}, "RH": {"text": "🇷🇭 RH"}, "RO": {"text": "🇷🇴 RO"}, "RS": {"text": "🇷🇸 RS"}, "RU": {"text": "🇷🇺 RU"}, "RW": {"text": "🇷🇼 RW"}, "SA": {"text": "🇸🇦 SA"}, "SB": {"text": "🇸🇧 SB"}, "SC": {"text": "🇸🇨 SC"}, "SD": {"text": "🇸🇩 SD"}, "SE": {"text": "🇸🇪 SE"}, "SG": {"text": "🇸🇬 SG"}, "SH": {"text": "🇸🇭 SH"}, "SI": {"text": "🇸🇮 SI"}, "SJ": {"text": "🇸🇯 SJ"}, "SK": {"text": "🇸🇰 SK"}, "SL": {"text": "🇸🇱 SL"}, "SM": {"text": "🇸🇲 SM"}, "SN": {"text": "🇸🇳 SN"}, "SO": {"text": "🇸🇴 SO"}, "SR": {"text": "🇸🇷 SR"}, "SS": {"text": "🇸🇸 SS"}, "ST": {"text": "🇸🇹 ST"}, "SU": {"text": "🇸🇺 SU"}, "SV": {"text": "🇸🇻 SV"}, "SX": {"text": "🇸🇽 SX"}, "SY": {"text": "🇸🇾 SY"}, "SZ": {"text": "🇸🇿 SZ"}, "TA": {"text": "🇹🇦 TA"}, "TC": {"text": "🇹🇨 TC"}, "TD": {"text": "🇹🇩 TD"}, "TF": {"text": "🇹🇫 TF"}, "TG": {"text": "🇹🇬 TG"}, "TH": {"text": "🇹🇭 TH"}, "TJ": {"text": "🇹🇯 TJ"}, "TK": {"text": "🇹🇰 TK"}, "TL": {"text": "🇹🇱 TL"}, "TM": {"text": "🇹🇲 TM"}, "TN": {"text": "🇹🇳 TN"}, "TO": {"text": "🇹🇴 TO"}, "TP": {"text": "🇹🇵 TP"}, "TR": {"text": "🇹🇷 TR"}, "TT": {"text": "🇹🇹 TT"}, "TV": {"text": "🇹🇻 TV"}, "TW": {"text": "🇹🇼 TW"}, "TZ": {"text": "🇹🇿 TZ"}, "UA": {"text": "🇺🇦 UA"}, "UG": {"text": "🇺🇬 UG"}, "UK": {"text": "🇺🇰 UK"}, "UM": {"text": "🇺🇲 UM"}, "US": {"text": "🇺🇸 US"}, "UY": {"text": "🇺🇾 UY"}, "UZ": {"text": "🇺🇿 UZ"}, "VA": {"text": "🇻🇦 VA"}, "VC": {"text": "🇻🇨 VC"}, "VD": {"text": "🇻🇩 VD"}, "VE": {"text": "🇻🇪 VE"}, "VG": {"text": "🇻🇬 VG"}, "VI": {"text": "🇻🇮 VI"}, "VN": {"text": "🇻🇳 VN"}, "VU": {"text": "🇻🇺 VU"}, "WF": {"text": "🇼🇫 WF"}, "WS": {"text": "🇼🇸 WS"}, "XK": {"text": "🇽🇰 XK"}, "YD": {"text": "🇾🇩 YD"}, "YE": {"text": "🇾🇪 YE"}, "YT": {"text": "🇾🇹 YT"}, "YU": {"text": "🇾🇺 YU"}, "ZA": {"text": "🇿🇦 ZA"}, "ZM": {"text": "🇿🇲 ZM"}, "ZR": {"text": "🇿🇷 ZR"}, "ZW": {"text": "🇿🇼 ZW"}}
+                  }
+                ]
               }
             ]
           }
@@ -2185,9 +2208,9 @@
                 "aggregations": [],
                 "operation": "groupby"
               },
-              "Hora": {
+              "Vezes": {
                 "aggregations": [
-                  "count"
+                  "sum"
                 ],
                 "operation": "aggregate"
               }
@@ -2199,7 +2222,7 @@
           "options": {
             "excludeByName": {},
             "renameByName": {
-              "Hora (count)": "Vezes"
+              "Vezes (sum)": "Vezes"
             }
           }
         },
@@ -2320,9 +2343,9 @@
                 "aggregations": [],
                 "operation": "groupby"
               },
-              "Hora": {
+              "Vezes": {
                 "aggregations": [
-                  "count"
+                  "sum"
                 ],
                 "operation": "aggregate"
               }
@@ -2334,7 +2357,7 @@
           "options": {
             "excludeByName": {},
             "renameByName": {
-              "Hora (count)": "Vezes"
+              "Vezes (sum)": "Vezes"
             }
           }
         },
@@ -2446,9 +2469,9 @@
                 "aggregations": [],
                 "operation": "groupby"
               },
-              "Hora": {
+              "Vezes": {
                 "aggregations": [
-                  "count"
+                  "sum"
                 ],
                 "operation": "aggregate"
               }
@@ -2460,7 +2483,7 @@
           "options": {
             "excludeByName": {},
             "renameByName": {
-              "Hora (count)": "Vezes"
+              "Vezes (sum)": "Vezes"
             }
           }
         },
@@ -2600,9 +2623,9 @@
                 "aggregations": [],
                 "operation": "groupby"
               },
-              "Hora": {
+              "Vezes": {
                 "aggregations": [
-                  "count"
+                  "sum"
                 ],
                 "operation": "aggregate"
               }
@@ -2614,7 +2637,7 @@
           "options": {
             "excludeByName": {},
             "renameByName": {
-              "Hora (count)": "Vezes"
+              "Vezes (sum)": "Vezes"
             }
           }
         },

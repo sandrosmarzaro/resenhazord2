@@ -50,6 +50,8 @@ Cloudflare's account and zone ids, which are on the domain's **Overview** page:
 - **How far back it goes:** Cloudflare answers up to 30 days, the decoys are kept for three months, the
   chat's visitors for 90 days and the commands forever. With more than 30 days chosen, the cards of
   visits and of blocked requests give an error.
+- **Cloudflare samples long ranges.** Over 30 days it listed 21 of 203 blocked requests. Each one comes
+  with its `sampleInterval`, how many it stands for, so the cards add that up and don't count rows.
 - **It shows network addresses**, so its link is for the owner only and it is never made public.
 
 ## Metric reference
