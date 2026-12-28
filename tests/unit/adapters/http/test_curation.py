@@ -23,7 +23,7 @@ from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.access.owner_tokens import OwnerTokens
 from bot.infrastructure.access.session_tokens import SessionTokens
 from bot.infrastructure.access.write_limit import WriteLimit
-from bot.infrastructure.agent.curation_store import SqlCurationStore
+from bot.infrastructure.agent.curation_store import SqlCurationInbox, SqlCurationVerdicts
 from bot.ports.agent.example_index_port import ExampleIndexError, ExampleIndexPort
 
 SECRET = b's' * 32
@@ -67,10 +67,13 @@ def anyio_backend():
 
 @pytest.fixture
 def store(mocker):
-    store = mocker.create_autospec(SqlCurationStore, instance=True)
+    store = mocker.Mock(
+        inbox=mocker.create_autospec(SqlCurationInbox, instance=True),
+        verdicts=mocker.create_autospec(SqlCurationVerdicts, instance=True),
+    )
     pending = {item.id: item for item in (ITEM, DENIED)}
-    store.pending.return_value = list(pending.values())
-    store.reject.side_effect = lambda item_id: item_id in pending
+    store.inbox.pending.return_value = list(pending.values())
+    store.verdicts.reject.side_effect = lambda item_id: item_id in pending
 
     async def approve(item_id, publish):
         if item_id not in pending:
@@ -78,7 +81,7 @@ def store(mocker):
         await publish(pending[item_id])
         return True
 
-    store.approve.side_effect = approve
+    store.verdicts.approve.side_effect = approve
     return store
 
 
@@ -108,7 +111,7 @@ def panel(mocker, store, index):
         ORIGIN,
     )
     app.state.owner_auth = mocker.Mock(tokens=OwnerTokens(SECRET), origin=ORIGIN)
-    app.state.curation = Curation(store, registry, index)
+    app.state.curation = Curation(store.inbox, store.verdicts, registry, index)
     yield
     del app.state.member_auth, app.state.owner_auth, app.state.curation
 
@@ -152,7 +155,7 @@ class TestSuggest:
         response = await _call('POST', '/v1/suggestions', SUGGESTION, cookie=member(role))
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        [item] = [call.args[0] for call in store.add.await_args_list]
+        [item] = [call.args[0] for call in store.inbox.add.await_args_list]
         assert (item.source, item.text, item.command, item.confidence) == (
             CurationSource.SUGGESTION,
             'toca um rock',
@@ -166,7 +169,7 @@ class TestSuggest:
 
         await _call('POST', '/v1/suggestions', body, cookie=member())
 
-        [item] = [call.args[0] for call in store.add.await_args_list]
+        [item] = [call.args[0] for call in store.inbox.add.await_args_list]
         assert (item.text, item.command) == ('música pra [pessoa]', ',música [pessoa]')
 
     @pytest.mark.anyio
@@ -176,7 +179,7 @@ class TestSuggest:
         response = await _call('POST', '/v1/suggestions', body, cookie=member())
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        store.add.assert_not_awaited()
+        store.inbox.add.assert_not_awaited()
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -197,7 +200,7 @@ class TestSuggest:
         response = await _call('POST', '/v1/suggestions', {**SUGGESTION, **change}, cookie=member())
 
         assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-        store.add.assert_not_awaited()
+        store.inbox.add.assert_not_awaited()
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -213,7 +216,7 @@ class TestSuggest:
         response = await _call('POST', '/v1/suggestions', SUGGESTION, cookie=cookie, origin=origin)
 
         assert response.status_code == status
-        store.add.assert_not_awaited()
+        store.inbox.add.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_takes_twenty_a_day_from_each_person(self, store):
@@ -224,7 +227,7 @@ class TestSuggest:
 
         assert response.status_code == HTTPStatus.TOO_MANY_REQUESTS
         assert response.headers['Retry-After'] == '86400'
-        assert store.add.await_count == 20
+        assert store.inbox.add.await_count == 20
 
 
 class TestList:
@@ -291,7 +294,9 @@ class TestApprove:
     @pytest.mark.anyio
     async def test_says_when_there_is_no_index(self, store, monkeypatch):
         registry = app.state.curation._registry
-        monkeypatch.setattr(app.state, 'curation', Curation(store, registry, None))
+        monkeypatch.setattr(
+            app.state, 'curation', Curation(store.inbox, store.verdicts, registry, None)
+        )
 
         response = await _call('POST', f'{ITEMS}/{ITEM.id}/approve', {}, cookie=owner())
 
@@ -308,7 +313,7 @@ class TestReject:
         response = await _call('DELETE', f'{ITEMS}/{item_id}', cookie=owner())
 
         assert response.status_code == status
-        store.reject.assert_awaited_once_with(item_id)
+        store.verdicts.reject.assert_awaited_once_with(item_id)
 
 
 class TestOwnerOnly:

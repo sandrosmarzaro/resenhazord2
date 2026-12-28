@@ -13,15 +13,15 @@ from bot.application.chats.live_roles import LiveRoles
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.bot_switches import BotSwitches
 from bot.composition.agent import build_agent_graph, curation_capture
+from bot.composition.announcements import contact_cipher
 from bot.composition.container import Container, UnavailableError
-from bot.composition.redis_client import redis_client
+from bot.composition.runtime import redis_client
 from bot.domain.commands.base import Command
 from bot.domain.services.config.togglable_commands import TogglableCommands
 from bot.domain.services.group.group_admin import GroupAdminService
 from bot.domain.services.outside.discord import DiscordService
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.access.login_links import LoginLinks
-from bot.infrastructure.announcements.contact_cipher import ContactCipher
 from bot.infrastructure.announcements.subscriber_store import SqlSubscriberStore
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.bug_report.github_issues import GitHubIssues
@@ -105,14 +105,10 @@ def command_classes() -> Iterator[type[Command]]:
                 yield member
 
 
-def subscriber_store(settings: Settings) -> SqlSubscriberStore | None:
-    cipher = ContactCipher.from_keys(settings.contact_encryption_key, settings.contact_hash_key)
-    return SqlSubscriberStore(cipher) if cipher else None
-
-
 # None turns off a command that needs it, or the part of the command that does.
 def _adapters(settings: Settings) -> dict[type, object]:
     redis, http = redis_client(settings), HttpClient()
+    cipher = contact_cipher(settings)
     drive = settings.discord_token and settings.discord_drive_guild_id
     token = settings.github_issues_token
     return {
@@ -127,7 +123,7 @@ def _adapters(settings: Settings) -> dict[type, object]:
         IssueTrackerPort: GitHubIssues(token, settings.github_repository) if token else None,
         IssueFilingsPort: IssueFilings(redis),
         LoginLinksPort: LoginLinks(redis) if redis and settings.panel_ready else None,
-        SubscribersPort: subscriber_store(settings),
+        SubscribersPort: SqlSubscriberStore(cipher) if cipher else None,
         **mongo_stores(),
     }
 

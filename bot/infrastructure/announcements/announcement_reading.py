@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import ClassVar
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -16,6 +17,7 @@ from bot.infrastructure.announcements.announcement_tables import (
     AttachmentRow,
     DeliveryRow,
 )
+from bot.infrastructure.database.database import Database
 
 
 async def read_announcements(
@@ -54,3 +56,28 @@ def _announcement(
         attachment=attachment,
         deliveries=deliveries,
     )
+
+
+class SqlAnnouncementReader:
+    MAX_LISTED: ClassVar[int] = 50
+
+    async def latest(self) -> list[Announcement]:
+        # The ids are UUIDv7, so they sort by time.
+        query = select(AnnouncementRow).order_by(AnnouncementRow.id.desc()).limit(self.MAX_LISTED)
+        async with Database.session() as session:
+            return await read_announcements(session, list(await session.scalars(query)))
+
+    async def find(self, announcement_id: UUID) -> Announcement | None:
+        async with Database.session() as session:
+            row = await session.get(AnnouncementRow, announcement_id)
+            return (await read_announcements(session, [row]))[0] if row else None
+
+    async def scheduled(self) -> list[Announcement]:
+        """The next to start first."""
+        query = (
+            select(AnnouncementRow)
+            .where(AnnouncementRow.status == AnnouncementStatus.SCHEDULED)
+            .order_by(AnnouncementRow.scheduled_for)
+        )
+        async with Database.session() as session:
+            return await read_announcements(session, list(await session.scalars(query)))

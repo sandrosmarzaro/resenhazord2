@@ -15,7 +15,7 @@ from bot.domain.models.agent.conversation import Conversation
 from bot.domain.models.agent.curation_item import CurationSource
 from bot.domain.models.agent.llm_response import LLMResponse
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.agent.curation_store import SqlCurationStore
+from bot.infrastructure.agent.curation_store import SqlCurationInbox
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -30,7 +30,7 @@ def anyio_backend():
 
 @pytest.fixture
 def store(mocker):
-    return mocker.create_autospec(SqlCurationStore, instance=True)
+    return mocker.create_autospec(SqlCurationInbox, instance=True)
 
 
 @pytest.fixture

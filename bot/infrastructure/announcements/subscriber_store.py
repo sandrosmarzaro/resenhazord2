@@ -48,6 +48,13 @@ class SqlSubscriberStore:
             await session.commit()
             return found
 
+
+class SqlSubscriberContacts:
+    """How to reach who asked for the announcements."""
+
+    def __init__(self, cipher: ContactCipher) -> None:
+        self._cipher = cipher
+
     async def targets(self, platform: Platform) -> list[Target]:
         async with Database.session() as session:
             query = await self._heard(session, platform)

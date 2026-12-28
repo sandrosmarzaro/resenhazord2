@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from http import HTTPStatus
+from operator import attrgetter
 from uuid import UUID
 
 import httpx
@@ -18,6 +19,7 @@ from bot.application.announcements.announcements import (
     NobodyToTellError,
 )
 from bot.application.announcements.announcer import Announcer, NotShownError
+from bot.composition.announcements import announcement_stores
 from bot.domain.models.chats.announcement import (
     Announcement,
     Attachment,
@@ -27,7 +29,6 @@ from bot.domain.models.chats.announcement import (
 )
 from bot.domain.models.command.config import Platform
 from bot.infrastructure.access.owner_tokens import OwnerTokens
-from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
 
 ORIGIN = 'https://panel.test'
 TOKENS = OwnerTokens(b's' * 32)
@@ -57,13 +58,13 @@ def anyio_backend():
 
 @pytest.fixture
 def service(mocker):
-    store = mocker.create_autospec(SqlAnnouncementStore, instance=True)
-    store.find.return_value = ONE
-    store.latest.return_value = [ONE]
+    stores = mocker.create_autospec(announcement_stores())
+    stores.reader.find.return_value = ONE
+    stores.reader.latest.return_value = [ONE]
     audience = mocker.create_autospec(AnnouncementAudience, instance=True)
     announcer = mocker.create_autospec(Announcer, instance=True)
     service = mocker.create_autospec(Announcements, instance=True)
-    service.store, service.audience, service.announcer = store, audience, announcer
+    service.stores, service.audience, service.announcer = stores, audience, announcer
     return service
 
 
@@ -103,7 +104,7 @@ class TestWhoGetsIn:
         response = await owner.request(method, address, json=body, headers=headers)
 
         assert response.status_code == HTTPStatus.FORBIDDEN
-        for mock in (service, service.store, service.announcer):
+        for mock in (service, service.stores, service.announcer):
             assert mock.mock_calls == []
 
 
@@ -130,7 +131,7 @@ class TestDraft:
         response = await owner.post(ALL, json=BODY)
 
         assert response.status_code == HTTPStatus.CREATED
-        actor, draft = service.store.write.await_args.args
+        actor, draft = service.stores.drafts.write.await_args.args
         assert (actor, draft.text, draft.platforms) == ('owner', 'Oi', (Platform.WHATSAPP,))
         assert response.json() == {'id': str(draft.id)}
 
@@ -148,44 +149,44 @@ class TestDraft:
         response = await owner.post(ALL, json=body)
 
         assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
-        service.store.write.assert_not_awaited()
+        service.stores.drafts.write.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_is_changed(self, owner, service):
         response = await owner.put(ADDRESS, json=BODY)
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.store.write.assert_awaited_once_with(
+        service.stores.drafts.write.assert_awaited_once_with(
             'owner', Announcement(ID, 'Oi', (Platform.WHATSAPP,))
         )
 
     @pytest.mark.anyio
     async def test_a_deleted_one_does_not_come_back(self, owner, service):
-        service.store.find.return_value = None
+        service.stores.reader.find.return_value = None
 
         response = await owner.put(ADDRESS, json=BODY)
 
         assert response.status_code == HTTPStatus.CONFLICT
-        service.store.write.assert_not_awaited()
+        service.stores.drafts.write.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_is_deleted(self, owner, service):
         response = await owner.delete(ADDRESS)
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.store.delete.assert_awaited_once_with('owner', ID)
+        service.stores.drafts.delete.assert_awaited_once_with('owner', ID)
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
         ('method', 'address', 'refused'),
         [
-            ('PUT', ADDRESS, 'write'),
-            ('DELETE', ADDRESS, 'delete'),
-            ('POST', f'{ADDRESS}/stop', 'stop'),
+            ('PUT', ADDRESS, 'drafts.write'),
+            ('DELETE', ADDRESS, 'drafts.delete'),
+            ('POST', f'{ADDRESS}/stop', 'ends.stop'),
         ],
     )
     async def test_says_when_it_is_too_late(self, owner, service, method, address, refused):
-        getattr(service.store, refused).return_value = False
+        attrgetter(refused)(service.stores).return_value = False
 
         response = await owner.request(method, address, json=BODY if method == 'PUT' else None)
 
@@ -218,7 +219,7 @@ class TestSendTest:
 
     @pytest.mark.anyio
     async def test_of_nothing_is_not_found(self, owner, service):
-        service.store.find.return_value = None
+        service.stores.reader.find.return_value = None
 
         assert (await owner.post(f'{ADDRESS}/test')).status_code == HTTPStatus.NOT_FOUND
 
@@ -258,7 +259,7 @@ class TestSend:
         response = await owner.post(f'{ADDRESS}/stop')
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.store.stop.assert_awaited_once_with('owner', ID, StopReason.PERSON)
+        service.stores.ends.stop.assert_awaited_once_with('owner', ID, StopReason.PERSON)
 
 
 class TestSchedule:
@@ -312,7 +313,7 @@ class TestAttachment:
         response = await owner.put(f'{ADDRESS}/attachment', files={'file': file})
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.store.attach.assert_awaited_once_with('owner', ID, expected)
+        service.stores.attachments.replace.assert_awaited_once_with('owner', ID, expected)
 
     @pytest.mark.anyio
     @pytest.mark.parametrize('extra', [1, FORM_OVERHEAD_BYTES + 1])
@@ -322,7 +323,7 @@ class TestAttachment:
         response = await owner.put(f'{ADDRESS}/attachment', files={'file': file})
 
         assert response.status_code == HTTPStatus.CONTENT_TOO_LARGE
-        service.store.attach.assert_not_awaited()
+        service.stores.attachments.replace.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_needs_the_file(self, owner, service):
@@ -331,7 +332,7 @@ class TestAttachment:
         response = await owner.put(f'{ADDRESS}/attachment', files=files)
 
         assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
-        service.store.attach.assert_not_awaited()
+        service.stores.attachments.replace.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_nobody_else_gets_the_file_read(self, anyone):
@@ -352,7 +353,7 @@ class TestAttachment:
         response = await owner.delete(f'{ADDRESS}/attachment')
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.store.attach.assert_awaited_once_with('owner', ID, None)
+        service.stores.attachments.replace.assert_awaited_once_with('owner', ID, None)
 
 
 class TestTooLate:
@@ -369,7 +370,7 @@ class TestTooLate:
     )
     async def test_says_so(self, owner, service, method, part, content):
         service.schedule.return_value = service.retract.return_value = False
-        service.store.attach.return_value = False
+        service.stores.attachments.replace.return_value = False
 
         response = await owner.request(method, f'{ADDRESS}/{part}', **content)
 

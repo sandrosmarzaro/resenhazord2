@@ -15,13 +15,12 @@ from bot.application.announcements.announcement_pace import WhatsAppPace
 from bot.application.announcements.announcement_route import AnnouncementRoute
 from bot.application.announcements.birthday_scheduler import BirthdayScheduler
 from bot.application.commands.command_handler import CommandHandler
-from bot.composition.redis_client import redis_client
-from bot.composition.runtime import Runtime
+from bot.composition.runtime import Runtime, redis_client
 from bot.domain.models.command.config import Platform
 from bot.domain.services.group.group_welcome import GroupWelcomeService
 from bot.domain.services.group.steal_group import StealGroupService
 from bot.infrastructure.agent.agent_rate_limiter import AgentRateLimiter
-from bot.infrastructure.announcements.delivery_store import SqlDeliveryStore
+from bot.infrastructure.announcements.delivery_log import SqlDeliveryLog
 from bot.infrastructure.broker.broker import RabbitBroker
 from bot.infrastructure.broker.command_inbox import RedisCommandInbox
 from bot.infrastructure.mongo.birthday_store import BirthdayCalendar
@@ -99,7 +98,7 @@ def _route(
         sender.to_person,
         sender.retract,
         WhatsAppPace(
-            partial(SqlDeliveryStore().tried_since, Platform.WHATSAPP), link.read if link else None
+            partial(SqlDeliveryLog().tried_since, Platform.WHATSAPP), link.read if link else None
         ),
     )
 

@@ -28,17 +28,12 @@
     "bot/domain/services/outside/discord.py:DiscordService": 6,
     "bot/domain/services/sticker/animation.py:Animation": 4,
     "bot/domain/shared/command_registry.py:CommandRegistry": 7,
-    "bot/infrastructure/agent/curation_store.py:SqlCurationStore": 6,
-    "bot/infrastructure/announcements/announcement_store.py:SqlAnnouncementStore": 11,
     "bot/infrastructure/announcements/contact_cipher.py:ContactCipher": 4,
-    "bot/infrastructure/announcements/delivery_store.py:SqlDeliveryStore": 7,
-    "bot/infrastructure/announcements/subscriber_store.py:SqlSubscriberStore": 4,
     "bot/infrastructure/broker/broker.py:RabbitBroker": 7,
     "bot/infrastructure/database/cached_config_store.py:CachedConfigStore": 7,
     "bot/infrastructure/database/chat_store.py:SqlChatStore": 5,
     "bot/infrastructure/database/config_store.py:SqlConfigStore": 7,
     "bot/infrastructure/database/database.py:Database": 5,
-    "bot/infrastructure/database/switch_store.py:SqlSwitchStore": 4,
     "bot/infrastructure/llm/upstash_retriever.py:UpstashExampleRetriever": 4,
     "bot/infrastructure/mongo/dev_list_store.py:MongoDevList": 4,
     "bot/infrastructure/mongo/mongodb.py:MongoDBConnection": 6,
@@ -55,11 +50,5 @@
   "comment_blocks": {},
   "folder_modules": {},
   "loose_modules": {},
-  "forbidden_imports": {
-    "bot/application/agent/curation.py": 1,
-    "bot/application/announcements/announcement_audience.py": 2,
-    "bot/application/announcements/announcements.py": 1,
-    "bot/application/announcements/announcer.py": 2,
-    "bot/application/commands/bot_switches.py": 1
-  }
+  "forbidden_imports": {}
 }

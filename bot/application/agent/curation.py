@@ -12,8 +12,8 @@ from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.domain.models.command.config import CommandScope
 from bot.domain.services.config.togglable_commands import TogglableCommands
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.agent.curation_store import SqlCurationStore
 from bot.ports.agent.example_index_port import ExampleIndexError, ExampleIndexPort
+from bot.ports.storage.curation_port import CurationInboxPort, CurationVerdictsPort
 
 logger = structlog.get_logger()
 
@@ -25,9 +25,14 @@ class Curation:
     SWEEP_SECONDS: ClassVar[int] = 86_400
 
     def __init__(
-        self, store: SqlCurationStore, registry: CommandRegistry, index: ExampleIndexPort | None
+        self,
+        inbox: CurationInboxPort,
+        verdicts: CurationVerdictsPort,
+        registry: CommandRegistry,
+        index: ExampleIndexPort | None,
     ) -> None:
-        self.store = store
+        self.inbox = inbox
+        self.verdicts = verdicts
         self.commands = TogglableCommands(registry)
         self._registry = registry
         self._index = index
@@ -37,7 +42,7 @@ class Curation:
         item = CurationItem.of_today(uuid4(), CurationSource.SUGGESTION, pair, None)
         # Nothing is left of a text that is only a mention.
         if item.text:
-            await self.store.add(item)
+            await self.inbox.add(item)
 
     async def approve(self, item_id: UUID, correction: str | None) -> bool:
         async def publish(item: CurationItem) -> str:
@@ -50,13 +55,13 @@ class Curation:
             await self._index.add(RetrievedExample(item.text, command))
             return command
 
-        return await self.store.approve(item_id, publish)
+        return await self.verdicts.approve(item_id, publish)
 
     async def run(self) -> None:
         while True:
             try:
                 kept_since = CurationItem.today() - timedelta(days=self.RETENTION_DAYS)
-                await self.store.expire(kept_since)
+                await self.inbox.expire(kept_since)
             except (SQLAlchemyError, OSError) as error:
                 logger.warning('curation_sweep_failed', error=type(error).__name__)
             await asyncio.sleep(self.SWEEP_SECONDS)

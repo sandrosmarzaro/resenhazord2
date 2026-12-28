@@ -7,7 +7,7 @@ from bot.application.usage.moment_log import MomentLog
 from bot.application.usage.origins import Origins
 from bot.application.usage.usage_counter import UsageCounter
 from bot.application.usage.usage_report import UsageReport
-from bot.composition.redis_client import redis_client
+from bot.composition.runtime import redis_client
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.usage.moment_store import SqlMomentStore
 from bot.infrastructure.usage.pending_tally import PendingTally

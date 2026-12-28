@@ -11,7 +11,7 @@ from bot.application.announcements.announcement_route import AnnouncementRoute
 from bot.application.announcements.announcer import Announcer
 from bot.domain.models.chats.announcement import Announcement, AnnouncementStatus
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
+from bot.ports.storage.announcement_ports import AnnouncementStores
 
 logger = structlog.get_logger()
 
@@ -32,9 +32,9 @@ class Announcements:
     )
 
     def __init__(
-        self, store: SqlAnnouncementStore, audience: AnnouncementAudience, announcer: Announcer
+        self, stores: AnnouncementStores, audience: AnnouncementAudience, announcer: Announcer
     ) -> None:
-        self.store = store
+        self.stores = stores
         self.audience = audience
         self.announcer = announcer
         # Set at first, to read what was scheduled before a restart.
@@ -55,13 +55,13 @@ class Announcements:
 
     async def schedule(self, actor: str, announcement_id: UUID, moment: datetime | None) -> bool:
         """Leave a draft to start by itself at a moment, or take that back."""
-        changed = await self.store.schedule(actor, announcement_id, moment)
+        changed = await self.stores.starts.schedule(actor, announcement_id, moment)
         self._changed.set()
         return changed
 
     async def retract(self, actor: str, announcement_id: UUID) -> bool:
         """Delete it for everyone, wherever the platform still lets."""
-        started = await self.store.retract(actor, announcement_id)
+        started = await self.stores.ends.retract(actor, announcement_id)
         self.announcer.wake()
         return started
 
@@ -82,7 +82,7 @@ class Announcements:
     async def _start_due(self) -> float | None:
         """Start what is due, and tell the seconds until the next one."""
         wait = None
-        for following in await self.store.scheduled():
+        for following in await self.stores.reader.scheduled():
             due = following.scheduled_for
             left = (due - datetime.now(UTC)).total_seconds() if due else 0
             if left > 0:
@@ -93,7 +93,7 @@ class Announcements:
                 self.announcer.wake()
             except NobodyToTellError:
                 logger.warning('announcement_without_audience')
-                await self.store.schedule(Announcer.ACTOR, following.id, None)
+                await self.stores.starts.schedule(Announcer.ACTOR, following.id, None)
             except Exception:
                 # One platform being away doesn't hold what goes to the others.
                 logger.warning('announcement_not_started', exc_info=True)
@@ -101,11 +101,11 @@ class Announcements:
         return wait
 
     async def _start(self, actor: str, announcement_id: UUID) -> bool:
-        announcement = await self.store.find(announcement_id)
+        announcement = await self.stores.reader.find(announcement_id)
         if announcement is None:
             return False
         if announcement.status is AnnouncementStatus.STOPPED:
-            return await self.store.resume(actor, announcement_id)
+            return await self.stores.starts.resume(actor, announcement_id)
         if announcement.status not in self._STARTABLE:
             return False
         return await self._start_draft(actor, announcement)
@@ -114,4 +114,4 @@ class Announcements:
         targets = await self.audience.of(announcement.platforms)
         if not targets:
             raise NobodyToTellError
-        return await self.store.send(actor, announcement, targets)
+        return await self.stores.starts.send(actor, announcement, targets)

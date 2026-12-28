@@ -11,6 +11,7 @@ from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.block_store import SqlBlockStore
 from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.flag_store import SqlFlagStore
 from bot.infrastructure.database.models import Base
 from bot.infrastructure.database.switch_store import SqlSwitchStore
 from bot.infrastructure.database.switch_tables import AuditEntryRow
@@ -39,8 +40,8 @@ async def audit() -> list[tuple]:
 class TestFlags:
     @pytest.mark.anyio
     async def test_the_same_flag_is_replaced_and_both_changes_recorded(self, store):
-        await store.set_flag('owner', OFF)
-        await store.set_flag('owner', ON)
+        await SqlFlagStore().set('owner', OFF)
+        await SqlFlagStore().set('owner', ON)
 
         assert await store.load() == Switches((ON,))
         assert await audit() == [
@@ -50,17 +51,17 @@ class TestFlags:
 
     @pytest.mark.anyio
     async def test_each_platform_has_its_own(self, store):
-        await store.set_flag('owner', OFF)
-        await store.set_flag('owner', ON_DISCORD)
+        await SqlFlagStore().set('owner', OFF)
+        await SqlFlagStore().set('owner', ON_DISCORD)
 
-        assert await store.clear_flag('owner', 'short', Platform.ALL) is True
+        assert await SqlFlagStore().clear('owner', 'short', Platform.ALL) is True
 
         assert await store.load() == Switches((ON_DISCORD,))
         assert (await audit())[-1] == ('owner', 'flag.clear', 'short:all', asdict(OFF), None)
 
     @pytest.mark.anyio
     async def test_clearing_nothing_records_nothing(self, store):
-        assert await store.clear_flag('owner', 'short', Platform.ALL) is False
+        assert await SqlFlagStore().clear('owner', 'short', Platform.ALL) is False
         assert await audit() == []
 
 
@@ -137,6 +138,6 @@ class TestAudit:
             )
             await session.commit()
 
-        await store.set_flag('owner', OFF)
+        await SqlFlagStore().set('owner', OFF)
 
         assert {action for _, action, *_ in await audit()} == {'kept', 'flag.set'}

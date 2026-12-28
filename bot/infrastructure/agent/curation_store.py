@@ -13,7 +13,9 @@ from bot.infrastructure.agent.curation_tables import AgentExampleRow, CurationIt
 from bot.infrastructure.database.database import Database
 
 
-class SqlCurationStore:
+class SqlCurationInbox:
+    """What waits for the owner to look at."""
+
     async def add(self, item: CurationItem) -> None:
         """Keep the item once. A denial also marks the proposal it answers."""
         # The row's own times stop at the day too.
@@ -46,7 +48,16 @@ class SqlCurationStore:
             .limit(MAX_LISTED)
         )
         async with Database.session() as session:
-            return [self._item(row) for row in await session.scalars(query)]
+            return [_item(row) for row in await session.scalars(query)]
+
+    async def expire(self, before: date) -> None:
+        async with Database.session() as session:
+            await session.execute(delete(CurationItemRow).where(CurationItemRow.day < before))
+            await session.commit()
+
+
+class SqlCurationVerdicts:
+    """What the owner made of each item."""
 
     async def approve(
         self, item_id: UUID, publish: Callable[[CurationItem], Awaitable[str]]
@@ -57,7 +68,7 @@ class SqlCurationStore:
             row = await session.get(CurationItemRow, item_id, with_for_update=True)
             if row is None:
                 return False
-            command = await publish(self._item(row))
+            command = await publish(_item(row))
             # Merged: a denial that comes after the approval brings the same id back.
             await session.merge(AgentExampleRow(id=row.id, text=row.text, command=command))
             await session.delete(row)
@@ -75,19 +86,14 @@ class SqlCurationStore:
             await session.commit()
             return found
 
-    async def expire(self, before: date) -> None:
-        async with Database.session() as session:
-            await session.execute(delete(CurationItemRow).where(CurationItemRow.day < before))
-            await session.commit()
-
     async def examples(self) -> list[RetrievedExample]:
         """The approved ones, the latest first."""
         query = select(AgentExampleRow).order_by(AgentExampleRow.updated_at.desc())
         async with Database.session() as session:
             return [RetrievedExample(row.text, row.command) for row in await session.scalars(query)]
 
-    @staticmethod
-    def _item(row: CurationItemRow) -> CurationItem:
-        return CurationItem(
-            row.id, CurationSource(row.source), row.text, row.command, row.confidence, row.day
-        )
+
+def _item(row: CurationItemRow) -> CurationItem:
+    return CurationItem(
+        row.id, CurationSource(row.source), row.text, row.command, row.confidence, row.day
+    )

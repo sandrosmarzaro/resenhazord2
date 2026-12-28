@@ -12,7 +12,7 @@ from bot.application.commands.bot_core import BotCore
 from bot.application.commands.web_chat import WebChat
 from bot.application.usage.traffic_report import TrafficReport
 from bot.application.usage.visit_log import VisitLog
-from bot.composition.redis_client import redis_client
+from bot.composition.runtime import redis_client
 from bot.infrastructure.access.access_identity import AccessIdentity
 from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.access.owner_tokens import OwnerTokens
