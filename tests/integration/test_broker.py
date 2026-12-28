@@ -279,6 +279,31 @@ class TestRpc:
         assert after == before
 
 
+class TestRpcCutShort:
+    @pytest.mark.anyio
+    async def test_a_call_cancelled_before_it_listens_leaves_no_queue(
+        self, rabbitmq_url, rabbitmq_container, mocker
+    ):
+        mocker.patch.object(BrokerRpc, 'UNUSED_QUEUE_MILLISECONDS', 500)
+
+        async def never_answers(*_args, **_kwargs):
+            await asyncio.Event().wait()
+
+        client = RabbitBroker()
+        await client.connect(rabbitmq_url)
+        before = _queues(rabbitmq_container)
+        mocker.patch.object(RobustQueue, 'consume', never_answers)
+
+        with pytest.raises(TimeoutError):
+            async with asyncio.timeout(0.5):
+                await client.rpc.call(COMMANDS_EXCHANGE, 'wa.rpc.on_whatsapp', b'{}')
+
+        async with asyncio.timeout(10):
+            while await asyncio.to_thread(_queues, rabbitmq_container) != before:
+                pass
+        await client.close()
+
+
 class TestRpcWithAWedgedBroker:
     CALLER_DEADLINE_SECONDS = 0.1
     GUARD_SECONDS = 10

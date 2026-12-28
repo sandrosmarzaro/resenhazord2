@@ -14,6 +14,7 @@ logger = structlog.get_logger()
 
 class BrokerMessages:
     PREFETCH_COUNT: ClassVar[int] = 4
+    CANCEL_SECONDS: ClassVar[float] = 5.0
     DRAIN_GRACE_SECONDS: ClassVar[float] = 20.0
 
     def __init__(self, links: BrokerLinks) -> None:
@@ -44,23 +45,29 @@ class BrokerMessages:
 
     async def stop_consuming(self) -> None:
         """Take no new message and wait a while for the ones being handled."""
-        try:
-            for queue, tag in self._consumers:
-                await queue.cancel(tag)
-        except (
-            aio_pika.exceptions.AMQPError,
-            aio_pika.exceptions.ChannelInvalidStateError,
-        ) as error:
-            # The edge redeploys in parallel, and nothing can be acked without a broker.
-            logger.warning('graceful_drain_skipped', error=str(error))
-            self._consumers.clear()
+        consumers, self._consumers = self._consumers, []
+        stopped = await asyncio.gather(*(self._cancel(queue, tag) for queue, tag in consumers))
+        # The edge redeploys in parallel, and nothing can be acked without a broker.
+        if consumers and not any(stopped):
             return
-        self._consumers.clear()
         try:
             async with asyncio.timeout(self.DRAIN_GRACE_SECONDS):
                 await self._in_flight.drained()
         except TimeoutError:
             logger.warning('graceful_drain_timeout', in_flight=self._in_flight.count)
+
+    async def _cancel(self, queue: aio_pika.abc.AbstractQueue, tag: str) -> bool:
+        try:
+            async with asyncio.timeout(self.CANCEL_SECONDS):
+                await queue.cancel(tag)
+        except (
+            aio_pika.exceptions.AMQPError,
+            aio_pika.exceptions.ChannelInvalidStateError,
+            TimeoutError,
+        ) as error:
+            logger.warning('graceful_drain_skipped', queue=queue.name, error=repr(error))
+            return False
+        return True
 
     def _make_callback(self, handler: MessageHandler):
         async def on_message(message: aio_pika.abc.AbstractIncomingMessage) -> None:
