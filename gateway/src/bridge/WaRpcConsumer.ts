@@ -2,11 +2,10 @@ import type BrokerPort from '../ports/BrokerPort.js';
 import type WhatsAppPort from '../ports/WhatsAppPort.js';
 import { personNames } from '../cache/index.js';
 
-interface RpcRequest {
-  method: string;
-  jids?: string[];
-  jid?: string;
-}
+type RpcRequest =
+  | { method: 'on_whatsapp'; jids: string[] }
+  | { method: 'group_metadata'; jid: string }
+  | { method: 'group_list' };
 
 export default class WaRpcConsumer {
   private static readonly QUEUE = 'wa_rpc';
@@ -27,15 +26,19 @@ export default class WaRpcConsumer {
   }
 
   private async dispatch(request: RpcRequest): Promise<unknown> {
-    if (request.method === 'on_whatsapp') {
-      return { results: await this.whatsapp.onWhatsApp(...(request.jids ?? [])) };
+    switch (request.method) {
+      case 'on_whatsapp':
+        return { results: await this.whatsapp.onWhatsApp(...request.jids) };
+      case 'group_metadata':
+        return personNames.fill(await this.whatsapp.groupMetadata(request.jid));
+      case 'group_list':
+        return { groups: await this.whatsapp.groupList() };
+      default:
+        return WaRpcConsumer.refuse(request);
     }
-    if (request.method === 'group_metadata') {
-      return personNames.fill(await this.whatsapp.groupMetadata(request.jid ?? ''));
-    }
-    if (request.method === 'group_list') {
-      return { groups: await this.whatsapp.groupList() };
-    }
-    throw new Error(`Unknown wa_rpc method: ${request.method}`);
+  }
+
+  private static refuse(request: never): never {
+    throw new Error(`Unknown wa_rpc request: ${JSON.stringify(request)}`);
   }
 }

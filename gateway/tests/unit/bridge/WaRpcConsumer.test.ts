@@ -77,6 +77,6 @@ describe('WaRpcConsumer', () => {
     const { broker, call } = rpcCapturingBroker();
     await new WaRpcConsumer(broker, createMockWhatsAppPort()).start();
 
-    await expect(call({ method: 'nope' })).rejects.toThrow('Unknown wa_rpc method');
+    await expect(call({ method: 'nope' })).rejects.toThrow('Unknown wa_rpc request: {"method":"nope"}');
   });
 });
