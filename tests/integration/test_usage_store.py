@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import text
 
 from bot.domain.models.chats.chat_config import ChatKey, ChatType
-from bot.domain.models.usage.traffic import Tally
+from bot.domain.models.usage.tally import Tally
 from bot.domain.models.usage.usage import Usage
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base

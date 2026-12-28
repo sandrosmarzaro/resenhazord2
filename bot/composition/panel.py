@@ -1,7 +1,5 @@
 """Builds who may enter each side of the panel, or None while its settings are missing."""
 
-from urllib.parse import urlsplit
-
 import structlog
 
 from bot.adapters.http.auth.member_auth import MemberAuth
@@ -10,7 +8,6 @@ from bot.adapters.http.auth.web_chat_access import WebChatAccess
 from bot.application.chats.member_groups import MemberGroups
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.web_chat import WebChat
-from bot.application.usage.traffic_report import TrafficReport
 from bot.application.usage.visit_log import VisitLog
 from bot.composition.runtime import redis_client
 from bot.infrastructure.access.access_identity import AccessIdentity
@@ -23,7 +20,6 @@ from bot.infrastructure.access.visitor_tokens import VisitorTokens
 from bot.infrastructure.access.write_limit import WriteLimit
 from bot.infrastructure.database.chat_store import SqlChatStore
 from bot.infrastructure.outside.http_downloads import HttpDownloads
-from bot.infrastructure.usage.cloudflare_analytics import CloudflareAnalytics
 from bot.infrastructure.usage.pending_tally import PendingTally
 from bot.infrastructure.usage.visit_store import SqlVisitStore
 from bot.settings import Settings
@@ -78,13 +74,3 @@ def owner_auth(settings: Settings) -> OwnerAuth | None:
 def owner_contact(settings: Settings) -> str | None:
     jids = (jid.strip() for jid in settings.owner_jids.split(','))
     return next(filter(None, jids), None)
-
-
-def traffic_report(settings: Settings) -> TrafficReport | None:
-    token = settings.cloudflare_analytics_token
-    ids = (settings.cloudflare_account_id, settings.cloudflare_zone_id)
-    redis = redis_client(settings)
-    if redis is None or not token or not all(ids):
-        return None
-    site = urlsplit(settings.web_origin).hostname or ''
-    return TrafficReport(CloudflareAnalytics(*ids, site, token), redis)

@@ -9,7 +9,7 @@ from bot.application.usage.usage_copy import COPY_SECONDS
 from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.chats.chat_config import ChatKey
 from bot.domain.models.command.config import CommandScope
-from bot.domain.models.usage.traffic import Tally
+from bot.domain.models.usage.tally import Tally
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.ports.storage.usage_ports import UsagePort
 
