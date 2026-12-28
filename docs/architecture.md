@@ -461,6 +461,10 @@ decorator pattern. Python consumes it transparently through `WhatsAppPort`.
   `UPSTASH_REDIS_REST_TOKEN` are set, returns `FallbackGroupMetadataCache(Redis,
   Memory)`; otherwise `MemoryGroupMetadataCache`.
 
+`PersonNames` keeps, for 90 days, the profile name of who writes in a group, since WhatsApp only
+gives a name next to a message. The `group_metadata` answer brings it as `notify`, and `,niver`
+uses it to name people without mentioning them.
+
 ## Singletons
 
 Python: `MongoDBConnection`, `HttpClient` and `Database`, all `configure()`d in

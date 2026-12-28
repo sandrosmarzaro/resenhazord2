@@ -11,7 +11,7 @@ from bot.domain.models.chats.birthday import Birthday
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.contents.message import BotMessage
-from bot.domain.services.group.birthday_gaps import BirthdayGaps
+from bot.domain.services.group.birthday_list import BirthdayList
 from bot.domain.shared.jid import normalize_jid, strip_jid
 from bot.ports.storage.birthdays_port import BirthdayBookPort, BirthdayCalendarPort
 
@@ -81,7 +81,7 @@ class BirthdayCommand(Command):
         except InvalidBirthdayError as error:
             return [Reply.to(data).text(str(error))]
         await self._book.register(data.jid, birthdays)
-        lines = [f'- @{strip_jid(b.user_jid)} {self._format(b)}' for b in birthdays]
+        lines = [f'- @{strip_jid(b.user_jid)} {b.when}' for b in birthdays]
         mentions = [birthday.user_jid for birthday in birthdays]
         return [Reply.to(data).text_with('🎂 Anotado!\n\n' + '\n'.join(lines), mentions)]
 
@@ -122,18 +122,14 @@ class BirthdayCommand(Command):
             birthdays,
             key=lambda b: ((b.month, b.day) < (today.month, today.day), b.month, b.day),
         )
-        lines = [f'- {self._format(b)} @{strip_jid(b.user_jid)}' for b in upcoming]
-        mentions = [birthday.user_jid for birthday in upcoming]
-        text = '🎂 *ANIVERSÁRIOS* 🎂\n\n' + '\n'.join(lines)
-        return [Reply.to(data).text_with(f'{text}{await self._gaps(data, mentions)}', mentions)]
+        listed = BirthdayList(upcoming, await self._participants(data.jid), self._bot_jid)
+        return [Reply.to(data).text_with(str(listed), listed.mentions)]
 
-    async def _gaps(self, data: CommandData, known: list[str]) -> str:
+    async def _participants(self, group_jid: str) -> list[dict]:
         try:
-            metadata = await self.whatsapp.group_metadata(data.jid)
+            return (await self.whatsapp.group_metadata(group_jid))['participants']
         except GatewayTimeoutError:
-            # The dates come from the database, so they go without the rest.
-            return ''
-        return f'\n\n{BirthdayGaps(metadata["participants"], [*known, self._bot_jid])}'
+            return []
 
     async def _save(self, data: CommandData) -> list[BotMessage]:
         if not data.quoted_text:
@@ -146,7 +142,3 @@ class BirthdayCommand(Command):
         if not await self._book.remove(data.jid, targets):
             return [Reply.to(data).text('Não achei esse aniversário 🤔')]
         return [Reply.to(data).text('Aniversário removido! 🗑️')]
-
-    @staticmethod
-    def _format(birthday: Birthday) -> str:
-        return f'{birthday.day:02d}/{birthday.month:02d}'

@@ -5,7 +5,7 @@ import WhatsAppSession from '../../../src/models/WhatsAppSession.js';
 import { createMockBrokerPort } from '../../fixtures/factories/MockBrokerPort.js';
 import logger from '../../../src/infra/Logger.js';
 import { Sentry } from '../../../src/infra/Sentry.js';
-import { stickerAudioStore } from '../../../src/cache/index.js';
+import { personNames, stickerAudioStore } from '../../../src/cache/index.js';
 import { createMockWhatsAppPort } from '../../fixtures/factories/MockWhatsAppPort.js';
 import { WAMessageFactory } from '../../fixtures/factories/WAMessageFactory.js';
 import type WhatsAppPort from '../../../src/ports/WhatsAppPort.js';
@@ -28,6 +28,25 @@ describe('MessageUpsertEvent', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe('names', () => {
+    it('learns from each message, and a failure stops nothing', async () => {
+      const message = WAMessageFactory.build();
+      const learn = vi.spyOn(personNames, 'learn').mockRejectedValue(new TypeError('down'));
+      const warn = vi.spyOn(logger, 'warn');
+
+      await MessageUpsertEvent.run({ type: 'append', messages: [message] }, session);
+
+      expect(learn).toHaveBeenCalledWith(message);
+      expect(handleCommand).toHaveBeenCalledWith(message, session.broker);
+      await vi.waitFor(() =>
+        expect(warn).toHaveBeenCalledWith({
+          event: 'person_name_not_saved',
+          error_type: 'TypeError',
+        }),
+      );
+    });
   });
 
   describe('commands', () => {

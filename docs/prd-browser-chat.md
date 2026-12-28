@@ -74,7 +74,7 @@ These run: `,menu`, `,d20`, `,animal`, `,puppy`, `,cerveja`, `,moeda`, `,placar`
 ## 7. Limits
 
 - Turnstile runs before the first command, and the check holds for one hour.
-- A visitor runs 10 commands in 10 minutes and 40 in a day.
+- A visitor runs 10 commands in 10 minutes and 100 in a day.
 - The whole site runs 2,000 commands in a day, 2 at the same time, 15 seconds each.
 - "Ligar e desligar" gets a switch for the chat. A command turned off there is off in the
   chat too.

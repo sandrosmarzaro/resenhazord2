@@ -4,6 +4,7 @@ import type { CachePort } from './CachePort.js';
 import MemoryGroupMetadataCache from './MemoryGroupMetadataCache.js';
 import RedisGroupMetadataCache from './RedisGroupMetadataCache.js';
 import FallbackGroupMetadataCache from './FallbackGroupMetadataCache.js';
+import PersonNames from './PersonNames.js';
 import StickerAudioStore from './StickerAudioStore.js';
 
 function createRedis(): Redis | null {
@@ -24,5 +25,7 @@ function createGroupMetadataCache(): CachePort<GroupMetadata> {
 }
 
 export const stickerAudioStore = new StickerAudioStore(createRedis());
+
+export const personNames = new PersonNames(createRedis());
 
 export default createGroupMetadataCache();

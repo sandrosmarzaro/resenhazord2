@@ -13,6 +13,10 @@ class Birthday:
     day: int
     month: int
 
+    @property
+    def when(self) -> str:
+        return f'{self.day:02d}/{self.month:02d}'
+
 
 def dates_celebrated(today: date) -> list[tuple[int, int]]:
     """The (day, month) pairs of today. Without a February 29, it moves to the 28th."""
