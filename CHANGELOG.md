@@ -2,6 +2,32 @@
 
 <!-- version list -->
 
+## v2.39.0 (2026-12-28)
+
+### Feat
+
+- **commands**: answer to player, team, announcements and audio
+- **observability**: add the dashboard of the databases and the assistant
+- **agent**: log which model answered, its cost and the example search
+- **observability**: time each database and tell how full it is
+- **observability**: show the visits and the usage in Grafana
+
+### Fix
+
+- **commands**: keep an internal command silent even while it is off
+- **commands**: run drive only in the group it was made for
+- **observability**: show 0% when no search found an example
+- **web**: say the English example in an English voice
+- **menu**: stop saying the mention lists are for admins
+- **observability**: count only the events of finished commands
+- **observability**: add the flags and weigh the sampled requests
+- **observability**: make the dashboard answer from the logs
+- **web**: name the commands of the ranking in English
+
+### Refactor
+
+- **web**: remove the access and usage screens
+
 ## v2.38.0 (2026-12-28)
 
 ### Feat
