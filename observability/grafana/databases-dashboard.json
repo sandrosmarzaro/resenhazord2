@@ -1083,7 +1083,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=\"bot\"} |= \"agent_examples_searched\" | json | event=\"agent_examples_searched\" | kept > 0 [$__range])) / sum(count_over_time({service_name=\"bot\"} |= \"agent_examples_searched\" | json | event=\"agent_examples_searched\" [$__range]))",
+          "expr": "(sum(count_over_time({service_name=\"bot\"} |= \"agent_examples_searched\" | json | event=\"agent_examples_searched\" | kept > 0 [$__range])) or vector(0)) / sum(count_over_time({service_name=\"bot\"} |= \"agent_examples_searched\" | json | event=\"agent_examples_searched\" [$__range]))",
           "queryType": "instant"
         }
       ]
@@ -1135,7 +1135,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=\"bot\"} |= \"agent_examples_judged\" | json | event=\"agent_examples_judged\" | hit=`true` [$__range])) / sum(count_over_time({service_name=\"bot\"} |= \"agent_examples_judged\" | json | event=\"agent_examples_judged\" [$__range]))",
+          "expr": "(sum(count_over_time({service_name=\"bot\"} |= \"agent_examples_judged\" | json | event=\"agent_examples_judged\" | hit=`true` [$__range])) or vector(0)) / sum(count_over_time({service_name=\"bot\"} |= \"agent_examples_judged\" | json | event=\"agent_examples_judged\" [$__range]))",
           "queryType": "instant"
         }
       ]
