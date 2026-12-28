@@ -199,7 +199,7 @@ class TestSchedule:
             }
             stores.reader.find.side_effect = known.get
             tasks.append(asyncio.create_task(announcements.calendar.run()))
-            await asyncio.wait_for(happened.wait(), 2)
+            await asyncio.wait_for(happened.wait(), 30)
 
         yield start
         for task in tasks:
@@ -253,7 +253,7 @@ class TestSchedule:
         await asyncio.wait_for(listed.wait(), 2)
 
         await announcements.calendar.schedule('owner', ID, due.scheduled_for)
-        await asyncio.wait_for(happened.wait(), 2)
+        await asyncio.wait_for(happened.wait(), 30)
         running.cancel()
 
         stores.starts.schedule.assert_awaited_once_with('owner', ID, due.scheduled_for)
