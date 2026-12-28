@@ -10,11 +10,11 @@ MENU_GRUPO = """\t\t\t📝 *COMANDOS DE GRUPO* 📝
 
 ⚰️ _Deletar_
 - *,grupo delete* valorant
-> Deleta o grupo valorant (admin)
+> Deleta o grupo valorant
 
 ✏️ _Editar_
 - *,grupo rename* valorant val
-> Renomeia o grupo valorant para val (admin)
+> Renomeia o grupo valorant para val
 - *,grupo alias* val vava
 > *,grupo vava* também chama o grupo val
 - *,grupo delete* vava
@@ -24,15 +24,15 @@ MENU_GRUPO = """\t\t\t📝 *COMANDOS DE GRUPO* 📝
 - *,grupo add* val
 > Se adiciona no grupo val
 - *,grupo add* val @fulano @ciclano
-> Adiciona pessoas no grupo val (admin)
+> Adiciona pessoas no grupo val
 
 🚷 _Sair_
 - *,grupo exit* val
 > Saia do grupo val
 - *,grupo exit* val @fulano @ciclano
-> Tire pessoas do grupo val (admin)
+> Tire pessoas do grupo val
 - *,grupo exit* val 1º 3º
-> Tire pessoas por posição na lista (admin)
+> Tire pessoas por posição na lista
 
 📚 Listagem
 - *,grupo list*

@@ -5,7 +5,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from bot.domain.models.chats.chat_config import ChatKey
-from bot.domain.models.usage.traffic import Tally
+from bot.domain.models.usage.tally import Tally
 from bot.domain.models.usage.usage import Usage
 from bot.infrastructure.database.config_store import upsert_chat
 from bot.infrastructure.database.config_tables import ChatRow

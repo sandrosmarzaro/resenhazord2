@@ -49,9 +49,13 @@ count, group or alert on. The other events explain one.
 | `short_skipped` | warning | `url` | yt-dlp couldn't download one of the shorts `,short` drew, so it tried the next (three at most). After the third it sends the link of the first. YouTube refuses some shorts to a datacenter IP that plays the rest |
 | `discord_audio_downloaded`, `discord_audio_http_error`, `discord_audio_download_failed` | info, warning, warning | `host`, plus `size`, `status` or `error_type` | Discord fetched an audio URL to upload it as a file, got an HTTP error, or failed to connect or timed out. On a failure the chat got the link instead. Only the host and the exception class are logged: a `,áudio` TTS URL carries the user's text, and aiohttp puts the URL in some exception messages |
 | `video_thumbnail_failed` | warning | `error` | the core couldn't draw or fetch a video's thumbnail. The video went out without one |
+| `database_size_failed` | warning | `system`, `error` | the hourly reading of a database's size failed. The dashboard keeps the last one |
 | `command_duplicate_skipped`, `command_redelivery_skipped` | info | none | at-least-once delivery handed over a command already running or already answered |
 | `agent_routing` | info | `text` | a message went to the natural-language agent |
-| `agent_provider_failed` | warning | `error` | an LLM provider failed. The chain tries the next one |
+| `agent_answered` | info | `model`, `tokens`, `seconds` | an LLM answered: which one, what it cost and how long it took |
+| `agent_examples_searched` | info | `kept`, `best`, `seconds` | the vector search ran. `kept` counts the examples close enough to go in the prompt, and `best` is the highest similarity |
+| `agent_examples_judged` | info | `outcome`, `hit` | a command ran, and `hit` says whether the search had brought an example of it |
+| `agent_provider_failed` | warning | `error` | every LLM provider failed, so the chat got the "unavailable" text. `error` has one reason per provider |
 | `agent_over_budget`, `agent_rate_limited` | info | none | the agent refused a call to protect the token budget or the rate limit |
 | `platform_up`, `platform_failed`, `platform_retrying` | info, error, warning | `platform` | a platform adapter connected, crashed, or is backing off |
 | `dev_admin_bypass` | info | `chat`, `dev` | a dev who isn't an admin passed a `,config` check because the chat turned on `,config dev on`. The reply doesn't say so |
@@ -68,7 +72,7 @@ count, group or alert on. The other events explain one.
 | `group_name_unavailable` | warning | `error_type` | the panel couldn't learn a group's name, so the screen shows it without one |
 | `member_auth_disabled` | error | `reason` | `JWT_SECRET` is too short, so nobody can log in to the panel with `,login` |
 | `usage_not_counted` | warning | `error` | Redis failed, so one command is missing from the usage stats. The reply isn't affected |
-| `moment_not_counted`, `visit_not_counted` | warning | `error` | Redis failed, so one run is missing from the usage map, or one request from the chat's visitors |
+| `moment_not_counted`, `visit_not_counted` | warning | `error` | Redis failed, so one run is missing from the access dashboard, or one request from its list of visitors |
 | `group_owner_unavailable` | warning | `error_type` | WhatsApp didn't say who owns a group, so a run by someone with a hidden number has no country |
 | `health_not_counted` | warning | `error` | Redis failed, so one run is missing from the health screen. The reply isn't affected |
 | `usage_copy_failed` | warning | `error` | the hourly copy of the usage counts to Postgres failed. The counts stay in Redis and the next run copies them |

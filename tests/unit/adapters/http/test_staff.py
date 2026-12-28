@@ -146,7 +146,7 @@ class TestMe:
 
         assert response.json() == {
             'actor': 'telegram:42',
-            'scopes': ['announcements', 'audit', 'chats', 'flags', 'health', 'usage'],
+            'scopes': ['announcements', 'audit', 'chats', 'flags', 'health'],
         }
 
     @pytest.mark.anyio
@@ -167,7 +167,6 @@ class TestMe:
                 'flags',
                 'health',
                 'ops',
-                'usage',
             ],
         }
 
@@ -201,7 +200,6 @@ class TestDevSession:
             '/v1/ops/platforms',
             '/v1/ops/whatsapp',
             '/v1/ops/dlq',
-            '/v1/ops/traffic',
         ],
     )
     async def test_stays_out_of_what_is_the_owners(self, client, address):

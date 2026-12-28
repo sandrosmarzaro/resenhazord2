@@ -9,7 +9,7 @@ const texts = {
   en: { nothing: 'Nothing yet.', unknown: 'Not informed' },
 };
 
-export type RankingProps = {
+type RankingProps = {
   label: string;
   tallies: Tally[];
   name?: (name: string) => string;

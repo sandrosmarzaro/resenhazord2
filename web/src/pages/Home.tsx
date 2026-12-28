@@ -2,9 +2,9 @@ import { Suspense, useState } from 'react';
 import { Await, Link, useLoaderData, useLocation } from 'react-router';
 import { api } from '../api/client.js';
 import Chat from '../Chat.js';
+import { useCommandWords } from '../commands/words.js';
 import { invites, REPOSITORY } from '../invites.js';
 import { commandsIn, useLanguage } from '../language.js';
-import { commandName } from '../names.js';
 import Ranking from '../Ranking.js';
 import Showcase from '../Showcase.js';
 import { about } from '../site.js';
@@ -65,6 +65,7 @@ export function homeLoader() {
 function Desktop() {
   const language = useLanguage();
   const say = texts[language];
+  const { name } = useCommandWords();
   const { ranking, chat } = useLoaderData<typeof homeLoader>();
   const [front, setFront] = useState<Program>('invite');
   const [closed, setClosed] = useState<Program[]>([]);
@@ -172,7 +173,7 @@ function Desktop() {
             tallies.length > 0 &&
             isOpen('ranking') && (
               <Window title={say.ranking} icon="chart" heading="h2" {...placed('ranking')}>
-                <Ranking label={say.ranking} tallies={tallies} name={commandName} />
+                <Ranking label={say.ranking} tallies={tallies} name={name} />
               </Window>
             )
           }

@@ -55,7 +55,9 @@
   },
   {
     "name": "avisos",
-    "aliases": [],
+    "aliases": [
+      "announcements"
+    ],
     "category": "other",
     "platforms": [
       "all"
@@ -210,16 +212,6 @@
     "in_chat": false
   },
   {
-    "name": "drive",
-    "aliases": [],
-    "category": "group",
-    "platforms": [
-      "whatsapp"
-    ],
-    "group_only": true,
-    "in_chat": false
-  },
-  {
     "name": "extrair",
     "aliases": [
       "extract"
@@ -329,7 +321,9 @@
   },
   {
     "name": "jogador",
-    "aliases": [],
+    "aliases": [
+      "player"
+    ],
     "category": "random",
     "platforms": [
       "all"
@@ -569,7 +563,9 @@
   },
   {
     "name": "time",
-    "aliases": [],
+    "aliases": [
+      "team"
+    ],
     "category": "random",
     "platforms": [
       "all"
@@ -601,7 +597,9 @@
   },
   {
     "name": "áudio",
-    "aliases": [],
+    "aliases": [
+      "audio"
+    ],
     "category": "download",
     "platforms": [
       "all"

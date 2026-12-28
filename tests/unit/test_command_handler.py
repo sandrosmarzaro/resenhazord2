@@ -62,9 +62,19 @@ class DevOnlyCommand(Command):
         return [Reply.to(data).text('dev ok')]
 
 
+HOME = '120363000000000001@g.us'
+
+
+class HomeOnlyCommand(PublicCommand):
+    @property
+    def config(self) -> CommandConfig:
+        return CommandConfig(name='homeonly', scope=CommandScope.INTERNAL)
+
+
 @pytest.fixture
 def registry():
     r = CommandRegistry()
+    r.register(HomeOnlyCommand())
     r.register(PublicCommand())
     r.register(DisabledCommand())
     r.register(DevOnlyCommand())
@@ -79,7 +89,8 @@ def agent(mocker):
 
 
 @pytest.fixture
-def handler(registry, agent, mock_dev_list, mock_config_service):
+def handler(registry, agent, mock_dev_list, mock_config_service, monkeypatch):
+    monkeypatch.setenv('RESENHA_JID', HOME)
     return CommandHandler(
         registry=registry, agent=agent, dev_list=mock_dev_list, config_service=mock_config_service
     )
@@ -123,6 +134,18 @@ class TestScopeEnforcement:
 
         assert result is not None
         assert result[0].content.text == 'dev ok'
+
+    @pytest.mark.anyio
+    async def test_an_internal_command_runs_in_the_home_group(self, handler):
+        result = await handler.handle(GroupCommandDataFactory.build(text=',homeonly', jid=HOME))
+
+        assert [message.content.text for message in result] == ['public ok']
+
+    @pytest.mark.anyio
+    async def test_an_internal_command_says_nothing_anywhere_else(self, handler, mock_dev_list):
+        mock_dev_list.is_dev.return_value = True
+
+        assert await handler.handle(GroupCommandDataFactory.build(text=',homeonly')) == []
 
     @pytest.mark.anyio
     async def test_no_match_returns_none(self, handler, agent):

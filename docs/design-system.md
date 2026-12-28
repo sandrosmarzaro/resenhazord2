@@ -44,7 +44,6 @@ They are in `web/src/ui/`.
 | `Combobox` | a text box that suggests, driven by the keyboard or the mouse. What is not on the list still counts |
 | `Player` | plays an audio of the chat: one button, a bar and the time. Starting one pauses the others |
 | `LanguagePicker` | the blue square by the clock that switches between Portuguese and English |
-| `HeatMap` | in `web/src/`: commands by the hour of the day, in one pink from light to dark |
 | `Message` | one thing to say, with an icon: login, errors. The title bar has the icon of the program that says it, never the same one |
 | `Dialog` | the box with an OK that stops everything to say what went wrong |
 | `Tabs` | views of the same thing |

@@ -18,8 +18,6 @@ import Ops, { opsLoader } from './pages/Ops.js';
 import People, { peopleLoader } from './pages/People.js';
 import Stats, { statsLoader } from './pages/Stats.js';
 import Suggest, { suggestLoader } from './pages/Suggest.js';
-import Traffic, { trafficLoader } from './pages/Traffic.js';
-import Usage, { usageLoader } from './pages/Usage.js';
 import Unavailable from './pages/Unavailable.js';
 
 export function createPanelRouter() {
@@ -53,7 +51,6 @@ export function createPanelRouter() {
               loader: administrationLoader,
               children: [
                 { path: '/ops', Component: Ops, loader: opsLoader },
-                { path: '/ops/access', Component: Traffic, loader: trafficLoader },
                 // Where the pairing was before, and saved links still point.
                 { path: '/ops/whatsapp', loader: () => redirect('/ops') },
                 { path: '/ops/dlq', Component: DeadLetters, loader: deadLettersLoader },
@@ -66,7 +63,6 @@ export function createPanelRouter() {
                   loader: announcementsLoader,
                 },
                 { path: '/ops/health', Component: Health, loader: healthLoader },
-                { path: '/ops/usage', Component: Usage, loader: usageLoader },
                 { path: '/ops/audit', Component: Audit, loader: auditLoader },
                 { path: '/ops/curation', Component: Curation, loader: curationLoader },
               ],

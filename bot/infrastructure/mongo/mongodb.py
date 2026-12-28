@@ -3,6 +3,8 @@ from typing import Any
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.collection import AsyncCollection
 
+from bot.infrastructure.observability.database_timings import MongoTimings
+
 
 class MongoDBConnection:
     _client: AsyncMongoClient[Any] | None = None
@@ -18,7 +20,7 @@ class MongoDBConnection:
     @classmethod
     def collection(cls, name: str) -> AsyncCollection[Any]:
         if cls._client is None:
-            cls._client = AsyncMongoClient(cls._uri)
+            cls._client = AsyncMongoClient(cls._uri, event_listeners=[MongoTimings()])
         return cls._client[cls._db_name][name]
 
     @classmethod

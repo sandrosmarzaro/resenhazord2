@@ -184,7 +184,6 @@ AGENT_EXAMPLES = [
     ('cadastrar meu aniversário', ',niver'),
     ('quando é o aniversário do pessoal', ',niver'),
     ('xingar os administradores', ',adm'),
-    ('arquivar essa mídia no drive', ',drive'),
     # Group status
     ('posta isso no status do grupo', ',status'),
     ('coloca essa foto no status do grupo', ',status'),

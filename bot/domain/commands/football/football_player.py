@@ -42,6 +42,7 @@ class FootballPlayerCommand(Command):
     def config(self) -> CommandConfig:
         return CommandConfig(
             name='jogador',
+            aliases=['player'],
             options=[
                 OptionDef(name='top', pattern=r'top\s?\d+'),
                 OptionDef(name='liga', values=MARKET_LEAGUE_CODES),

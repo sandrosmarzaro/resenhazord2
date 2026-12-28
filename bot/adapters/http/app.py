@@ -24,8 +24,6 @@ from bot.adapters.http.endpoints.v1.staff.owner import router as owner_router
 from bot.adapters.http.endpoints.v1.staff.staff import router as staff_router
 from bot.adapters.http.endpoints.v1.usage.command_health import router as command_health_router
 from bot.adapters.http.endpoints.v1.usage.stats import router as stats_router
-from bot.adapters.http.endpoints.v1.usage.traffic import router as traffic_router
-from bot.adapters.http.endpoints.v1.usage.usage import router as usage_router
 from bot.adapters.http.endpoints.v1.web_chat import router as web_chat_router
 from bot.composition.startup import lifespan
 from bot.settings import Settings
@@ -50,7 +48,6 @@ allow_panel(app, settings.web_origin)
 for router in (
     health_router,
     platforms_router,
-    traffic_router,
     dlq_router,
     whatsapp_router,
     media_router,
@@ -60,7 +57,6 @@ for router in (
     staff_router,
     stats_router,
     web_chat_router,
-    usage_router,
     suggestions_router,
     curation_router,
     audit_router,

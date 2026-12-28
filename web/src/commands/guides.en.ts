@@ -36,9 +36,10 @@ export const guides: Record<string, Guide> = {
     ],
   },
   áudio: {
+    called: 'audio',
     title: 'Turn text into speech',
     text: 'Write the message and the bot says it for you, with the voice of Google. You can change the language.',
-    examples: [['áudio good morning, everyone', 'An audio saying it']],
+    examples: [['audio en-us good morning, everyone', 'An audio saying it in English']],
   },
   add: {
     title: 'Add a number to the group',
@@ -66,11 +67,6 @@ export const guides: Record<string, Guide> = {
       ['config off random', 'Turns the random commands off'],
       ['config bloquear @someone', 'That person can no longer use the bot in the group'],
     ],
-  },
-  drive: {
-    title: 'Keep WhatsApp media on Discord',
-    text: "Stores the group's media in a Discord channel, under the category you choose.",
-    examples: [['drive memes funny', 'The media goes to the channel funny, under memes']],
   },
   grupo: {
     called: 'group',
@@ -148,11 +144,12 @@ export const guides: Record<string, Guide> = {
     ],
   },
   avisos: {
+    called: 'announcements',
     title: "Turn the bot's notices on or off",
     text: 'Chooses whether the bot tells you about news and maintenance. In private chats the notices start off.',
     examples: [
-      ['avisos', 'How to turn them on and off'],
-      ['avisos off', 'Turns the notices off in the private chat'],
+      ['announcements', 'How to turn them on and off'],
+      ['announcements off', 'Turns the notices off in the private chat'],
     ],
   },
   borges: {
@@ -308,11 +305,12 @@ export const guides: Record<string, Guide> = {
     examples: [['slot', 'The result of the spin']],
   },
   jogador: {
+    called: 'player',
     title: 'Random football player',
     text: 'Draws one of the most valuable players in the world. You can choose the league, or get an EA FC style card.',
     examples: [
-      ['jogador', 'A random player'],
-      ['jogador fifa', 'The card of the player in EA FC'],
+      ['player', 'A random player'],
+      ['player fifa', 'The card of the player in EA FC'],
     ],
   },
   lol: {
@@ -376,11 +374,12 @@ export const guides: Record<string, Guide> = {
     ],
   },
   time: {
+    called: 'team',
     title: 'Random football team',
     text: 'Draws a team with the value of its squad and its place in the table. The line-up can come too.',
     examples: [
-      ['time', 'A random team'],
-      ['time full', 'The team with its line-up'],
+      ['team', 'A random team'],
+      ['team full', 'The team with its line-up'],
     ],
   },
   torá: {
