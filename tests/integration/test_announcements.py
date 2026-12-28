@@ -249,6 +249,17 @@ class TestSchedule:
         assert (await announcements.reader.find(ID)).status is AnnouncementStatus.DRAFT
 
     @pytest.mark.anyio
+    async def test_a_new_moment_survives_who_gave_up_on_the_old_one(self, announcements):
+        old, new = datetime(2026, 1, 1, tzinfo=UTC), datetime(2999, 1, 1, tzinfo=UTC)
+        await announcements.drafts.write('owner', DRAFT)
+        await announcements.starts.schedule('owner', ID, new)
+
+        assert not await announcements.starts.schedule('bot', ID, None, was=old)
+
+        assert (await announcements.reader.find(ID)).scheduled_for == new
+        assert await announcements.starts.schedule('bot', ID, None, was=new)
+
+    @pytest.mark.anyio
     async def test_starts_like_a_draft(self, announcements):
         await announcements.drafts.write('owner', DRAFT)
         await announcements.starts.schedule('owner', ID, datetime(2999, 1, 1, tzinfo=UTC))

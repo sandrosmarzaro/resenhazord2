@@ -45,7 +45,12 @@ class AnnouncementStarts(Protocol):
     async def resume(self, actor: str, announcement_id: UUID) -> bool: ...
 
     async def schedule(
-        self, actor: str, announcement_id: UUID, moment: datetime | None
+        self,
+        actor: str,
+        announcement_id: UUID,
+        moment: datetime | None,
+        *,
+        was: datetime | None = None,
     ) -> bool: ...
 
 

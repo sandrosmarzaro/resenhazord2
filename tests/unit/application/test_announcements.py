@@ -209,7 +209,7 @@ class TestSchedule:
     def happens(call):
         happened = asyncio.Event()
 
-        def answer(*_args):
+        def answer(*_args, **_kwargs):
             happened.set()
             return True
 
@@ -274,9 +274,13 @@ class TestSchedule:
         groups.groups.side_effect = None
         groups.groups.return_value = []
 
-        await start(self.happens(stores.starts.schedule), [scheduled(timedelta(seconds=-1))])
+        due = scheduled(timedelta(seconds=-1))
 
-        stores.starts.schedule.assert_awaited_once_with(Announcer.ACTOR, ID, None)
+        await start(self.happens(stores.starts.schedule), [due])
+
+        stores.starts.schedule.assert_awaited_once_with(
+            Announcer.ACTOR, ID, None, was=due.scheduled_for
+        )
 
     @pytest.mark.anyio
     async def test_a_platform_that_is_away_does_not_hold_the_others(self, start, stores):

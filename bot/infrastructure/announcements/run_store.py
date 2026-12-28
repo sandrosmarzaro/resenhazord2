@@ -50,11 +50,21 @@ class SqlAnnouncementStarts:
             await _redo(change, DeliveryStatus.FAILED, DeliveryStatus.WAITING)
             return await change.save(actor, 'announcement.resume')
 
-    async def schedule(self, actor: str, announcement_id: UUID, moment: datetime | None) -> bool:
-        """Leave a draft to start by itself, or make a scheduled one a draft again."""
+    async def schedule(
+        self,
+        actor: str,
+        announcement_id: UUID,
+        moment: datetime | None,
+        *,
+        was: datetime | None = None,
+    ) -> bool:
+        """Leave a draft to start by itself, or make a scheduled one a draft again.
+
+        With `was`, only while it's still left for that moment.
+        """
         draft, scheduled = AnnouncementStatus.DRAFT, AnnouncementStatus.SCHEDULED
         async with AnnouncementChange.of(announcement_id, draft if moment else scheduled) as change:
-            if change is None:
+            if change is None or was not in (None, change.row.scheduled_for):
                 return False
             change.row.status = scheduled if moment else draft
             change.row.scheduled_for = moment

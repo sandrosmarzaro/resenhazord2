@@ -12,6 +12,8 @@ logger = structlog.get_logger()
 
 class BrokerRpc:
     CLEANUP_SECONDS: ClassVar[float] = 5.0
+    # Auto-delete only counts from the first consumer, which a cancelled call never has.
+    UNUSED_QUEUE_MILLISECONDS: ClassVar[int] = 60_000
 
     def __init__(self, links: BrokerLinks) -> None:
         self._links = links
@@ -20,7 +22,12 @@ class BrokerRpc:
         """Ask and wait for the answer. The caller owns the deadline (ADR 0003)."""
         channel = self._links.consuming
         # robust=False, or a reconnect would redeclare the queue of every finished call.
-        callback_queue = await channel.declare_queue(exclusive=True, auto_delete=True, robust=False)
+        callback_queue = await channel.declare_queue(
+            exclusive=True,
+            auto_delete=True,
+            robust=False,
+            arguments={'x-expires': self.UNUSED_QUEUE_MILLISECONDS},
+        )
         correlation_id = str(uuid.uuid4())
         future: asyncio.Future[bytes] = asyncio.get_event_loop().create_future()
         consumer_tag = await callback_queue.consume(resolve(future, correlation_id))
