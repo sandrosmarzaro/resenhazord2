@@ -57,7 +57,7 @@ class AnnouncementCalendar:
                 await self._launcher.start(Announcer.ACTOR, following)
             except NobodyToTellError:
                 logger.warning('announcement_without_audience')
-                await self._stores.starts.schedule(Announcer.ACTOR, following.id, None)
+                await self._stores.starts.schedule(Announcer.ACTOR, following.id, None, was=due)
             except Exception:
                 # One platform being away doesn't hold what goes to the others.
                 logger.warning('announcement_not_started', exc_info=True)
