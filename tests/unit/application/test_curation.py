@@ -7,7 +7,7 @@ from structlog.testing import capture_logs
 
 from bot.application.agent.curation import Curation
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.agent.curation_store import SqlCurationStore
+from bot.infrastructure.agent.curation_store import SqlCurationInbox
 
 
 @pytest.fixture
@@ -17,7 +17,7 @@ def anyio_backend():
 
 @pytest.fixture
 def store(mocker):
-    return mocker.create_autospec(SqlCurationStore, instance=True)
+    return mocker.create_autospec(SqlCurationInbox, instance=True)
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ class TestRun:
     async def test_drops_what_is_older_than_thirty_days_every_day(self, store, sleeps, mocker):
         clock = mocker.patch('bot.domain.models.agent.curation_item.datetime')
         clock.now.side_effect = datetime(2026, 12, 31, 12, tzinfo=UTC).astimezone
-        curation = Curation(store, CommandRegistry(), None)
+        curation = Curation(store, mocker.Mock(), CommandRegistry(), None)
 
         with pytest.raises(asyncio.CancelledError):
             await curation.run()
@@ -42,9 +42,9 @@ class TestRun:
 
     @pytest.mark.anyio
     @pytest.mark.parametrize('error', [SQLAlchemyError(), ConnectionRefusedError()])
-    async def test_tries_again_the_next_day_after_a_failure(self, store, sleeps, error):
+    async def test_tries_again_the_next_day_after_a_failure(self, store, sleeps, mocker, error):
         store.expire.side_effect = [error, None]
-        curation = Curation(store, CommandRegistry(), None)
+        curation = Curation(store, mocker.Mock(), CommandRegistry(), None)
 
         with capture_logs() as logs, pytest.raises(asyncio.CancelledError):
             await curation.run()

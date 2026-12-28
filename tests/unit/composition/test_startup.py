@@ -35,7 +35,7 @@ class TestLifespan:
         mocker.patch.object(settings, 'media_spool_dir', str(tmp_path))
         mocker.patch.object(SchemaMigrator, 'upgrade')
         mocker.patch.object(Database, 'engine')
-        store = mocker.patch.object(startup, 'SqlCurationStore')
+        store = mocker.patch.object(startup, 'SqlCurationInbox')
         store.return_value.expire = mocker.AsyncMock()
         mocker.patch.object(MongoDBConnection, 'close')
         mocker.patch.object(Database, 'close')
@@ -137,7 +137,7 @@ class TestLifespan:
         async def expire(_before) -> None:
             swept.set()
 
-        mocker.patch.object(startup.SqlCurationStore.return_value, 'expire', expire)
+        mocker.patch.object(startup.SqlCurationInbox.return_value, 'expire', expire)
 
         async with startup.lifespan(settings, FastAPI()), asyncio.timeout(5):
             await swept.wait()

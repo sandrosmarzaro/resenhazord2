@@ -4,8 +4,7 @@ import structlog
 
 from bot.domain.models.chats.announcement import Target
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.announcements.audience_store import SqlAudienceStore
-from bot.infrastructure.announcements.subscriber_store import SqlSubscriberStore
+from bot.ports.storage.announcement_ports import GroupAudience, PeopleAudience
 
 logger = structlog.get_logger()
 
@@ -20,9 +19,7 @@ class AudienceUnavailableError(Exception):
 class AnnouncementAudience:
     """Who gets it: the groups that didn't turn it off, and who asked for it in private."""
 
-    def __init__(
-        self, store: SqlAudienceStore, subscribers: SqlSubscriberStore | None = None
-    ) -> None:
+    def __init__(self, store: GroupAudience, subscribers: PeopleAudience | None = None) -> None:
         self._store = store
         self._subscribers = subscribers
         self._platforms: dict[Platform, ServerFinder | None] = {}

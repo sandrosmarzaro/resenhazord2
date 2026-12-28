@@ -7,7 +7,7 @@ from bot.application.agent.llm_command_mapper import LLMCommandMapper
 from bot.application.conversation.agent_feedback import AgentFeedback
 from bot.application.conversation.agent_graph_nodes import AgentGraphNodes
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.agent.curation_store import SqlCurationStore
+from bot.infrastructure.agent.curation_store import SqlCurationInbox
 from bot.infrastructure.agent.token_budget import TokenBudget, TokenBudgetPolicy
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.infrastructure.llm.langchain_provider import LangChainProvider
@@ -55,7 +55,7 @@ def curation_capture(settings: Settings) -> CurationCapture | None:
     # Only the owner's screen reads what it keeps.
     if not settings.owner_ready:
         return None
-    return CurationCapture(SqlCurationStore(), settings.jwt_secret.encode())
+    return CurationCapture(SqlCurationInbox(), settings.jwt_secret.encode())
 
 
 def _budget_policy(settings: Settings) -> TokenBudgetPolicy:

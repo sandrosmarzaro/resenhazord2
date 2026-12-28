@@ -27,7 +27,7 @@ class TestIndexExampleBank:
     @pytest.mark.anyio
     async def test_keeps_what_the_owner_approved(self, retriever, mocker):
         approved = RetrievedExample('toca rock', ',música rock')
-        store = mocker.patch.object(index_examples, 'SqlCurationStore').return_value
+        store = mocker.patch.object(index_examples, 'SqlCurationVerdicts').return_value
         store.examples = mocker.AsyncMock(return_value=[approved])
 
         await index_examples.index_example_bank(Settings(_env_file=None))
@@ -38,7 +38,7 @@ class TestIndexExampleBank:
 
     @pytest.mark.anyio
     async def test_deletes_nothing_when_the_database_is_down(self, retriever, mocker):
-        store = mocker.patch.object(index_examples, 'SqlCurationStore').return_value
+        store = mocker.patch.object(index_examples, 'SqlCurationVerdicts').return_value
         store.examples = mocker.AsyncMock(side_effect=ConnectionRefusedError)
 
         with pytest.raises(ConnectionRefusedError):

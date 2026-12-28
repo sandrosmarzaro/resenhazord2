@@ -1,13 +1,10 @@
-from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.domain.models.chats.announcement import (
     AnnouncementStatus,
-    Attachment,
-    AttachmentKind,
     Delivery,
     DeliveryStatus,
 )
@@ -15,19 +12,18 @@ from bot.domain.models.command.config import Platform
 from bot.infrastructure.announcements.announcement_closing import close_when_done
 from bot.infrastructure.announcements.announcement_tables import (
     AnnouncementRow,
-    AttachmentRow,
     DeliveryRow,
 )
 from bot.infrastructure.announcements.audience_store import SqlAudienceStore
-from bot.infrastructure.announcements.subscriber_store import SqlSubscriberStore
+from bot.infrastructure.announcements.subscriber_store import SqlSubscriberContacts
 from bot.infrastructure.database.config_tables import ChatRow
 from bot.infrastructure.database.database import Database
 
 
-class SqlDeliveryStore:
+class SqlDeliveryQueue:
     """What is left to send. The rows are the queue (ADR 0019)."""
 
-    def __init__(self, subscribers: SqlSubscriberStore | None = None) -> None:
+    def __init__(self, subscribers: SqlSubscriberContacts | None = None) -> None:
         self._subscribers = subscribers
 
     async def next_announcement(self, platform: Platform) -> UUID | None:
@@ -103,49 +99,6 @@ class SqlDeliveryStore:
         if self._subscribers is None:
             return None
         return await self._subscribers.address(session, Platform(row.platform), row.target)
-
-    async def attachment(self, announcement_id: UUID) -> Attachment | None:
-        query = select(AttachmentRow).where(AttachmentRow.announcement_id == announcement_id)
-        async with Database.session() as session:
-            row = await session.scalar(query)
-            if row is None:
-                return None
-            return Attachment(AttachmentKind(row.kind), row.filename, row.mimetype, row.data or b'')
-
-    async def finish(
-        self, delivery: Delivery, status: DeliveryStatus, *, message_id: str, error: str | None
-    ) -> None:
-        async with Database.session() as session:
-            await session.execute(
-                update(DeliveryRow)
-                .where(DeliveryRow.id == delivery.id)
-                .values(status=status, message_id=message_id, error=error)
-            )
-            await close_when_done(session, delivery.announcement_id)
-            await session.commit()
-
-    async def recover(self, platform: Platform) -> None:
-        """Nobody knows whether what a crash interrupted was sent, so it isn't sent again."""
-        async with Database.session() as session:
-            interrupted = await session.scalars(
-                update(DeliveryRow)
-                .where(
-                    DeliveryRow.platform == platform,
-                    DeliveryRow.status == DeliveryStatus.SENDING,
-                )
-                .values(status=DeliveryStatus.UNKNOWN)
-                .returning(DeliveryRow.announcement_id)
-            )
-            for announcement_id in set(interrupted):
-                await close_when_done(session, announcement_id)
-            await session.commit()
-
-    async def tried_since(self, platform: Platform, moment: datetime) -> int:
-        query = select(func.count()).where(
-            DeliveryRow.platform == platform, DeliveryRow.sent_at >= moment
-        )
-        async with Database.session() as session:
-            return await session.scalar(query) or 0
 
     @staticmethod
     def _waiting(platform: Platform):

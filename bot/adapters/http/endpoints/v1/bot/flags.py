@@ -13,6 +13,7 @@ from bot.application.commands.switchable_commands import SwitchableCommands
 from bot.domain.models.chats.switches import Flag, Maintenance
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.owner_scope import OwnerScope
+from bot.infrastructure.database.flag_store import SqlFlagStore
 
 Person = Annotated[Staff, Depends(staff)]
 
@@ -28,7 +29,17 @@ def switchable_commands(request: Request) -> SwitchableCommands:
 
 
 Switches = Annotated[BotSwitches, Depends(bot_switches)]
+FlagStore = Annotated[SqlFlagStore, Depends()]
 Commands = Annotated[SwitchableCommands, Depends(switchable_commands)]
+
+
+def switchable(name: str, commands: Commands) -> str:
+    if not commands.has(name):
+        raise HTTPException(HTTPStatus.NOT_FOUND)
+    return name
+
+
+Switchable = Annotated[str, Depends(switchable)]
 
 
 @router.get('/flags')
@@ -42,12 +53,14 @@ async def list_flags(switches: Switches, commands: Commands) -> FlagsResponse:
     dependencies=[Depends(owner_from_the_panel)],
 )
 async def set_flag(
-    person: Person, name: str, body: FlagBody, switches: Switches, commands: Commands
+    person: Person,
+    name: Switchable,
+    body: FlagBody,
+    switches: Switches,
+    flags: FlagStore,
 ) -> None:
-    if not commands.has(name):
-        raise HTTPException(HTTPStatus.NOT_FOUND)
     flag = Flag(name, body.enabled, body.platform, body.reason)
-    await switches.apply(switches.store.set_flag(person.actor, flag))
+    await switches.apply(flags.set(person.actor, flag))
 
 
 # Any name: a flag may outlive the command it was for.
@@ -57,9 +70,13 @@ async def set_flag(
     dependencies=[Depends(owner_from_the_panel)],
 )
 async def clear_flag(
-    person: Person, name: str, switches: Switches, platform: Platform = Platform.ALL
+    person: Person,
+    name: str,
+    switches: Switches,
+    flags: FlagStore,
+    platform: Platform = Platform.ALL,
 ) -> None:
-    if not await switches.apply(switches.store.clear_flag(person.actor, name, platform)):
+    if not await switches.apply(flags.clear(person.actor, name, platform)):
         raise HTTPException(HTTPStatus.NOT_FOUND)
 
 

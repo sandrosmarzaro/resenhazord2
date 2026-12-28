@@ -9,7 +9,7 @@ owner approved in the panel:
 import asyncio
 
 from bot.composition.commands import register_all_commands
-from bot.infrastructure.agent.curation_store import SqlCurationStore
+from bot.infrastructure.agent.curation_store import SqlCurationVerdicts
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.llm.example_bank import build_example_bank
 from bot.infrastructure.llm.upstash_retriever import UpstashExampleRetriever
@@ -19,7 +19,7 @@ from bot.settings import Settings
 async def index_example_bank(settings: Settings) -> None:
     registry = register_all_commands(settings).registry
     # Read first: indexing deletes whatever is missing from the bank.
-    approved = await SqlCurationStore().examples()
+    approved = await SqlCurationVerdicts().examples()
     await Database.close()
     bank = build_example_bank(registry, approved=approved)
     retriever = UpstashExampleRetriever.from_credentials(

@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy
+from bot.domain.models.chats.switches import Maintenance, Switches
 from bot.domain.models.people.blocked_member import BlockedMember
 
 
@@ -19,3 +20,9 @@ class ConfigStorePort(Protocol):
     async def block_members(self, key: ChatKey, members: Sequence[BlockedMember]) -> None: ...
 
     async def unblock_members(self, key: ChatKey, members: Sequence[BlockedMember]) -> None: ...
+
+
+class SwitchStorePort(Protocol):
+    async def load(self) -> Switches: ...
+
+    async def set_maintenance(self, actor: str, maintenance: Maintenance) -> None: ...

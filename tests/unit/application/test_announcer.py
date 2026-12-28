@@ -6,6 +6,7 @@ import pytest
 from bot.application.announcements.announcement_pace import Pace, SessionLostError
 from bot.application.announcements.announcement_route import AnnouncementRoute
 from bot.application.announcements.announcer import Announcer, NotShownError
+from bot.composition.announcements import announcement_stores
 from bot.domain.models.chats.announcement import (
     Announcement,
     Attachment,
@@ -15,8 +16,9 @@ from bot.domain.models.chats.announcement import (
     StopReason,
 )
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.announcements.delivery_store import SqlDeliveryStore
+from bot.infrastructure.announcements.delivery_log import SqlDeliveryLog
+from bot.infrastructure.announcements.delivery_queue import SqlDeliveryQueue
+from bot.ports.storage.announcement_ports import Deliveries
 
 NEWS = UUID(int=7)
 PHOTO = Attachment.of('foto.png', 'image/png', b'png')
@@ -26,14 +28,8 @@ ANNOUNCEMENT = Announcement(NEWS, 'Oi', (Platform.WHATSAPP,))
 class Rows:
     """The waiting chats, taken one by one until the announcement stops."""
 
-    READS = (
-        'recover',
-        'next_retraction',
-        'next_announcement',
-        'attachment',
-        'claim',
-        'finish',
-    )
+    QUEUE = ('next_retraction', 'next_announcement', 'claim')
+    LOG = ('recover', 'finish')
 
     def __init__(self, chats):
         self.chats = list(chats)
@@ -104,13 +100,16 @@ def start(mocker, pace, sender, retract, sleep):
     running = []
 
     async def start(rows, person=None):
-        announcements = mocker.create_autospec(SqlAnnouncementStore, instance=True)
-        announcements.stop.side_effect = rows.stop
-        deliveries = mocker.create_autospec(SqlDeliveryStore, instance=True)
-        for name in Rows.READS:
-            getattr(deliveries, name).side_effect = getattr(rows, name)
-        start.deliveries = deliveries
-        announcer = Announcer(announcements, deliveries, sleep)
+        stores = mocker.create_autospec(announcement_stores())
+        stores.ends.stop.side_effect = rows.stop
+        stores.attachments.of.side_effect = rows.attachment
+        deliveries = mocker.create_autospec(Deliveries(SqlDeliveryQueue(), SqlDeliveryLog()))
+        for name in Rows.QUEUE:
+            getattr(deliveries.queue, name).side_effect = getattr(rows, name)
+        for name in Rows.LOG:
+            getattr(deliveries.log, name).side_effect = getattr(rows, name)
+        start.stores = stores
+        announcer = Announcer(stores, deliveries, sleep)
         route = AnnouncementRoute(sender, person or sender, retract, pace)
         announcer.register(Platform.WHATSAPP, route)
         start.announcer = announcer
@@ -138,7 +137,7 @@ class TestRun:
         assert (chat, notice.text, notice.attachment) == ('1@g.us', 'Oi', PHOTO)
         assert notice.message_id.startswith('3EB0')
         # The file is the same for every chat, so it is read once.
-        start.deliveries.attachment.assert_awaited_once_with(NEWS)
+        start.stores.attachments.of.assert_awaited_once_with(NEWS)
         assert [call.args for call in sleep.await_args_list] == [(20.0,), (20.0,)]
 
     @pytest.mark.anyio

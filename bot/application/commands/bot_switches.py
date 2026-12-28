@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from bot.domain.models.chats.switches import Switches
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.database.switch_store import SqlSwitchStore
+from bot.ports.storage.config_store_port import SwitchStorePort
 
 logger = structlog.get_logger()
 
@@ -28,7 +28,7 @@ class BotSwitches:
     # A chat hears once in a while that the bot is away, so another bot can't loop with it.
     NOTICE_SECONDS: ClassVar[int] = 6 * 3600
 
-    def __init__(self, store: SqlSwitchStore, redis: Redis | None = None) -> None:
+    def __init__(self, store: SwitchStorePort, redis: Redis | None = None) -> None:
         self.current = Switches()
         self.store = store
         self._reload_at = 0.0
