@@ -155,6 +155,7 @@ describe('the home in English', () => {
 
     await screen.findByRole('heading', { name: 'Bring Resenhazord to the group chat' });
     const ranking = await screen.findByRole('region', { name: 'Most used this month' });
+    expect(within(ranking).getByText(',score')).toBeTruthy();
     expect(within(ranking).getByText('1,234')).toBeTruthy();
     expect(within(ranking).getByRole('button', { name: 'Close' })).toBeTruthy();
     await waitFor(() => expect(document.title).toMatch(/a bot for WhatsApp/));
