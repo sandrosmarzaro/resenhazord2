@@ -5,7 +5,7 @@ from fakeredis.aioredis import FakeRedis
 from telegram.constants import ChatType
 from telegram.error import Forbidden
 
-from bot.adapters.telegram.agent_router import TelegramAgentRouter
+from bot.adapters.telegram.agent_router import TelegramAgentRouter, acknowledge, is_agent_mention
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.domain.exceptions import BotError
 from bot.domain.models.command.config import CommandScope, Platform
@@ -198,33 +198,33 @@ class TestIsAgentMention:
     def test_detects_mention_in_text(self, mocker):
         msg = mocker.MagicMock()
         msg.text = 'hello @resenhazord_bot'
-        assert TelegramAgentRouter.is_agent_mention(msg, 'resenhazord_bot') is True
+        assert is_agent_mention(msg, 'resenhazord_bot') is True
 
     def test_case_insensitive_mention(self, mocker):
         msg = mocker.MagicMock()
         msg.text = 'hello @RESENHAZORD_BOT'
-        assert TelegramAgentRouter.is_agent_mention(msg, 'resenhazord_bot') is True
+        assert is_agent_mention(msg, 'resenhazord_bot') is True
 
     def test_no_mention_returns_false(self, mocker):
         msg = mocker.MagicMock()
         msg.text = 'hello world'
-        assert TelegramAgentRouter.is_agent_mention(msg, 'resenhazord_bot') is False
+        assert is_agent_mention(msg, 'resenhazord_bot') is False
 
     def test_empty_text_returns_false(self, mocker):
         msg = mocker.MagicMock()
         msg.text = None
-        assert TelegramAgentRouter.is_agent_mention(msg, 'resenhazord_bot') is False
+        assert is_agent_mention(msg, 'resenhazord_bot') is False
 
     def test_empty_bot_username_returns_false(self, mocker):
         msg = mocker.MagicMock()
         msg.text = 'hello @bot'
-        assert TelegramAgentRouter.is_agent_mention(msg, '') is False
+        assert is_agent_mention(msg, '') is False
 
 
 class TestSafeReact:
     @pytest.mark.anyio
     async def test_reacts_successfully(self, port):
-        await TelegramAgentRouter.safe_react(port, 123, 456)
+        await acknowledge(port, 123, 456)
 
         port.react.assert_called_once_with(123, 456, '\U0001f44d')
 
@@ -232,7 +232,7 @@ class TestSafeReact:
     async def test_react_failure_is_swallowed(self, port):
         port.react.side_effect = Exception('react failed')
 
-        await TelegramAgentRouter.safe_react(port, 123, 456)
+        await acknowledge(port, 123, 456)
 
         port.react.assert_called_once()
 

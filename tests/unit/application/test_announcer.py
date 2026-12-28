@@ -5,7 +5,7 @@ import pytest
 
 from bot.application.announcements.announcement_pace import Pace, SessionLostError
 from bot.application.announcements.announcement_route import AnnouncementRoute
-from bot.application.announcements.announcer import Announcer, NotShownError
+from bot.application.announcements.announcer import Announcer
 from bot.composition.announcements import announcement_stores
 from bot.domain.models.chats.announcement import (
     Announcement,
@@ -301,25 +301,3 @@ class TestAttachment:
         await start(rows)
 
         assert [call.args[1].attachment for call in sender.await_args_list] == [PHOTO]
-
-
-class TestSendTest:
-    @pytest.mark.anyio
-    async def test_goes_to_the_person_and_not_to_a_group(self, start, sender, mocker):
-        person = mocker.AsyncMock(return_value='1')
-        announcer = await start(Rows([]), person)
-
-        await announcer.send_test(Platform.WHATSAPP, '55@s.whatsapp.net', ANNOUNCEMENT)
-
-        chat, notice = person.await_args.args
-        assert (chat, notice.text, notice.attachment) == ('55@s.whatsapp.net', 'Oi', PHOTO)
-        sender.assert_not_awaited()
-
-    @pytest.mark.anyio
-    @pytest.mark.parametrize('platform', [Platform.WHATSAPP, Platform.DISCORD])
-    async def test_tells_when_it_was_not_sent(self, start, mocker, platform):
-        person = mocker.AsyncMock(side_effect=OSError)
-        announcer = await start(Rows([]), person)
-
-        with pytest.raises(NotShownError):
-            await announcer.send_test(platform, '55', ANNOUNCEMENT)

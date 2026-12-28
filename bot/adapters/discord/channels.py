@@ -22,6 +22,17 @@ async def channels(client: discord.Client, known: list[str]) -> dict[str, str]:
     return found
 
 
+async def servers(client: discord.Client, chats: list[str]) -> dict[str, str]:
+    """The server of each channel the bot still sees."""
+    await client.wait_until_ready()
+    seen = {chat: client.get_channel(int(chat)) for chat in chats}
+    return {
+        chat: str(channel.guild.id)
+        for chat, channel in seen.items()
+        if channel is not None and not isinstance(channel, discord.abc.PrivateChannel)
+    }
+
+
 async def leave_guild(client: discord.Client, chat: str) -> None:
     """Leave the whole server. A bot can't leave a single channel."""
     channel = await client.fetch_channel(int(chat))

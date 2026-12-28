@@ -5,6 +5,7 @@ from bot.adapters.telegram.agent_router import TelegramAgentRouter
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.application.commands.command_gate import CommandGate
+from bot.data.platform.telegram import ACK_REACTION
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
 from bot.domain.models.chats.switches import Flag, Switches
@@ -37,7 +38,7 @@ class TestDispatch:
         await handler.handle(port, make_update('/d20'))
 
         port.send_typing.assert_called_once_with(DEFAULT_CHAT_ID)
-        port.react.assert_called_once_with(DEFAULT_CHAT_ID, 1, TelegramAgentRouter.ACK_REACTION)
+        port.react.assert_called_once_with(DEFAULT_CHAT_ID, 1, ACK_REACTION)
         assert any(
             call.args[0].kind == TelegramKind.TEXT and call.args[0].text == 'pong'
             for call in port.send.call_args_list
@@ -258,13 +259,13 @@ class TestPerGroupConfig:
 
     @pytest.mark.anyio
     async def test_admin_scope_stamps_is_admin_in_group(self, handler, port, mocker, registry):
-        port.is_chat_admin.return_value = True
+        port.members.is_admin.return_value = True
         strategy = make_strategy(mocker, messages=[_ok_message()], scope=CommandScope.ADMIN)
         stub_registry(registry, strategy=strategy)
 
         await handler.handle(port, make_update('/config', chat_type=ChatType.GROUP))
 
-        port.is_chat_admin.assert_awaited_once_with(DEFAULT_CHAT_ID, DEFAULT_USER_ID)
+        port.members.is_admin.assert_awaited_once_with(DEFAULT_CHAT_ID, DEFAULT_USER_ID)
         assert strategy.run.call_args.args[0].is_admin is True
 
     @pytest.mark.anyio
@@ -286,7 +287,7 @@ class TestPerGroupConfig:
 
         await handler.handle(port, make_update('/d20', chat_type=ChatType.GROUP))
 
-        port.is_chat_admin.assert_not_called()
+        port.members.is_admin.assert_not_called()
         assert strategy.run.call_args.args[0].is_admin is None
 
 

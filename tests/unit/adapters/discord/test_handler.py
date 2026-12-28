@@ -66,10 +66,8 @@ def handler(bot_core):
 @pytest.fixture
 def port(mocker):
     port = mocker.AsyncMock()
-    port.send_message = mocker.AsyncMock()
-    port.send_followup = mocker.AsyncMock(side_effect=['901', '902', '903'])
+    port.send = mocker.AsyncMock(side_effect=['901', '902', '903'])
     port.defer = mocker.AsyncMock()
-    port.is_deferred = False
     return port
 
 
@@ -108,8 +106,8 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once()
-        call_args = port.send_followup.call_args
+        port.send.assert_called_once()
+        call_args = port.send.call_args
         assert call_args[1]['embed'] is not None
         assert 'Aqui esta sua rolada: 7 🎲' in call_args[1]['embed'].description
 
@@ -127,7 +125,7 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        call_kwargs = port.send_followup.call_args
+        call_kwargs = port.send.call_args
         assert call_kwargs.kwargs['embed'] is not None
         assert call_kwargs.kwargs['file'] is not None
         assert call_kwargs.args[0] is None
@@ -139,7 +137,7 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_message.assert_not_called()
+        port.send.assert_not_called()
         port.defer.assert_not_called()
 
     @pytest.mark.anyio
@@ -149,8 +147,8 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_message.assert_called_once()
-        assert 'reconhecido' in port.send_message.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'reconhecido' in port.send.call_args[0][0]
 
     @pytest.mark.anyio
     async def test_bot_error_sends_user_message(self, handler, port, mocker, registry):
@@ -161,7 +159,7 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once_with('Erro amigavel', embed=None, file=None)
+        port.send.assert_called_once_with('Erro amigavel', embed=None, file=None)
 
     @pytest.mark.anyio
     async def test_generic_error_sends_fallback(self, handler, port, mocker, registry):
@@ -172,8 +170,8 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once()
-        assert 'erro' in port.send_followup.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'erro' in port.send.call_args[0][0]
 
     @pytest.mark.anyio
     async def test_empty_messages_sends_no_response(self, handler, port, mocker, registry):
@@ -183,8 +181,8 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once()
-        assert 'resposta' in port.send_followup.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'resposta' in port.send.call_args[0][0]
 
     @pytest.mark.anyio
     async def test_builds_command_data_correctly(self, handler, port, mocker, registry):
@@ -375,8 +373,8 @@ class TestNsfwAndGroupOnly:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once()
-        assert 'NSFW' in port.send_followup.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'NSFW' in port.send.call_args[0][0]
 
     @pytest.mark.anyio
     async def test_nsfw_in_sfw_channel_counts_a_rejection(self, handler, port, mocker, registry):
@@ -415,8 +413,8 @@ class TestNsfwAndGroupOnly:
 
         await handler.handle(port, interaction)
 
-        port.send_message.assert_called_once()
-        assert 'servidores' in port.send_message.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'servidores' in port.send.call_args[0][0]
         strategy.run.assert_not_called()
 
 
@@ -555,7 +553,7 @@ class TestPerGroupConfig:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_awaited_once_with(COMMAND_OFF_IN_CHAT)
+        port.send.assert_awaited_once_with(COMMAND_OFF_IN_CHAT)
         strategy.run.assert_not_called()
 
     @pytest.mark.anyio
@@ -571,7 +569,7 @@ class TestPerGroupConfig:
 
         await handler.handle(port, make_interaction(mocker))
 
-        port.send_followup.assert_not_called()
+        port.send.assert_not_called()
         port.dismiss.assert_awaited_once_with()
         strategy.run.assert_not_called()
 
@@ -637,7 +635,7 @@ class TestScopeGating:
 
         await handler.handle(port, make_interaction(mocker, command_name='dev'))
 
-        port.send_followup.assert_awaited_once_with(self.DEV_ONLY)
+        port.send.assert_awaited_once_with(self.DEV_ONLY)
         strategy.run.assert_not_called()
 
     @pytest.mark.anyio
@@ -648,7 +646,7 @@ class TestScopeGating:
 
         await handler.handle(port, make_interaction(mocker))
 
-        port.send_followup.assert_awaited_once_with(self.DISABLED)
+        port.send.assert_awaited_once_with(self.DISABLED)
         strategy.run.assert_not_called()
 
     @pytest.mark.anyio

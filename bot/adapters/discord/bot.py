@@ -8,17 +8,13 @@ import structlog
 from discord import app_commands
 
 from bot.adapters.discord.agent_router import DiscordAgentRouter
-from bot.adapters.discord.announcements import DiscordAnnouncements
-from bot.adapters.discord.channels import channels, leave_guild
 from bot.adapters.discord.guild_welcome import DiscordGuildWelcome
 from bot.adapters.discord.handler import DiscordInteractionHandler
-from bot.adapters.discord.member_standing import group_name, standing
 from bot.adapters.discord.renderer import DiscordResponseRenderer
 from bot.adapters.discord.slash_register import DiscordSlashRegistrar
 from bot.application.chats.chat_directory import ChatDirectory
 from bot.application.commands.bot_core import BotCore
 from bot.domain.models.command.config import Platform
-from bot.domain.models.people.member_session import MemberRole
 from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 
 logger = structlog.get_logger()
@@ -45,10 +41,12 @@ class DiscordBot:
         self._connection: asyncio.Task[None] | None = None
         self._setup_events()
 
-    def register_commands(self) -> None:
-        self._registrar.register_all()
+    @property
+    def client(self) -> discord.Client:
+        return self._client
 
     async def start(self, token: str) -> None:
+        self._registrar.register_all()
         try:
             await self._client.login(token)
         except BaseException as error:
@@ -62,21 +60,6 @@ class DiscordBot:
         await self._client.close()
         if self._connection is not None:
             self._connection.cancel()
-
-    async def standing(self, chat: str, person: str) -> MemberRole | None:
-        return await standing(self._client, chat, person)
-
-    async def group_name(self, chat: str) -> str | None:
-        return await group_name(self._client, chat)
-
-    async def channels(self, known: list[str]) -> dict[str, str]:
-        return await channels(self._client, known)
-
-    async def leave(self, chat: str) -> None:
-        await leave_guild(self._client, chat)
-
-    def announcements(self) -> DiscordAnnouncements:
-        return DiscordAnnouncements(self._client)
 
     async def _stay_connected(self) -> None:
         # discord.py reconnects by itself, but dies when the first handshake fails.

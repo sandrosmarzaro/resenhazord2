@@ -9,12 +9,12 @@ from bot.application.announcements.announcement_audience import (
     AnnouncementAudience,
     AudienceUnavailableError,
 )
-from bot.application.announcements.announcement_route import AnnouncementRoute
-from bot.application.announcements.announcements import (
+from bot.application.announcements.announcement_launcher import (
     AnnouncementNotSentError,
-    Announcements,
     NobodyToTellError,
 )
+from bot.application.announcements.announcement_route import AnnouncementRoute
+from bot.application.announcements.announcements import Announcements
 from bot.application.announcements.announcer import Announcer
 from bot.composition.announcements import announcement_stores
 from bot.domain.models.chats.announcement import Announcement, AnnouncementStatus, Target
@@ -74,7 +74,7 @@ def announcer(mocker):
 @pytest.fixture
 def announcements(mocker, stores, groups, servers, announcer):
     announcements = Announcements(stores, AnnouncementAudience(groups), announcer)
-    route = mocker.Mock(AnnouncementRoute)
+    route = AnnouncementRoute(mocker.Mock(), mocker.Mock(), mocker.Mock(), mocker.Mock())
     announcements.register(Platform.WHATSAPP, route)
     announcements.register(Platform.DISCORD, route, servers)
     return announcements
@@ -107,7 +107,7 @@ class TestAudience:
 class TestSend:
     @pytest.mark.anyio
     async def test_a_draft_starts_with_its_audience(self, announcements, stores, announcer):
-        await announcements.send('owner', ID)
+        await announcements.launcher.send('owner', ID)
 
         actor, draft, targets = stores.starts.send.await_args.args
         assert (actor, draft) == ('owner', DRAFT)
@@ -120,7 +120,7 @@ class TestSend:
     ):
         stores.reader.find.return_value = Announcement(ID, 'Oi', (), AnnouncementStatus.STOPPED)
 
-        await announcements.send('owner', ID)
+        await announcements.launcher.send('owner', ID)
 
         stores.starts.resume.assert_awaited_once_with('owner', ID)
         stores.starts.send.assert_not_awaited()
@@ -134,7 +134,7 @@ class TestSend:
         stores.reader.find.return_value = found
 
         with pytest.raises(AnnouncementNotSentError):
-            await announcements.send('owner', ID)
+            await announcements.launcher.send('owner', ID)
 
         announcer.wake.assert_not_called()
 
@@ -144,7 +144,7 @@ class TestSend:
         groups.groups.return_value = []
 
         with pytest.raises(NobodyToTellError):
-            await announcements.send('owner', ID)
+            await announcements.launcher.send('owner', ID)
 
         stores.starts.send.assert_not_awaited()
 
@@ -198,7 +198,7 @@ class TestSchedule:
                 one.id: one for answer in answers if isinstance(answer, list) for one in answer
             }
             stores.reader.find.side_effect = known.get
-            tasks.append(asyncio.create_task(announcements.run()))
+            tasks.append(asyncio.create_task(announcements.calendar.run()))
             await asyncio.wait_for(happened.wait(), 2)
 
         yield start
@@ -249,10 +249,10 @@ class TestSchedule:
             return answers.pop(0) if answers else []
 
         stores.reader.scheduled.side_effect = answer
-        running = asyncio.create_task(announcements.run())
+        running = asyncio.create_task(announcements.calendar.run())
         await asyncio.wait_for(listed.wait(), 2)
 
-        await announcements.schedule('owner', ID, due.scheduled_for)
+        await announcements.calendar.schedule('owner', ID, due.scheduled_for)
         await asyncio.wait_for(happened.wait(), 2)
         running.cancel()
 

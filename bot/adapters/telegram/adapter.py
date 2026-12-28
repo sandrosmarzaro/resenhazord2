@@ -3,20 +3,14 @@ from contextlib import contextmanager
 from io import BytesIO
 from typing import Any, ClassVar
 
-from telegram import Bot, ChatMemberRestricted, InputFile, ReactionTypeEmoji
-from telegram.constants import ChatAction, ChatMemberStatus, ParseMode
+from telegram import Bot, InputFile, ReactionTypeEmoji
+from telegram.constants import ChatAction, ParseMode
 
-from bot.domain.models.people.member_session import MemberRole
+from bot.adapters.telegram.members import TelegramMembers
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound
 
 
 class TelegramBotAdapter:
-    _ADMIN_STATUSES: ClassVar[frozenset[str]] = frozenset(
-        {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER}
-    )
-    _GONE_STATUSES: ClassVar[frozenset[str]] = frozenset(
-        {ChatMemberStatus.LEFT, ChatMemberStatus.BANNED}
-    )
     _MEDIA_KWARG: ClassVar[frozendict[TelegramKind, str]] = frozendict(
         {
             TelegramKind.PHOTO: 'photo',
@@ -31,6 +25,7 @@ class TelegramBotAdapter:
 
     def __init__(self, bot: Bot) -> None:
         self._bot = bot
+        self.members = TelegramMembers(bot)
 
     async def send(self, outbound: TelegramOutbound) -> str:
         # The id is what a later ,bug quoting this message finds the command by.
@@ -50,20 +45,6 @@ class TelegramBotAdapter:
         await self._bot.set_message_reaction(
             chat_id=chat_id, message_id=message_id, reaction=[ReactionTypeEmoji(emoji=emoji)]
         )
-
-    async def is_chat_admin(self, chat_id: int, user_id: int) -> bool:
-        member = await self._bot.get_chat_member(chat_id, user_id)
-        return member.status in self._ADMIN_STATUSES
-
-    async def standing(self, chat: str, person: str) -> MemberRole | None:
-        member = await self._bot.get_chat_member(int(chat), int(person))
-        if member.status in self._ADMIN_STATUSES:
-            return MemberRole.ADMIN
-        # Someone restricted may still be in the group, or may have left it that way.
-        outside = isinstance(member, ChatMemberRestricted) and not member.is_member
-        if outside or member.status in self._GONE_STATUSES:
-            return None
-        return MemberRole.MEMBER
 
     async def _send_media(self, outbound: TelegramOutbound) -> str:
         method = getattr(self._bot, f'send_{outbound.kind.value}')

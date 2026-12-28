@@ -21,21 +21,16 @@ def adapter(interaction):
     return DiscordInteractionAdapter(interaction)
 
 
-class TestIsDeferred:
-    def test_starts_false(self, adapter):
-        assert adapter.is_deferred is False
-
+class TestSend:
     @pytest.mark.anyio
-    async def test_true_after_defer(self, adapter):
-        await adapter.defer()
+    async def test_returns_the_id_of_the_first_answer(self, adapter, interaction):
+        interaction.response.send_message.return_value.message_id = 77
 
-        assert adapter.is_deferred is True
+        assert await adapter.send('hello') == '77'
 
-
-class TestSendMessage:
     @pytest.mark.anyio
     async def test_text_only(self, adapter, interaction):
-        await adapter.send_message('hello')
+        await adapter.send('hello')
 
         interaction.response.send_message.assert_called_once_with(content='hello')
 
@@ -43,7 +38,7 @@ class TestSendMessage:
     async def test_embed_only(self, adapter, interaction):
         embed = discord.Embed(description='test')
 
-        await adapter.send_message(embed=embed)
+        await adapter.send(embed=embed)
 
         interaction.response.send_message.assert_called_once_with(embed=embed)
 
@@ -51,7 +46,7 @@ class TestSendMessage:
     async def test_file_only(self, adapter, interaction, mocker):
         file = mocker.MagicMock(spec=discord.File)
 
-        await adapter.send_message(file=file)
+        await adapter.send(file=file)
 
         interaction.response.send_message.assert_called_once_with(file=file)
 
@@ -60,7 +55,7 @@ class TestSendMessage:
         embed = discord.Embed()
         file = mocker.MagicMock(spec=discord.File)
 
-        await adapter.send_message('text', embed=embed, file=file)
+        await adapter.send('text', embed=embed, file=file)
 
         interaction.response.send_message.assert_called_once_with(
             content='text', embed=embed, file=file
@@ -70,7 +65,7 @@ class TestSendMessage:
     async def test_deferred_routes_to_followup(self, adapter, interaction):
         await adapter.defer()
 
-        await adapter.send_message('follow up')
+        await adapter.send('follow up')
 
         interaction.response.send_message.assert_not_called()
         interaction.followup.send.assert_called_once_with(content='follow up', wait=True)
@@ -94,30 +89,36 @@ class TestDismiss:
         interaction.delete_original_response.assert_awaited_once_with()
 
 
-class TestSendFollowup:
+class TestSendAfterDefer:
     @pytest.mark.anyio
     async def test_returns_the_id_of_the_message_it_sent(self, adapter):
-        assert await adapter.send_followup('follow up text') == '1234567890'
+        await adapter.defer()
+
+        assert await adapter.send('follow up text') == '1234567890'
 
     @pytest.mark.anyio
     async def test_text_only(self, adapter, interaction):
-        await adapter.send_followup('follow up text')
+        await adapter.defer()
+
+        await adapter.send('follow up text')
 
         interaction.followup.send.assert_called_once_with(content='follow up text', wait=True)
 
     @pytest.mark.anyio
     async def test_embed_only(self, adapter, interaction):
         embed = discord.Embed(description='test')
+        await adapter.defer()
 
-        await adapter.send_followup(embed=embed)
+        await adapter.send(embed=embed)
 
         interaction.followup.send.assert_called_once_with(embed=embed, wait=True)
 
     @pytest.mark.anyio
     async def test_file_only(self, adapter, interaction, mocker):
         file = mocker.MagicMock(spec=discord.File)
+        await adapter.defer()
 
-        await adapter.send_followup(file=file)
+        await adapter.send(file=file)
 
         interaction.followup.send.assert_called_once_with(file=file, wait=True)
 
@@ -125,8 +126,9 @@ class TestSendFollowup:
     async def test_all_three(self, adapter, interaction, mocker):
         embed = discord.Embed()
         file = mocker.MagicMock(spec=discord.File)
+        await adapter.defer()
 
-        await adapter.send_followup('text', embed=embed, file=file)
+        await adapter.send('text', embed=embed, file=file)
 
         interaction.followup.send.assert_called_once_with(
             content='text', embed=embed, file=file, wait=True
@@ -138,7 +140,7 @@ class TestEphemeral:
     async def test_only_the_person_sees_the_replies(self, adapter, interaction):
         await adapter.defer(ephemeral=True)
 
-        await adapter.send_followup('segredo')
+        await adapter.send('segredo')
 
         interaction.response.defer.assert_awaited_once_with(ephemeral=True)
         interaction.followup.send.assert_awaited_once_with(
