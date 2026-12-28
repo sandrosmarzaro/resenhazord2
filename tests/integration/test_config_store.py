@@ -302,3 +302,10 @@ class TestConcurrentWrites:
 
             config = await store.load('whatsapp', '120@g.us')
             assert config.overrides == {}
+
+
+class TestUnknownChange:
+    @pytest.mark.anyio
+    async def test_is_refused(self, store):
+        with pytest.raises(NotImplementedError):
+            await store.apply(group_key(), object())

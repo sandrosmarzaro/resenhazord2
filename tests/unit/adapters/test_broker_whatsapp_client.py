@@ -56,6 +56,21 @@ class TestFireAndForgetWrites:
         assert action['method'] == 'update_profile_picture'
         assert action['image'] == base64.b64encode(b'\x01\x02').decode()
 
+    @pytest.mark.anyio
+    @pytest.mark.parametrize('part', ['subject', 'description'])
+    async def test_a_change_of_the_group_text_publishes_action(self, part):
+        broker = MockBrokerPort()
+        profile = broker_whatsapp(broker, broker).profile
+        changes = {
+            'subject': profile.group_update_subject,
+            'description': profile.group_update_description,
+        }
+
+        await changes[part]('g@g.us', 'Resenha')
+
+        method = f'group_update_{part}'
+        assert _action(broker) == {'method': method, 'jid': 'g@g.us', part: 'Resenha'}
+
 
 class TestOnWhatsApp:
     @pytest.fixture
