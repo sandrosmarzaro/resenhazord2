@@ -57,56 +57,6 @@
         ]
       }
     },
-    "/v1/ops/traffic": {
-      "get": {
-        "summary": "Read Traffic",
-        "operationId": "read_traffic_v1_ops_traffic_get",
-        "security": [
-          {
-            "Owner": []
-          },
-          {
-            "Staff": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "days",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 7,
-              "minimum": 1,
-              "default": 7,
-              "title": "Days"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Traffic"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/ops/dlq": {
       "get": {
         "summary": "List Dead Letters",
@@ -1204,146 +1154,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WebChatAnswer"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/usage/map": {
-      "get": {
-        "summary": "Read Map",
-        "description": "An empty country is the commands from nobody knows where.",
-        "operationId": "read_map_v1_usage_map_get",
-        "security": [
-          {
-            "Owner": []
-          },
-          {
-            "Staff": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "days",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 366,
-              "minimum": 1,
-              "default": 30,
-              "title": "Days"
-            }
-          },
-          {
-            "name": "platform",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 16
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Platform"
-            }
-          },
-          {
-            "name": "country",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 3
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Country"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UsageMap"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/usage/visitors": {
-      "get": {
-        "summary": "Read Visitors",
-        "description": "Only for the owner: it lists network addresses.",
-        "operationId": "read_visitors_v1_usage_visitors_get",
-        "security": [
-          {
-            "Owner": []
-          },
-          {
-            "Staff": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "days",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 90,
-              "minimum": 1,
-              "default": 30,
-              "title": "Days"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Visitor"
-                  },
-                  "title": "Response Read Visitors V1 Usage Visitors Get"
                 }
               }
             }
@@ -3376,57 +3186,6 @@
         ],
         "title": "BlockKind"
       },
-      "Blocked": {
-        "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "capped": {
-            "type": "boolean",
-            "title": "Capped"
-          },
-          "paths": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Paths"
-          },
-          "countries": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Countries"
-          },
-          "networks": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Networks"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Sources"
-          }
-        },
-        "type": "object",
-        "required": [
-          "total",
-          "capped",
-          "paths",
-          "countries",
-          "networks",
-          "sources"
-        ],
-        "title": "Blocked",
-        "description": "What the firewall stopped before it reached anything."
-      },
       "Category": {
         "type": "string",
         "enum": [
@@ -3962,29 +3721,6 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
-      "HourTally": {
-        "properties": {
-          "command": {
-            "type": "string",
-            "title": "Command"
-          },
-          "hour": {
-            "type": "integer",
-            "title": "Hour"
-          },
-          "count": {
-            "type": "integer",
-            "title": "Count"
-          }
-        },
-        "type": "object",
-        "required": [
-          "command",
-          "hour",
-          "count"
-        ],
-        "title": "HourTally"
-      },
       "LetterAction": {
         "type": "string",
         "enum": [
@@ -4273,7 +4009,6 @@
           "blocks",
           "devs",
           "health",
-          "usage",
           "chats",
           "announcements"
         ],
@@ -4347,68 +4082,6 @@
           "policy"
         ],
         "title": "PolicyBody"
-      },
-      "Probes": {
-        "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "paths": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Paths"
-          },
-          "countries": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Countries"
-          },
-          "regions": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Regions"
-          },
-          "networks": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Networks"
-          },
-          "addresses": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Addresses"
-          },
-          "user_agents": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "User Agents"
-          }
-        },
-        "type": "object",
-        "required": [
-          "total",
-          "paths",
-          "countries",
-          "regions",
-          "networks",
-          "addresses",
-          "user_agents"
-        ],
-        "title": "Probes",
-        "description": "Who asked for the paths only scanners want (ADR 0018)."
       },
       "ScheduleBody": {
         "properties": {
@@ -4541,54 +4214,6 @@
         ],
         "title": "Tally"
       },
-      "Traffic": {
-        "properties": {
-          "probes": {
-            "$ref": "#/components/schemas/Probes"
-          },
-          "blocked": {
-            "$ref": "#/components/schemas/Blocked"
-          },
-          "visitors": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Visitors"
-          }
-        },
-        "type": "object",
-        "required": [
-          "probes",
-          "blocked",
-          "visitors"
-        ],
-        "title": "Traffic"
-      },
-      "UsageMap": {
-        "properties": {
-          "hours": {
-            "items": {
-              "$ref": "#/components/schemas/HourTally"
-            },
-            "type": "array",
-            "title": "Hours"
-          },
-          "countries": {
-            "items": {
-              "$ref": "#/components/schemas/Tally"
-            },
-            "type": "array",
-            "title": "Countries"
-          }
-        },
-        "type": "object",
-        "required": [
-          "hours",
-          "countries"
-        ],
-        "title": "UsageMap"
-      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -4628,35 +4253,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "Visitor": {
-        "properties": {
-          "address": {
-            "type": "string",
-            "title": "Address"
-          },
-          "asked": {
-            "type": "integer",
-            "title": "Asked"
-          },
-          "refused": {
-            "type": "integer",
-            "title": "Refused"
-          },
-          "last_hour": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Last Hour"
-          }
-        },
-        "type": "object",
-        "required": [
-          "address",
-          "asked",
-          "refused",
-          "last_hour"
-        ],
-        "title": "Visitor"
       },
       "VisitorCheck": {
         "properties": {

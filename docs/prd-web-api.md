@@ -137,7 +137,6 @@ Each is added in the phase whose screen needs it.
 | Curation | `GET /v1/curation/items`, `POST /v1/curation/items/{id}/approve` (optional corrected `command`), `DELETE /v1/curation/items/{id}` | owner `curation` |
 | Stats | `GET /v1/stats?days=` (all time without it) | member |
 | Public ranking | `GET /v1/public/ranking` | none |
-| Probes and visitors | `GET /v1/ops/traffic?days=` | owner `ops` |
 | Dead letters | `GET /v1/ops/dlq`, `POST /v1/ops/dlq/actions` | owner `ops` |
 
 The chat always comes from the token, never from the path. `POST /v1/auth/group` changes the
@@ -307,6 +306,8 @@ The look and the components are in [design-system.md](./design-system.md).
    `web/dist/`.
 4. **Probes and visitors.** The decoy Worker with its first paths, `/v1/ops/traffic` and
    the owner screen. It comes early because the data only starts when it ships.
+   Since 2026-12-28 the [access dashboard](observability-dashboards.md#the-access-dashboard) in Grafana
+   has these numbers, and the route and the screen are gone.
 5. **Config.** Extract the togglable-commands service, add the config routes and
    screen, with dev access and blocked members.
 6. **Re-pair.** The session events (consumers first), the pairing-code flow on the
@@ -347,7 +348,6 @@ The look and the components are in [design-system.md](./design-system.md).
 | `JWT_SECRET`, `WEB_ORIGIN`, `OWNER_EMAILS` | core `.env` |
 | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | core `.env` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | core `.env` |
-| `CLOUDFLARE_ANALYTICS_TOKEN` (read-only analytics), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` | core `.env` |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` | core `.env` |
 | `BOT_PHONE_NUMBER` | edge `.env` |
 | `CLOUDFLARE_API_TOKEN` for Pages and Worker deploys | GitHub Actions secret |

@@ -6,16 +6,53 @@ from the live Alloy pipeline, not guessed.
 
 ## Import the dashboard
 
-An importable dashboard covering every signal below lives at
-[`observability/grafana/resenhazord2-dashboard.json`](../observability/grafana/resenhazord2-dashboard.json)
-(RED by outcome, p50/p95 latency, retries/DLQ, host memory/CPU/swap/load, agent
-natural-language → command mapping).
+The dashboard is
+[`observability/grafana/resenhazord2-dashboard.json`](../observability/grafana/resenhazord2-dashboard.json),
+in Portuguese and with 16 cards. From top to bottom they answer: is it up, how much is it used, what
+broke, how long does each command take, and how are the machines.
 
-Grafana → Dashboards → New → **Import** → upload the JSON → pick your Grafana Cloud
-Prometheus data source when prompted. It's a starter — refine panels in the UI. If a
-panel shows **"No data"**, confirm the metric name in Grafana's metric browser: OTLP→
-Prometheus naming can vary slightly by Grafana version, and the queries here use the
-names captured from Alloy (see the table below). The alerts are versioned too (below).
+Grafana → Dashboards → New → **Import** → upload the JSON → pick the Grafana Cloud Prometheus and
+Loki data sources when prompted.
+
+Three facts shape it:
+
+- **About 130 commands run in two weeks.** A `rate(...[5m])` is empty or zero almost all the time, so
+  every card counts over the range picked at the top of the page, 7 days by default.
+- **The counts come from the logs.** Each run writes one `command_completed`
+  ([log-events.md](log-events.md)) with its command, outcome, error and exact duration. Metrics serve
+  the machines and the processes.
+- **The free plan keeps 14 days** of metrics and of logs. A longer range shows the same 14 days.
+
+### Adaptive Metrics drops labels
+
+Grafana Cloud aggregates the metrics it thinks nobody queries, and the labels it drops stop working
+as filters. The query then comes back empty, with no error on the card. On 2026-12-28 the
+`traces_span_metrics_duration_milliseconds_*` series had lost `span_kind`, `status_code` and
+`command_outcome`, and `_count` and `_sum` had lost `span_name` too. That emptied the cards of latency
+by integration and the latency SLO, whose two alerts could no longer fire. To count runs, use the
+bucket `le="+Inf"`, which keeps `span_name` and `command_name`. When a query comes back empty, run it
+without the aggregation: the answer names the labels that are gone.
+
+## The access dashboard
+
+[`observability/grafana/access-dashboard.json`](../observability/grafana/access-dashboard.json) shows who
+visits the site, what the decoys caught, what Cloudflare blocked, and when each command runs. It
+replaced the panel's **Acessos** and **Uso** screens. The import asks for two data sources and for
+Cloudflare's account and zone ids, which are on the domain's **Overview** page:
+
+| Data source | Reads | Set up |
+|---|---|---|
+| Infinity | Cloudflare's GraphQL and Analytics Engine APIs | bearer token ([cloudflare.md](cloudflare.md#the-token-of-the-access-dashboard)), allowed host `https://api.cloudflare.com` |
+| PostgreSQL | `command_moment` and `chat_visit` in Neon | TLS `require`, no idle connections |
+
+- **It never refreshes by itself.** A refresh every few minutes would keep Neon awake and spend its
+  free hours.
+- **How far back it goes:** Cloudflare answers up to 30 days, the decoys are kept for three months, the
+  chat's visitors for 90 days and the commands forever. With more than 30 days chosen, the cards of
+  visits and of blocked requests give an error.
+- **Cloudflare samples long ranges.** Over 30 days it listed 21 of 203 blocked requests. Each one comes
+  with its `sampleInterval`, how many it stands for, so the cards add that up and don't count rows.
+- **It shows network addresses**, so its link is for the owner only and it is never made public.
 
 ## Metric reference
 
@@ -57,7 +94,9 @@ the enclosing `command.handle` span for trace-level correlation); all of these c
 (Alloy's built-in node_exporter) or `instance="edge"` (the edge node-exporter, see
 [Edge host metrics](#edge-host-metrics)), so every host panel and alert covers both nodes.
 
-## Panels
+## Queries
+
+For Explore. The cards of the dashboard use other queries, which are in its JSON.
 
 ### RED — command throughput (by outcome)
 ```promql
@@ -280,7 +319,7 @@ templates with `missingkey=invalid`, so a bare `$values.A.Value` fails to expand
 
 ### SLOs and burn rate
 
-Two SLOs over 30 days, both on `command.run`, so every platform counts:
+Two SLOs, both on `command.run`, so every platform counts:
 
 - **Availability, 95%.** A bad run is one whose span has `STATUS_CODE_ERROR`: an external
   or unexpected failure. A `bot_error` (bad argument, group-only command in a DM) is the

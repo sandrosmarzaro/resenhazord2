@@ -71,17 +71,16 @@ Until both secrets exist, the decoy answers 404 to `/.env`.
 
 An alert means that someone read the file and tried the keys. It can take up to 30 minutes.
 
-## Left to turn on the traffic screen
+## The token of the access dashboard
 
-The owner's `/ops/access` page needs a token of its own, which only reads. Until the core
-has it, the page says so.
+Grafana reads the probes, the blocked requests and the visits from Cloudflare
+([dashboards](observability-dashboards.md#the-access-dashboard)) with the token
+`resenhazord-analytics-read`. It has **Account > Account Analytics > Read** (the owner's account) and
+**Zone > Analytics > Read** (only `smarzaro.dev`).
 
-1. In **My Profile > API Tokens**, create a custom token with **Account > Account Analytics >
-   Read** (the owner's account) and **Zone > Analytics > Read** (only `smarzaro.dev`). Limit it
-   to the core's public IP under **Client IP Address Filtering**.
-2. In the core's `.env`, set `CLOUDFLARE_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
-   `CLOUDFLARE_ZONE_ID`. Both ids are on the domain's **Overview** page.
-3. Recreate the bot: `docker compose -f compose.core.yml up -d bot`.
+**Client IP Address Filtering** allows only the addresses Grafana Cloud queries from, listed under
+`grafana` in `https://allowlists.prod-sa-east-1.grafana.net/v1/`. If they change, Cloudflare answers
+401 to every card, although Grafana's test of the connection still passes.
 
 ## Left to turn on the chat
 

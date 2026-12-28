@@ -19,7 +19,7 @@ from bot.composition.announcements import announcement_service
 from bot.composition.commands import register_all_commands
 from bot.composition.discord import connect_discord
 from bot.composition.media import media_links, media_spool, sweep_media
-from bot.composition.panel import member_auth, owner_auth, owner_contact, traffic_report, web_chat
+from bot.composition.panel import member_auth, owner_auth, owner_contact, web_chat
 from bot.composition.runtime import Runtime
 from bot.composition.telegram import connect_telegram
 from bot.composition.usage import health_log, usage_copies, usage_report
@@ -96,7 +96,6 @@ def _open_routes(state: State, settings: Settings, runtime: Runtime) -> None:
     state.owner_contact = owner_contact(settings)
     state.member_auth = member_auth(settings, core)
     state.web_chat = web_chat(settings, core)
-    state.traffic_report = traffic_report(settings)
     state.usage_report = usage_report(settings, core.registry)
     state.chat_settings = core.chat_settings
     state.group_names = core.group_names
