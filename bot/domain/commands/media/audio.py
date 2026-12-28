@@ -31,6 +31,7 @@ class AudioCommand(Command):
     def config(self) -> CommandConfig:
         return CommandConfig(
             name='áudio',
+            aliases=['audio'],
             options=[OptionDef(name='lang', pattern=r'[A-Za-z]{2}-[A-Za-z]{2}')],
             flags=[Flag.DM],
             args=ArgType.OPTIONAL,

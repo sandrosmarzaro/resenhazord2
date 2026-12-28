@@ -40,6 +40,7 @@ class AnnouncementsCommand(Command):
     def config(self) -> CommandConfig:
         return CommandConfig(
             name='avisos',
+            aliases=['announcements'],
             args=ArgType.OPTIONAL,
             args_label='on ou off, no privado',
             category=Category.OTHER,
