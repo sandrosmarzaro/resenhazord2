@@ -508,7 +508,18 @@
         "defaults": {
           "noValue": "0",
           "unit": "short",
-          "decimals": 0
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "–"
+                }
+              }
+            }
+          ]
         },
         "overrides": [
           {
