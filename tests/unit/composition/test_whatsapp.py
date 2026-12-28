@@ -6,10 +6,11 @@ from redis.asyncio import Redis
 from bot.application.chats.people import People
 from bot.composition import whatsapp
 from bot.composition.runtime import Runtime
+from bot.domain.commands.fun.oi import OiCommand
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.member_session import MemberRole
 from bot.infrastructure.agent.agent_rate_limiter import AgentRateLimiter
-from bot.infrastructure.broker.broker import BrokerConnectionError
+from bot.infrastructure.broker.broker_links import BrokerConnectionError
 from bot.infrastructure.broker.command_inbox import RedisCommandInbox
 from bot.infrastructure.outside.media_links import MediaLinks
 
@@ -19,9 +20,13 @@ def anyio_backend():
     return 'asyncio'
 
 
+def _core(mocker, *commands):
+    return mocker.Mock(registry=mocker.Mock(commands=commands))
+
+
 def _runtime(mocker, **parts) -> Runtime:
-    unused = {name: mocker.Mock() for name in ('core', 'chats', 'announcements')}
-    return Runtime(**{**unused, 'people': People(), **parts})
+    unused = {name: mocker.Mock() for name in ('chats', 'announcements')}
+    return Runtime(**{**unused, 'core': _core(mocker), 'people': People(), **parts})
 
 
 class TestConnect:
@@ -71,14 +76,14 @@ class TestConnect:
         self, settings, mocker, broker, consumers
     ):
         command_consumer, group_consumer = consumers
-        client = mocker.patch.object(whatsapp, 'BrokerWhatsAppClient')
-        core = mocker.Mock()
-
+        client = mocker.patch.object(whatsapp, 'broker_whatsapp')
+        command = OiCommand()
+        core = _core(mocker, command)
         people = People()
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core, people=people))
 
-        core.registry.set_whatsapp.assert_called_once_with(client.return_value)
+        assert command.whatsapp is client.return_value
         assert people.whatsapp is client.return_value
         command_consumer.return_value.start.assert_awaited_once_with()
         group_consumer.return_value.start.assert_awaited_once_with()
@@ -87,10 +92,10 @@ class TestConnect:
     async def test_answers_who_is_admin_through_the_gateway(
         self, settings, mocker, broker, consumers
     ):
-        client = mocker.patch.object(whatsapp, 'BrokerWhatsAppClient').return_value
+        client = mocker.patch.object(whatsapp, 'broker_whatsapp').return_value
         admin = {'id': '5511@s.whatsapp.net', 'admin': 'admin'}
-        client.group_metadata = mocker.AsyncMock(return_value={'participants': [admin]})
-        core = mocker.Mock()
+        client.lookups.group_metadata = mocker.AsyncMock(return_value={'participants': [admin]})
+        core = _core(mocker)
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core))
 
@@ -101,9 +106,9 @@ class TestConnect:
 
     @pytest.mark.anyio
     async def test_names_the_groups_through_the_gateway(self, settings, mocker, broker, consumers):
-        client = mocker.patch.object(whatsapp, 'BrokerWhatsAppClient').return_value
-        client.group_metadata = mocker.AsyncMock(return_value={'subject': 'Resenha'})
-        core = mocker.Mock()
+        client = mocker.patch.object(whatsapp, 'broker_whatsapp').return_value
+        client.lookups.group_metadata = mocker.AsyncMock(return_value={'subject': 'Resenha'})
+        core = _core(mocker)
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core))
 
@@ -115,8 +120,10 @@ class TestConnect:
     async def test_lists_and_leaves_the_groups_through_the_gateway(
         self, settings, mocker, broker, consumers
     ):
-        client = mocker.patch.object(whatsapp, 'BrokerWhatsAppClient').return_value
-        client.group_list = mocker.AsyncMock(return_value=[{'id': '1@g.us', 'subject': 'Bola'}])
+        client = mocker.patch.object(whatsapp, 'broker_whatsapp').return_value
+        client.lookups.group_list = mocker.AsyncMock(
+            return_value=[{'id': '1@g.us', 'subject': 'Bola'}]
+        )
         chats = mocker.Mock()
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, chats=chats))
@@ -124,7 +131,7 @@ class TestConnect:
         platform, lister, leaver = chats.register.call_args.args
         assert platform is Platform.WHATSAPP
         assert await lister([]) == {'1@g.us': 'Bola'}
-        assert leaver is client.group_leave
+        assert leaver is client.actions.group_leave
 
     @pytest.mark.anyio
     async def test_handler_runs_the_agent_throttled_by_redis(
@@ -134,19 +141,22 @@ class TestConnect:
         from_url = mocker.patch.object(AgentRateLimiter, 'from_url')
         throttled = mocker.patch.object(whatsapp, 'ThrottledAgent')
         handler = mocker.patch.object(whatsapp, 'CommandHandler')
-        core = mocker.Mock()
+        devs = mocker.patch.object(whatsapp, 'MongoDevCheck')
+        core = _core(mocker)
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core))
 
         from_url.assert_called_once_with('redis://cache')
         throttled.assert_called_once_with(core.agent, from_url.return_value)
-        handler.assert_called_once_with(core.registry, throttled.return_value, core.config)
+        handler.assert_called_once_with(
+            core.registry, throttled.return_value, core.config, devs.return_value
+        )
 
     @pytest.mark.anyio
     async def test_agent_runs_unthrottled_without_redis(self, settings, mocker, broker, consumers):
         mocker.patch.object(settings, 'redis_url', '')
         throttled = mocker.patch.object(whatsapp, 'ThrottledAgent')
-        core = mocker.Mock()
+        core = _core(mocker)
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core))
 
@@ -161,13 +171,13 @@ class TestConnect:
         from_url = mocker.patch.object(RedisCommandInbox, 'from_url')
         handler = mocker.patch.object(whatsapp, 'CommandHandler')
 
-        core = mocker.Mock()
+        core = _core(mocker)
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core))
 
         from_url.assert_called_once_with('redis://cache')
         command_consumer.assert_called_once_with(
-            broker,
+            broker.messages,
             handler.return_value,
             core.executions,
             inbox=from_url.return_value,
@@ -182,12 +192,12 @@ class TestConnect:
         mocker.patch.object(settings, 'redis_url', '')
         handler = mocker.patch.object(whatsapp, 'CommandHandler')
 
-        core = mocker.Mock()
+        core = _core(mocker)
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core))
 
         command_consumer.assert_called_once_with(
-            broker, handler.return_value, core.executions, inbox=None, media_links=None
+            broker.messages, handler.return_value, core.executions, inbox=None, media_links=None
         )
 
     @pytest.mark.anyio
@@ -199,12 +209,12 @@ class TestConnect:
         handler = mocker.patch.object(whatsapp, 'CommandHandler')
         links = mocker.Mock(spec=MediaLinks)
 
-        core = mocker.Mock()
+        core = _core(mocker)
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker, core=core, media_links=links))
 
         command_consumer.assert_called_once_with(
-            broker, handler.return_value, core.executions, inbox=None, media_links=links
+            broker.messages, handler.return_value, core.executions, inbox=None, media_links=links
         )
 
     @pytest.mark.anyio
@@ -213,7 +223,7 @@ class TestConnect:
     ):
         mocker.patch.object(settings, 'redis_url', 'redis://cache')
         from_url = mocker.patch.object(Redis, 'from_url')
-        client = mocker.patch.object(whatsapp, 'BrokerWhatsAppClient')
+        client = mocker.patch.object(whatsapp, 'broker_whatsapp')
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker))
 
@@ -227,7 +237,7 @@ class TestConnect:
         self, settings, mocker, broker, consumers, birthday_scheduler
     ):
         mocker.patch.object(settings, 'redis_url', '')
-        client = mocker.patch.object(whatsapp, 'BrokerWhatsAppClient')
+        client = mocker.patch.object(whatsapp, 'broker_whatsapp')
 
         await whatsapp.connect_whatsapp(settings, _runtime(mocker))
 

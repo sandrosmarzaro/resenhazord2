@@ -49,6 +49,21 @@ class TestRules:
                 {'bot/domain/a.py:Wide': 4},
             ),
             (
+                'public_methods',
+                {
+                    'domain/a.py': (
+                        'class Wide:\n'
+                        '    @property\n    def size(self) -> int: ...\n'
+                        '    @size.setter\n    def size(self, size: int) -> None: ...\n'
+                        '    @classmethod\n    def of(cls) -> Wide | None: ...\n'
+                        '    @classmethod\n    def new(cls) -> Self: ...\n'
+                        '    @classmethod\n    def every(cls) -> list[Self]: ...\n'
+                    )
+                    + ''.join(f'    def m{i}(self) -> Wide: ...\n' for i in range(3))
+                },
+                {'bot/domain/a.py:Wide': 4},
+            ),
+            (
                 'constants',
                 {'domain/a.py': ''.join(f'NAME_{i}: int = {i}\n' for i in range(8))},
                 {'bot/domain/a.py': 8},

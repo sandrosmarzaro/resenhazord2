@@ -91,7 +91,7 @@ class TestMatches:
         ],
     )
     def test_matches(self, command, text, expected):
-        assert command.matches(text) is expected
+        assert command.parser.matches(text) is expected
 
 
 class TestReply:

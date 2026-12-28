@@ -39,19 +39,19 @@ class TestWhatsAppGroup:
         sender = '5511999@s.whatsapp.net'
         data = GroupCommandDataFactory(platform='whatsapp', participant=sender)
         whatsapp = mocker.AsyncMock()
-        whatsapp.group_metadata.return_value = metadata({'id': sender, 'admin': 'admin'})
+        whatsapp.lookups.group_metadata.return_value = metadata({'id': sender, 'admin': 'admin'})
 
         authorized = await service.is_authorized(data, whatsapp)
 
         assert authorized is True
-        whatsapp.group_metadata.assert_awaited_once_with(data.jid)
+        whatsapp.lookups.group_metadata.assert_awaited_once_with(data.jid)
 
     @pytest.mark.anyio
     async def test_non_admin_sender_is_rejected(self, service, mocker):
         sender = '5511999@s.whatsapp.net'
         data = GroupCommandDataFactory(platform='whatsapp', participant=sender)
         whatsapp = mocker.AsyncMock()
-        whatsapp.group_metadata.return_value = metadata({'id': sender, 'admin': None})
+        whatsapp.lookups.group_metadata.return_value = metadata({'id': sender, 'admin': None})
 
         authorized = await service.is_authorized(data, whatsapp)
 
@@ -67,7 +67,7 @@ class TestPreResolvedAdmin:
         authorized = await service.is_authorized(data, whatsapp)
 
         assert authorized is True
-        whatsapp.group_metadata.assert_not_called()
+        whatsapp.lookups.group_metadata.assert_not_called()
 
 
 class TestUnsupported:
@@ -79,7 +79,7 @@ class TestUnsupported:
         authorized = await service.is_authorized(data, whatsapp)
 
         assert authorized is False
-        whatsapp.group_metadata.assert_not_called()
+        whatsapp.lookups.group_metadata.assert_not_called()
 
     @pytest.mark.anyio
     async def test_whatsapp_group_without_port_is_rejected(self, service):

@@ -12,7 +12,7 @@ from bot.application.commands.bot_core import BotCore
 from bot.application.commands.web_chat import WebChat
 from bot.application.usage.traffic_report import TrafficReport
 from bot.application.usage.visit_log import VisitLog
-from bot.composition.redis_client import redis_client
+from bot.composition.runtime import redis_client
 from bot.infrastructure.access.access_identity import AccessIdentity
 from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.access.owner_tokens import OwnerTokens
@@ -22,7 +22,9 @@ from bot.infrastructure.access.visitor_limit import VisitorLimit
 from bot.infrastructure.access.visitor_tokens import VisitorTokens
 from bot.infrastructure.access.write_limit import WriteLimit
 from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.infrastructure.outside.http_downloads import HttpDownloads
 from bot.infrastructure.usage.cloudflare_analytics import CloudflareAnalytics
+from bot.infrastructure.usage.pending_tally import PendingTally
 from bot.infrastructure.usage.visit_store import SqlVisitStore
 from bot.settings import Settings
 
@@ -52,11 +54,11 @@ def web_chat(settings: Settings, core: BotCore) -> WebChatAccess | None:
     if redis is None or not settings.web_chat_ready:
         return None
     return WebChatAccess(
-        WebChat(core.registry, core.config.switches),
+        WebChat(core.registry, core.config.switches, HttpDownloads.get_capped),
         Turnstile(settings.turnstile_site_key, settings.turnstile_secret),
         VisitorTokens(settings.jwt_secret.encode()),
         VisitorLimit(redis),
-        VisitLog(redis, SqlVisitStore()),
+        VisitLog(PendingTally(redis, 'visits'), SqlVisitStore()),
         settings.web_origin,
     )
 

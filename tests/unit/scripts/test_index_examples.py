@@ -13,9 +13,7 @@ def anyio_backend():
 @pytest.fixture
 def retriever(mocker):
     # Nothing here may reach the index, the database or the commands' own services.
-    mocker.patch.object(
-        index_examples, 'register_all_commands'
-    ).return_value.registry.get_all = list
+    mocker.patch.object(index_examples, 'register_all_commands').return_value.registry.commands = []
     mocker.patch.object(index_examples.Database, 'close')
     factory = mocker.patch.object(index_examples, 'UpstashExampleRetriever')
     retriever = factory.from_credentials.return_value
@@ -27,7 +25,7 @@ class TestIndexExampleBank:
     @pytest.mark.anyio
     async def test_keeps_what_the_owner_approved(self, retriever, mocker):
         approved = RetrievedExample('toca rock', ',música rock')
-        store = mocker.patch.object(index_examples, 'SqlCurationStore').return_value
+        store = mocker.patch.object(index_examples, 'SqlCurationVerdicts').return_value
         store.examples = mocker.AsyncMock(return_value=[approved])
 
         await index_examples.index_example_bank(Settings(_env_file=None))
@@ -38,7 +36,7 @@ class TestIndexExampleBank:
 
     @pytest.mark.anyio
     async def test_deletes_nothing_when_the_database_is_down(self, retriever, mocker):
-        store = mocker.patch.object(index_examples, 'SqlCurationStore').return_value
+        store = mocker.patch.object(index_examples, 'SqlCurationVerdicts').return_value
         store.examples = mocker.AsyncMock(side_effect=ConnectionRefusedError)
 
         with pytest.raises(ConnectionRefusedError):

@@ -29,7 +29,7 @@ class WhatsAppAnnouncements:
 
     async def to_group(self, chat: str, notice: Notice) -> str:
         # The group's data only comes back while WhatsApp is connected.
-        await self._whatsapp.group_metadata(chat)
+        await self._whatsapp.lookups.group_metadata(chat)
         return await self._send(chat, notice)
 
     async def to_person(self, chat: str, notice: Notice) -> str:
@@ -40,21 +40,21 @@ class WhatsAppAnnouncements:
         attachment, options = notice.attachment, {'messageId': notice.message_id}
         text = {'text': notice.text}
         if attachment is None:
-            await self._whatsapp.send_message(chat, text, options)
+            await self._whatsapp.actions.send_message(chat, text, options)
             return notice.message_id
         content = {
             attachment.kind.value: {'url': await self._link_to(attachment)},
             'mimetype': attachment.mimetype,
         }
         if attachment.kind is AttachmentKind.AUDIO:
-            await self._whatsapp.send_message(chat, content, options)
+            await self._whatsapp.actions.send_message(chat, content, options)
             second = {'messageId': notice.message_id + self._TEXT_SUFFIX}
-            await self._whatsapp.send_message(chat, text, second)
+            await self._whatsapp.actions.send_message(chat, text, second)
             return notice.message_id
         if attachment.kind is AttachmentKind.DOCUMENT:
             content['fileName'] = attachment.filename
         content['caption'] = notice.text
-        await self._whatsapp.send_message(chat, content, options)
+        await self._whatsapp.actions.send_message(chat, content, options)
         return notice.message_id
 
     async def retract(self, chat: str, message_id: str) -> None:
@@ -62,11 +62,11 @@ class WhatsAppAnnouncements:
         # Nothing says whether it had an audio. Deleting a message that isn't there does nothing.
         for one in (message_id, message_id + self._TEXT_SUFFIX):
             key = {'remoteJid': chat, 'fromMe': True, 'id': one}
-            await self._whatsapp.send_message(chat, {'delete': key})
+            await self._whatsapp.actions.send_message(chat, {'delete': key})
 
     async def _ask_if_connected(self) -> None:
         # A question, since a send would wait in the queue while the gateway is away.
-        await self._whatsapp.on_whatsapp([self._me])
+        await self._whatsapp.lookups.on_whatsapp([self._me])
 
     async def _link_to(self, attachment: Attachment) -> str:
         if self._links is None:

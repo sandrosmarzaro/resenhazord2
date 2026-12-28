@@ -65,7 +65,7 @@ class AnimalCommand(Command):
                 thumbnail['source'],
                 headers={'User-Agent': self.USER_AGENT},
             )
-            return [Reply.to(data).image_buffer(buffer, caption)]
+            return [Reply.to(data).image(buffer, caption)]
         except Exception as error:
             if is_transient(error):
                 raise

@@ -7,7 +7,7 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 
 from bot.adapters.discord.handler import DiscordInteractionHandler
-from bot.application.commands.message_preprocess import preprocess_messages
+from bot.adapters.message_preprocess import preprocess_messages
 from bot.domain.commands.base import Command
 from bot.domain.constants import COMMAND_OFF_IN_CHAT
 from bot.domain.exceptions import BotError
@@ -17,7 +17,7 @@ from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.message import BotMessage, Buffer, MediaUrl
 from bot.domain.models.contents.text_content import TextContent
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 
 if TYPE_CHECKING:
     from bot.domain.models.command.command_data import CommandData
@@ -66,10 +66,8 @@ def handler(bot_core):
 @pytest.fixture
 def port(mocker):
     port = mocker.AsyncMock()
-    port.send_message = mocker.AsyncMock()
-    port.send_followup = mocker.AsyncMock(side_effect=['901', '902', '903'])
+    port.send = mocker.AsyncMock(side_effect=['901', '902', '903'])
     port.defer = mocker.AsyncMock()
-    port.is_deferred = False
     return port
 
 
@@ -108,8 +106,8 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once()
-        call_args = port.send_followup.call_args
+        port.send.assert_called_once()
+        call_args = port.send.call_args
         assert call_args[1]['embed'] is not None
         assert 'Aqui esta sua rolada: 7 🎲' in call_args[1]['embed'].description
 
@@ -123,13 +121,11 @@ class TestHandle:
         registry.get_strategy.return_value = strategy
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
-        mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get', return_value=mock_response
-        )
+        mocker.patch('bot.adapters.message_preprocess.HttpClient.get', return_value=mock_response)
 
         await handler.handle(port, interaction)
 
-        call_kwargs = port.send_followup.call_args
+        call_kwargs = port.send.call_args
         assert call_kwargs.kwargs['embed'] is not None
         assert call_kwargs.kwargs['file'] is not None
         assert call_kwargs.args[0] is None
@@ -141,7 +137,7 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_message.assert_not_called()
+        port.send.assert_not_called()
         port.defer.assert_not_called()
 
     @pytest.mark.anyio
@@ -151,8 +147,8 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_message.assert_called_once()
-        assert 'reconhecido' in port.send_message.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'reconhecido' in port.send.call_args[0][0]
 
     @pytest.mark.anyio
     async def test_bot_error_sends_user_message(self, handler, port, mocker, registry):
@@ -163,7 +159,7 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once_with('Erro amigavel', embed=None, file=None)
+        port.send.assert_called_once_with('Erro amigavel', embed=None, file=None)
 
     @pytest.mark.anyio
     async def test_generic_error_sends_fallback(self, handler, port, mocker, registry):
@@ -174,8 +170,8 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once()
-        assert 'erro' in port.send_followup.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'erro' in port.send.call_args[0][0]
 
     @pytest.mark.anyio
     async def test_empty_messages_sends_no_response(self, handler, port, mocker, registry):
@@ -185,8 +181,8 @@ class TestHandle:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once()
-        assert 'resposta' in port.send_followup.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'resposta' in port.send.call_args[0][0]
 
     @pytest.mark.anyio
     async def test_builds_command_data_correctly(self, handler, port, mocker, registry):
@@ -377,12 +373,12 @@ class TestNsfwAndGroupOnly:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_called_once()
-        assert 'NSFW' in port.send_followup.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'NSFW' in port.send.call_args[0][0]
 
     @pytest.mark.anyio
     async def test_nsfw_in_sfw_channel_counts_a_rejection(self, handler, port, mocker, registry):
-        rejections = mocker.patch('bot.infrastructure.observability.metrics._rejections')
+        rejections = mocker.patch('bot.application.commands.rejection_metrics._rejections')
         interaction = make_interaction(mocker)
         interaction.channel = mocker.MagicMock()
         interaction.channel.is_nsfw.return_value = False
@@ -417,8 +413,8 @@ class TestNsfwAndGroupOnly:
 
         await handler.handle(port, interaction)
 
-        port.send_message.assert_called_once()
-        assert 'servidores' in port.send_message.call_args[0][0]
+        port.send.assert_called_once()
+        assert 'servidores' in port.send.call_args[0][0]
         strategy.run.assert_not_called()
 
 
@@ -459,7 +455,7 @@ class TestPreprocessMessages:
         mock_response = mocker.MagicMock()
         mock_response.content = b'audio-bytes'
         mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get',
+            'bot.adapters.message_preprocess.HttpClient.get',
             return_value=mock_response,
         )
         messages = [
@@ -481,7 +477,7 @@ class TestPreprocessMessages:
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
         mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get',
+            'bot.adapters.message_preprocess.HttpClient.get',
             return_value=mock_response,
         )
         messages = [
@@ -506,7 +502,7 @@ class TestPreprocessMessages:
         mock_response = mocker.MagicMock()
         mock_response.content = b'image-bytes'
         mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get',
+            'bot.adapters.message_preprocess.HttpClient.get',
             return_value=mock_response,
         )
         messages = [
@@ -522,7 +518,7 @@ class TestPreprocessMessages:
 
     @pytest.mark.anyio
     async def test_text_content_passes_through(self, mocker):
-        mocker.patch('bot.application.commands.message_preprocess.HttpClient.get')
+        mocker.patch('bot.adapters.message_preprocess.HttpClient.get')
         messages = [BotMessage(jid=self.JID, content=TextContent(text='hello'))]
 
         result = await preprocess_messages(messages)
@@ -532,7 +528,7 @@ class TestPreprocessMessages:
     @pytest.mark.anyio
     async def test_audio_download_failure_falls_back_to_original(self, mocker):
         mocker.patch(
-            'bot.application.commands.message_preprocess.HttpClient.get',
+            'bot.adapters.message_preprocess.HttpClient.get',
             side_effect=httpx.ConnectError('network error'),
         )
         original = BotMessage(
@@ -557,7 +553,7 @@ class TestPerGroupConfig:
 
         await handler.handle(port, interaction)
 
-        port.send_followup.assert_awaited_once_with(COMMAND_OFF_IN_CHAT)
+        port.send.assert_awaited_once_with(COMMAND_OFF_IN_CHAT)
         strategy.run.assert_not_called()
 
     @pytest.mark.anyio
@@ -573,7 +569,7 @@ class TestPerGroupConfig:
 
         await handler.handle(port, make_interaction(mocker))
 
-        port.send_followup.assert_not_called()
+        port.send.assert_not_called()
         port.dismiss.assert_awaited_once_with()
         strategy.run.assert_not_called()
 
@@ -632,14 +628,14 @@ class TestScopeGating:
 
     @pytest.mark.anyio
     async def test_refuses_a_dev_command_to_a_non_dev(self, handler, port, mocker, registry):
-        mocker.patch.object(MongoDevList, 'is_dev', mocker.AsyncMock(return_value=False))
+        mocker.patch.object(MongoDevCheck, 'is_dev', mocker.AsyncMock(return_value=False))
         strategy = make_strategy(mocker, [])
         strategy.config.scope = CommandScope.DEV
         registry.get_strategy.return_value = strategy
 
         await handler.handle(port, make_interaction(mocker, command_name='dev'))
 
-        port.send_followup.assert_awaited_once_with(self.DEV_ONLY)
+        port.send.assert_awaited_once_with(self.DEV_ONLY)
         strategy.run.assert_not_called()
 
     @pytest.mark.anyio
@@ -650,7 +646,7 @@ class TestScopeGating:
 
         await handler.handle(port, make_interaction(mocker))
 
-        port.send_followup.assert_awaited_once_with(self.DISABLED)
+        port.send.assert_awaited_once_with(self.DISABLED)
         strategy.run.assert_not_called()
 
     @pytest.mark.anyio

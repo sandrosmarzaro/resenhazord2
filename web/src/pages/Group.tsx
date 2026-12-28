@@ -1,10 +1,26 @@
 import { Form, redirect, useLoaderData, useNavigation } from 'react-router';
 import { api } from '../api/client.js';
 import GroupConfig from '../GroupConfig.js';
+import { useLanguage } from '../language.js';
 import Page from '../Page.js';
-import { platformName, roleName } from '../names.js';
+import { platformName, roleNames } from '../names.js';
 import { wayIn } from '../session.js';
 import { useRenewal } from '../useRenewal.js';
+
+const texts = {
+  pt: {
+    untitled: 'Você entrou',
+    on: (some: number, all: number) => `${some} de ${all} comandos ligados`,
+    as: (platform: string, role: string) => `Grupo do ${platform}, como ${role}.`,
+    leave: 'Sair',
+  },
+  en: {
+    untitled: 'You are in',
+    on: (some: number, all: number) => `${some} of ${all} commands on`,
+    as: (platform: string, role: string) => `${platform} group, as ${role}.`,
+    leave: 'Sign out',
+  },
+};
 
 export async function groupLoader() {
   const [me, config] = await Promise.all([api.GET('/v1/me'), api.GET('/v1/config')]);
@@ -26,19 +42,15 @@ export async function logout() {
 export default function Group() {
   const { chat, name, role, config } = useLoaderData<typeof groupLoader>();
   const { state } = useNavigation();
+  const language = useLanguage();
+  const say = texts[language];
   useRenewal();
   const on = config.commands.filter(({ enabled }) => enabled).length;
   return (
-    <Page
-      of="member"
-      title={name || 'Você entrou'}
-      status={[`${on} de ${config.commands.length} comandos ligados`]}
-    >
+    <Page of="member" title={name || say.untitled} status={[say.on(on, config.commands.length)]}>
       <Form method="post" className="toolbar">
-        <p>
-          Grupo do {platformName(chat.split(':')[0])}, como {roleName[role]}.
-        </p>
-        <button disabled={state !== 'idle'}>Sair</button>
+        <p>{say.as(platformName(chat.split(':')[0]), roleNames[language][role])}</p>
+        <button disabled={state !== 'idle'}>{say.leave}</button>
       </Form>
       <GroupConfig config={config} role={role} />
     </Page>

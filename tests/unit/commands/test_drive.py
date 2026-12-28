@@ -17,14 +17,9 @@ EXISTING_CHANNEL = {
 @pytest.fixture
 def mock_discord(mocker):
     mock = mocker.AsyncMock(spec=DiscordService)
-    mock.CATEGORY_TYPE = DiscordService.CATEGORY_TYPE
-    mock.TEXT_CHANNEL_TYPE = DiscordService.TEXT_CHANNEL_TYPE
     mock.get_channels = mocker.AsyncMock(return_value=[])
-    mock.find_category = DiscordService.find_category.__get__(mock)
-    mock.find_channel = DiscordService.find_channel.__get__(mock)
-    mock.create_category = mocker.AsyncMock(return_value={'id': 'cat-1', 'name': '2026', 'type': 4})
-    mock.create_channel = mocker.AsyncMock(
-        return_value={'id': 'ch-1', 'name': 'churrasco', 'type': 0, 'parent_id': 'cat-1'}
+    mock.create_channel.side_effect = lambda _, parent_id=None: (
+        EXISTING_CHANNEL if parent_id else EXISTING_CATEGORY
     )
     mock.upload_media = mocker.AsyncMock(return_value=None)
     return mock
@@ -50,7 +45,7 @@ class TestMatches:
         ],
     )
     def test_matches(self, command, text, expected):
-        assert command.matches(text) is expected
+        assert command.parser.matches(text) is expected
 
 
 class TestGroupOnly:
@@ -123,10 +118,10 @@ class TestChannelNotFound:
 
 class TestNewFlag:
     @pytest.mark.anyio
-    async def test_creates_both(self, command, mock_discord, mock_whatsapp):
+    async def test_creates_both(self, command, mock_discord):
         mock_discord.get_channels.return_value = []
-        mock_whatsapp.download_media.return_value = b'img-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img-data',
             text=',drive 2026 churrasco new',
             media_type='image',
             media_source='direct',
@@ -135,18 +130,18 @@ class TestNewFlag:
 
         messages = await command.run(data)
 
-        mock_discord.create_category.assert_called_once_with('2026')
-        mock_discord.create_channel.assert_called_once_with('churrasco', 'cat-1')
+        created = [call.args for call in mock_discord.create_channel.await_args_list]
+        assert created == [('2026',), ('churrasco', 'cat-1')]
         mock_discord.upload_media.assert_called_once()
         assert '2026' in messages[0].content.text
         assert 'churrasco' in messages[0].content.text
         assert '✅' in messages[0].content.text
 
     @pytest.mark.anyio
-    async def test_creates_only_channel(self, command, mock_discord, mock_whatsapp):
+    async def test_creates_only_channel(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY]
-        mock_whatsapp.download_media.return_value = b'img-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img-data',
             text=',drive 2026 churrasco new',
             media_type='image',
             media_source='direct',
@@ -155,16 +150,15 @@ class TestNewFlag:
 
         await command.run(data)
 
-        mock_discord.create_category.assert_not_called()
         mock_discord.create_channel.assert_called_once_with('churrasco', 'cat-1')
 
 
 class TestSuccessfulUpload:
     @pytest.mark.anyio
-    async def test_image_upload(self, command, mock_discord, mock_whatsapp):
+    async def test_image_upload(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'img-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img-data',
             text=',drive 2026 churrasco',
             media_type='image',
             media_source='direct',
@@ -182,10 +176,10 @@ class TestSuccessfulUpload:
         assert '✅' in messages[0].content.text
 
     @pytest.mark.anyio
-    async def test_video_upload(self, command, mock_discord, mock_whatsapp):
+    async def test_video_upload(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'vid-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'vid-data',
             text=',drive 2026 churrasco',
             media_type='video',
             media_source='quoted',
@@ -199,10 +193,10 @@ class TestSuccessfulUpload:
         assert call_args[0][2].endswith('.mp4')
 
     @pytest.mark.anyio
-    async def test_audio_upload(self, command, mock_discord, mock_whatsapp):
+    async def test_audio_upload(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'aud-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'aud-data',
             text=',drive 2026 churrasco',
             media_type='audio',
             media_source='direct',
@@ -215,29 +209,14 @@ class TestSuccessfulUpload:
         assert call_args[0][2].startswith('audio_')
         assert call_args[0][2].endswith('.ogg')
 
-    @pytest.mark.anyio
-    async def test_calls_download_media(self, command, mock_discord, mock_whatsapp):
-        mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'data'
-        data = GroupCommandDataFactory.build(
-            text=',drive 2026 churrasco',
-            media_type='image',
-            media_source='quoted',
-            message_id=MESSAGE_ID,
-        )
-
-        await command.run(data)
-
-        mock_whatsapp.download_media.assert_called_once_with(MESSAGE_ID, 'quoted')
-
 
 class TestUploadError:
     @pytest.mark.anyio
-    async def test_returns_error_on_failure(self, command, mock_discord, mock_whatsapp):
+    async def test_returns_error_on_failure(self, command, mock_discord):
         mock_discord.get_channels.return_value = [EXISTING_CATEGORY, EXISTING_CHANNEL]
-        mock_whatsapp.download_media.return_value = b'data'
         mock_discord.upload_media.side_effect = RuntimeError('upload failed')
         data = GroupCommandDataFactory.build(
+            media_buffer=b'data',
             text=',drive 2026 churrasco',
             media_type='image',
             media_source='direct',

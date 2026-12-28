@@ -60,7 +60,7 @@ class ScreenerCommand(Command):
         if choice is None:
             return [Reply.to(data).text(self._OPTIONS)]
         snapshot, image = await self._market_heatmap.draw(*choice)
-        return [Reply.to(data).image_buffer(image, self._caption(snapshot))]
+        return [Reply.to(data).image(image, self._caption(snapshot))]
 
     @staticmethod
     def _choice(text: str) -> tuple[Market, Period] | None:

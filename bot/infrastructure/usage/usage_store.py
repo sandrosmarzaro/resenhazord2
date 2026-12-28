@@ -9,7 +9,7 @@ from bot.domain.models.usage.traffic import Tally
 from bot.domain.models.usage.usage import Usage
 from bot.infrastructure.database.config_store import upsert_chat
 from bot.infrastructure.database.config_tables import ChatRow
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 from bot.infrastructure.usage.usage_tables import CommandUsageRow
 
 
@@ -18,7 +18,7 @@ class SqlUsageStore:
         """Set the day's totals. Saving the same ones twice changes nothing."""
         if not usages:
             return
-        async with Database.session() as session:
+        async with database_session() as session:
             chats = {usage.chat for usage in usages}
             chat_ids = {chat: await upsert_chat(session, chat) for chat in chats}
             statement = insert(CommandUsageRow).values(
@@ -60,6 +60,6 @@ class SqlUsageStore:
             query = query.join(ChatRow).where(
                 ChatRow.platform == chat.platform, ChatRow.native_id == chat.native_id
             )
-        async with Database.session() as session:
+        async with database_session() as session:
             rows = await session.execute(query)
             return [Tally(name=name, count=count) for name, count in rows]

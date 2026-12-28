@@ -10,6 +10,7 @@ from bot.application.commands.bot_switches import BotSwitches
 from bot.application.usage.moment_log import MomentLog
 from bot.application.usage.usage_counter import UsageCounter
 from bot.composition import discord, startup, telegram
+from bot.domain.commands.fun.oi import OiCommand
 from bot.domain.models.command.config import CommandConfig, Platform
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.schema_migrator import SchemaMigrator
@@ -35,7 +36,7 @@ class TestLifespan:
         mocker.patch.object(settings, 'media_spool_dir', str(tmp_path))
         mocker.patch.object(SchemaMigrator, 'upgrade')
         mocker.patch.object(Database, 'engine')
-        store = mocker.patch.object(startup, 'SqlCurationStore')
+        store = mocker.patch.object(startup, 'SqlCurationInbox')
         store.return_value.expire = mocker.AsyncMock()
         mocker.patch.object(MongoDBConnection, 'close')
         mocker.patch.object(Database, 'close')
@@ -137,7 +138,7 @@ class TestLifespan:
         async def expire(_before) -> None:
             swept.set()
 
-        mocker.patch.object(startup.SqlCurationStore.return_value, 'expire', expire)
+        mocker.patch.object(startup.SqlCurationInbox.return_value, 'expire', expire)
 
         async with startup.lifespan(settings, FastAPI()), asyncio.timeout(5):
             await swept.wait()
@@ -204,33 +205,34 @@ class TestLifespan:
         mocker.patch.object(settings, 'redis_url', 'redis://redis:6379')
         copied = asyncio.Event()
         mocker.patch.object(UsageCounter, 'copy', side_effect=copied.set)
+        command = OiCommand()
+        registry = startup.register_all_commands.return_value.registry
+        mocker.patch.object(registry, 'commands', [command])
         fastapi_app = FastAPI()
 
         async with startup.lifespan(settings, fastapi_app), asyncio.timeout(5):
             await copied.wait()
 
             assert fastapi_app.state.usage_report is not None
-        listener = startup.register_all_commands.return_value.registry.on_success
-        [call] = listener.call_args_list
-        assert call.args[0].__func__ is UsageCounter.record
-        listeners = startup.register_all_commands.return_value.registry.on_end.call_args_list
-        moments, health = (call.args[0] for call in listeners)
+        assert command.on_success.__func__ is UsageCounter.record
+        moments, health = command.on_end
         assert moments.__func__ is MomentLog.record
         record = mocker.patch.object(fastapi_app.state.health_log, 'record')
         health(CommandConfig(name='d20'), None, None)
         record.assert_called_once_with('d20', None)
 
     @pytest.mark.anyio
-    async def test_counts_nothing_without_redis(self, settings):
+    async def test_counts_nothing_without_redis(self, settings, mocker):
+        command = OiCommand()
+        registry = startup.register_all_commands.return_value.registry
+        mocker.patch.object(registry, 'commands', [command])
         fastapi_app = FastAPI()
 
         async with startup.lifespan(settings, fastapi_app):
             assert fastapi_app.state.usage_report is None
             assert fastapi_app.state.health_log is None
 
-        registry = startup.register_all_commands.return_value.registry
-        registry.on_success.assert_not_called()
-        registry.on_end.assert_not_called()
+        assert (command.on_success, command.on_end) == (None, [])
 
     @pytest.mark.anyio
     async def test_opens_the_panel_once_configured(self, settings, mocker):

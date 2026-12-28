@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from bot.adapters.http.auth.member_auth import chat_key, live_writer, member_session
 from bot.adapters.http.schemas.group import ConfigResponse, MemberBody, PolicyBody, SwitchBody
 from bot.application.chats.chat_settings import ChatSettings, UnknownCommandError
-from bot.domain.models.chats.chat_config import ChatKey
+from bot.domain.models.chats.chat_config import ChatKey, DevAccess
 from bot.domain.models.people.member_session import MemberRole, MemberSession
 
 router = APIRouter(prefix='/v1/config')
@@ -52,7 +52,7 @@ async def clear_override(command: str, settings: Settings, key: Key, _role: Writ
 
 @router.put('/policy', status_code=HTTPStatus.NO_CONTENT)
 async def set_policy(body: PolicyBody, settings: Settings, key: Key, _role: Writer) -> None:
-    await settings.store.set_policy(key, body.policy)
+    await settings.store.apply(key, body.policy)
 
 
 @router.put('/dev-admin', status_code=HTTPStatus.NO_CONTENT)
@@ -60,7 +60,7 @@ async def set_dev_admin(body: SwitchBody, settings: Settings, key: Key, role: Wr
     # As in the chat: a dev could otherwise grant it to themselves.
     if body.enabled and role is not MemberRole.ADMIN:
         raise HTTPException(HTTPStatus.FORBIDDEN)
-    await settings.store.set_dev_admin(key, enabled=body.enabled)
+    await settings.store.apply(key, DevAccess(body.enabled))
 
 
 # In the body, since access logs and traces keep the address and this is a phone number.

@@ -60,9 +60,6 @@ class DiscordResponseRenderer:
     async def render_many_async(self, messages: list[BotMessage]) -> list[DiscordReply]:
         return [await self.render_async(m) for m in messages]
 
-    def render_many(self, messages: list[BotMessage]) -> list[DiscordReply]:
-        return [self.render(m) for m in messages]
-
     def _render_text(self, content: TextContent) -> DiscordReply:
         embed = discord.Embed(description=content.text[: self.MAX_EMBED_DESC_LENGTH])
         return DiscordReply(embed=embed)

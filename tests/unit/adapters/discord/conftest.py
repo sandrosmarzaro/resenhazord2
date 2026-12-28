@@ -16,4 +16,4 @@ def fake_command(mocker):
 
 
 def core_with(mocker, commands: list):
-    return mocker.Mock(registry=mocker.Mock(get_all=mocker.Mock(return_value=commands)))
+    return mocker.Mock(registry=mocker.Mock(commands=commands))

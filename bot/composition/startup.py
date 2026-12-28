@@ -9,15 +9,14 @@ from opentelemetry import metrics
 from starlette.datastructures import State
 
 from bot.application.agent.curation import Curation
-from bot.application.announcements.announcement_audience import AnnouncementAudience
-from bot.application.announcements.announcements import Announcements
-from bot.application.announcements.announcer import Announcer
 from bot.application.chats.chat_directory import ChatDirectory
+from bot.application.chats.chat_refresh import keep_refreshed
 from bot.application.chats.people import People
 from bot.application.commands.switchable_commands import SwitchableCommands
 from bot.application.usage.usage_copy import copy_hourly
 from bot.composition.agent import example_index
-from bot.composition.commands import register_all_commands, subscriber_store
+from bot.composition.announcements import announcement_service
+from bot.composition.commands import register_all_commands
 from bot.composition.discord import connect_discord
 from bot.composition.media import media_links, media_spool, sweep_media
 from bot.composition.panel import member_auth, owner_auth, owner_contact, traffic_report, web_chat
@@ -26,10 +25,7 @@ from bot.composition.telegram import connect_telegram
 from bot.composition.usage import health_log, usage_copies, usage_report
 from bot.composition.whatsapp import connect_whatsapp, whatsapp_link
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.agent.curation_store import SqlCurationStore
-from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.announcements.audience_store import SqlAudienceStore
-from bot.infrastructure.announcements.delivery_store import SqlDeliveryStore
+from bot.infrastructure.agent.curation_store import SqlCurationInbox, SqlCurationVerdicts
 from bot.infrastructure.broker.dead_letters import DeadLetters
 from bot.infrastructure.database.chat_store import SqlChatStore
 from bot.infrastructure.database.database import Database
@@ -50,7 +46,7 @@ async def lifespan(settings: Settings, fastapi_app: FastAPI) -> AsyncIterator[No
         core,
         People(),
         ChatDirectory(SqlChatStore()),
-        _announcements(settings),
+        announcement_service(settings),
         media_links(settings, spool.path),
     )
     state = fastapi_app.state
@@ -68,9 +64,9 @@ async def lifespan(settings: Settings, fastapi_app: FastAPI) -> AsyncIterator[No
         asyncio.create_task(sweep_media(spool)),
         asyncio.create_task(state.curation.run()),
         asyncio.create_task(switches.run()),
-        asyncio.create_task(runtime.chats.run()),
+        asyncio.create_task(keep_refreshed(runtime.chats)),
         asyncio.create_task(runtime.announcements.announcer.run()),
-        asyncio.create_task(runtime.announcements.run()),
+        asyncio.create_task(runtime.announcements.calendar.run()),
         asyncio.create_task(copy_hourly(*copies)),
     ]
     logger.info('app_started')
@@ -109,7 +105,9 @@ def _open_routes(state: State, settings: Settings, runtime: Runtime) -> None:
     state.chats = runtime.chats
     state.people = runtime.people
     state.announcements = runtime.announcements
-    state.curation = Curation(SqlCurationStore(), core.registry, example_index(settings))
+    state.curation = Curation(
+        SqlCurationInbox(), SqlCurationVerdicts(), core.registry, example_index(settings)
+    )
     if settings.rabbitmq_url:
         state.dead_letters = DeadLetters(settings.rabbitmq_url)
         state.whatsapp_link = whatsapp_link(settings)
@@ -123,12 +121,3 @@ def _start_platforms(platforms: PlatformSupervisor, settings: Settings, runtime:
         platforms.start(Platform.DISCORD, partial(connect_discord, settings, runtime))
     if settings.telegram_token:
         platforms.start(Platform.TELEGRAM, partial(connect_telegram, settings, runtime))
-
-
-def _announcements(settings: Settings) -> Announcements:
-    subscribers = subscriber_store(settings)
-    return Announcements(
-        SqlAnnouncementStore(),
-        AnnouncementAudience(SqlAudienceStore(), subscribers),
-        Announcer(SqlAnnouncementStore(), SqlDeliveryStore(subscribers)),
-    )

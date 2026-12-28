@@ -52,9 +52,9 @@ extension.
   collection has behavior.
 - Law of Demeter — at most one dot per chain. `foo.bar.baz()` is a smell.
 - No abbreviations (`resp` → `response`, `msg` → `message`).
-- Small entities: **≤ 3 public methods / class** (behavior surface), **≤ 7
-  attributes / class** (data shape), **≤ 150 LOC / class**, **≤ 4 parameters
-  per function**.
+- Small entities: **≤ 3 public methods / class** (behavior surface, so properties and
+  constructors don't count), **≤ 7 attributes / class** (data shape), **≤ 150 LOC /
+  class**, **≤ 4 parameters per function**.
 - No getters/setters. Tell, don't ask.
 
 ### Clean Code — SOLID, DRY, KISS, YAGNI

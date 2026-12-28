@@ -6,9 +6,9 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from structlog.testing import capture_logs
 
+from bot.application.commands.away_notices import AwayNotices
 from bot.application.commands.bot_switches import BotSwitches
-from bot.domain.models.chats.switches import Flag, Switches
-from bot.domain.models.command.config import Platform
+from bot.domain.models.chats.switches import Flag, Maintenance, Switches
 from bot.infrastructure.database.switch_store import SqlSwitchStore
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -36,10 +36,10 @@ def switches(store):
 class TestApply:
     @pytest.mark.anyio
     @pytest.mark.parametrize('existed', [True, False])
-    async def test_a_change_takes_effect_and_gives_its_answer(self, switches, store, existed):
-        store.clear_flag.return_value = existed
+    async def test_a_change_takes_effect_and_gives_its_answer(self, switches, mocker, existed):
+        change = mocker.AsyncMock(return_value=existed)
 
-        answer = await switches.apply(store.clear_flag('owner', 'short', Platform.ALL))
+        answer = await switches.apply(change())
 
         assert answer is existed
         assert switches.current == LOADED
@@ -58,7 +58,7 @@ class TestApply:
         store.load.side_effect = load
         old = asyncio.create_task(switches.reload())
         await reading.wait()
-        change = asyncio.create_task(switches.apply(store.set_flag('owner', OFF)))
+        change = asyncio.create_task(switches.apply(store.set_maintenance('owner', Maintenance())))
         release.set()
         await asyncio.gather(old, change)
 
@@ -121,7 +121,7 @@ class TestRun:
     ):
         await switches.reload()
         store.load.side_effect = [OSError(), Switches()]
-        await switches.apply(store.clear_flag('owner', 'short', Platform.ALL))
+        await switches.apply(store.set_maintenance('owner', Maintenance()))
 
         await run_for(BotSwitches.RETRY_SECONDS)
 
@@ -134,27 +134,32 @@ class TestFirstNotice:
         redis = FakeRedis()
         data = GroupCommandDataFactory(jid='1@g.us')
 
-        assert await BotSwitches(store, redis).first_notice('maintenance', data) is True
-        assert await BotSwitches(store, redis).first_notice('maintenance', data) is False
-        assert await BotSwitches(store, redis).first_notice('agent', data) is True
+        assert await AwayNotices(redis).is_first('maintenance', data) is True
+        assert await AwayNotices(redis).is_first('maintenance', data) is False
+        assert await AwayNotices(redis).is_first('agent', data) is True
 
     @pytest.mark.anyio
     async def test_the_chat_is_told_again_hours_later(self, store):
         redis = FakeRedis()
         data = GroupCommandDataFactory(jid='1@g.us', platform='whatsapp')
 
-        await BotSwitches(store, redis).first_notice('maintenance', data)
+        await AwayNotices(redis).is_first('maintenance', data)
 
         (key,) = await redis.keys()
-        assert await redis.ttl(key) == BotSwitches.NOTICE_SECONDS
+        assert await redis.ttl(key) == AwayNotices.NOTICE_SECONDS
 
     @pytest.mark.anyio
     async def test_stays_quiet_when_redis_is_down(self, store, mocker):
         redis = mocker.AsyncMock()
         redis.set.side_effect = RedisError
 
-        told = await BotSwitches(store, redis).first_notice(
-            'maintenance', GroupCommandDataFactory()
-        )
+        told = await AwayNotices(redis).is_first('maintenance', GroupCommandDataFactory())
 
         assert told is False
+
+    @pytest.mark.anyio
+    async def test_tells_every_time_without_redis(self):
+        data = GroupCommandDataFactory()
+
+        assert await AwayNotices().is_first('maintenance', data)
+        assert await AwayNotices().is_first('maintenance', data)

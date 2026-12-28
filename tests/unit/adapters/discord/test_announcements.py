@@ -3,6 +3,7 @@ import discord
 import pytest
 
 from bot.adapters.discord.announcements import DiscordAnnouncements
+from bot.adapters.discord.channels import servers
 from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.chats.announcement import Attachment, Notice, PersonRefusedError
 
@@ -47,7 +48,7 @@ def client(mocker, server, person):
 class TestServers:
     @pytest.mark.anyio
     async def test_tells_the_server_of_each_channel(self, client):
-        found = await DiscordAnnouncements(client).servers(['11', '12', '20', '99'])
+        found = await servers(client, ['11', '12', '20', '99'])
 
         assert found == {'11': '7', '12': '7'}
 

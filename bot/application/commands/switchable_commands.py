@@ -21,7 +21,7 @@ class SwitchableCommands:
     def all(self) -> list[Switchable]:
         commands = [
             Switchable(command.config.name, command.menu_description)
-            for command in self._registry.get_all()
+            for command in self._registry.commands
             if command.config.scope is not CommandScope.DISABLED
             and command.config.name not in ALWAYS_ON
         ]

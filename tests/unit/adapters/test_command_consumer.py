@@ -13,7 +13,7 @@ from opentelemetry.trace import StatusCode
 from structlog.testing import capture_logs
 
 from bot.adapters.broker.command_consumer import CommandConsumer
-from bot.adapters.whatsapp.broker_client import BrokerWhatsAppClient
+from bot.adapters.whatsapp.broker_client import BrokerLookups, broker_whatsapp
 from bot.adapters.whatsapp.voice_note import VoiceNote
 from bot.data.media.whatsapp_media import WHATSAPP_VIDEO_MAX_BYTES
 from bot.domain.commands.base import Command
@@ -250,11 +250,11 @@ class TestRetry:
     async def test_unanswered_gateway_rpc_schedules_a_retry(self, mocker):
         broker = MockBrokerPort()
         broker.rpc_never_replies = True
-        mocker.patch.object(BrokerWhatsAppClient, 'RPC_TIMEOUT_SECONDS', 0)
-        whatsapp = BrokerWhatsAppClient(broker)
+        mocker.patch.object(BrokerLookups, 'TIMEOUT_SECONDS', 0)
+        whatsapp = broker_whatsapp(broker, broker)
 
         async def look_up_group(*_args, **_kwargs):
-            return await whatsapp.group_metadata('g@g.us')
+            return await whatsapp.lookups.group_metadata('g@g.us')
 
         handler = mocker.AsyncMock()
         handler.handle.side_effect = look_up_group

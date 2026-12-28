@@ -34,10 +34,10 @@ class TestWhatsApp:
     async def test_asks_for_the_number_as_it_is_registered(
         self, people, mock_whatsapp, answer, expected
     ):
-        mock_whatsapp.on_whatsapp.return_value = [answer]
+        mock_whatsapp.lookups.on_whatsapp.return_value = [answer]
 
         assert await people.ids_of(Platform.WHATSAPP, '+55 (11) 99999-0000') == expected
-        mock_whatsapp.on_whatsapp.assert_awaited_once_with(['5511999990000'])
+        mock_whatsapp.lookups.on_whatsapp.assert_awaited_once_with(['5511999990000'])
 
     @pytest.mark.anyio
     async def test_cannot_say_before_it_connects(self):

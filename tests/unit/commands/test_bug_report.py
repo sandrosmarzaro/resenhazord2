@@ -88,7 +88,7 @@ class TestConfig:
 
     @pytest.mark.parametrize(('text', 'expected'), [(',bug', True), (',bug veio errado', True)])
     def test_matches(self, command, text, expected):
-        assert command.matches(text) is expected
+        assert command.parser.matches(text) is expected
 
 
 class TestFiling:

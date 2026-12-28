@@ -61,17 +61,11 @@ class MemberGroups:
         # Only a group: a platform may also answer for someone's private chat.
         chosen = next((candidate for candidate in known if candidate.chat == chat), None)
         entered = await self._entered(chosen) if chosen else None
-        return await self.named(entered) if entered else None
+        return await self._names.named(entered) if entered else None
 
     def ignores(self, session: MemberSession) -> bool:
         """Whether the bot ignores this person, or their group, everywhere."""
         return self._config.switches.current.ignores(self._sender(session))
-
-    async def named(self, session: MemberSession) -> MemberSession:
-        if not session.native_id:
-            return session
-        names = await self._names.of(session.platform, [session.native_id])
-        return replace(session, name=names.get(session.native_id, ''))
 
     async def _listed(
         self, session: MemberSession, slots: asyncio.Semaphore

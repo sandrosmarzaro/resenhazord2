@@ -5,6 +5,7 @@ import pytest
 
 from bot.adapters.http.app import app
 from bot.adapters.http.auth.owner_auth import OwnerAuth
+from bot.adapters.http.endpoints.v1.staff.devs import dev_roster
 from bot.application.chats.dev_roster import DevRoster
 from bot.application.chats.people import People
 from bot.domain.exceptions import GatewayTimeoutError
@@ -39,7 +40,7 @@ async def anyone(mocker, roster, people):
     auth = OwnerAuth(mocker.Mock(), TOKENS, frozenset(), ORIGIN)
     mocker.patch.object(app.state, 'owner_auth', auth, create=True)
     mocker.patch.object(app.state, 'people', people, create=True)
-    app.dependency_overrides[DevRoster] = lambda: roster
+    app.dependency_overrides[dev_roster] = lambda: roster
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url='https://api.test') as client:
         yield client

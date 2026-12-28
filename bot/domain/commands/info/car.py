@@ -63,7 +63,7 @@ class CarCommand(Command):
                 return [Reply.to(data).text(caption)]
 
             buffer = await self._wikimedia_client.download(thumb)
-            return [Reply.to(data).image_buffer(buffer, caption)]
+            return [Reply.to(data).image(buffer, caption)]
         except httpx.HTTPError as error:
             if is_transient(error):
                 raise

@@ -4,7 +4,15 @@ import pytest
 from sqlalchemy import text
 from testcontainers.postgres import PostgresContainer
 
-from bot.domain.models.chats.chat_config import ChatKey, ChatPolicy, ChatType
+from bot.domain.models.chats.chat_config import (
+    Block,
+    ChatKey,
+    ChatPolicy,
+    ChatType,
+    CommandToggle,
+    DevAccess,
+    Unblock,
+)
 from bot.domain.models.people.blocked_member import BlockedMember
 from bot.infrastructure.database.config_store import SqlConfigStore
 from bot.infrastructure.database.database import Database
@@ -24,7 +32,6 @@ def database_url():
 
 @pytest.fixture
 async def store(database_url):
-    Database.reset()
     Database.configure(database_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -61,7 +68,7 @@ class TestLoad:
 
     @pytest.mark.anyio
     async def test_reflects_a_stored_override(self, store):
-        await store.set_override(group_key(), 'hentai', enabled=True)
+        await store.apply(group_key(), CommandToggle('hentai', enabled=True))
 
         config = await store.load('whatsapp', '120@g.us')
 
@@ -71,7 +78,7 @@ class TestLoad:
 class TestSetOverride:
     @pytest.mark.anyio
     async def test_creates_chat_and_override(self, store):
-        await store.set_override(group_key(), 'fuck', enabled=False)
+        await store.apply(group_key(), CommandToggle('fuck', enabled=False))
 
         config = await store.load('whatsapp', '120@g.us')
 
@@ -79,8 +86,8 @@ class TestSetOverride:
 
     @pytest.mark.anyio
     async def test_second_write_updates_not_duplicates(self, store):
-        await store.set_override(group_key(), 'fuck', enabled=False)
-        await store.set_override(group_key(), 'fuck', enabled=True)
+        await store.apply(group_key(), CommandToggle('fuck', enabled=False))
+        await store.apply(group_key(), CommandToggle('fuck', enabled=True))
 
         config = await store.load('whatsapp', '120@g.us')
 
@@ -90,16 +97,16 @@ class TestSetOverride:
 class TestClearOverride:
     @pytest.mark.anyio
     async def test_removes_the_override(self, store):
-        await store.set_override(group_key(), 'fuck', enabled=False)
+        await store.apply(group_key(), CommandToggle('fuck', enabled=False))
 
-        await store.clear_override(group_key(), 'fuck')
+        await store.apply(group_key(), CommandToggle('fuck', enabled=None))
 
         config = await store.load('whatsapp', '120@g.us')
         assert config.overrides == {}
 
     @pytest.mark.anyio
     async def test_clear_on_unknown_chat_is_noop(self, store):
-        await store.clear_override(group_key('absent@g.us'), 'fuck')
+        await store.apply(group_key('absent@g.us'), CommandToggle('fuck', enabled=None))
 
         config = await store.load('whatsapp', 'absent@g.us')
         assert config.overrides == {}
@@ -108,7 +115,7 @@ class TestClearOverride:
 class TestSetPolicy:
     @pytest.mark.anyio
     async def test_sets_curated_policy(self, store):
-        await store.set_policy(group_key(), ChatPolicy.CURATED)
+        await store.apply(group_key(), ChatPolicy.CURATED)
 
         config = await store.load('whatsapp', '120@g.us')
 
@@ -118,7 +125,7 @@ class TestSetPolicy:
 class TestSetDevAdmin:
     @pytest.mark.anyio
     async def test_a_chat_created_by_another_write_starts_off(self, store):
-        await store.set_policy(group_key(), ChatPolicy.OPEN)
+        await store.apply(group_key(), ChatPolicy.OPEN)
 
         config = await store.load('whatsapp', '120@g.us')
 
@@ -126,7 +133,7 @@ class TestSetDevAdmin:
 
     @pytest.mark.anyio
     async def test_turns_the_flag_on(self, store):
-        await store.set_dev_admin(group_key(), enabled=True)
+        await store.apply(group_key(), DevAccess(enabled=True))
 
         config = await store.load('whatsapp', '120@g.us')
 
@@ -134,8 +141,8 @@ class TestSetDevAdmin:
 
     @pytest.mark.anyio
     async def test_turns_the_flag_back_off(self, store):
-        await store.set_dev_admin(group_key(), enabled=True)
-        await store.set_dev_admin(group_key(), enabled=False)
+        await store.apply(group_key(), DevAccess(enabled=True))
+        await store.apply(group_key(), DevAccess(enabled=False))
 
         config = await store.load('whatsapp', '120@g.us')
 
@@ -143,10 +150,10 @@ class TestSetDevAdmin:
 
     @pytest.mark.anyio
     async def test_keeps_the_policy_and_overrides(self, store):
-        await store.set_policy(group_key(), ChatPolicy.CURATED)
-        await store.set_override(group_key(), 'hentai', enabled=True)
+        await store.apply(group_key(), ChatPolicy.CURATED)
+        await store.apply(group_key(), CommandToggle('hentai', enabled=True))
 
-        await store.set_dev_admin(group_key(), enabled=True)
+        await store.apply(group_key(), DevAccess(enabled=True))
 
         config = await store.load('whatsapp', '120@g.us')
         assert config.policy is ChatPolicy.CURATED
@@ -162,7 +169,7 @@ class TestBlockMembers:
 
     @pytest.mark.anyio
     async def test_stores_both_forms_of_a_member(self, store):
-        await store.block_members(group_key(), [BlockedMember(key=PN, alt_key=LID)])
+        await store.apply(group_key(), Block((BlockedMember(key=PN, alt_key=LID),)))
 
         config = await store.load('whatsapp', '120@g.us')
 
@@ -170,8 +177,8 @@ class TestBlockMembers:
 
     @pytest.mark.anyio
     async def test_blocking_again_stores_one(self, store):
-        await store.block_members(group_key(), [BlockedMember(key=PN, alt_key=LID)])
-        await store.block_members(group_key(), [BlockedMember(key=PN, alt_key=LID)])
+        await store.apply(group_key(), Block((BlockedMember(key=PN, alt_key=LID),)))
+        await store.apply(group_key(), Block((BlockedMember(key=PN, alt_key=LID),)))
 
         config = await store.load('whatsapp', '120@g.us')
 
@@ -179,7 +186,7 @@ class TestBlockMembers:
 
     @pytest.mark.anyio
     async def test_a_block_stays_in_its_own_chat(self, store):
-        await store.block_members(group_key(), [BlockedMember(key=PN)])
+        await store.apply(group_key(), Block((BlockedMember(key=PN),)))
 
         config = await store.load('whatsapp', 'other@g.us')
 
@@ -187,9 +194,9 @@ class TestBlockMembers:
 
     @pytest.mark.anyio
     async def test_keeps_the_overrides(self, store):
-        await store.set_override(group_key(), 'hentai', enabled=True)
+        await store.apply(group_key(), CommandToggle('hentai', enabled=True))
 
-        await store.block_members(group_key(), [BlockedMember(key=PN)])
+        await store.apply(group_key(), Block((BlockedMember(key=PN),)))
 
         config = await store.load('whatsapp', '120@g.us')
         assert config.overrides == {'hentai': True}
@@ -198,9 +205,9 @@ class TestBlockMembers:
 class TestUnblockMembers:
     @pytest.mark.anyio
     async def test_removes_a_member_named_by_the_alternate_form(self, store):
-        await store.block_members(group_key(), [BlockedMember(key=PN, alt_key=LID)])
+        await store.apply(group_key(), Block((BlockedMember(key=PN, alt_key=LID),)))
 
-        await store.unblock_members(group_key(), [BlockedMember(key=LID)])
+        await store.apply(group_key(), Unblock((BlockedMember(key=LID),)))
 
         config = await store.load('whatsapp', '120@g.us')
         assert config.blocked == ()
@@ -208,16 +215,16 @@ class TestUnblockMembers:
     @pytest.mark.anyio
     async def test_leaves_the_other_members(self, store):
         other = BlockedMember(key='5527900000004@s.whatsapp.net')
-        await store.block_members(group_key(), [BlockedMember(key=PN), other])
+        await store.apply(group_key(), Block((BlockedMember(key=PN), other)))
 
-        await store.unblock_members(group_key(), [BlockedMember(key=PN)])
+        await store.apply(group_key(), Unblock((BlockedMember(key=PN),)))
 
         config = await store.load('whatsapp', '120@g.us')
         assert config.blocked == (other,)
 
     @pytest.mark.anyio
     async def test_unblocking_on_an_unknown_chat_is_a_noop(self, store):
-        await store.unblock_members(group_key('absent@g.us'), [BlockedMember(key=PN)])
+        await store.apply(group_key('absent@g.us'), Unblock((BlockedMember(key=PN),)))
 
         config = await store.load('whatsapp', 'absent@g.us')
         assert config.blocked == ()
@@ -230,7 +237,7 @@ class TestConcurrentWrites:
             await wipe()
 
             await asyncio.gather(
-                *(store.set_override(group_key(), 'fuck', enabled=False) for _ in range(2))
+                *(store.apply(group_key(), CommandToggle('fuck', enabled=False)) for _ in range(2))
             )
 
             config = await store.load('whatsapp', '120@g.us')
@@ -240,10 +247,10 @@ class TestConcurrentWrites:
     async def test_same_override_in_an_existing_chat_stores_one(self, store):
         for _ in range(ROUNDS):
             await wipe()
-            await store.set_policy(group_key(), ChatPolicy.OPEN)
+            await store.apply(group_key(), ChatPolicy.OPEN)
 
             await asyncio.gather(
-                *(store.set_override(group_key(), 'fuck', enabled=False) for _ in range(2))
+                *(store.apply(group_key(), CommandToggle('fuck', enabled=False)) for _ in range(2))
             )
 
             config = await store.load('whatsapp', '120@g.us')
@@ -255,8 +262,8 @@ class TestConcurrentWrites:
             await wipe()
 
             await asyncio.gather(
-                store.set_override(group_key(), 'fuck', enabled=False),
-                store.set_override(group_key(), 'hentai', enabled=True),
+                store.apply(group_key(), CommandToggle('fuck', enabled=False)),
+                store.apply(group_key(), CommandToggle('hentai', enabled=True)),
             )
 
             config = await store.load('whatsapp', '120@g.us')
@@ -267,9 +274,7 @@ class TestConcurrentWrites:
         for _ in range(ROUNDS):
             await wipe()
 
-            await asyncio.gather(
-                *(store.set_policy(group_key(), ChatPolicy.CURATED) for _ in range(2))
-            )
+            await asyncio.gather(*(store.apply(group_key(), ChatPolicy.CURATED) for _ in range(2)))
 
             config = await store.load('whatsapp', '120@g.us')
             assert config.policy is ChatPolicy.CURATED
@@ -280,7 +285,7 @@ class TestConcurrentWrites:
         for _ in range(ROUNDS):
             await wipe()
 
-            await asyncio.gather(*(store.block_members(group_key(), [member]) for _ in range(2)))
+            await asyncio.gather(*(store.apply(group_key(), Block((member,))) for _ in range(2)))
 
             config = await store.load('whatsapp', '120@g.us')
             assert config.blocked == (member,)
@@ -289,9 +294,20 @@ class TestConcurrentWrites:
     async def test_same_reset_twice_clears_the_override(self, store):
         for _ in range(ROUNDS):
             await wipe()
-            await store.set_override(group_key(), 'fuck', enabled=False)
+            await store.apply(group_key(), CommandToggle('fuck', enabled=False))
 
-            await asyncio.gather(*(store.clear_override(group_key(), 'fuck') for _ in range(2)))
+            await asyncio.gather(
+                *(store.apply(group_key(), CommandToggle('fuck', enabled=None)) for _ in range(2))
+            )
 
             config = await store.load('whatsapp', '120@g.us')
             assert config.overrides == {}
+
+
+class TestUnknownChange:
+    @pytest.mark.anyio
+    async def test_is_refused(self, store):
+        key, change = group_key(), object()
+
+        with pytest.raises(NotImplementedError):
+            await store.apply(key, change)

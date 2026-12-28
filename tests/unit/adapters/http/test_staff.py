@@ -16,7 +16,7 @@ from bot.infrastructure.access.owner_tokens import OwnerTokens
 from bot.infrastructure.access.session_tokens import SessionTokens
 from bot.infrastructure.database.audit_store import SqlAuditStore
 from bot.infrastructure.database.switch_store import SqlSwitchStore
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 
 ORIGIN = 'https://panel.test'
 SECRET = b's' * 32
@@ -35,7 +35,7 @@ def anyio_backend():
 
 @pytest.fixture
 def devs(mocker):
-    devs = mocker.create_autospec(MongoDevList, instance=True)
+    devs = mocker.create_autospec(MongoDevCheck, instance=True)
     devs.is_dev.return_value = True
     return devs
 
@@ -57,7 +57,7 @@ async def client(mocker, devs, switches):
     for key, value in state.items():
         mocker.patch.object(app.state, key, value, create=True)
     mocker.patch.object(app.state, 'chats', mocker.Mock(), create=True)
-    app.dependency_overrides[MongoDevList] = lambda: devs
+    app.dependency_overrides[MongoDevCheck] = lambda: devs
     app.dependency_overrides[SqlAuditStore] = lambda: audit
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(

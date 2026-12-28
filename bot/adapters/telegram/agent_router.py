@@ -5,17 +5,18 @@ import structlog
 from telegram import Chat, Message
 from telegram.error import Forbidden
 
+from bot.adapters.message_preprocess import preprocess_for_telegram
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
 from bot.adapters.telegram.typing_loop import TypingLoop
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.command_gate import CommandGate
-from bot.application.commands.message_preprocess import preprocess_for_telegram
 from bot.data.agent.agent_replies import CLARIFY_PREFIX, SUGGEST_PREFIX
+from bot.data.platform.telegram import ACK_REACTION
 from bot.domain.commands.base import Command
 from bot.domain.exceptions import BotError
 from bot.domain.models.command.command_data import CommandData
 from bot.infrastructure.bug_report.command_trail import CommandTrail
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 from bot.ports.platform.telegram_port import TelegramKind, TelegramOutbound, TelegramPort
 
 logger = structlog.get_logger()
@@ -28,7 +29,6 @@ class TelegramAgentRouter:
     START_FIRST_MESSAGE: ClassVar[str] = (
         'Não consigo te chamar no privado. Me manda um /start lá e tenta de novo. 📬'
     )
-    ACK_REACTION: ClassVar[str] = '\U0001f44d'
     _CLARIFY_PREFIX: ClassVar[str] = CLARIFY_PREFIX
     _SUGGEST_PREFIX: ClassVar[str] = SUGGEST_PREFIX
 
@@ -36,13 +36,13 @@ class TelegramAgentRouter:
         self,
         renderer: TelegramResponseRenderer,
         core: BotCore,
-        dev_list: MongoDevList | None = None,
+        dev_list: MongoDevCheck | None = None,
     ) -> None:
         self._renderer = renderer
         self._agent = core.agent
         self._registry = core.registry
         self._executions = core.executions
-        self._gate = CommandGate(dev_list or MongoDevList(), core.config)
+        self._gate = CommandGate(dev_list or MongoDevCheck(), core.config)
 
     async def route(
         self,
@@ -51,7 +51,7 @@ class TelegramAgentRouter:
         chat: Chat,
         data: CommandData,
     ) -> None:
-        await self.safe_react(port, chat.id, message.message_id)
+        await acknowledge(port, chat.id, message.message_id)
         async with TypingLoop.keep_typing(port, chat.id):
             result = await self._run_agent(port, chat.id, data)
             if result is None:
@@ -103,13 +103,6 @@ class TelegramAgentRouter:
                 await self._send_in_private(port, messages, data, command_name)
                 return
             await self._send_messages(port, messages, chat_id, command_name)
-
-    @classmethod
-    async def safe_react(cls, port: TelegramPort, chat_id: int, message_id: int) -> None:
-        try:
-            await port.react(chat_id, message_id, cls.ACK_REACTION)
-        except Exception:
-            logger.exception('telegram_react_failed', chat_id=chat_id, message_id=message_id)
 
     async def _run_agent(
         self, port: TelegramPort, chat_id: int, data: CommandData
@@ -164,8 +157,16 @@ class TelegramAgentRouter:
         )
         CommandTrail.remember(message_id, text)
 
-    @staticmethod
-    def is_agent_mention(message: Message, bot_username: str) -> bool:
-        if not message.text or not bot_username:
-            return False
-        return f'@{bot_username}' in message.text.lower()
+
+async def acknowledge(port: TelegramPort, chat_id: int, message_id: int) -> None:
+    """React to a message the bot is about to answer. Its answer doesn't depend on it."""
+    try:
+        await port.react(chat_id, message_id, ACK_REACTION)
+    except Exception:
+        logger.exception('telegram_react_failed', chat_id=chat_id, message_id=message_id)
+
+
+def is_agent_mention(message: Message, bot_username: str) -> bool:
+    if not message.text or not bot_username:
+        return False
+    return f'@{bot_username}' in message.text.lower()

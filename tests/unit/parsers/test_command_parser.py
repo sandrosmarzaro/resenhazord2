@@ -276,6 +276,15 @@ class TestCommandWithSpacedPatternOption:
         assert self.parser.parse(',filme').number('top') == 0
 
 
+class TestCommandWithAnOptionOfAnyValue:
+    def test_the_option_takes_nothing_from_the_command_line(self):
+        parser = CommandParser(CommandConfig(name='filme', options=[OptionDef(name='title')]))
+
+        assert parser.matches(', filme')
+        assert not parser.matches(', filmes')
+        assert parser.parse(', filme').options == {}
+
+
 class TestCommandWithNameContainingSpace:
     def setup_method(self):
         self.parser = CommandParser(CommandConfig(name='rule 34', flags=['show', 'dm']))
@@ -457,7 +466,7 @@ class TestCommandsWithOptions:
         ],
     )
     def test_parses_options_and_keeps_the_rest(self, command, text, options, rest):
-        result = command.parse(text)
+        result = command.parser.parse(text)
 
         assert result.options == options
         assert result.rest == rest

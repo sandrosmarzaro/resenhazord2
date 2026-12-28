@@ -175,7 +175,7 @@ class TestDiscovery:
         registry = register_all_commands(settings).registry
 
         files = {path.stem for path in Path('bot/domain/commands').rglob('*.py')}
-        modules = {type(command).__module__.rpartition('.')[2] for command in registry.get_all()}
+        modules = {type(command).__module__.rpartition('.')[2] for command in registry.commands}
         assert files - modules == {'base', 'card_booster'}
 
 

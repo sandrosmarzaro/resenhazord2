@@ -11,7 +11,7 @@ class TestGroupWelcome:
 
         await service.run({'id': 'joined@g.us', 'action': 'joined'})
 
-        mock_whatsapp.send_message.assert_awaited_once_with(
+        mock_whatsapp.actions.send_message.assert_awaited_once_with(
             'joined@g.us', {'text': WHATSAPP_WELCOME}
         )
 

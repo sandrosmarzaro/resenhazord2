@@ -26,7 +26,7 @@ def birthday_calendar(mocker):
 
 @pytest.fixture
 def command(book, birthday_calendar, mock_whatsapp):
-    mock_whatsapp.group_metadata.return_value = {'participants': []}
+    mock_whatsapp.lookups.group_metadata.return_value = {'participants': []}
     command = BirthdayCommand(book, birthday_calendar, BOT, today=lambda: date(2026, 10, 23))
     command._whatsapp = mock_whatsapp
     return command
@@ -41,10 +41,10 @@ class TestMatches:
         'text', [',niver', ',aniversario', ',aniversário', ',birthday', ', NIVER 21/02']
     )
     def test_matches_every_alias(self, command, text):
-        assert command.matches(text) is True
+        assert command.parser.matches(text) is True
 
     def test_ignores_text_without_the_prefix(self, command):
-        assert command.matches('niver') is False
+        assert command.parser.matches('niver') is False
 
 
 class TestGroupOnly:
@@ -179,6 +179,51 @@ class TestList:
         assert 'Ninguém' in messages[0].content.text
 
 
+class TestNames:
+    @staticmethod
+    async def _listed(command, birthday_calendar, mock_whatsapp, *people: dict):
+        birthday_calendar.of_chat.return_value = [
+            Birthday(SENDER, day=1, month=1),
+            Birthday(ALICE, day=2, month=1),
+        ]
+        mock_whatsapp.lookups.group_metadata.return_value = {'participants': list(people)}
+        [message] = await command.run(_group(',niver'))
+        return message.content
+
+    @pytest.mark.anyio
+    async def test_only_who_has_no_known_name_is_mentioned(
+        self, command, birthday_calendar, mock_whatsapp
+    ):
+        content = await self._listed(
+            command,
+            birthday_calendar,
+            mock_whatsapp,
+            {'id': '7@lid', 'phoneNumber': SENDER, 'notify': 'Sandro'},
+            {'id': ALICE},
+        )
+
+        assert '- 01/01 Sandro\n- 02/01 @5511999990001\n' in content.text
+        assert content.mentions == [ALICE]
+
+    @pytest.mark.anyio
+    async def test_the_missing_come_by_name_then_by_number(
+        self, command, birthday_calendar, mock_whatsapp
+    ):
+        content = await self._listed(
+            command,
+            birthday_calendar,
+            mock_whatsapp,
+            {'id': '5511999990008@s.whatsapp.net'},
+            {'id': '7@lid', 'notify': 'bia'},
+            {'id': '8@lid', 'notify': 'Ana'},
+            {'id': '9@lid'},
+        )
+
+        assert content.text.endswith(
+            '🤷 *SEM DATA* 🤷\n\n- Ana\n- bia\n- +5511999990008\n- e mais 1'
+        )
+
+
 class TestWhoIsMissing:
     @staticmethod
     async def _listed(command, birthday_calendar, *known: str):
@@ -190,7 +235,7 @@ class TestWhoIsMissing:
     async def test_shows_the_number_and_mentions_only_who_has_a_date(
         self, command, birthday_calendar, mock_whatsapp
     ):
-        mock_whatsapp.group_metadata.return_value = {
+        mock_whatsapp.lookups.group_metadata.return_value = {
             'participants': [
                 {'id': SENDER, 'lid': '1@lid'},
                 {'id': ALICE, 'lid': '2@lid'},
@@ -209,7 +254,7 @@ class TestWhoIsMissing:
         self, command, birthday_calendar, mock_whatsapp, registered
     ):
         participants = [{'id': BOB, 'phoneNumber': ALICE}]
-        mock_whatsapp.group_metadata.return_value = {'participants': participants}
+        mock_whatsapp.lookups.group_metadata.return_value = {'participants': participants}
 
         content = await self._listed(command, birthday_calendar, registered)
 
@@ -219,7 +264,7 @@ class TestWhoIsMissing:
     async def test_never_shows_a_number_the_group_hides(
         self, command, birthday_calendar, mock_whatsapp
     ):
-        mock_whatsapp.group_metadata.return_value = {
+        mock_whatsapp.lookups.group_metadata.return_value = {
             'participants': [{'id': BOB, 'phoneNumber': ALICE}]
         }
 
@@ -231,7 +276,7 @@ class TestWhoIsMissing:
     @pytest.mark.anyio
     async def test_a_big_group_ends_in_a_count(self, command, birthday_calendar, mock_whatsapp):
         numbers = [{'id': f'55119{n:08}@s.whatsapp.net'} for n in range(40)]
-        mock_whatsapp.group_metadata.return_value = {'participants': numbers}
+        mock_whatsapp.lookups.group_metadata.return_value = {'participants': numbers}
 
         content = await self._listed(command, birthday_calendar, SENDER)
 
@@ -242,7 +287,7 @@ class TestWhoIsMissing:
     async def test_the_dates_still_come_without_whatsapp(
         self, command, birthday_calendar, mock_whatsapp
     ):
-        mock_whatsapp.group_metadata.side_effect = GatewayTimeoutError('group_metadata')
+        mock_whatsapp.lookups.group_metadata.side_effect = GatewayTimeoutError('group_metadata')
 
         content = await self._listed(command, birthday_calendar, SENDER)
 

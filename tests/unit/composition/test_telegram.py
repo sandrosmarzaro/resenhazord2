@@ -1,9 +1,11 @@
 import pytest
 
+from bot.adapters.telegram.groups import group_name, groups, leave
 from bot.application.chats.people import People
 from bot.composition import telegram
 from bot.composition.runtime import Runtime
 from bot.domain.models.command.config import Platform
+from bot.domain.models.people.member_session import MemberRole
 
 
 class TestConnectTelegram:
@@ -24,12 +26,15 @@ class TestConnectTelegram:
         telegram_bot.assert_called_once_with('token', 'resenhazord_bot', core, chats)
         telegram_bot.return_value.start.assert_awaited_once_with()
         assert shutdown == telegram_bot.return_value.stop
-        core.roles.register.assert_called_once_with(
-            Platform.TELEGRAM, telegram_bot.return_value.standing
-        )
-        core.group_names.register.assert_called_once_with(
-            Platform.TELEGRAM, telegram_bot.return_value.group_name
-        )
-        chats.register.assert_called_once_with(
-            Platform.TELEGRAM, telegram_bot.return_value.groups, telegram_bot.return_value.leave
-        )
+        client = telegram_bot.return_value.client
+        client.get_chat_member = mocker.AsyncMock(return_value=mocker.Mock(status='administrator'))
+        platform, standing = core.roles.register.call_args.args
+        assert platform is Platform.TELEGRAM
+        assert await standing('-1', '42') is MemberRole.ADMIN
+        [_, name] = core.group_names.register.call_args.args
+        [_, lister, leaver] = chats.register.call_args.args
+        assert [(one.func, one.args) for one in (name, lister, leaver)] == [
+            (group_name, (client,)),
+            (groups, (client,)),
+            (leave, (client,)),
+        ]

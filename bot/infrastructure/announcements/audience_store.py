@@ -5,7 +5,7 @@ from bot.domain.models.chats.chat_config import ChatPolicy, ChatType
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.global_block import BlockKind
 from bot.infrastructure.database.config_tables import ChatRow, CommandOverrideRow
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 from bot.infrastructure.database.switch_tables import GlobalBlockRow
 
 # An admin turns announcements off as any command: ,config off avisos.
@@ -22,7 +22,7 @@ class SqlAudienceStore:
             .where(ChatRow.platform == platform, self.is_present())
             .order_by(ChatRow.id)
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             rows = await session.execute(query)
             return [(Target(id_, platform, native_id), takes) for id_, native_id, takes in rows]
 

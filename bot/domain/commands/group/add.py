@@ -9,7 +9,7 @@ from bot.domain.constants import ADMIN_ONLY_COMMAND
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.contents.message import BotMessage
-from bot.domain.services.group.group_admin import GroupAdminService
+from bot.domain.services.group.group_admin import is_sender_admin
 
 logger = structlog.get_logger()
 
@@ -42,13 +42,13 @@ class AddCommand(Command):
         return 'Adiciona um número ao grupo. Aleatório ou específico.'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        metadata = await self.whatsapp.group_metadata(data.jid)
+        metadata = await self.whatsapp.lookups.group_metadata(data.jid)
         participants = metadata['participants']
 
         bot_entry = next((p for p in participants if p['id'] == self._bot_jid), None)
         if not bot_entry or not bot_entry.get('admin'):
             return [Reply.to(data).text(self.BOT_NOT_ADMIN_MSG)]
-        if not GroupAdminService.is_sender_admin(data, participants):
+        if not is_sender_admin(data, participants):
             return [Reply.to(data).text(ADMIN_ONLY_COMMAND)]
 
         phone = parsed.rest.strip()
@@ -73,10 +73,10 @@ class AddCommand(Command):
             while len(phone) < size:
                 phone += str(random.randint(0, 9))
 
-            consult = await self.whatsapp.on_whatsapp([f'{self.COUNTRY_CODE}{phone}'])
+            consult = await self.whatsapp.lookups.on_whatsapp([f'{self.COUNTRY_CODE}{phone}'])
             if consult and consult[0].get('exists'):
                 try:
-                    await self.whatsapp.group_participants_update(
+                    await self.whatsapp.actions.group_participants_update(
                         data.jid, [consult[0]['jid']], 'add'
                     )
                 except Exception:
@@ -85,11 +85,11 @@ class AddCommand(Command):
                 return []
 
     async def _add_phone(self, data: CommandData, phone: str) -> list[BotMessage]:
-        consult = await self.whatsapp.on_whatsapp([f'{self.COUNTRY_CODE}{phone}'])
+        consult = await self.whatsapp.lookups.on_whatsapp([f'{self.COUNTRY_CODE}{phone}'])
         has_whatsapp = consult and consult[0].get('exists')
         jid = consult[0]['jid'] if has_whatsapp else f'{self.COUNTRY_CODE}{phone}@lid'
         try:
-            await self.whatsapp.group_participants_update(data.jid, [jid], 'add')
+            await self.whatsapp.actions.group_participants_update(data.jid, [jid], 'add')
         except Exception:
             logger.exception('add_phone_error', jid=data.jid, phone=phone)
             return [Reply.to(data).text(f'Ops, não consegui adicionar o número {phone} 😅')]

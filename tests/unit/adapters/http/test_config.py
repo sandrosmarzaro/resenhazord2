@@ -14,7 +14,15 @@ from bot.domain.commands.adult.hentai import HentaiCommand
 from bot.domain.commands.bot.menu import MenuCommand
 from bot.domain.commands.fun.d20 import D20Command
 from bot.domain.commands.fun.oi import OiCommand
-from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy, ChatType
+from bot.domain.models.chats.chat_config import (
+    ChatConfig,
+    ChatKey,
+    ChatPolicy,
+    ChatType,
+    CommandToggle,
+    DevAccess,
+    Unblock,
+)
 from bot.domain.models.people.blocked_member import BlockedMember
 from bot.domain.models.people.member_session import MemberRole, MemberSession
 from bot.domain.services.config.togglable_commands import TogglableCommands
@@ -135,13 +143,13 @@ class TestWrite:
         response = await _call('PUT', '/v1/config/overrides/D20', {'enabled': True})
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        store.set_override.assert_awaited_once_with(KEY, 'd20', enabled=True)
+        store.apply.assert_awaited_once_with(KEY, CommandToggle('d20', enabled=True))
 
     @pytest.mark.anyio
     async def test_returns_a_command_to_the_policy(self, store):
         await _call('DELETE', '/v1/config/overrides/d20')
 
-        store.clear_override.assert_awaited_once_with(KEY, 'd20')
+        store.apply.assert_awaited_once_with(KEY, CommandToggle('d20', enabled=None))
 
     @pytest.mark.anyio
     @pytest.mark.parametrize('command', ['nothing', 'nsfw', 'random'])
@@ -149,19 +157,19 @@ class TestWrite:
         response = await _call('PUT', f'/v1/config/overrides/{command}', {'enabled': True})
 
         assert response.status_code == HTTPStatus.NOT_FOUND
-        store.set_override.assert_not_awaited()
+        store.apply.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_changes_the_policy(self, store):
         await _call('PUT', '/v1/config/policy', {'policy': 'curated'})
 
-        store.set_policy.assert_awaited_once_with(KEY, ChatPolicy.CURATED)
+        store.apply.assert_awaited_once_with(KEY, ChatPolicy.CURATED)
 
     @pytest.mark.anyio
     async def test_unblocks_a_member(self, store):
         await _call('POST', '/v1/config/unblock', {'member': BLOCKED})
 
-        store.unblock_members.assert_awaited_once_with(KEY, [BlockedMember(key=BLOCKED)])
+        store.apply.assert_awaited_once_with(KEY, Unblock((BlockedMember(key=BLOCKED),)))
 
 
 class TestDevAccess:
@@ -180,8 +188,8 @@ class TestDevAccess:
         response = await _call('PUT', '/v1/config/dev-admin', {'enabled': enabled})
 
         assert response.status_code == status
-        written = [(call.args, call.kwargs) for call in store.set_dev_admin.await_args_list]
-        assert written == ([((KEY,), {'enabled': enabled})] if response.is_success else [])
+        written = [call.args for call in store.apply.await_args_list]
+        assert written == ([(KEY, DevAccess(enabled))] if response.is_success else [])
 
 
 class TestAuthority:

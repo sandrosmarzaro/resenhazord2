@@ -1,4 +1,5 @@
-from datetime import date, datetime, timedelta
+from collections.abc import Awaitable, Callable
+from datetime import date, datetime, time, timedelta
 from typing import ClassVar
 
 from pydantic import TypeAdapter
@@ -10,7 +11,7 @@ from bot.domain.models.chats.chat_config import ChatKey
 from bot.domain.models.command.config import CommandScope
 from bot.domain.models.usage.traffic import Tally
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.usage.usage_store import SqlUsageStore
+from bot.ports.storage.usage_ports import UsagePort
 
 
 class UsageReport:
@@ -21,8 +22,15 @@ class UsageReport:
     _PUBLIC_KEY: ClassVar[str] = 'usage_ranking'
     _TALLIES: ClassVar[TypeAdapter[list[Tally]]] = TypeAdapter(list[Tally])
 
-    def __init__(self, store: SqlUsageStore, registry: CommandRegistry, redis: Redis) -> None:
+    def __init__(
+        self,
+        store: UsagePort,
+        everywhere: Callable[[datetime], Awaitable[list[Tally]]],
+        registry: CommandRegistry,
+        redis: Redis,
+    ) -> None:
         self._store = store
+        self._everywhere = everywhere
         self._registry = registry
         self._redis = redis
 
@@ -30,10 +38,11 @@ class UsageReport:
         return await self._store.ranking(self._since(days), chat)
 
     async def public(self) -> list[Tally]:
-        """The most used commands over all groups, without the adult ones."""
+        """The most used commands of the whole bot, the site included, without the adult ones."""
         if stored := await self._redis.get(self._PUBLIC_KEY):
             return self._TALLIES.validate_json(stored)
-        ranking = await self._store.ranking(self._since(self.PUBLIC_DAYS))
+        first_day = datetime.combine(self._since(self.PUBLIC_DAYS), time.min, BR_TIMEZONE)
+        ranking = await self._everywhere(first_day)
         top = [tally for tally in ranking if self._is_public(tally.name)][: self.PUBLIC_SIZE]
         await self._redis.set(
             self._PUBLIC_KEY, self._TALLIES.dump_json(top), ex=self.PUBLIC_TTL_SECONDS

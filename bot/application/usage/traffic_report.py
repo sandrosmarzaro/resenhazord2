@@ -3,7 +3,7 @@ from typing import ClassVar
 from redis.asyncio import Redis
 
 from bot.domain.models.usage.traffic import Traffic
-from bot.infrastructure.usage.cloudflare_analytics import CloudflareAnalytics
+from bot.ports.storage.usage_ports import TrafficPort
 
 
 class TrafficReport:
@@ -12,7 +12,7 @@ class TrafficReport:
     TTL_SECONDS: ClassVar[int] = 600
     _KEY_PREFIX: ClassVar[str] = 'traffic'
 
-    def __init__(self, analytics: CloudflareAnalytics, redis: Redis) -> None:
+    def __init__(self, analytics: TrafficPort, redis: Redis) -> None:
         self._analytics = analytics
         self._redis = redis
 

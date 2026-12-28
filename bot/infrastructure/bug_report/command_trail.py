@@ -11,9 +11,9 @@ from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.run_listener import RUN_LISTENER, FinishedRun
 from bot.domain.shared.telemetry_redactor import TelemetryRedactor
 from bot.infrastructure.bug_report.command_run import describe_run
-from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.bug_report.telemetry_buffer import TelemetryBuffer
 from bot.infrastructure.observability.runtime_metrics import HostGauges
+from bot.ports.storage.bug_report_ports import ExecutionLogPort
 
 
 class CommandTrail:
@@ -30,7 +30,7 @@ class CommandTrail:
         'command_trail', default=None
     )
 
-    def __init__(self, data: CommandData, origin: dict[str, Any], store: ExecutionStore) -> None:
+    def __init__(self, data: CommandData, origin: dict[str, Any], store: ExecutionLogPort) -> None:
         self.spans = TelemetryBuffer()
         self.logs = TelemetryBuffer()
         self.execution: dict[str, Any] | None = None
@@ -48,7 +48,7 @@ class CommandTrail:
     async def open(
         cls,
         data: CommandData,
-        store: ExecutionStore,
+        store: ExecutionLogPort,
         *,
         correlation_id: str | None = None,
         attempt: int = 1,

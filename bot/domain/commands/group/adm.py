@@ -23,11 +23,11 @@ class AdmCommand(Command):
         return 'Manda uma zoeira aleatória pros administradores do grupo.'
 
     async def execute(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
-        metadata = await self.whatsapp.group_metadata(data.jid)
+        metadata = await self.whatsapp.lookups.group_metadata(data.jid)
         admins = [p for p in metadata['participants'] if p.get('admin')]
         admin_jids = [a['id'] for a in admins]
         admin_mentions = [f'@{strip_jid(a["id"])} ' for a in admins]
         swearing = random.choice(SWEARINGS)
         logger.info('adm_command', jid=data.jid, admin_count=len(admins))
         text = f'Fala, administração! 😏\nVocê é {swearing}\n{"".join(admin_mentions)}'
-        return [Reply.to(data).text_with(text, admin_jids)]
+        return [Reply.to(data).text(text, admin_jids)]

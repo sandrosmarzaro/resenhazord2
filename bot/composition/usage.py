@@ -7,9 +7,10 @@ from bot.application.usage.moment_log import MomentLog
 from bot.application.usage.origins import Origins
 from bot.application.usage.usage_counter import UsageCounter
 from bot.application.usage.usage_report import UsageReport
-from bot.composition.redis_client import redis_client
+from bot.composition.runtime import redis_client
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.usage.moment_store import SqlMomentStore
+from bot.infrastructure.usage.pending_tally import PendingTally
 from bot.infrastructure.usage.usage_store import SqlUsageStore
 from bot.settings import Settings
 
@@ -21,10 +22,11 @@ def usage_copies(
     redis = redis_client(settings)
     if redis is None:
         return []
-    usage = UsageCounter(redis, SqlUsageStore())
-    registry.on_success(usage.record)
-    moments = MomentLog(redis, SqlMomentStore(), Origins(people))
-    registry.on_end(moments.record)
+    usage = UsageCounter(redis, PendingTally(redis, 'usage'), SqlUsageStore())
+    moments = MomentLog(redis, PendingTally(redis, 'moments'), SqlMomentStore(), Origins(people))
+    for command in registry.commands:
+        command.on_success = usage.record
+        command.on_end.append(moments.record)
     return [usage.copy, moments.copy, *([web_chat.visits.copy] if web_chat else [])]
 
 
@@ -33,10 +35,13 @@ def health_log(settings: Settings, registry: CommandRegistry) -> HealthLog | Non
     if redis is None:
         return None
     log = HealthLog(redis)
-    registry.on_end(lambda config, _, failure: log.record(config.name, failure))
+    for command in registry.commands:
+        command.on_end.append(lambda config, _, failure: log.record(config.name, failure))
     return log
 
 
 def usage_report(settings: Settings, registry: CommandRegistry) -> UsageReport | None:
     redis = redis_client(settings)
-    return UsageReport(SqlUsageStore(), registry, redis) if redis else None
+    if redis is None:
+        return None
+    return UsageReport(SqlUsageStore(), SqlMomentStore().ranking, registry, redis)

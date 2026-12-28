@@ -54,14 +54,17 @@ export const useBrowserLanguage = () =>
     () => undefined,
   );
 
-/** The panel and the administration are only in Portuguese. */
-export const isTranslated = (pathname: string) => !/^\/(panel|ops)(\/|$)/.test(pathname);
+/** The administration is only in Portuguese. */
+export const isTranslated = (pathname: string) => !/^\/ops(\/|$)/.test(pathname);
 
-/** The address says the language, except in the login, whose link is the same for everyone. */
+/** The login and the group's panel, where the bot's link takes everyone, whatever they read. */
+export const hasOneAddress = (pathname: string) => /^\/(login|panel)(\/|$)/.test(pathname);
+
+/** The address says the language, or the last choice does where there is one for both. */
 export function useLanguage(): Language {
   const { pathname } = useLocation();
   const chosen = useChosenLanguage();
-  if (pathname === '/login') return chosen ?? 'pt';
+  if (hasOneAddress(pathname)) return chosen ?? 'pt';
   return /^\/en(\/|$)/.test(pathname) ? 'en' : 'pt';
 }
 

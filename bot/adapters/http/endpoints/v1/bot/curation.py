@@ -49,7 +49,7 @@ async def suggest(body: SuggestionBody, curating: Curating) -> None:
 
 @router.get('')
 async def list_items(curating: Curating) -> list[CurationItem]:
-    return await curating.store.pending()
+    return await curating.inbox.pending()
 
 
 @router.post(
@@ -74,5 +74,5 @@ async def approve(item_id: UUID, body: ApprovalBody, curating: Curating) -> None
     dependencies=[Depends(owner_from_the_panel)],
 )
 async def reject(item_id: UUID, curating: Curating) -> None:
-    if not await curating.store.reject(item_id):
+    if not await curating.verdicts.reject(item_id):
         raise HTTPException(HTTPStatus.NOT_FOUND)

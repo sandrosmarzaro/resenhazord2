@@ -11,6 +11,14 @@ from bot.ports.storage.dev_list_port import DevCheckPort
 logger = structlog.get_logger()
 
 
+def is_sender_admin(data: CommandData, participants: list[dict]) -> bool:
+    if data.is_admin is not None:
+        return data.is_admin
+    sender = data.participant or data.sender_jid
+    entry = next((member for member in participants if member['id'] == sender), None)
+    return bool(entry and entry.get('admin'))
+
+
 class GroupAdminService:
     def __init__(
         self,
@@ -37,16 +45,8 @@ class GroupAdminService:
             return data.is_admin
         if data.platform != Platform.WHATSAPP or whatsapp is None:
             return False
-        metadata = await whatsapp.group_metadata(data.jid)
-        return self.is_sender_admin(data, metadata['participants'])
-
-    @staticmethod
-    def is_sender_admin(data: CommandData, participants: list[dict]) -> bool:
-        if data.is_admin is not None:
-            return data.is_admin
-        sender = data.participant or data.sender_jid
-        entry = next((member for member in participants if member['id'] == sender), None)
-        return bool(entry and entry.get('admin'))
+        metadata = await whatsapp.lookups.group_metadata(data.jid)
+        return is_sender_admin(data, metadata['participants'])
 
     async def _is_trusted_dev(self, data: CommandData) -> bool:
         # The chat flag is a cache hit, so it goes before the Mongo dev lookup.

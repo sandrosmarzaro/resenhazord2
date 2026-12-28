@@ -91,7 +91,7 @@ class DevCommand(Command):
         # A group and a DM may name a person by different ids, so a dev is stored under both.
         if not self._in_whatsapp_group(data):
             return [jid]
-        metadata = await self.whatsapp.group_metadata(data.jid)
+        metadata = await self.whatsapp.lookups.group_metadata(data.jid)
         members = map(participant_jids, metadata['participants'])
         return next((forms for forms in members if normalize_jid(jid) in forms), [jid])
 

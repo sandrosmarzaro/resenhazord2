@@ -3,11 +3,13 @@ import asyncio
 import pytest
 
 from bot.domain.models.chats.removal_targets import RemovalTargets
-from bot.domain.services.group.group_mentions import GroupMentionsService
+from bot.domain.services.group.mention_list_members import MentionListMembers
+from bot.domain.services.group.mention_list_owner import MentionListOwner
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from tests.wiring import wired
 
-SERVICE = wired(GroupMentionsService)
+OWNER = wired(MentionListOwner)
+MEMBERS = wired(MentionListMembers)
 CHAT_JID = '120363044041082732@g.us'
 SENDER_JID = '5511999990000@s.whatsapp.net'
 OTHER_JID = '5511999990001:2@s.whatsapp.net'
@@ -20,7 +22,6 @@ ROUNDS = 20
 
 @pytest.fixture
 async def collection(mongo_uri):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name=DATABASE)
     yield MongoDBConnection.collection(COLLECTION)
     await MongoDBConnection.close()
@@ -71,7 +72,7 @@ def vanishing_group(collection, mocker):
 class TestCreate:
     @pytest.mark.anyio
     async def test_same_name_in_an_existing_chat_creates_one_group(self, collection):
-        create = SERVICE.create
+        create = OWNER.create
         for _ in range(ROUNDS):
             await _seed(collection)
 
@@ -84,7 +85,7 @@ class TestCreate:
 
     @pytest.mark.anyio
     async def test_same_name_in_a_new_chat_creates_one_group(self, collection):
-        create = SERVICE.create
+        create = OWNER.create
         for _ in range(ROUNDS):
             await collection.delete_many({})
 
@@ -97,7 +98,7 @@ class TestCreate:
 
     @pytest.mark.anyio
     async def test_different_names_in_a_new_chat_create_both(self, collection):
-        create = SERVICE.create
+        create = OWNER.create
         for _ in range(ROUNDS):
             await collection.delete_many({})
 
@@ -113,7 +114,7 @@ class TestCreate:
     async def test_stores_normalized_jids_and_skips_null_mentions(self, collection):
         await collection.delete_many({})
 
-        result = await SERVICE.create(
+        result = await OWNER.create(
             CHAT_JID, '5511999990000:1@s.whatsapp.net', 'devs', [None, OTHER_JID]
         )
 
@@ -125,7 +126,7 @@ class TestCreate:
     async def test_taken_name_is_refused(self, collection):
         await _seed(collection, 'devs')
 
-        result = await SERVICE.create(CHAT_JID, SENDER_JID, 'devs', [])
+        result = await OWNER.create(CHAT_JID, SENDER_JID, 'devs', [])
 
         assert result['ok'] is False
         assert 'Já existe' in result['message']
@@ -134,7 +135,7 @@ class TestCreate:
 class TestRename:
     @pytest.mark.anyio
     async def test_two_groups_to_one_name_renames_only_one(self, collection):
-        rename = SERVICE.rename
+        rename = OWNER.rename
         for _ in range(ROUNDS):
             await _seed(collection, 'first', 'second')
 
@@ -148,7 +149,7 @@ class TestRename:
 
     @pytest.mark.anyio
     async def test_same_rename_twice_succeeds_once(self, collection):
-        rename = SERVICE.rename
+        rename = OWNER.rename
         for _ in range(ROUNDS):
             await _seed(collection, 'first')
 
@@ -161,7 +162,7 @@ class TestRename:
     async def test_missing_group_is_refused(self, collection):
         await _seed(collection, 'first')
 
-        result = await SERVICE.rename(CHAT_JID, 'ghost', 'target')
+        result = await OWNER.rename(CHAT_JID, 'ghost', 'target')
 
         assert result['ok'] is False
         assert 'Não existe' in result['message']
@@ -170,7 +171,7 @@ class TestRename:
     async def test_taken_name_is_refused(self, collection):
         await _seed(collection, 'first', 'second')
 
-        result = await SERVICE.rename(CHAT_JID, 'first', 'second')
+        result = await OWNER.rename(CHAT_JID, 'first', 'second')
 
         assert result['ok'] is False
         assert 'Já existe' in result['message']
@@ -180,7 +181,7 @@ class TestRename:
 class TestDelete:
     @pytest.mark.anyio
     async def test_same_delete_twice_succeeds_once(self, collection):
-        delete = SERVICE.delete
+        delete = OWNER.delete
         for _ in range(ROUNDS):
             await _seed(collection, 'devs', 'ops')
 
@@ -193,7 +194,7 @@ class TestDelete:
     async def test_missing_group_is_refused(self, collection):
         await _seed(collection, 'ops')
 
-        result = await SERVICE.delete(CHAT_JID, 'devs')
+        result = await OWNER.delete(CHAT_JID, 'devs')
 
         assert result['ok'] is False
         assert 'Não existe' in result['message']
@@ -204,14 +205,14 @@ class TestAdd:
     async def test_group_deleted_before_the_write_is_refused(self, collection, vanishing_group):
         await _seed(collection, 'devs')
 
-        result = await SERVICE.add(CHAT_JID, 'devs', SENDER_JID, [OTHER_JID])
+        result = await MEMBERS.add(CHAT_JID, 'devs', SENDER_JID, [OTHER_JID])
 
         assert result['ok'] is False
         assert 'Não existe' in result['message']
 
     @pytest.mark.anyio
     async def test_same_add_twice_stores_one_participant(self, collection):
-        add = SERVICE.add
+        add = MEMBERS.add
         for _ in range(ROUNDS):
             await _seed(collection, 'devs')
 
@@ -227,7 +228,7 @@ class TestAdd:
         await _seed(collection, 'devs')
         await collection.update_one({'_id': CHAT_JID}, {'$set': {'groups.0.participants': []}})
 
-        result = await SERVICE.add(CHAT_JID, 'devs', '5511999990000:1@s.whatsapp.net', [])
+        result = await MEMBERS.add(CHAT_JID, 'devs', '5511999990000:1@s.whatsapp.net', [])
 
         assert result == {'ok': True, 'group_name': 'devs', 'self_only': True}
         assert await _participants(collection) == [SENDER_JID]
@@ -236,7 +237,7 @@ class TestAdd:
     async def test_mentions_are_normalized_and_nulls_skipped(self, collection):
         await _seed(collection, 'devs')
 
-        result = await SERVICE.add(CHAT_JID, 'devs', SENDER_JID, [None, OTHER_JID])
+        result = await MEMBERS.add(CHAT_JID, 'devs', SENDER_JID, [None, OTHER_JID])
 
         assert result == {'ok': True, 'group_name': 'devs', 'self_only': False}
         assert await _participants(collection) == [SENDER_JID, OTHER_NORMALIZED_JID]
@@ -245,7 +246,7 @@ class TestAdd:
     async def test_missing_group_is_refused(self, collection):
         await _seed(collection, 'ops')
 
-        result = await SERVICE.add(CHAT_JID, 'devs', SENDER_JID, [])
+        result = await MEMBERS.add(CHAT_JID, 'devs', SENDER_JID, [])
 
         assert result['ok'] is False
         assert 'Não existe' in result['message']
@@ -254,7 +255,7 @@ class TestAdd:
 class TestExit:
     @pytest.mark.anyio
     async def test_same_self_exit_twice_succeeds_once(self, collection):
-        leave = SERVICE.exit
+        leave = MEMBERS.exit
         for _ in range(ROUNDS):
             await _seed(collection, 'devs')
 
@@ -268,7 +269,7 @@ class TestExit:
     @pytest.mark.anyio
     async def test_same_removal_by_mention_twice_succeeds_once(self, collection):
         targets = RemovalTargets(mentioned=[SENDER_JID])
-        leave = SERVICE.exit
+        leave = MEMBERS.exit
         for _ in range(ROUNDS):
             await _seed(collection, 'devs')
 
@@ -285,7 +286,7 @@ class TestExit:
     ):
         await _seed(collection, 'devs')
 
-        result = await SERVICE.exit(CHAT_JID, 'devs', SENDER_JID, RemovalTargets())
+        result = await MEMBERS.exit(CHAT_JID, 'devs', SENDER_JID, RemovalTargets())
 
         assert result['ok'] is False
 
@@ -295,7 +296,7 @@ class TestExit:
     ):
         await _seed(collection, 'devs')
 
-        result = await SERVICE.exit(
+        result = await MEMBERS.exit(
             CHAT_JID, 'devs', OTHER_JID, RemovalTargets(mentioned=[SENDER_JID])
         )
 

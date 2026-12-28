@@ -6,16 +6,16 @@ import structlog
 from bot.adapters.discord.member_standing import is_admin
 from bot.adapters.discord.nsfw_channel import nsfw_channel_rejection
 from bot.adapters.discord.renderer import DiscordReply, DiscordResponseRenderer
+from bot.adapters.message_preprocess import preprocess_messages
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.command_gate import CommandGate
-from bot.application.commands.message_preprocess import preprocess_messages
 from bot.domain.commands.base import Command
 from bot.domain.constants import COMMAND_PREFIX
 from bot.domain.exceptions import BotError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, OptionDef, Platform
 from bot.infrastructure.bug_report.command_trail import CommandTrail
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 from bot.ports.platform.discord_port import DiscordPort
 
 logger = structlog.get_logger()
@@ -29,12 +29,12 @@ class DiscordInteractionHandler:
         self,
         core: BotCore,
         renderer: DiscordResponseRenderer | None = None,
-        dev_list: MongoDevList | None = None,
+        dev_list: MongoDevCheck | None = None,
     ) -> None:
         self._registry = core.registry
         self._executions = core.executions
         self._renderer = renderer or DiscordResponseRenderer()
-        self._gate = CommandGate(dev_list or MongoDevList(), core.config)
+        self._gate = CommandGate(dev_list or MongoDevCheck(), core.config)
         self._name_map: dict[str, str] = {}
 
     def register_name(self, discord_name: str, registry_text: str) -> None:
@@ -49,23 +49,23 @@ class DiscordInteractionHandler:
         strategy = self._registry.get_strategy(text)
 
         if strategy is None:
-            await port.send_message('Comando nao reconhecido.')
+            await port.send('Comando nao reconhecido.')
             return
 
         if strategy.config.group_only and interaction.guild_id is None:
-            await port.send_message('Esse comando so funciona em servidores.')
+            await port.send('Esse comando so funciona em servidores.')
             return
 
         await port.defer(ephemeral=strategy.config.private)
 
         if wrong_channel := nsfw_channel_rejection(strategy, interaction.channel):
-            await port.send_followup(wrong_channel)
+            await port.send(wrong_channel)
             return
 
         data = self._build_command_data(interaction, text)
         rejection = await self._gate.rejection_text(strategy, data)
         if rejection:
-            await port.send_followup(rejection)
+            await port.send(rejection)
         # Empty is someone who gets no reply, such as a blocked member.
         if rejection == '':
             await port.dismiss()
@@ -96,7 +96,7 @@ class DiscordInteractionHandler:
 
     @staticmethod
     async def _follow_up(port: DiscordPort, reply: DiscordReply) -> None:
-        message_id = await port.send_followup(reply.text, embed=reply.embed, file=reply.file)
+        message_id = await port.send(reply.text, embed=reply.embed, file=reply.file)
         embed_text = reply.embed.description if reply.embed else None
         CommandTrail.remember(message_id, reply.text or embed_text or 'file')
 

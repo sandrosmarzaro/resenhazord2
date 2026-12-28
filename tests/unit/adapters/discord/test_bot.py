@@ -7,16 +7,15 @@ import pytest
 from structlog.testing import capture_logs
 
 from bot.adapters.discord.bot import DiscordBot
-from bot.domain.models.chats.announcement import Notice
-from bot.domain.models.people.member_session import MemberRole
 from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
+from tests.unit.adapters.discord.conftest import core_with
 
 
 @pytest.fixture
 def bot(mocker):
     mocker.patch('bot.adapters.discord.bot.discord.Client')
     mocker.patch('bot.adapters.discord.bot.app_commands.CommandTree')
-    return DiscordBot('123456789', mocker.Mock(), mocker.Mock())
+    return DiscordBot('123456789', core_with(mocker, []), mocker.Mock())
 
 
 def _make_message(mocker, *, content: str, author=None, guild_id: int | None = None):
@@ -216,15 +215,6 @@ class TestSyncWithRetries:
         assert cast('Any', bot._tree.sync).call_count == DiscordBot.MAX_SYNC_RETRIES
 
 
-class TestRegisterCommands:
-    def test_delegates_to_registrar(self, bot, mocker):
-        register_all = mocker.patch.object(bot._registrar, 'register_all')
-
-        bot.register_commands()
-
-        register_all.assert_called_once()
-
-
 class TestStart:
     @pytest.fixture
     def anyio_backend(self):
@@ -236,10 +226,14 @@ class TestStart:
         bot._client.login = mocker.AsyncMock()
         bot._client.connect = mocker.AsyncMock(side_effect=connected.set)
 
+        register_all = mocker.patch.object(bot._registrar, 'register_all')
+
         await bot.start('token')
         await connected.wait()
 
+        register_all.assert_called_once_with()
         bot._client.login.assert_awaited_once_with('token')
+        assert bot.client is bot._client
 
     @pytest.mark.anyio
     async def test_reports_a_rejected_token_as_authentication_error(self, bot, mocker):
@@ -328,47 +322,3 @@ class TestStop:
         await bot.stop()
 
         bot._client.close.assert_awaited_once_with()
-
-
-class TestStanding:
-    @pytest.mark.anyio
-    async def test_looks_the_person_up_with_its_own_client(self, bot, mocker):
-        lookup = mocker.patch('bot.adapters.discord.bot.standing', mocker.AsyncMock())
-        lookup.return_value = MemberRole.ADMIN
-
-        assert await bot.standing('10', '42') is MemberRole.ADMIN
-        lookup.assert_awaited_once_with(bot._client, '10', '42')
-
-
-class TestGroupName:
-    @pytest.mark.anyio
-    async def test_asks_with_its_own_client(self, bot, mocker):
-        lookup = mocker.patch('bot.adapters.discord.bot.group_name', mocker.AsyncMock())
-        lookup.return_value = 'Resenha #geral'
-
-        assert await bot.group_name('10') == 'Resenha #geral'
-        lookup.assert_awaited_once_with(bot._client, '10')
-
-
-class TestChannels:
-    @pytest.mark.anyio
-    async def test_lists_and_leaves_with_its_own_client(self, bot, mocker):
-        lister = mocker.patch('bot.adapters.discord.bot.channels', mocker.AsyncMock())
-        lister.return_value = {'10': 'Resenha #geral'}
-        leaver = mocker.patch('bot.adapters.discord.bot.leave_guild', mocker.AsyncMock())
-
-        assert await bot.channels(['10']) == {'10': 'Resenha #geral'}
-        await bot.leave('10')
-
-        lister.assert_awaited_once_with(bot._client, ['10'])
-        leaver.assert_awaited_once_with(bot._client, '10')
-
-
-class TestAnnouncements:
-    @pytest.mark.anyio
-    async def test_are_sent_by_this_client(self, bot, mocker):
-        bot._client.fetch_user = mocker.AsyncMock()
-        person = bot._client.fetch_user.return_value
-        person.send = mocker.AsyncMock(return_value=mocker.Mock(id=9, channel=mocker.Mock(id=5)))
-
-        assert await bot.announcements().to_person('1', Notice('Oi', '3EB0A')) == '5/9'

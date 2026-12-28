@@ -5,7 +5,7 @@ from typing import Any, ClassVar
 
 import sentry_sdk
 import structlog
-from telegram import BotCommand, Update
+from telegram import Bot, BotCommand, Update
 from telegram.error import InvalidToken, NetworkError, RetryAfter, TelegramError
 from telegram.ext import (
     Application,
@@ -18,8 +18,6 @@ from telegram.ext import (
 
 from bot.adapters.telegram.adapter import TelegramBotAdapter
 from bot.adapters.telegram.agent_router import TelegramAgentRouter
-from bot.adapters.telegram.announcements import TelegramAnnouncements
-from bot.adapters.telegram.groups import groups
 from bot.adapters.telegram.handler import TelegramUpdateHandler
 from bot.adapters.telegram.join_handler import TelegramJoinHandler
 from bot.adapters.telegram.renderer import TelegramResponseRenderer
@@ -33,7 +31,6 @@ from bot.data.platform.telegram import (
 )
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import CommandScope, Platform
-from bot.domain.models.people.member_session import MemberRole
 from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 from bot.ports.platform.telegram_port import TelegramPort
 
@@ -76,6 +73,10 @@ class TelegramBot:
         self._join_handler = TelegramJoinHandler(chats)
         self._original_updater_level = _UPDATER_LOGGER.level
 
+    @property
+    def client(self) -> Bot:
+        return self._app.bot
+
     async def start(self) -> None:
         self._app.add_error_handler(self._handle_error)
         _UPDATER_LOGGER.setLevel(logging.CRITICAL)
@@ -98,24 +99,9 @@ class TelegramBot:
         _UPDATER_LOGGER.setLevel(self._original_updater_level)
         logger.info('telegram_stopped')
 
-    async def standing(self, chat: str, person: str) -> MemberRole | None:
-        return await TelegramBotAdapter(self._app.bot).standing(chat, person)
-
-    async def group_name(self, chat: str) -> str | None:
-        return (await self._app.bot.get_chat(int(chat))).title
-
-    async def groups(self, known: list[str]) -> dict[str, str]:
-        return await groups(self._app.bot, known)
-
-    async def leave(self, chat: str) -> None:
-        await self._app.bot.leave_chat(int(chat))
-
-    def announcements(self) -> TelegramAnnouncements:
-        return TelegramAnnouncements(self._app.bot)
-
     def _register_handlers(self) -> None:
         callback = self._make_callback(self._handler.handle)
-        for command in self._registry.get_all():
+        for command in self._registry.commands:
             if not Platform.supports(command.config.platforms, Platform.TELEGRAM):
                 continue
             self._add_command(command.config.name, callback)
@@ -164,7 +150,7 @@ class TelegramBot:
                 command=self._normalize_name(command.config.name),
                 description=command.menu_description[:DESCRIPTION_MAX_LENGTH],
             )
-            for command in self._registry.get_all()
+            for command in self._registry.commands
             if self._is_menu_eligible(command)
         ]
         if left_out := commands[MAX_COMMANDS:]:

@@ -14,12 +14,19 @@ from bot.domain.exceptions import ExternalServiceError
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.dev import Dev
 from bot.domain.models.people.owner_scope import OwnerScope
+from bot.infrastructure.database.audit_store import SqlAuditStore
+from bot.infrastructure.mongo.dev_list_store import MongoDevList
 
 Person = Annotated[Staff, Depends(staff)]
 
 router = APIRouter(prefix='/v1/devs', dependencies=[Depends(staff_with(OwnerScope.DEVS))])
 
-Roster = Annotated[DevRoster, Depends()]
+
+def dev_roster() -> DevRoster:
+    return DevRoster(MongoDevList(), SqlAuditStore.around)
+
+
+Roster = Annotated[DevRoster, Depends(dev_roster)]
 
 
 async def person_ids(people: People, platform: Platform, typed: str) -> list[str]:

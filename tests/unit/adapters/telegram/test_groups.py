@@ -2,7 +2,7 @@ import pytest
 from telegram import ChatMemberLeft, ChatMemberMember, User
 from telegram.error import BadRequest, ChatMigrated, Forbidden, NetworkError
 
-from bot.adapters.telegram.groups import groups
+from bot.adapters.telegram.groups import group_name, groups, leave
 
 BOT = User(id=42, first_name='Resenhazord', is_bot=True)
 
@@ -38,3 +38,12 @@ async def test_keeps_only_the_groups_the_bot_is_still_in(bot):
 async def test_an_outage_is_not_a_way_out(bot):
     with pytest.raises(NetworkError):
         await groups(bot, ['-1', '-6'])
+
+
+@pytest.mark.anyio
+async def test_names_and_leaves_a_group(bot):
+    assert await group_name(bot, '-1') == 'Resenha'
+    await leave(bot, '-1')
+
+    bot.get_chat.assert_awaited_once_with(-1)
+    bot.leave_chat.assert_awaited_once_with(-1)

@@ -15,6 +15,8 @@ from bot.domain.models.command.config import (
     ParsedCommand,
     Platform,
 )
+from bot.domain.models.contents.audio_content import AudioContent
+from bot.domain.models.contents.media_source import MediaUrl
 from bot.domain.models.contents.message import BotMessage
 
 
@@ -54,7 +56,9 @@ class AudioCommand(Command):
         urls = [
             self._build_tts_url(chunk, language, i, len(chunks)) for i, chunk in enumerate(chunks)
         ]
-        return [Reply.to(data).audio(url, mimetype='audio/mpeg') for url in urls]
+        return [
+            Reply.to(data).send(AudioContent(MediaUrl(url), mimetype='audio/mpeg')) for url in urls
+        ]
 
     def _build_tts_url(self, text: str, lang: str, idx: int, total: int) -> str:
         params = urlencode(

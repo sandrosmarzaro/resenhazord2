@@ -11,7 +11,7 @@ from opentelemetry.trace import StatusCode, Tracer
 
 from bot.domain.builders.reply import Reply
 from bot.domain.constants import MS_PER_SECOND
-from bot.domain.exceptions import BotError, ExternalServiceError
+from bot.domain.exceptions import BotError, ExternalServiceError, MediaUnavailableError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, Flag, ParsedCommand, Platform
 from bot.domain.models.contents.message import BotMessage
@@ -31,6 +31,7 @@ class Command(ABC):
     _TRACER: ClassVar[Tracer] = trace.get_tracer(__name__)
     _OUTCOME: ClassVar[str] = 'command.outcome'
     STATUS_ONLY_IN_GROUPS: ClassVar[str] = 'O *status* só funciona em grupo do WhatsApp! 📸'
+    MEDIA_UNAVAILABLE: ClassVar[str] = '❌ Não consegui baixar essa mídia.'
     UPSTREAM_UNAVAILABLE: ClassVar[str] = (
         'O serviço desse comando não respondeu, tenta de novo daqui a pouco! ⏳'
     )
@@ -39,9 +40,9 @@ class Command(ABC):
         self._whatsapp = whatsapp
         self._parser: CommandParser | None = None
         # Told of every run that succeeds, on every platform.
-        self._on_success: Callable[[CommandConfig, CommandData], None] | None = None
+        self.on_success: Callable[[CommandConfig, CommandData], None] | None = None
         # Told of every run that ends, with what broke it. A user's mistake breaks nothing.
-        self._on_end: list[EndListener] = []
+        self.on_end: list[EndListener] = []
 
     @property
     def parser(self) -> CommandParser:
@@ -56,12 +57,6 @@ class Command(ABC):
     @property
     @abstractmethod
     def menu_description(self) -> str: ...
-
-    def matches(self, text: str) -> bool:
-        return self.parser.matches(text)
-
-    def parse(self, text: str) -> ParsedCommand:
-        return self.parser.parse(text)
 
     # Per run, for a command whose memory cost depends on its input (,stic with a link).
     def is_exclusive(self, data: CommandData) -> bool:
@@ -126,10 +121,10 @@ class Command(ABC):
                 self._tell(data, outcome, failure if error_type else None)
 
     def _tell(self, data: CommandData, outcome: str, broken: BaseException | None) -> None:
-        if outcome == 'success' and self._on_success:
-            self._on_success(self.config, data)
+        if outcome == 'success' and self.on_success:
+            self.on_success(self.config, data)
         if outcome != 'cancelled':
-            for listener in self._on_end:
+            for listener in self.on_end:
                 listener(self.config, data, broken)
 
     async def _run(self, data: CommandData) -> list[BotMessage]:
@@ -163,11 +158,14 @@ class Command(ABC):
             raise RuntimeError(msg)
         return self._whatsapp
 
-    async def _get_media(self, data: CommandData) -> bytes:
-        """Return proactively-downloaded media buffer, or fall back to wa_call."""
-        if data.media_buffer is not None:
-            return data.media_buffer
-        if data.message_id is None or data.media_source is None:
-            msg = 'No media buffer and no message_id/media_source to download from'
-            raise RuntimeError(msg)
-        return await self.whatsapp.download_media(data.message_id, data.media_source)
+    @whatsapp.setter
+    def whatsapp(self, whatsapp: WhatsAppPort) -> None:
+        self._whatsapp = whatsapp
+
+    @staticmethod
+    def _media(data: CommandData) -> bytes:
+        """What the gateway downloaded with the message. It already failed to when it's missing."""
+        if data.media_buffer is None:
+            detail = f'media not inlined: {data.message_id}/{data.media_source}'
+            raise MediaUnavailableError(Command.MEDIA_UNAVAILABLE, detail=detail)
+        return data.media_buffer

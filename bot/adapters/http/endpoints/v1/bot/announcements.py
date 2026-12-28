@@ -12,12 +12,12 @@ from bot.adapters.http.auth.owner_auth import owner_from_the_panel
 from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
 from bot.adapters.http.schemas.announcements import AnnouncementBody, NewAnnouncement, ScheduleBody
 from bot.application.announcements.announcement_audience import AudienceUnavailableError
-from bot.application.announcements.announcements import (
+from bot.application.announcements.announcement_launcher import (
     AnnouncementNotSentError,
-    Announcements,
     NobodyToTellError,
 )
-from bot.application.announcements.announcer import NotShownError
+from bot.application.announcements.announcement_trial import NotShownError
+from bot.application.announcements.announcements import Announcements
 from bot.domain.models.chats.announcement import Announcement, StopReason
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.dev import Dev
@@ -51,7 +51,7 @@ router = APIRouter(
 @router.get('')
 async def list_announcements(service: Service) -> list[Announcement]:
     """The newest first."""
-    return await service.store.latest()
+    return await service.stores.reader.latest()
 
 
 @router.get('/reach')
@@ -63,7 +63,7 @@ async def read_reach(service: Service) -> dict[Platform, int | None]:
 @router.post('', status_code=HTTPStatus.CREATED, dependencies=FROM_THE_PANEL)
 async def create(person: Person, body: AnnouncementBody, service: Service) -> NewAnnouncement:
     draft = Announcement(uuid7(), body.text, tuple(body.platforms))
-    await service.store.write(person.actor, draft)
+    await service.stores.drafts.write(person.actor, draft)
     return NewAnnouncement(id=draft.id)
 
 
@@ -73,14 +73,14 @@ async def edit(
 ) -> None:
     draft = Announcement(announcement_id, body.text, tuple(body.platforms))
     # Otherwise an edit would bring back one that was deleted.
-    known = await service.store.find(announcement_id)
-    if known is None or not await service.store.write(person.actor, draft):
+    known = await service.stores.reader.find(announcement_id)
+    if known is None or not await service.stores.drafts.write(person.actor, draft):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 
 @router.delete('/{announcement_id}', **CHANGE, responses=NOT_A_DRAFT)
 async def delete(announcement_id: UUID, person: Person, service: Service) -> None:
-    if not await service.store.delete(person.actor, announcement_id):
+    if not await service.stores.drafts.delete(person.actor, announcement_id):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 
@@ -97,13 +97,13 @@ async def send_test(
     announcement_id: UUID, service: Service, contact: Annotated[Dev | None, Depends(own_contact)]
 ) -> None:
     """Send it only to who asks."""
-    announcement = await service.store.find(announcement_id)
+    announcement = await service.stores.reader.find(announcement_id)
     if announcement is None:
         raise HTTPException(HTTPStatus.NOT_FOUND)
     if contact is None:
         raise HTTPException(HTTPStatus.CONFLICT)
     try:
-        await service.announcer.send_test(
+        await service.trial.send(
             contact.platform, contact.id.removeprefix(f'{contact.platform}:'), announcement
         )
     except NotShownError as error:
@@ -122,7 +122,7 @@ async def send_test(
 async def send(announcement_id: UUID, person: Person, service: Service) -> None:
     """Start a draft, or go on with one that was stopped."""
     try:
-        await service.send(person.actor, announcement_id)
+        await service.launcher.send(person.actor, announcement_id)
     except AnnouncementNotSentError as error:
         raise HTTPException(HTTPStatus.CONFLICT) from error
     except NobodyToTellError as error:
@@ -137,7 +137,7 @@ async def send(announcement_id: UUID, person: Person, service: Service) -> None:
     responses={HTTPStatus.CONFLICT: {'description': 'It is not being sent'}},
 )
 async def stop(announcement_id: UUID, person: Person, service: Service) -> None:
-    if not await service.store.stop(person.actor, announcement_id, StopReason.PERSON):
+    if not await service.stores.ends.stop(person.actor, announcement_id, StopReason.PERSON):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 
@@ -152,7 +152,7 @@ async def schedule(
     """Leave a draft to start by itself. The chats are chosen when it starts."""
     if body.at <= datetime.now(UTC):
         raise HTTPException(HTTPStatus.BAD_REQUEST)
-    if not await service.schedule(person.actor, announcement_id, body.at):
+    if not await service.calendar.schedule(person.actor, announcement_id, body.at):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 
@@ -162,7 +162,7 @@ async def schedule(
     responses={HTTPStatus.CONFLICT: {'description': 'It is not scheduled'}},
 )
 async def unschedule(announcement_id: UUID, person: Person, service: Service) -> None:
-    if not await service.schedule(person.actor, announcement_id, None):
+    if not await service.calendar.schedule(person.actor, announcement_id, None):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 
@@ -178,13 +178,13 @@ async def unschedule(announcement_id: UUID, person: Person, service: Service) ->
 )
 async def attach(announcement_id: UUID, person: Person, request: Request, service: Service) -> None:
     attachment = await read_attachment(request)
-    if not await service.store.attach(person.actor, announcement_id, attachment):
+    if not await service.stores.attachments.replace(person.actor, announcement_id, attachment):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 
 @router.delete('/{announcement_id}/attachment', **CHANGE, responses=NOT_A_DRAFT)
 async def detach(announcement_id: UUID, person: Person, service: Service) -> None:
-    if not await service.store.attach(person.actor, announcement_id, None):
+    if not await service.stores.attachments.replace(person.actor, announcement_id, None):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 

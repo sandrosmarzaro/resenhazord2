@@ -1,6 +1,7 @@
 import pytest
 
 from bot.domain.commands.group.group_status import GroupStatusCommand
+from bot.domain.exceptions import MediaUnavailableError
 from bot.domain.models.contents.message import (
     AudioContent,
     Buffer,
@@ -39,7 +40,7 @@ class TestMatches:
         ],
     )
     def test_matches(self, command, text, expected):
-        assert command.matches(text) is expected
+        assert command.parser.matches(text) is expected
 
 
 class TestText:
@@ -118,3 +119,16 @@ class TestRefusals:
         [message] = await command.run(PrivateCommandDataFactory.build(text=',status oi'))
 
         assert message.group_status is False
+
+
+class TestMissingMedia:
+    @pytest.mark.anyio
+    async def test_media_the_gateway_could_not_download_is_refused(self, command):
+        data = GroupCommandDataFactory.build(
+            text=',status', media_type='image', media_source='quoted', media_buffer=None
+        )
+
+        with pytest.raises(MediaUnavailableError) as error:
+            await command.run(data)
+
+        assert error.value.user_message == GroupStatusCommand.MEDIA_UNAVAILABLE

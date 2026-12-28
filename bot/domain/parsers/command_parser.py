@@ -4,7 +4,12 @@ import re
 from typing import ClassVar
 
 from bot.domain.models.command.config import CommandConfig, OptionDef, ParsedCommand
-from bot.domain.parsers.command_parser_regex import CommandParserRegex
+from bot.domain.parsers.command_parser_regex import (
+    build_pattern,
+    escape,
+    name_pattern,
+    sorted_names,
+)
 
 
 class CommandParser:
@@ -12,7 +17,7 @@ class CommandParser:
 
     def __init__(self, config: CommandConfig) -> None:
         self._config = config
-        self._regex = CommandParserRegex.build(config)
+        self._regex = build_pattern(config)
 
     def matches(self, text: str) -> bool:
         return self._regex.search(text) is not None
@@ -38,8 +43,8 @@ class CommandParser:
         )
 
     def _consume_command_name(self, text: str) -> tuple[str, str]:
-        for name in CommandParserRegex.sorted_names(self._config):
-            pattern = CommandParserRegex.name_pattern(name)
+        for name in sorted_names(self._config):
+            pattern = name_pattern(name)
             match = re.prefixmatch(pattern, text, re.IGNORECASE)
             if not match:
                 continue
@@ -108,7 +113,7 @@ class CommandParser:
     @staticmethod
     def _match_option_value(opt: OptionDef, token: str) -> str | None:
         for value in opt.values:
-            if re.fullmatch(CommandParserRegex.escape(value), token, re.IGNORECASE):
+            if re.fullmatch(escape(value), token, re.IGNORECASE):
                 return value
         if opt.pattern and re.fullmatch(opt.pattern, token, re.IGNORECASE):
             return token
@@ -118,6 +123,6 @@ class CommandParser:
         for flag in self._config.flags:
             if flag in matched:
                 continue
-            if re.fullmatch(CommandParserRegex.escape(flag), token, re.IGNORECASE):
+            if re.fullmatch(escape(flag), token, re.IGNORECASE):
                 return flag
         return None

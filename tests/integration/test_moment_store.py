@@ -19,7 +19,6 @@ ARGENTINA = Origin('AR', 'America/Buenos_Aires')
 
 @pytest.fixture(autouse=True)
 async def database(postgres_url):
-    Database.reset()
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -30,6 +29,10 @@ async def database(postgres_url):
 
 def moment(origin=BRAZIL, *, hour=THREE, platform='whatsapp', runs=1):
     return Moment(hour, platform, 'd20', origin, runs=runs, failures=0)
+
+
+def menu(*, runs, failures=0, hour=THREE):
+    return Moment(hour, 'web', 'menu', BRAZIL, runs=runs, failures=failures)
 
 
 class TestMap:
@@ -75,6 +78,25 @@ class TestMap:
         await store.save([])
 
         assert (await store.map(MomentFilter(THREE))).countries == [Tally(name='BR', count=5)]
+
+
+class TestRanking:
+    @pytest.mark.anyio
+    async def test_adds_up_every_platform_without_the_failures(self):
+        store = SqlMomentStore()
+        await store.save([moment(), moment(platform='web', runs=2), menu(runs=9, failures=5)])
+
+        assert await store.ranking(THREE) == [
+            Tally(name='menu', count=4),
+            Tally(name='d20', count=3),
+        ]
+
+    @pytest.mark.anyio
+    async def test_leaves_out_what_only_failed_or_is_old(self):
+        store = SqlMomentStore()
+        await store.save([menu(runs=2, failures=2), moment(hour=THREE - timedelta(hours=1))])
+
+        assert await store.ranking(THREE) == []
 
 
 class TestVisits:

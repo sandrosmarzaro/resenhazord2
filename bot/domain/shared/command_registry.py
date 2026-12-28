@@ -1,12 +1,8 @@
 import re
-from collections.abc import Callable
 
-from bot.domain.commands.base import Command, EndListener
-from bot.domain.models.command.command_data import CommandData
-from bot.domain.models.command.config import CommandConfig
-from bot.domain.parsers.command_parser_regex import CommandParserRegex
+from bot.domain.commands.base import Command
+from bot.domain.parsers.command_parser_regex import name_pattern
 from bot.domain.shared.text import strip_accents
-from bot.ports.platform.whatsapp_port import WhatsAppPort
 
 
 class DuplicateNameError(ValueError):
@@ -20,6 +16,10 @@ class CommandRegistry:
         self._names: re.Pattern[str] | None = None
         self._by_spelling: dict[str, Command] = {}
 
+    @property
+    def commands(self) -> list[Command]:
+        return list(self._commands)
+
     def register(self, command: Command) -> None:
         names = dict.fromkeys(map(str.lower, command.config.names), command)
         if taken := names.keys() & self._by_name.keys():
@@ -29,19 +29,6 @@ class CommandRegistry:
             self._by_spelling.setdefault(self._spelling(name), command)
         self._commands.append(command)
         self._names = None
-
-    def set_whatsapp(self, whatsapp: WhatsAppPort) -> None:
-        """Inject the WhatsApp port into all commands after WebSocket connects."""
-        for cmd in self._commands:
-            cmd._whatsapp = whatsapp
-
-    def on_success(self, listener: Callable[[CommandConfig, CommandData], None]) -> None:
-        for command in self._commands:
-            command._on_success = listener
-
-    def on_end(self, listener: EndListener) -> None:
-        for command in self._commands:
-            command._on_end.append(listener)
 
     def get_strategy(self, text: str) -> Command | None:
         if not self._by_name:
@@ -54,13 +41,10 @@ class CommandRegistry:
     def get_by_name(self, name: str) -> Command | None:
         return self._by_name.get(name.lower())
 
-    def get_all(self) -> list[Command]:
-        return list(self._commands)
-
     def _compile_names(self) -> re.Pattern[str]:
         names = sorted(self._by_name, key=len, reverse=True)
-        patterns = '|'.join(map(CommandParserRegex.name_pattern, names))
-        return re.compile(rf'(?:\s*,\s*)?({patterns})', re.IGNORECASE)
+        patterns = '|'.join(map(name_pattern, names))
+        return re.compile(rf'\s*,\s*({patterns})', re.IGNORECASE)
 
     def _spelled(self, name: str) -> Command | None:
         return self._by_name.get(name) or self._by_spelling.get(self._spelling(name))

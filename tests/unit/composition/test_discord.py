@@ -1,9 +1,10 @@
 import pytest
 
+from bot.adapters.discord.channels import channels, leave_guild
+from bot.adapters.discord.member_standing import group_name, standing
 from bot.application.chats.people import People
 from bot.composition import discord
 from bot.composition.runtime import Runtime
-from bot.domain.models.command.config import Platform
 
 
 class TestConnectDiscord:
@@ -22,15 +23,15 @@ class TestConnectDiscord:
         shutdown = await discord.connect_discord(settings, runtime)
 
         discord_bot.assert_called_once_with('123', core, chats)
-        discord_bot.return_value.register_commands.assert_called_once_with()
         discord_bot.return_value.start.assert_awaited_once_with('token')
         assert shutdown == discord_bot.return_value.stop
-        core.roles.register.assert_called_once_with(
-            Platform.DISCORD, discord_bot.return_value.standing
-        )
-        core.group_names.register.assert_called_once_with(
-            Platform.DISCORD, discord_bot.return_value.group_name
-        )
-        chats.register.assert_called_once_with(
-            Platform.DISCORD, discord_bot.return_value.channels, discord_bot.return_value.leave
-        )
+        client = discord_bot.return_value.client
+        found = {
+            register: [(one.func, one.args) for one in register.call_args.args[1:]]
+            for register in (core.roles.register, core.group_names.register, chats.register)
+        }
+        assert found == {
+            core.roles.register: [(standing, (client,))],
+            core.group_names.register: [(group_name, (client,))],
+            chats.register: [(channels, (client,)), (leave_guild, (client,))],
+        }

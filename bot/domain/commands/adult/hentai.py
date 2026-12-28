@@ -69,7 +69,7 @@ class HentaiCommand(Command):
                     headers=gallery.cover_headers,
                 )
                 caption = self._build_caption(gallery)
-                return [Reply.to(data).image_buffer(cover, caption)]
+                return [Reply.to(data).image(cover, caption)]
             except BotError:
                 raise
             except Exception as exc:

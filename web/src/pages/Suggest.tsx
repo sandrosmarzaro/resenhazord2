@@ -1,11 +1,39 @@
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
 import { api } from '../api/client.js';
+import { useTexts } from '../language.js';
 import { commandName } from '../names.js';
 import Page from '../Page.js';
 import { wayIn } from '../session.js';
 import { useChange } from '../useChange.js';
 import { useRenewal } from '../useRenewal.js';
+
+const texts = {
+  pt: {
+    title: 'Ensina o bot',
+    how: 'Conta como você pediria e qual comando ele tinha que rodar. O dono do bot olha antes.',
+    asked: 'Quando alguém pedir',
+    runs: 'O bot roda',
+    send: 'Mandar',
+    sent: 'Valeu! Se o dono aprovar, o bot aprende.',
+    refusals: {
+      422: 'Esse comando não existe. Escolhe um da lista.',
+      429: 'Você já mandou 20 hoje. Volta amanhã.',
+    },
+  },
+  en: {
+    title: 'Teach the bot',
+    how: 'Tell how you would ask, in Portuguese, and which command it should run. The owner of the bot looks at it first.',
+    asked: 'When someone asks',
+    runs: 'The bot runs',
+    send: 'Send',
+    sent: 'Thanks! If the owner approves it, the bot learns.',
+    refusals: {
+      422: 'That command does not exist. Choose one from the list.',
+      429: 'You already sent 20 today. Come back tomorrow.',
+    },
+  },
+};
 
 export async function suggestLoader() {
   const { data, response } = await api.GET('/v1/commands');
@@ -17,10 +45,8 @@ export async function suggestLoader() {
 
 export default function Suggest() {
   const commands = useLoaderData<typeof suggestLoader>();
-  const { busy, problem, change } = useChange({
-    422: 'Esse comando não existe. Escolhe um da lista.',
-    429: 'Você já mandou 20 hoje. Volta amanhã.',
-  });
+  const say = useTexts(texts);
+  const { busy, problem, change } = useChange(say.refusals);
   const [text, setText] = useState('');
   const [command, setCommand] = useState('');
   const [sent, setSent] = useState(false);
@@ -35,8 +61,8 @@ export default function Suggest() {
     setCommand('');
   };
   return (
-    <Page of="member" title="Ensina o bot">
-      <p>Conta como você pediria e qual comando ele tinha que rodar. O dono do bot olha antes.</p>
+    <Page of="member" title={say.title}>
+      <p>{say.how}</p>
       <form
         className="fields"
         onSubmit={(event) => {
@@ -45,7 +71,7 @@ export default function Suggest() {
         }}
       >
         <label>
-          Quando alguém pedir
+          {say.asked}
           <input
             placeholder="toca um rock aí"
             required
@@ -57,7 +83,7 @@ export default function Suggest() {
           />
         </label>
         <label>
-          O bot roda
+          {say.runs}
           <input
             placeholder=",música rock"
             list="commands"
@@ -75,11 +101,11 @@ export default function Suggest() {
           ))}
         </datalist>
         <button className="primary" disabled={busy}>
-          Mandar
+          {say.send}
         </button>
       </form>
       <p role="alert">{problem}</p>
-      <p role="status">{sent && 'Valeu! Se o dono aprovar, o bot aprende.'}</p>
+      <p role="status">{sent && say.sent}</p>
     </Page>
   );
 }

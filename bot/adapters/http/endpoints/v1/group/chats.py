@@ -11,9 +11,10 @@ from bot.adapters.http.auth.owner_auth import owner_from_the_panel
 from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
 from bot.adapters.http.schemas.group import ChatImport, ListedChat
 from bot.application.chats.chat_directory import ChatDirectory, ChatUnavailableError
+from bot.application.chats.chat_refresh import refresh_all
 from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.people.owner_scope import OwnerScope
-from bot.infrastructure.database.chat_store import SqlChatStore
+from bot.infrastructure.database.chat_store import SqlChatLookup
 
 USE_PERIOD = timedelta(days=30)
 
@@ -23,7 +24,7 @@ def chat_directory(request: Request) -> ChatDirectory:
 
 
 Person = Annotated[Staff, Depends(staff)]
-Store = Annotated[SqlChatStore, Depends()]
+Store = Annotated[SqlChatLookup, Depends()]
 Directory = Annotated[ChatDirectory, Depends(chat_directory)]
 
 router = APIRouter(prefix='/v1/chats', dependencies=[Depends(staff_with(OwnerScope.CHATS))])
@@ -48,7 +49,7 @@ async def list_chats(store: Store) -> list[ListedChat]:
 @router.post('/import', dependencies=[Depends(owner_from_the_panel)])
 async def import_chats(directory: Directory) -> ChatImport:
     """Ask every platform for its groups now, instead of waiting for the daily import."""
-    return ChatImport(failed=await directory.refresh_all())
+    return ChatImport(failed=await refresh_all(directory))
 
 
 @router.delete(

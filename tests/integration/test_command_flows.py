@@ -23,6 +23,7 @@ from bot.infrastructure.broker.command_inbox import RedisCommandInbox
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
 from bot.infrastructure.database.database import Database
 from bot.infrastructure.database.models import Base
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.settings import Settings
 from tests.fixtures.short_ladder import short_ladder
@@ -49,7 +50,6 @@ RETRY_TTL_MS = 100
 ADMIN_ONLY = 'Só admin pode usar esse comando. 🙅'
 DEV_ONLY = 'Esse comando é apenas para desenvolvedores. 🛠️'
 CREATED = 'Grupo *futebol* criado com sucesso! 🎉'
-EVERYONE_HAS_A_DATE = '🎉 Todo mundo do grupo já tem data!'
 SKIPPED = frozenset({'command_redelivery_skipped', 'command_duplicate_skipped'})
 HANG_SECONDS = 5
 ADMIN_LID = '200000000000002@lid'
@@ -83,10 +83,8 @@ def settings(monkeypatch, mongo_uri, postgres_url, redis_url, flows_rabbitmq_url
 
 @pytest.fixture
 async def stores(settings, mongo_uri, postgres_url, redis_url):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name=FLOWS_DB)
-    await MongoDBConnection.client().drop_database(FLOWS_DB)
-    Database.reset()
+    await MongoDBConnection.collection('any').database.client.drop_database(FLOWS_DB)
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -107,7 +105,8 @@ def core(settings, mock_whatsapp, mocker) -> BotCore:
     # The agent graph is the LLM, an external service; nothing here routes to it.
     mocker.patch('bot.composition.commands.build_agent_graph')
     core = register_all_commands(settings)
-    core.registry.set_whatsapp(mock_whatsapp)
+    for command in core.registry.commands:
+        command.whatsapp = mock_whatsapp
     return core
 
 
@@ -115,7 +114,7 @@ def core(settings, mock_whatsapp, mocker) -> BotCore:
 def handler(core, mocker) -> CommandHandler:
     agent = mocker.AsyncMock()
     agent.run.return_value = None
-    return CommandHandler(core.registry, ThrottledAgent(agent, None), core.config)
+    return CommandHandler(core.registry, ThrottledAgent(agent, None), core.config, MongoDevCheck())
 
 
 @pytest.fixture
@@ -127,7 +126,7 @@ async def bot(stores, handler, flows_rabbitmq_url, redis_url, respx_mock):
     structlog.configure(processors=[under_test.logs])
     await under_test.start(
         CommandConsumer(
-            broker,
+            broker.messages,
             handler,
             ExecutionStore(None),
             inbox=RedisCommandInbox.from_url(redis_url),
@@ -142,7 +141,7 @@ async def bot(stores, handler, flows_rabbitmq_url, redis_url, respx_mock):
 
 @pytest.fixture
 def admins_group(mock_whatsapp):
-    mock_whatsapp.group_metadata.return_value = group_metadata(
+    mock_whatsapp.lookups.group_metadata.return_value = group_metadata(
         participant(BOT_JID, admin='admin'),
         participant(OWNER_JID, admin='superadmin'),
         participant(ADMIN_JID, admin='admin'),
@@ -382,7 +381,7 @@ class TestDevAdmin:
 class TestMemberBlocks:
     @pytest.fixture
     def lid_group(self, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = group_metadata(
+        mock_whatsapp.lookups.group_metadata.return_value = group_metadata(
             {'id': ADMIN_LID, 'phoneNumber': ADMIN_JID, 'admin': 'admin'},
             {'id': MEMBER_LID, 'phoneNumber': MEMBER_JID, 'admin': None},
         )
@@ -476,27 +475,27 @@ class TestMemberBlocks:
 class TestBan:
     @pytest.mark.anyio
     async def test_refuses_when_the_bot_is_not_admin(self, bot, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = group_metadata(
+        mock_whatsapp.lookups.group_metadata.return_value = group_metadata(
             participant(BOT_JID), participant(ADMIN_JID, admin='admin'), participant(MEMBER_JID)
         )
 
         reply = await bot.send(',ban', sender=ADMIN_JID, mentioned=[MEMBER_JID])
 
         assert texts(reply) == [BanCommand.BOT_NOT_ADMIN_MSG]
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_a_member_cannot_ban(self, bot, admins_group):
         reply = await bot.send(',ban', sender=MEMBER_JID, mentioned=[OTHER_JID])
 
         assert texts(reply) == [ADMIN_ONLY]
-        admins_group.group_participants_update.assert_not_called()
+        admins_group.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_an_admin_bans_the_mentioned_member(self, bot, admins_group):
         await bot.send(',ban', sender=ADMIN_JID, mentioned=[MEMBER_JID])
 
-        admins_group.group_participants_update.assert_awaited_once_with(
+        admins_group.actions.group_participants_update.assert_awaited_once_with(
             GROUP_A, [MEMBER_JID], 'remove'
         )
 
@@ -504,13 +503,13 @@ class TestBan:
     async def test_never_bans_the_bot_or_an_admin_owner(self, bot, admins_group):
         await bot.send(',ban', sender=ADMIN_JID, mentioned=[BOT_JID, OWNER_JID])
 
-        admins_group.group_participants_update.assert_not_called()
+        admins_group.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_a_random_ban_spares_the_bot_and_the_owner(self, bot, admins_group):
         await bot.send(',ban', sender=ADMIN_JID)
 
-        removed = admins_group.group_participants_update.await_args.args[1]
+        removed = admins_group.actions.group_participants_update.await_args.args[1]
         assert removed[0] not in {BOT_JID, OWNER_JID}
 
     # A busy loop never yields to the event loop, so no asyncio timeout can stop it. A
@@ -531,37 +530,39 @@ class TestBan:
 class TestAdd:
     @pytest.mark.anyio
     async def test_refuses_when_the_bot_is_not_admin(self, bot, mock_whatsapp):
-        mock_whatsapp.group_metadata.return_value = group_metadata(
+        mock_whatsapp.lookups.group_metadata.return_value = group_metadata(
             participant(BOT_JID), participant(ADMIN_JID, admin='admin')
         )
 
         reply = await bot.send(',add 27999990000', sender=ADMIN_JID)
 
         assert texts(reply) == [AddCommand.BOT_NOT_ADMIN_MSG]
-        mock_whatsapp.group_participants_update.assert_not_called()
+        mock_whatsapp.actions.group_participants_update.assert_not_called()
 
     @pytest.mark.anyio
     async def test_a_member_cannot_add(self, bot, admins_group):
         reply = await bot.send(',add 27999990000', sender=MEMBER_JID)
 
         assert texts(reply) == [ADMIN_ONLY]
-        admins_group.on_whatsapp.assert_not_called()
+        admins_group.lookups.on_whatsapp.assert_not_called()
 
     @pytest.mark.anyio
     async def test_an_invalid_area_code_is_refused_before_whatsapp(self, bot, admins_group):
         reply = await bot.send(',add 00999990000', sender=ADMIN_JID)
 
         assert texts(reply) == [AddCommand.INVALID_DDD_MSG]
-        admins_group.on_whatsapp.assert_not_called()
+        admins_group.lookups.on_whatsapp.assert_not_called()
 
     @pytest.mark.anyio
     async def test_an_admin_adds_a_number(self, bot, admins_group):
         added = '5527999990000@s.whatsapp.net'
-        admins_group.on_whatsapp.return_value = [{'exists': True, 'jid': added}]
+        admins_group.lookups.on_whatsapp.return_value = [{'exists': True, 'jid': added}]
 
         await bot.send(',add 27999990000', sender=ADMIN_JID)
 
-        admins_group.group_participants_update.assert_awaited_once_with(GROUP_A, [added], 'add')
+        admins_group.actions.group_participants_update.assert_awaited_once_with(
+            GROUP_A, [added], 'add'
+        )
 
 
 class TestMentionLists:
@@ -640,9 +641,7 @@ class TestBirthdays:
 
         emptied = await bot.send(',niver')
 
-        assert texts(listed) == [
-            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 21/02 @5527900000003\n\n{EVERYONE_HAS_A_DATE}'
-        ]
+        assert texts(listed) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 21/02 @5527900000003']
         assert texts(emptied) == ['Ninguém cadastrou aniversário ainda 🎈']
 
     @pytest.mark.anyio
@@ -667,9 +666,7 @@ class TestBirthdays:
 
         reply = await bot.send(',niver')
 
-        assert texts(reply) == [
-            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 22/02 @5527900000003\n\n{EVERYONE_HAS_A_DATE}'
-        ]
+        assert texts(reply) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 22/02 @5527900000003']
 
     @pytest.mark.anyio
     async def test_a_birthday_stays_in_its_own_chat(self, bot):
@@ -687,9 +684,7 @@ class TestBirthdays:
 
         emptied = await bot.send(',niver')
 
-        assert texts(listed) == [
-            f'🎂 *ANIVERSÁRIOS* 🎂\n\n- 01/12 @5527900000004\n\n{EVERYONE_HAS_A_DATE}'
-        ]
+        assert texts(listed) == ['🎂 *ANIVERSÁRIOS* 🎂\n\n- 01/12 @5527900000004']
         assert texts(emptied) == ['Ninguém cadastrou aniversário ainda 🎈']
 
 

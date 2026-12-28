@@ -265,22 +265,23 @@ infrastructure:
   binary. In a unit test, `wired(SomeCommand)` (`tests/wiring.py`) builds the class with the
   real client, and `respx` answers in place of the network.
 
-- **`WhatsAppPort`** — operations the WhatsApp gateway exposes: `send_message`,
-  `group_metadata`, `group_participants_update`, `on_whatsapp`,
-  `update_profile_picture`, `download_media`, etc.
+- **`WhatsAppPort`**: what the WhatsApp gateway does, in three parts. `lookups` asks
+  (`group_metadata`, `group_list`, `on_whatsapp`), `actions` acts (`send_message`,
+  `group_participants_update`, `group_leave`), and `profile` changes a group's picture, name
+  and description.
 - **`DiscordPort`** — operations a live Discord interaction exposes:
-  `send_message`, `defer`, `send_followup`, `is_deferred`.
-- **`TelegramPort`** — `send(TelegramOutbound)` and `send_typing(chat_id)`.
+  `send`, `defer`, `dismiss`.
+- **`TelegramPort`** — `send(TelegramOutbound)`, `send_typing`, `react` and `members`.
   `TelegramOutbound` is a tagged dataclass (`kind`, `chat_id`, plus
   text/buffer/url/filename) so the renderer owns content-type dispatch and the
   adapter stays thin.
 
 Adapters:
 
-- **`BrokerWhatsAppClient`** (`bot/adapters/whatsapp/broker_client.py`) implements
-  `WhatsAppPort` over RabbitMQ: writes publish fire-and-forget to `wa_actions`,
-  `on_whatsapp`/`group_metadata` round-trip over `wa_rpc`. The gateway's
-  `WaActionConsumer`/`WaRpcConsumer` apply them through `BaileysAdapter`.
+- **`broker_whatsapp`** (`bot/adapters/whatsapp/broker_client.py`) builds `WhatsAppPort`
+  over RabbitMQ: actions and profile changes publish fire-and-forget to `wa_actions`, and
+  lookups round-trip over `wa_rpc`. The gateway's `WaActionConsumer`/`WaRpcConsumer` apply
+  them through `BaileysAdapter`.
 - **`DiscordInteractionAdapter`** (`bot/adapters/discord/adapter.py`) wraps a
   `discord.Interaction` and exposes `DiscordPort`.
 - **`TelegramBotAdapter`** (`bot/adapters/telegram/adapter.py`) wraps
@@ -288,15 +289,15 @@ Adapters:
   `send_*` call, wrapping buffers in `InputFile(BytesIO(...))`.
 
 Commands that need WhatsApp operations accept `WhatsAppPort` in the `Command`
-constructor and read it via `self.whatsapp`. `CommandRegistry.set_whatsapp(port)`
-injects the port into every registered command at bot startup (the broker client).
+constructor and read it via `self.whatsapp`. `connect_whatsapp` (`bot/composition/whatsapp.py`)
+gives the broker client to every registered command at bot startup.
 
 ## Media Download
 
 Media is downloaded **proactively by the TS gateway** when a WhatsApp message
 arrives; small media rides base64-inline in the command payload. Python commands
-access media via `self._get_media(data)` which returns the proactive buffer
-(large media over the broker is a deferred dedicated `media` queue).
+read it with `self._media(data)`, which answers that the media is unavailable when the
+gateway couldn't download it.
 
 Reply media rides base64-inline in the reply JSON too, so a reply is capped at 24 MiB
 encoded. The core swaps a larger reply for a short notice (`ReplyCeiling`), and the
@@ -345,20 +346,18 @@ from bot.domain.builders.reply import Reply
 
 Reply.to(data).text('olá')
 Reply.to(data).image(url, caption='legenda')
-Reply.to(data).video_buffer(buffer, gif_playback=True)
+Reply.to(data).send(VideoContent(held(video), gif_playback=True))
 ```
 
 `Reply.to(data)` captures `jid`, `quoted_message_id`, and `expiration` from the
 `CommandData`. Terminal methods return a `BotMessage`:
 
-- `text(text)` / `text_with(text, mentions)`
-- `image(url, caption=None)` / `image_buffer(data, caption=None)`
-- `video(url, caption=None)` / `video_buffer(data, caption=None, *, gif_playback=False)`
-- `audio(url, mimetype='audio/mp4')` / `audio_buffer(data, mimetype='audio/mp4')`
-- `sticker(data, pack='', author='')`
-- `raw(content)` for arbitrary payloads
+- `text(text, mentions=None)`
+- `image(url_or_bytes, caption=None, *, view_once=True)`
+- `send(content)` for any other content: `VideoContent`, `AudioContent`, `StickerContent`.
+  `held(download)` gives the source of a download, in memory or in the spool
 
-Media methods default to `view_once=True`. `apply_flags` (`bot/domain/shared/reply_flags.py`) flips
+Media defaults to `view_once=True`. `apply_flags` (`bot/domain/shared/reply_flags.py`) flips
 `view_once` to `False` when the user passes the `show` flag.
 
 ## CommandConfig
@@ -409,7 +408,7 @@ interfaces automatically.
    `parsed.rest`.
 4. Build responses via `Reply.to(data)` (media defaults to `view_once=True`).
 5. If the command needs WhatsApp operations, read `self.whatsapp` — it's injected
-   by `CommandRegistry.set_whatsapp` at startup.
+   by `connect_whatsapp` at startup.
 6. There is nothing to register: `bot/composition/commands.py` finds every `Command` under
    `bot/domain/commands/` and gives its constructor what it asks for, by type or by the name
    of a setting. A new outside service gets one line in `_adapters`, and `None` there turns
@@ -460,6 +459,10 @@ decorator pattern. Python consumes it transparently through `WhatsAppPort`.
 - `gateway/src/cache/index.ts` — factory: if `UPSTASH_REDIS_REST_URL` +
   `UPSTASH_REDIS_REST_TOKEN` are set, returns `FallbackGroupMetadataCache(Redis,
   Memory)`; otherwise `MemoryGroupMetadataCache`.
+
+`PersonNames` keeps, for 90 days, the profile name of who writes in a group, since WhatsApp only
+gives a name next to a message. The `group_metadata` answer brings it as `notify`, and `,niver`
+uses it to name people without mentioning them.
 
 ## Singletons
 

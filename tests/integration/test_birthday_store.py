@@ -14,9 +14,8 @@ BOB = '5511999990002@s.whatsapp.net'
 
 @pytest.fixture
 async def mongo(mongo_uri):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name='birthday_store_test')
-    await MongoDBConnection.client().drop_database('birthday_store_test')
+    await MongoDBConnection.collection('any').database.client.drop_database('birthday_store_test')
     yield
     await MongoDBConnection.close()
 

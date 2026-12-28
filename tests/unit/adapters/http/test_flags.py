@@ -12,6 +12,7 @@ from bot.domain.models.chats.switches import Flag, Maintenance, Switches
 from bot.domain.models.command.config import CommandConfig, CommandScope, Platform
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.access.owner_tokens import OwnerTokens
+from bot.infrastructure.database.flag_store import SqlFlagStore
 from bot.infrastructure.database.switch_store import SqlSwitchStore
 
 ORIGIN = 'https://panel.test'
@@ -57,7 +58,12 @@ def tokens():
 
 
 @pytest.fixture
-async def anyone(mocker, switches, tokens):
+def flags(mocker):
+    return mocker.create_autospec(SqlFlagStore, instance=True)
+
+
+@pytest.fixture
+async def anyone(mocker, switches, flags, tokens):
     registry = CommandRegistry()
     for stub in (
         _Stub('short'),
@@ -69,6 +75,7 @@ async def anyone(mocker, switches, tokens):
     auth = OwnerAuth(mocker.Mock(), tokens, frozenset(), ORIGIN)
     mocker.patch.object(app.state, 'owner_auth', auth, create=True)
     mocker.patch.object(app.state, 'switches', switches, create=True)
+    mocker.patch.dict(app.dependency_overrides, {SqlFlagStore: lambda: flags})
     mocker.patch.object(app.state, 'switchable_commands', SwitchableCommands(registry), create=True)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url='https://api.test') as client:
@@ -122,33 +129,33 @@ class TestFlags:
         ]
 
     @pytest.mark.anyio
-    async def test_sets_one(self, owner, switches):
+    async def test_sets_one(self, owner, flags):
         body = {'enabled': False, 'platform': 'discord', 'reason': ' YouTube fora do ar. '}
 
         response = await owner.put('/v1/flags/short', json=body)
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        switches.store.set_flag.assert_awaited_once_with('owner', OFF)
+        flags.set.assert_awaited_once_with('owner', OFF)
 
     @pytest.mark.anyio
     @pytest.mark.parametrize('name', ['menu', 'login', 'bug', 'velho', 'nada'])
-    async def test_refuses_what_has_no_switch(self, owner, switches, name):
+    async def test_refuses_what_has_no_switch(self, owner, flags, name):
         response = await owner.put(f'/v1/flags/{name}', json={'enabled': False})
 
         assert response.status_code == HTTPStatus.NOT_FOUND
-        switches.store.set_flag.assert_not_awaited()
+        flags.set.assert_not_awaited()
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
         ('existed', 'status'), [(True, HTTPStatus.NO_CONTENT), (False, HTTPStatus.NOT_FOUND)]
     )
-    async def test_clears_one(self, owner, switches, existed, status):
-        switches.store.clear_flag.return_value = existed
+    async def test_clears_one(self, owner, flags, existed, status):
+        flags.clear.return_value = existed
 
         response = await owner.delete('/v1/flags/short', params={'platform': 'discord'})
 
         assert response.status_code == status
-        switches.store.clear_flag.assert_awaited_once_with('owner', 'short', Platform.DISCORD)
+        flags.clear.assert_awaited_once_with('owner', 'short', Platform.DISCORD)
 
 
 class TestMaintenance:

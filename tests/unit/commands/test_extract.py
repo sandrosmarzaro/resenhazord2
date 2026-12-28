@@ -43,7 +43,7 @@ class TestMatches:
         ],
     )
     def test_matches(self, command, text, expected):
-        assert command.matches(text) is expected
+        assert command.parser.matches(text) is expected
 
 
 class TestNoSticker:
@@ -86,8 +86,8 @@ class TestNoSticker:
 class TestStaticSticker:
     @pytest.mark.anyio
     async def test_converts_in_a_worker_thread(self, command, mock_whatsapp, pillow_threads):
-        mock_whatsapp.download_media.return_value = _make_webp(animated=False)
         data = GroupCommandDataFactory.build(
+            media_buffer=_make_webp(animated=False),
             text=',extrair',
             media_type='sticker',
             media_source='quoted',
@@ -101,10 +101,10 @@ class TestStaticSticker:
         assert not any(pillow_threads)
 
     @pytest.mark.anyio
-    async def test_converts_to_png(self, command, mock_whatsapp):
+    async def test_converts_to_png(self, command):
         webp_data = _make_webp(animated=False)
-        mock_whatsapp.download_media.return_value = webp_data
         data = GroupCommandDataFactory.build(
+            media_buffer=webp_data,
             text=',extrair',
             media_type='sticker',
             media_source='quoted',
@@ -119,20 +119,6 @@ class TestStaticSticker:
         assert messages[0].content.view_once is False
         img = Image.open(io.BytesIO(messages[0].content.source.data))
         assert img.format == 'PNG'
-
-    @pytest.mark.anyio
-    async def test_calls_download_media(self, command, mock_whatsapp):
-        mock_whatsapp.download_media.return_value = _make_webp()
-        data = GroupCommandDataFactory.build(
-            text=',extrair',
-            media_type='sticker',
-            media_source='quoted',
-            message_id=MESSAGE_ID,
-        )
-
-        await command.run(data)
-
-        mock_whatsapp.download_media.assert_called_once_with(MESSAGE_ID, 'quoted')
 
 
 class TestAnimatedSticker:
@@ -160,10 +146,10 @@ class TestAnimatedSticker:
         )
 
     @pytest.mark.anyio
-    async def test_converts_to_gif_video(self, command, mock_whatsapp):
+    async def test_converts_to_gif_video(self, command):
         webp_data = _make_webp(animated=True)
-        mock_whatsapp.download_media.return_value = webp_data
         data = GroupCommandDataFactory.build(
+            media_buffer=webp_data,
             text=',extrair',
             media_type='sticker',
             media_source='quoted',
@@ -336,9 +322,9 @@ class TestTransparentPadding:
 
 class TestConversionError:
     @pytest.mark.anyio
-    async def test_returns_error_on_bad_data(self, command, mock_whatsapp):
-        mock_whatsapp.download_media.return_value = b'not-an-image'
+    async def test_returns_error_on_bad_data(self, command):
         data = GroupCommandDataFactory.build(
+            media_buffer=b'not-an-image',
             text=',extrair',
             media_type='sticker',
             media_source='quoted',
@@ -354,7 +340,7 @@ class TestConversionError:
 
 class TestProactiveMediaBuffer:
     @pytest.mark.anyio
-    async def test_uses_proactive_buffer_skips_download(self, command, mock_whatsapp):
+    async def test_uses_proactive_buffer_skips_download(self, command):
         webp_data = _make_webp(animated=False)
         data = GroupCommandDataFactory.build(
             text=',extrair',
@@ -369,4 +355,3 @@ class TestProactiveMediaBuffer:
 
         assert len(messages) == 1
         assert messages[0].content.type == 'image_buffer'
-        mock_whatsapp.download_media.assert_not_called()

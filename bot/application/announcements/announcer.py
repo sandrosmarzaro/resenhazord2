@@ -14,7 +14,6 @@ from bot.application.announcements.announcement_route import (
     new_message_id,
 )
 from bot.domain.models.chats.announcement import (
-    Announcement,
     Attachment,
     Delivery,
     DeliveryStatus,
@@ -23,14 +22,9 @@ from bot.domain.models.chats.announcement import (
     StopReason,
 )
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.announcements.announcement_store import SqlAnnouncementStore
-from bot.infrastructure.announcements.delivery_store import SqlDeliveryStore
+from bot.ports.storage.announcement_ports import AnnouncementStores, Deliveries
 
 logger = structlog.get_logger()
-
-
-class NotShownError(Exception):
-    """Raised when the platform didn't take the test message."""
 
 
 class Announcer:
@@ -45,12 +39,12 @@ class Announcer:
 
     def __init__(
         self,
-        announcements: SqlAnnouncementStore,
-        deliveries: SqlDeliveryStore,
+        stores: AnnouncementStores,
+        deliveries: Deliveries,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
-        self._announcements = announcements
-        self._deliveries = deliveries
+        self._stores = stores
+        self._queue, self._log = deliveries.queue, deliveries.log
         self._sleep = sleep
         self._platforms: dict[Platform, AnnouncementRoute] = {}
         self._awake: dict[Platform, asyncio.Event] = {
@@ -68,18 +62,6 @@ class Announcer:
         for awake in self._awake.values():
             awake.set()
 
-    async def send_test(self, platform: Platform, person: str, announcement: Announcement) -> None:
-        """Show the message to one person, outside the pace and the count of the day."""
-        try:
-            attachment = await self._deliveries.attachment(announcement.id)
-            async with asyncio.timeout(self.SEND_SECONDS):
-                await self._platforms[platform].to_person(
-                    person, Notice(announcement.text, new_message_id(), attachment)
-                )
-        except Exception as error:
-            logger.warning('announcement_test_failed', platform=platform, exc_info=True)
-            raise NotShownError from error
-
     async def run(self) -> None:
         async with asyncio.TaskGroup() as lanes:
             for platform in self._awake:
@@ -92,7 +74,7 @@ class Announcer:
             if platform not in self._platforms:
                 continue
             try:
-                await self._deliveries.recover(platform)
+                await self._log.recover(platform)
                 working = True
                 while working:
                     working = await self._work(platform)
@@ -103,10 +85,10 @@ class Announcer:
 
     async def _work(self, platform: Platform) -> bool:
         """Do one thing. False when there is nothing to do."""
-        if message := await self._deliveries.next_retraction(platform):
+        if message := await self._queue.next_retraction(platform):
             await self._retract(platform, message)
             return True
-        if announcement := await self._deliveries.next_announcement(platform):
+        if announcement := await self._queue.next_announcement(platform):
             await self._advance(platform, announcement)
             return True
         return False
@@ -119,7 +101,7 @@ class Announcer:
         except Exception as failure:
             status, error = DeliveryStatus.KEPT, type(failure).__name__
             logger.warning('announcement_not_retracted', platform=platform, exc_info=True)
-        await self._deliveries.finish(message, status, message_id=message.message_id, error=error)
+        await self._log.finish(message, status, message_id=message.message_id, error=error)
         await self._sleep(self.RETRACT_PAUSE_SECONDS)
 
     async def _rest(self, platform: Platform, seconds: float) -> None:
@@ -132,7 +114,7 @@ class Announcer:
 
     async def _attached(self, announcement: UUID) -> Attachment | None:
         if self._attachment is None or self._attachment[0] != announcement:
-            self._attachment = announcement, await self._deliveries.attachment(announcement)
+            self._attachment = announcement, await self._stores.attachments.of(announcement)
         return self._attachment[1]
 
     async def _advance(self, platform: Platform, announcement: UUID) -> None:
@@ -147,7 +129,7 @@ class Announcer:
             return
         # Read first: once claimed, a chat that wasn't reached is never tried again.
         await self._attached(announcement)
-        delivery = await self._deliveries.claim(platform, new_message_id())
+        delivery = await self._queue.claim(platform, new_message_id())
         if delivery is None:
             return
         sender = route.to_person if delivery.is_person else route.to_group
@@ -169,7 +151,7 @@ class Announcer:
             status, error = DeliveryStatus.FAILED, type(failure).__name__
             refused = delivery.is_person and isinstance(failure, PersonRefusedError)
             logger.warning('announcement_not_delivered', platform=platform, exc_info=True)
-        await self._deliveries.finish(delivery, status, message_id=message_id, error=error)
+        await self._log.finish(delivery, status, message_id=message_id, error=error)
         # Whoever blocked the bot can't stop it for everyone.
         if refused:
             return
@@ -180,5 +162,5 @@ class Announcer:
             await self._stop(delivery.announcement_id, StopReason.FAILURES)
 
     async def _stop(self, announcement: UUID, reason: StopReason) -> None:
-        await self._announcements.stop(self.ACTOR, announcement, reason)
+        await self._stores.ends.stop(self.ACTOR, announcement, reason)
         logger.warning('announcement_stopped', reason=reason)

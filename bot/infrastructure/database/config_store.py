@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from functools import singledispatch
 from uuid import UUID
 
 from sqlalchemy import delete, func, or_, select
@@ -6,10 +6,19 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from bot.domain.models.chats.chat_config import ChatConfig, ChatKey, ChatPolicy
+from bot.domain.models.chats.chat_config import (
+    Block,
+    ChatConfig,
+    ChatKey,
+    ChatPolicy,
+    CommandToggle,
+    ConfigChange,
+    DevAccess,
+    Unblock,
+)
 from bot.domain.models.people.blocked_member import BlockedMember
 from bot.infrastructure.database.config_tables import BlockedUserRow, ChatRow, CommandOverrideRow
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 
 
 async def upsert_chat(session: AsyncSession, key: ChatKey, **fields: str | bool | None) -> UUID:
@@ -27,7 +36,7 @@ async def upsert_chat(session: AsyncSession, key: ChatKey, **fields: str | bool 
 
 class SqlConfigStore:
     async def load(self, platform: str, native_id: str) -> ChatConfig:
-        async with Database.session() as session:
+        async with database_session() as session:
             chat = await self._find(session, platform, native_id)
             if chat is None:
                 return ChatConfig()
@@ -42,73 +51,10 @@ class SqlConfigStore:
                 ),
             )
 
-    async def set_override(self, key: ChatKey, command_name: str, *, enabled: bool) -> None:
-        async with Database.session() as session:
-            chat_id = await upsert_chat(session, key)
-            # onupdate doesn't fire on a conflict, so updated_at is set by hand.
-            await session.execute(
-                insert(CommandOverrideRow)
-                .values(chat_id=chat_id, command_name=command_name, enabled=enabled)
-                .on_conflict_do_update(
-                    constraint='uq_override_chat_command',
-                    set_={'enabled': enabled, 'updated_at': func.now()},
-                )
-            )
+    async def apply(self, key: ChatKey, change: ConfigChange) -> None:
+        async with database_session() as session:
+            await _write(change, session, key)
             await session.commit()
-
-    async def clear_override(self, key: ChatKey, command_name: str) -> None:
-        async with Database.session() as session:
-            await session.execute(
-                delete(CommandOverrideRow).where(
-                    CommandOverrideRow.chat_id == self._chat_id(key),
-                    CommandOverrideRow.command_name == command_name,
-                )
-            )
-            await session.commit()
-
-    async def set_policy(self, key: ChatKey, policy: ChatPolicy) -> None:
-        async with Database.session() as session:
-            await upsert_chat(session, key, default_policy=policy.value)
-            await session.commit()
-
-    async def set_dev_admin(self, key: ChatKey, *, enabled: bool) -> None:
-        async with Database.session() as session:
-            await upsert_chat(session, key, dev_admin=enabled)
-            await session.commit()
-
-    async def block_members(self, key: ChatKey, members: Sequence[BlockedMember]) -> None:
-        async with Database.session() as session:
-            chat_id = await upsert_chat(session, key)
-            rows = [
-                {'chat_id': chat_id, 'user_key': member.key, 'alt_key': member.alt_key}
-                for member in members
-            ]
-            await session.execute(
-                insert(BlockedUserRow)
-                .values(rows)
-                .on_conflict_do_nothing(constraint='uq_blocked_chat_user')
-            )
-            await session.commit()
-
-    async def unblock_members(self, key: ChatKey, members: Sequence[BlockedMember]) -> None:
-        # Either form names the member, so a block set by LID lifts by phone number too.
-        keys = set().union(*(member.keys for member in members))
-        async with Database.session() as session:
-            await session.execute(
-                delete(BlockedUserRow).where(
-                    BlockedUserRow.chat_id == self._chat_id(key),
-                    or_(BlockedUserRow.user_key.in_(keys), BlockedUserRow.alt_key.in_(keys)),
-                )
-            )
-            await session.commit()
-
-    @staticmethod
-    def _chat_id(key: ChatKey):
-        return (
-            select(ChatRow.id)
-            .where(ChatRow.platform == key.platform, ChatRow.native_id == key.native_id)
-            .scalar_subquery()
-        )
 
     @staticmethod
     async def _find(session: AsyncSession, platform: str, native_id: str) -> ChatRow | None:
@@ -118,3 +64,74 @@ class SqlConfigStore:
             .where(ChatRow.platform == platform, ChatRow.native_id == native_id)
         )
         return result.scalar_one_or_none()
+
+
+@singledispatch
+async def _write(change: ConfigChange, session: AsyncSession, key: ChatKey) -> None:
+    raise NotImplementedError(type(change).__name__)
+
+
+@_write.register
+async def _(change: ChatPolicy, session: AsyncSession, key: ChatKey) -> None:
+    await upsert_chat(session, key, default_policy=change.value)
+
+
+@_write.register
+async def _(change: DevAccess, session: AsyncSession, key: ChatKey) -> None:
+    await upsert_chat(session, key, dev_admin=change.enabled)
+
+
+@_write.register
+async def _(change: CommandToggle, session: AsyncSession, key: ChatKey) -> None:
+    if change.enabled is None:
+        await session.execute(
+            delete(CommandOverrideRow).where(
+                CommandOverrideRow.chat_id == _chat_id(key),
+                CommandOverrideRow.command_name == change.command,
+            )
+        )
+        return
+    chat_id = await upsert_chat(session, key)
+    # onupdate doesn't fire on a conflict, so updated_at is set by hand.
+    await session.execute(
+        insert(CommandOverrideRow)
+        .values(chat_id=chat_id, command_name=change.command, enabled=change.enabled)
+        .on_conflict_do_update(
+            constraint='uq_override_chat_command',
+            set_={'enabled': change.enabled, 'updated_at': func.now()},
+        )
+    )
+
+
+@_write.register
+async def _(change: Block, session: AsyncSession, key: ChatKey) -> None:
+    chat_id = await upsert_chat(session, key)
+    rows = [
+        {'chat_id': chat_id, 'user_key': member.key, 'alt_key': member.alt_key}
+        for member in change.members
+    ]
+    await session.execute(
+        insert(BlockedUserRow)
+        .values(rows)
+        .on_conflict_do_nothing(constraint='uq_blocked_chat_user')
+    )
+
+
+@_write.register
+async def _(change: Unblock, session: AsyncSession, key: ChatKey) -> None:
+    # Either form names the member, so a block set by LID lifts by phone number too.
+    keys = set().union(*(member.keys for member in change.members))
+    await session.execute(
+        delete(BlockedUserRow).where(
+            BlockedUserRow.chat_id == _chat_id(key),
+            or_(BlockedUserRow.user_key.in_(keys), BlockedUserRow.alt_key.in_(keys)),
+        )
+    )
+
+
+def _chat_id(key: ChatKey):
+    return (
+        select(ChatRow.id)
+        .where(ChatRow.platform == key.platform, ChatRow.native_id == key.native_id)
+        .scalar_subquery()
+    )

@@ -5,6 +5,8 @@ import pytest
 from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.example_selector import ExampleSelector
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
+from bot.application.conversation.agent_feedback import AgentFeedback
+from bot.application.conversation.agent_graph_nodes import AgentGraphNodes
 from bot.data.agent.agent_examples import AGENT_EXAMPLES
 from bot.data.agent.agent_replies import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.commands.football.score import ScoreCommand
@@ -13,15 +15,13 @@ from bot.domain.models.agent.llm_response import LLMResponse
 from bot.domain.models.agent.retrieved_example import RetrievedExample
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.llm.agent_feedback import AgentFeedback
-from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from bot.ports.agent.llm_provider_port import LLMProviderError
 from tests.fixtures.fake_example_retriever import FakeExampleRetriever
 from tests.wiring import wired
 
-_NODES_MODULE = 'bot.infrastructure.llm.agent_graph_nodes'
-_FEEDBACK_MODULE = 'bot.infrastructure.llm.agent_feedback'
+_NODES_MODULE = 'bot.application.conversation.agent_graph_nodes'
+_FEEDBACK_MODULE = 'bot.application.conversation.agent_feedback'
 _PROPOSAL = 'Você quis dizer `,placar now`?'
 
 
@@ -54,7 +54,7 @@ def _orchestrator(
         AgentResponseTranslator(registry),
         AgentFeedback(registry),
     )
-    return GraphAgentOrchestrator(nodes, redis_url)
+    return GraphAgentOrchestrator(nodes.nodes(), redis_url)
 
 
 def _replies(provider, *responses: LLMResponse) -> None:

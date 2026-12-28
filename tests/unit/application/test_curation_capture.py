@@ -9,13 +9,13 @@ from bot.application.agent.agent_response import AgentResponseTranslator
 from bot.application.agent.curation_capture import CurationCapture
 from bot.application.agent.example_selector import ExampleSelector
 from bot.application.agent.llm_command_mapper import LLMCommandMapper
+from bot.application.conversation.agent_feedback import AgentFeedback
+from bot.application.conversation.agent_graph_nodes import AgentGraphNodes
 from bot.domain.models.agent.conversation import Conversation
 from bot.domain.models.agent.curation_item import CurationSource
 from bot.domain.models.agent.llm_response import LLMResponse
 from bot.domain.shared.command_registry import CommandRegistry
-from bot.infrastructure.agent.curation_store import SqlCurationStore
-from bot.infrastructure.llm.agent_feedback import AgentFeedback
-from bot.infrastructure.llm.agent_graph_nodes import AgentGraphNodes
+from bot.infrastructure.agent.curation_store import SqlCurationInbox
 from bot.infrastructure.llm.graph_orchestrator import GraphAgentOrchestrator
 from tests.factories.command_data import GroupCommandDataFactory
 
@@ -30,7 +30,7 @@ def anyio_backend():
 
 @pytest.fixture
 def store(mocker):
-    return mocker.create_autospec(SqlCurationStore, instance=True)
+    return mocker.create_autospec(SqlCurationInbox, instance=True)
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def build(store, provider) -> tuple[GraphAgentOrchestrator, CurationCapture]:
         AgentResponseTranslator(registry),
         AgentFeedback(registry, capture),
     )
-    return GraphAgentOrchestrator(nodes), capture
+    return GraphAgentOrchestrator(nodes.nodes()), capture
 
 
 @pytest.fixture

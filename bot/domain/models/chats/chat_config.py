@@ -33,3 +33,28 @@ class ChatConfig:
 
     def blocks(self, member: BlockedMember) -> bool:
         return any(not member.keys.isdisjoint(blocked.keys) for blocked in self.blocked)
+
+
+@dataclass(frozen=True)
+class CommandToggle:
+    command: str
+    # None makes it follow the chat's policy again.
+    enabled: bool | None
+
+
+@dataclass(frozen=True)
+class DevAccess:
+    enabled: bool
+
+
+@dataclass(frozen=True)
+class Block:
+    members: tuple[BlockedMember, ...]
+
+
+@dataclass(frozen=True)
+class Unblock:
+    members: tuple[BlockedMember, ...]
+
+
+type ConfigChange = ChatPolicy | CommandToggle | DevAccess | Block | Unblock

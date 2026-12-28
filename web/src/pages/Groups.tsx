@@ -7,15 +7,57 @@ import {
   type ActionFunctionArgs,
 } from 'react-router';
 import { api } from '../api/client.js';
+import { useLanguage } from '../language.js';
 import Page from '../Page.js';
-import { platformName, roleName } from '../names.js';
+import { platformName, roleNames } from '../names.js';
 
-const refusals: Record<number, string> = {
-  404: 'Você não está mais nesse grupo.',
-  429: 'Muitas trocas seguidas. Espera um minuto.',
+type Refusal = 'left' | 'tooMany' | 'notDev' | 'failed';
+
+const texts = {
+  pt: {
+    title: 'Qual grupo?',
+    locked: 'Escolhe um grupo da lista primeiro. As outras telas são dele.',
+    missing: 'Falta algum? Usa um comando do bot lá e abre esta página de novo.',
+    none: 'Não achei nenhum grupo com você e o bot.',
+    administration: 'Administração',
+    bot: 'Painel do bot',
+    dev: 'Você é dev do bot',
+    openBot: 'Abrir o painel do bot',
+    open: 'Abrir',
+    groups: 'Grupos',
+    unnamed: (platform: string) => `Grupo do ${platform}`,
+    you: (role: string) => `Você é ${role}`,
+    refusals: {
+      left: 'Você não está mais nesse grupo.',
+      tooMany: 'Muitas trocas seguidas. Espera um minuto.',
+      notDev: 'Você não é mais dev do bot.',
+      failed: 'Não deu certo. Tenta de novo.',
+    },
+  },
+  en: {
+    title: 'Which group?',
+    locked: 'Choose a group from the list first. The other screens are about it.',
+    missing: 'Is one missing? Use a command of the bot there and open this page again.',
+    none: 'I found no group with both you and the bot.',
+    administration: 'Administration',
+    bot: 'Bot panel',
+    dev: 'You are a dev of the bot',
+    openBot: 'Open the bot panel',
+    open: 'Open',
+    groups: 'Groups',
+    unnamed: (platform: string) => `${platform} group`,
+    you: (role: string) => `You are ${role}`,
+    refusals: {
+      left: 'You are no longer in that group.',
+      tooMany: 'Too many switches in a row. Wait a minute.',
+      notDev: 'You are no longer a dev of the bot.',
+      failed: 'It did not work. Try again.',
+    },
+  },
 };
 
-const FAILED = 'Não deu certo. Tenta de novo.';
+const reasons: Record<number, Refusal> = { 404: 'left', 429: 'tooMany' };
+
 // In the place of a group, for the way into the administration.
 const THE_BOT = 'bot';
 
@@ -36,72 +78,70 @@ export async function groupsLoader() {
   throw response;
 }
 
-async function enterAdministration() {
+async function enterAdministration(): Promise<Response | Refusal> {
   const { response } = await api.POST('/v1/staff/session');
   if (response.ok) return redirect('/ops/flags');
   if (response.status === 401) return redirect('/login');
-  return response.status === 403 ? 'Você não é mais dev do bot.' : FAILED;
+  return response.status === 403 ? 'notDev' : 'failed';
 }
 
-export async function chooseGroup({ request }: ActionFunctionArgs) {
+export async function chooseGroup({ request }: ActionFunctionArgs): Promise<Response | Refusal> {
   const chat = String((await request.formData()).get('chat'));
   if (chat === THE_BOT) return enterAdministration();
   const { response } = await api.POST('/v1/auth/group', { body: { chat } });
   if (response.ok) return redirect('/panel');
   if (response.status === 401) return redirect('/login');
-  return refusals[response.status] ?? FAILED;
+  return reasons[response.status] ?? 'failed';
 }
 
 export default function Groups() {
   const { groups, chosen, isDev } = useLoaderData<typeof groupsLoader>();
-  const problem = useActionData<typeof chooseGroup>();
+  const problem = useActionData<Refusal>();
   const { state } = useNavigation();
+  const language = useLanguage();
+  const say = texts[language];
   return (
-    <Page
-      of="member"
-      title="Qual grupo?"
-      locked={chosen ? undefined : 'Escolhe um grupo da lista primeiro. As outras telas são dele.'}
-    >
-      <p>Falta algum? Usa um comando do bot lá e abre esta página de novo.</p>
-      <p role="alert">{problem}</p>
-      {groups.length === 0 && <p>Não achei nenhum grupo com você e o bot.</p>}
+    <Page of="member" title={say.title} locked={chosen ? undefined : say.locked}>
+      <p>{say.missing}</p>
+      <p role="alert">{problem && say.refusals[problem]}</p>
+      {groups.length === 0 && <p>{say.none}</p>}
       <Form method="post">
         {isDev && (
-          <ul className="rows" aria-label="Administração">
+          <ul className="rows" aria-label={say.administration}>
             <li>
               <div>
-                <strong>Painel do bot</strong>
-                <small>Você é dev do bot</small>
+                <strong>{say.bot}</strong>
+                <small>{say.dev}</small>
               </div>
               <button
                 type="submit"
                 name="chat"
                 value={THE_BOT}
-                aria-label="Abrir o painel do bot"
+                aria-label={say.openBot}
                 disabled={state !== 'idle'}
               >
-                Abrir
+                {say.open}
               </button>
             </li>
           </ul>
         )}
-        <ul className="rows" aria-label="Grupos">
+        <ul className="rows" aria-label={say.groups}>
           {groups.map(({ chat, name, role }) => {
-            const title = name || `Grupo do ${platformName(chat.split(':')[0])}`;
+            const title = name || say.unnamed(platformName(chat.split(':')[0]));
             return (
               <li key={chat}>
                 <div>
                   <strong>{title}</strong>
-                  <small>Você é {roleName[role]}</small>
+                  <small>{say.you(roleNames[language][role])}</small>
                 </div>
                 <button
                   type="submit"
                   name="chat"
                   value={chat}
-                  aria-label={`Abrir ${title}`}
+                  aria-label={`${say.open} ${title}`}
                   disabled={state !== 'idle'}
                 >
-                  Abrir
+                  {say.open}
                 </button>
               </li>
             );

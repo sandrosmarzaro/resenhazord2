@@ -85,7 +85,7 @@ class MenuCommand(Command):
     def _listed(self, platform: str | None) -> list[Command]:
         return [
             command
-            for command in self._registry.get_all()
+            for command in self._registry.commands
             if command.config.category and self._runs_on(command.config, platform)
         ]
 

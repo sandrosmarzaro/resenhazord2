@@ -34,7 +34,7 @@ def announcements(mock_whatsapp, links, clock):
 
 
 def sent(whatsapp):
-    return [call.args for call in whatsapp.send_message.await_args_list]
+    return [call.args for call in whatsapp.actions.send_message.await_args_list]
 
 
 class TestSend:
@@ -48,32 +48,32 @@ class TestSend:
     async def test_nothing_waits_in_the_queue_while_whatsapp_is_away(
         self, announcements, mock_whatsapp
     ):
-        mock_whatsapp.group_metadata.side_effect = GatewayTimeoutError('group_metadata')
+        mock_whatsapp.lookups.group_metadata.side_effect = GatewayTimeoutError('group_metadata')
 
         with pytest.raises(GatewayTimeoutError):
             await announcements.to_group(GROUP, OI)
 
-        mock_whatsapp.send_message.assert_not_awaited()
+        mock_whatsapp.actions.send_message.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_a_person_is_not_a_group_to_ask_about(self, announcements, mock_whatsapp):
         await announcements.to_person('77@lid', OI)
 
         assert sent(mock_whatsapp) == [('77@lid', {'text': 'Oi'}, OPTIONS)]
-        mock_whatsapp.group_metadata.assert_not_awaited()
+        mock_whatsapp.lookups.group_metadata.assert_not_awaited()
 
     @pytest.mark.anyio
     @pytest.mark.parametrize('leaving', ['to_person', 'retract'])
     async def test_what_goes_to_a_person_does_not_wait_either(
         self, announcements, mock_whatsapp, leaving
     ):
-        mock_whatsapp.on_whatsapp.side_effect = GatewayTimeoutError('on_whatsapp')
+        mock_whatsapp.lookups.on_whatsapp.side_effect = GatewayTimeoutError('on_whatsapp')
 
         with pytest.raises(GatewayTimeoutError):
             await getattr(announcements, leaving)('77@lid', OI)
 
-        mock_whatsapp.on_whatsapp.assert_awaited_once_with([ME])
-        mock_whatsapp.send_message.assert_not_awaited()
+        mock_whatsapp.lookups.on_whatsapp.assert_awaited_once_with([ME])
+        mock_whatsapp.actions.send_message.assert_not_awaited()
 
 
 class TestAttachment:
@@ -129,7 +129,7 @@ class TestAttachment:
         with pytest.raises(MediaUnavailableError):
             await announcements.to_group(GROUP, notice)
 
-        mock_whatsapp.send_message.assert_not_awaited()
+        mock_whatsapp.actions.send_message.assert_not_awaited()
 
 
 class TestRetract:

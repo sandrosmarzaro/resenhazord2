@@ -133,7 +133,8 @@ attributes / ≤ 150 LOC per class, ≤ 4 params per function).
 `uv run task architecture` fails when `bot/` breaks one of these. The numbers live at the top of
 `scripts/architecture.py`.
 
-- A file has at most 200 lines, a class 150 lines and 3 public methods. Tables in `bot/data/`
+- A file has at most 200 lines, a class 150 lines and 3 public methods. Properties and
+  constructors (a classmethod that returns the class) aren't counted. Tables in `bot/data/`
   have no size limit.
 - A file has at most 7 constants, and a constant with the same name and value appears in at most
   2 files. An `Enum` is not counted.

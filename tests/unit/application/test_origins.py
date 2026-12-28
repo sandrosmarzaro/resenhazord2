@@ -21,7 +21,7 @@ def anyio_backend():
 @pytest.fixture
 def whatsapp(mocker):
     whatsapp = mocker.create_autospec(WhatsAppPort, instance=True)
-    whatsapp.group_metadata.return_value = {'owner': '9@lid', 'ownerPn': PHONE}
+    whatsapp.lookups.group_metadata.return_value = {'owner': '9@lid', 'ownerPn': PHONE}
     return whatsapp
 
 
@@ -46,7 +46,7 @@ class TestPerson:
         data = GroupCommandDataFactory(sender_jid=sender, platform=None)
 
         assert await origins.of(data) == ARGENTINA
-        whatsapp.group_metadata.assert_not_awaited()
+        whatsapp.lookups.group_metadata.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_what_the_platform_says_comes_first(self, origins):
@@ -71,7 +71,7 @@ class TestOwner:
     @pytest.mark.anyio
     async def test_stands_for_a_hidden_number_and_is_asked_once(self, origins, whatsapp):
         assert [await origins.of(HIDDEN) for _ in range(2)] == [BRAZIL, BRAZIL]
-        whatsapp.group_metadata.assert_awaited_once_with('1@g.us')
+        whatsapp.lookups.group_metadata.assert_awaited_once_with('1@g.us')
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -79,13 +79,13 @@ class TestOwner:
         [({'owner': PHONE}, BRAZIL), ({'owner': '9@lid'}, Origin()), ({}, Origin())],
     )
     async def test_may_be_hidden_too(self, origins, whatsapp, metadata, origin):
-        whatsapp.group_metadata.return_value = metadata
+        whatsapp.lookups.group_metadata.return_value = metadata
 
         assert await origins.of(HIDDEN) == origin
 
     @pytest.mark.anyio
     async def test_is_asked_again_after_a_failure(self, origins, whatsapp):
-        whatsapp.group_metadata.side_effect = [TimeoutError(), {'ownerPn': PHONE}]
+        whatsapp.lookups.group_metadata.side_effect = [TimeoutError(), {'ownerPn': PHONE}]
 
         with capture_logs() as logs:
             assert await origins.of(HIDDEN) == Origin()

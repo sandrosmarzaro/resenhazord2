@@ -35,4 +35,4 @@ class TogglableCommands:
         return command.config.name
 
     def _all(self) -> list[Command]:
-        return [c for c in self._registry.get_all() if c.config.scope in TOGGLABLE_SCOPES]
+        return [c for c in self._registry.commands if c.config.scope in TOGGLABLE_SCOPES]

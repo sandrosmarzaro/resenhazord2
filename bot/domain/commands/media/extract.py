@@ -8,7 +8,9 @@ from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Category, CommandConfig, Flag, ParsedCommand
+from bot.domain.models.contents.media_source import held
 from bot.domain.models.contents.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.services.sticker.media_format import MediaFormat
 from bot.domain.services.sticker.sticker_video import StickerVideo
 from bot.domain.shared.work import Work
@@ -45,18 +47,22 @@ class ExtractCommand(Command):
 
         # An extraction is meant to be kept, so it skips the bot's view-once default.
         try:
-            buffer = await self._get_media(data)
+            buffer = self._media(data)
             # From the bytes: WhatsApp Web quotes a sticker without its isAnimated flag.
             animated = MediaFormat.is_animated_webp(buffer)
             convert = self._convert_to_gif if animated else self._convert_to_png
             frames = await Work.cpu(convert, buffer)
             if audio:
                 video = await self._sticker_video.render(frames, audio, animated=animated)
-                return [Reply.to(data).video_buffer(video, view_once=False)]
+                return [Reply.to(data).send(VideoContent(held(video), view_once=False))]
             if animated:
                 video = await self._sticker_video.silent(frames)
-                return [Reply.to(data).video_buffer(video, gif_playback=True, view_once=False)]
-            return [Reply.to(data).image_buffer(frames, view_once=False)]
+                return [
+                    Reply.to(data).send(
+                        VideoContent(held(video), gif_playback=True, view_once=False)
+                    )
+                ]
+            return [Reply.to(data).image(frames, view_once=False)]
         except Exception:
             logger.exception('extrair_error', jid=data.jid)
             return [Reply.to(data).text('Não consegui extrair a imagem do sticker 😅')]

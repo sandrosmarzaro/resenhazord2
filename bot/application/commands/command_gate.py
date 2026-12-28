@@ -1,6 +1,7 @@
 from typing import ClassVar, NamedTuple
 
 from bot.application.chats.config_service import ConfigService
+from bot.application.commands.rejection_metrics import record_rejection
 from bot.data.bot.flags import AGENT_FLAG
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
@@ -10,8 +11,7 @@ from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandScope, Platform
 from bot.domain.models.contents.message import BotMessage
 from bot.domain.shared.dev_key import DevKey
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
-from bot.infrastructure.observability.metrics import record_rejection
+from bot.ports.storage.dev_list_port import DevCheckPort
 
 
 class Rejection(NamedTuple):
@@ -33,7 +33,7 @@ class CommandGate:
     _AGENT_OFF_TEXT: ClassVar[str] = 'A IA está desligada por enquanto. Os comandos funcionam. 🚧'
     _MAINTENANCE_TEXT: ClassVar[str] = 'Estou em manutenção e já volto. 🛠️'
 
-    def __init__(self, dev_list: MongoDevList, config: ConfigService) -> None:
+    def __init__(self, dev_list: DevCheckPort, config: ConfigService) -> None:
         self._dev_list = dev_list
         self._config = config
         self._switches = config.switches
@@ -105,7 +105,7 @@ class CommandGate:
         return self._switches.current.off(name, data.platform or Platform.WHATSAPP)
 
     async def _told_once(self, reason: str, text: str, data: CommandData) -> Rejection:
-        first = await self._switches.first_notice(reason, data)
+        first = await self._config.notices.is_first(reason, data)
         return Rejection(reason, text if first else '')
 
     async def _is_blocked(self, data: CommandData) -> bool:

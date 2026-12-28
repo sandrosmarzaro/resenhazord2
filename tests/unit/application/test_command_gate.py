@@ -28,19 +28,19 @@ class _Scoped(Command):
 
 @pytest.fixture
 def rejections(mocker):
-    return mocker.patch('bot.infrastructure.observability.metrics._rejections')
+    return mocker.patch('bot.application.commands.rejection_metrics._rejections')
 
 
 @pytest.fixture
 def gate(mock_dev_list, mock_config_service, mocker):
     told = set()
 
-    async def first_notice(notice, data) -> bool:
+    async def is_first(notice, data) -> bool:
         first = (notice, data.jid) not in told
         told.add((notice, data.jid))
         return first
 
-    mocker.patch.object(mock_config_service.switches, 'first_notice', first_notice)
+    mocker.patch.object(mock_config_service.notices, 'is_first', is_first)
     return CommandGate(mock_dev_list, mock_config_service)
 
 

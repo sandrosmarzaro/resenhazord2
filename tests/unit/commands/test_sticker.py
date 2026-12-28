@@ -59,7 +59,7 @@ class TestMatches:
         ],
     )
     def test_matches(self, command, text, expected):
-        assert command.matches(text) is expected
+        assert command.parser.matches(text) is expected
 
 
 class TestNoMedia:
@@ -91,8 +91,8 @@ class TestNoMedia:
 class TestStickerCreation:
     @pytest.mark.anyio
     async def test_creates_sticker_from_direct_image(self, command, mock_whatsapp, mocker):
-        mock_whatsapp.download_media.return_value = b'image-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'image-data',
             text=',stic',
             media_type='image',
             media_source='direct',
@@ -107,13 +107,12 @@ class TestStickerCreation:
 
         assert len(messages) == 1
         assert messages[0].content.data == b'sticker-data'
-        mock_whatsapp.download_media.assert_called_once_with(MESSAGE_ID, 'direct')
         mock_create.assert_called_once_with(b'image-data', 'full', 0, 10)
 
     @pytest.mark.anyio
     async def test_creates_sticker_from_quoted_sticker(self, command, mock_whatsapp, mocker):
-        mock_whatsapp.download_media.return_value = b'sticker-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'sticker-data',
             text=',stic',
             media_type='sticker',
             media_source='quoted',
@@ -128,13 +127,12 @@ class TestStickerCreation:
 
         assert len(messages) == 1
         assert messages[0].content.data == b'new-sticker'
-        mock_whatsapp.download_media.assert_called_once_with(MESSAGE_ID, 'quoted')
         mock_create.assert_called_once_with(b'sticker-data', 'full', 0, 10)
 
     @pytest.mark.anyio
     async def test_creates_sticker_from_quoted_video(self, command, mock_whatsapp, mocker):
-        mock_whatsapp.download_media.return_value = b'video-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'video-data',
             text=',stic',
             media_type='video',
             media_source='quoted',
@@ -147,13 +145,12 @@ class TestStickerCreation:
 
         await command.run(data)
 
-        mock_whatsapp.download_media.assert_called_once_with(MESSAGE_ID, 'quoted')
         mock_create.assert_called_once_with(b'video-data', 'full', 0, 10)
 
     @pytest.mark.anyio
     async def test_sticker_type_option(self, command, mock_whatsapp, mocker):
-        mock_whatsapp.download_media.return_value = b'image-data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'image-data',
             text=',stic crop',
             media_type='image',
             media_source='direct',
@@ -171,8 +168,8 @@ class TestStickerCreation:
     @pytest.mark.anyio
     @pytest.mark.parametrize('sticker_type', ['crop', 'full', 'circle', 'rounded'])
     async def test_all_sticker_types(self, command, mock_whatsapp, mocker, sticker_type):
-        mock_whatsapp.download_media.return_value = b'data'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'data',
             text=f',stic {sticker_type}',
             media_type='image',
             media_source='direct',
@@ -189,8 +186,8 @@ class TestStickerCreation:
 
     @pytest.mark.anyio
     async def test_returns_sticker_content(self, command, mock_whatsapp, mocker):
-        mock_whatsapp.download_media.return_value = b'img'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img',
             text=',stic',
             media_type='image',
             media_source='direct',
@@ -225,15 +222,14 @@ class TestStickerCreation:
         messages = await command.run(data)
 
         assert len(messages) == 1
-        mock_whatsapp.download_media.assert_not_called()
         mock_create.assert_called_once_with(b'proactive-image', 'full', 0, 10)
 
 
 class TestPackAuthor:
     @pytest.mark.anyio
     async def test_custom_pack_and_author(self, command, mock_whatsapp, mocker):
-        mock_whatsapp.download_media.return_value = b'img'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img',
             text=',stic Anime | Sandro',
             media_type='image',
             media_source='direct',
@@ -251,8 +247,8 @@ class TestPackAuthor:
 
     @pytest.mark.anyio
     async def test_custom_pack_only(self, command, mock_whatsapp, mocker):
-        mock_whatsapp.download_media.return_value = b'img'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img',
             text=',stic Meu Pack',
             media_type='image',
             media_source='direct',
@@ -270,8 +266,8 @@ class TestPackAuthor:
 
     @pytest.mark.anyio
     async def test_custom_pack_with_type(self, command, mock_whatsapp, mocker):
-        mock_whatsapp.download_media.return_value = b'img'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img',
             text=',stic crop Anime | Sandro',
             media_type='image',
             media_source='direct',
@@ -302,8 +298,8 @@ class TestQualityReduction:
     async def test_quality_reduction_forwarded(
         self, command, mock_whatsapp, mocker, text, expected
     ):
-        mock_whatsapp.download_media.return_value = b'img'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img',
             text=text,
             media_type='image',
             media_source='direct',
@@ -320,8 +316,8 @@ class TestQualityReduction:
 
     @pytest.mark.anyio
     async def test_quality_coexists_with_pack_author(self, command, mock_whatsapp, mocker):
-        mock_whatsapp.download_media.return_value = b'img'
         data = GroupCommandDataFactory.build(
+            media_buffer=b'img',
             text=',stic -30% Anime | Sandro',
             media_type='image',
             media_source='direct',
