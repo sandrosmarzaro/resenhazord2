@@ -60,8 +60,8 @@ Each Cloudflare query brings at most 10,000 rows, so a burst above that counts s
 
 [`observability/grafana/databases-dashboard.json`](../observability/grafana/databases-dashboard.json)
 shows how much of each free plan is gone, how long each database takes, and what the assistant costs
-and finds. It asks for Prometheus, Loki, the PostgreSQL connection of the access dashboard, and a
-second Infinity connection:
+and finds. It asks for Prometheus, Loki, `grafanacloud-usage`, the PostgreSQL connection of the access
+dashboard, and a second Infinity connection:
 
 | Connection | Reads | Secret |
 |---|---|---|
@@ -73,6 +73,10 @@ second Infinity connection:
   hours, [Atlas](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) 512 MB of
   documents and indexes, [Redis Cloud](https://redis.io/docs/latest/operate/rc/subscriptions/view-essentials-subscription/essentials-plan-details/)
   30 MB, [Upstash Vector](https://upstash.com/pricing/vector) 1 GB. They are written in the cards.
+- **Grafana's own usage** comes from the `grafanacloud-usage` Prometheus source, which every Grafana Cloud
+  stack already has. Its limits are in `grafanacloud_org_*_included_*`. Active series rise
+  with each different command and page used, and a deploy starts the bot's count again. They
+  passed the 10,000 for 14 minutes on 2026-12-27, with a peak of 12,105 and nothing dropped for it.
 - **The assistant's cards read the logs**, because a counter misses the first event of each series and
   only a few requests arrive in a week.
 - **The Upstash Redis of the gateway isn't there.** It holds the group metadata cache and the sticker
@@ -85,7 +89,7 @@ second Infinity connection:
 | Command rate/errors | `traces_span_metrics_calls_total` | `command_outcome` (success/bot_error/external_error/unexpected_error, and handed_off when the commands consumer moves an exclusive command to `commands.exclusive`, which runs it again under its own span), `span_name` (`command.handle`), `service_name` |
 | Command latency | `traces_span_metrics_duration_milliseconds_bucket` / `_sum` / `_count` | same |
 | Command run (every platform) | `traces_span_metrics_calls_total` / `_duration_milliseconds_bucket` with `span_name="command.run"` | `command_name`, `platform` (whatsapp/discord/telegram), `chat_type` (group/private), `command_outcome`, `status_code` (`STATUS_CODE_ERROR` for external and unexpected failures) |
-| Span self time | `span_self_time_milliseconds_bucket` / `_sum` / `_count` | `span_name`, `work_kind` (io/cpu/fire_and_forget) |
+| Span self time | `span_self_time_milliseconds_sum` / `_count` (no buckets, to save series) | `span_name`, `work_kind` (io/cpu/fire_and_forget) |
 | Upstream calls | `traces_span_metrics_calls_total` / `_duration_milliseconds_bucket` with `span_kind="SPAN_KIND_CLIENT"` | `server_address` (the host, set by the httpx request hook), `http_status_code`, `status_code` |
 | Caught upstream failures | `upstream_failures_total` | `upstream` (the name each `upstream_failed` log passes, e.g. `espn`, `google-translate`) |
 | Deliveries in flight | `command_in_flight` | none; prefetch caps it at 4 for `commands.quorum` and 1 for `commands.exclusive` |

@@ -31,6 +31,14 @@
       "type": "datasource",
       "pluginId": "yesoreyeram-infinity-datasource",
       "pluginName": "Infinity"
+    },
+    {
+      "name": "DS_USAGE",
+      "label": "Grafana Cloud usage",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Grafana Cloud usage"
     }
   ],
   "__requires": [],
@@ -479,7 +487,7 @@
     {
       "id": 7,
       "type": "row",
-      "title": "Quanto cada banco demora",
+      "title": "Quanto do Grafana já foi",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -491,6 +499,309 @@
     },
     {
       "id": 8,
+      "type": "gauge",
+      "title": "Séries de métricas",
+      "description": "A conta que o Grafana faz para o plano. Cada combinação de métrica e etiqueta que o bot e as máquinas mandam. O plano grátis dá 10 mil.",
+      "gridPos": {
+        "h": 6,
+        "w": 5,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_USAGE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "min": 0,
+          "max": 10000,
+          "noValue": "Sem dados",
+          "thresholds": {
+            "mode": "percentage",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_USAGE}"
+          },
+          "editorMode": "code",
+          "expr": "grafanacloud_org_metrics_billable_series",
+          "instant": true,
+          "range": false,
+          "legendFormat": "__auto"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "gauge",
+      "title": "Logs do mês",
+      "description": "O que entrou neste mês. O plano grátis dá 50 GB e guarda 14 dias.",
+      "gridPos": {
+        "h": 6,
+        "w": 5,
+        "x": 5,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_USAGE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decgbytes",
+          "decimals": 2,
+          "min": 0,
+          "max": 50,
+          "noValue": "Sem dados",
+          "thresholds": {
+            "mode": "percentage",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_USAGE}"
+          },
+          "editorMode": "code",
+          "expr": "grafanacloud_org_logs_usage",
+          "instant": true,
+          "range": false,
+          "legendFormat": "__auto"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "gauge",
+      "title": "Traces do mês",
+      "description": "O passo a passo de cada pedido, neste mês. O plano grátis dá 50 GB e guarda 14 dias.",
+      "gridPos": {
+        "h": 6,
+        "w": 5,
+        "x": 10,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_USAGE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decgbytes",
+          "decimals": 2,
+          "min": 0,
+          "max": 50,
+          "noValue": "Sem dados",
+          "thresholds": {
+            "mode": "percentage",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_USAGE}"
+          },
+          "editorMode": "code",
+          "expr": "grafanacloud_org_traces_usage",
+          "instant": true,
+          "range": false,
+          "legendFormat": "__auto"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Séries ativas ao longo do tempo",
+      "description": "Sobe conforme comandos e páginas diferentes são usados, e um deploy recomeça a conta do bot. A linha vermelha é o limite do plano grátis.",
+      "gridPos": {
+        "h": 6,
+        "w": 9,
+        "x": 15,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_USAGE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Sem dados no período",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#ff0080"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 10000
+              }
+            ]
+          },
+          "custom": {
+            "axisSoftMax": 11000,
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "spanNulls": true,
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_USAGE}"
+          },
+          "editorMode": "code",
+          "expr": "sum(grafanacloud_instance_active_series)",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Séries"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "Quanto cada banco demora",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
       "type": "table",
       "title": "Tempo e erros por banco",
       "description": "Só pedidos que o bot fez de verdade. Conectar no Neon aparece à parte, porque é ali que ele acorda e demora.",
@@ -498,7 +809,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 8
+        "y": 15
       },
       "datasource": {
         "type": "prometheus",
@@ -508,7 +819,18 @@
         "defaults": {
           "noValue": "0",
           "unit": "short",
-          "decimals": 0
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "–"
+                }
+              }
+            }
+          ]
         },
         "overrides": [
           {
@@ -675,7 +997,7 @@
       ]
     },
     {
-      "id": 9,
+      "id": 14,
       "type": "table",
       "title": "Tabelas do Neon",
       "description": "As maiores, com índices.",
@@ -683,7 +1005,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 8
+        "y": 15
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -756,7 +1078,7 @@
       ]
     },
     {
-      "id": 10,
+      "id": 15,
       "type": "timeseries",
       "title": "Os 5% mais lentos ao longo do tempo",
       "description": "",
@@ -764,7 +1086,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 16
+        "y": 23
       },
       "datasource": {
         "type": "prometheus",
@@ -816,7 +1138,7 @@
       ]
     },
     {
-      "id": 11,
+      "id": 16,
       "type": "row",
       "title": "Assistente",
       "collapsed": false,
@@ -824,12 +1146,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 30
       },
       "panels": []
     },
     {
-      "id": 12,
+      "id": 17,
       "type": "stat",
       "title": "Perguntas à IA",
       "description": "Pedidos em linguagem natural que precisaram de uma IA. Texto quase igual a um exemplo roda direto, sem ela.",
@@ -837,7 +1159,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 24
+        "y": 31
       },
       "datasource": {
         "type": "loki",
@@ -881,7 +1203,7 @@
       ]
     },
     {
-      "id": 13,
+      "id": 18,
       "type": "stat",
       "title": "Tokens",
       "description": "O que essas perguntas gastaram.",
@@ -889,7 +1211,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 24
+        "y": 31
       },
       "datasource": {
         "type": "loki",
@@ -933,7 +1255,7 @@
       ]
     },
     {
-      "id": 14,
+      "id": 19,
       "type": "stat",
       "title": "Tempo da IA",
       "description": "Metade das respostas saiu em até isso.",
@@ -941,7 +1263,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 24
+        "y": 31
       },
       "datasource": {
         "type": "loki",
@@ -985,7 +1307,7 @@
       ]
     },
     {
-      "id": 15,
+      "id": 20,
       "type": "stat",
       "title": "Tempo da busca",
       "description": "Metade das buscas por exemplos parecidos saiu em até isso.",
@@ -993,7 +1315,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 24
+        "y": 31
       },
       "datasource": {
         "type": "loki",
@@ -1037,7 +1359,7 @@
       ]
     },
     {
-      "id": 16,
+      "id": 21,
       "type": "stat",
       "title": "Achou exemplo",
       "description": "Buscas que trouxeram ao menos um exemplo parecido.",
@@ -1045,7 +1367,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 24
+        "y": 31
       },
       "datasource": {
         "type": "loki",
@@ -1089,7 +1411,7 @@
       ]
     },
     {
-      "id": 17,
+      "id": 22,
       "type": "stat",
       "title": "Exemplo certo",
       "description": "Dos comandos que rodaram pelo assistente, quantos já estavam entre os exemplos da busca. Se cair, faltam exemplos.",
@@ -1097,7 +1419,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 24
+        "y": 31
       },
       "datasource": {
         "type": "loki",
@@ -1141,7 +1463,7 @@
       ]
     },
     {
-      "id": 18,
+      "id": 23,
       "type": "bargauge",
       "title": "Qual IA respondeu",
       "description": "A segunda só entra quando a primeira falha.",
@@ -1149,7 +1471,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 28
+        "y": 35
       },
       "datasource": {
         "type": "loki",
@@ -1197,7 +1519,7 @@
       ]
     },
     {
-      "id": 19,
+      "id": 24,
       "type": "timeseries",
       "title": "Tokens ao longo do tempo",
       "description": "",
@@ -1205,7 +1527,7 @@
         "h": 8,
         "w": 16,
         "x": 8,
-        "y": 28
+        "y": 35
       },
       "datasource": {
         "type": "loki",
