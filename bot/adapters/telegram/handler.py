@@ -5,7 +5,11 @@ import structlog
 from telegram import Chat, Message, MessageEntity, Update, User
 from telegram.constants import ChatType, MessageEntityType
 
-from bot.adapters.telegram.agent_router import TelegramAgentRouter
+from bot.adapters.telegram.agent_router import (
+    TelegramAgentRouter,
+    acknowledge,
+    is_agent_mention,
+)
 from bot.adapters.telegram.typing_loop import TypingLoop
 from bot.application.commands.bot_core import BotCore
 from bot.application.commands.command_gate import CommandGate
@@ -69,7 +73,7 @@ class TelegramUpdateHandler:
         if not await self._admit(port, strategy, data, chat.id):
             return
 
-        await TelegramAgentRouter.safe_react(port, chat.id, message.message_id)
+        await acknowledge(port, chat.id, message.message_id)
         async with TypingLoop.keep_typing(port, chat.id):
             await self._router.run_and_reply(port, strategy, data, chat.id, command_name)
 
@@ -89,7 +93,7 @@ class TelegramUpdateHandler:
             return None
         if chat.type not in self.GROUP_CHAT_TYPES:
             return None
-        return await port.is_chat_admin(chat.id, user.id)
+        return await port.members.is_admin(chat.id, user.id)
 
     async def _maybe_route_agent(
         self,
@@ -99,7 +103,7 @@ class TelegramUpdateHandler:
         user: User,
     ) -> None:
         is_dm = chat.type == ChatType.PRIVATE
-        if not (is_dm or TelegramAgentRouter.is_agent_mention(message, self._bot_username)):
+        if not (is_dm or is_agent_mention(message, self._bot_username)):
             return
         data = self._build_command_data(message, chat, user, message.text or '')
         refusal = await self._gate.agent_rejection(data)

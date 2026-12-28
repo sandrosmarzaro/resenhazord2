@@ -14,7 +14,6 @@ from bot.application.announcements.announcement_route import (
     new_message_id,
 )
 from bot.domain.models.chats.announcement import (
-    Announcement,
     Attachment,
     Delivery,
     DeliveryStatus,
@@ -26,10 +25,6 @@ from bot.domain.models.command.config import Platform
 from bot.ports.storage.announcement_ports import AnnouncementStores, Deliveries
 
 logger = structlog.get_logger()
-
-
-class NotShownError(Exception):
-    """Raised when the platform didn't take the test message."""
 
 
 class Announcer:
@@ -66,18 +61,6 @@ class Announcer:
         """There may be something new to send. Nothing looks for it otherwise."""
         for awake in self._awake.values():
             awake.set()
-
-    async def send_test(self, platform: Platform, person: str, announcement: Announcement) -> None:
-        """Show the message to one person, outside the pace and the count of the day."""
-        try:
-            attachment = await self._stores.attachments.of(announcement.id)
-            async with asyncio.timeout(self.SEND_SECONDS):
-                await self._platforms[platform].to_person(
-                    person, Notice(announcement.text, new_message_id(), attachment)
-                )
-        except Exception as error:
-            logger.warning('announcement_test_failed', platform=platform, exc_info=True)
-            raise NotShownError from error
 
     async def run(self) -> None:
         async with asyncio.TaskGroup() as lanes:

@@ -270,8 +270,8 @@ infrastructure:
   `group_participants_update`, `group_leave`), and `profile` changes a group's picture, name
   and description.
 - **`DiscordPort`** — operations a live Discord interaction exposes:
-  `send_message`, `defer`, `send_followup`, `is_deferred`.
-- **`TelegramPort`** — `send(TelegramOutbound)` and `send_typing(chat_id)`.
+  `send`, `defer`, `dismiss`.
+- **`TelegramPort`** — `send(TelegramOutbound)`, `send_typing`, `react` and `members`.
   `TelegramOutbound` is a tagged dataclass (`kind`, `chat_id`, plus
   text/buffer/url/filename) so the renderer owns content-type dispatch and the
   adapter stays thin.

@@ -1,18 +1,7 @@
 {
   "file_lines": {},
   "class_lines": {},
-  "public_methods": {
-    "bot/adapters/discord/adapter.py:DiscordInteractionAdapter": 4,
-    "bot/adapters/discord/announcements.py:DiscordAnnouncements": 4,
-    "bot/adapters/discord/bot.py:DiscordBot": 8,
-    "bot/adapters/telegram/adapter.py:TelegramBotAdapter": 5,
-    "bot/adapters/telegram/agent_router.py:TelegramAgentRouter": 4,
-    "bot/adapters/telegram/bot.py:TelegramBot": 7,
-    "bot/application/announcements/announcements.py:Announcements": 5,
-    "bot/application/announcements/announcer.py:Announcer": 4,
-    "bot/ports/platform/discord_port.py:DiscordPort": 4,
-    "bot/ports/platform/telegram_port.py:TelegramPort": 4
-  },
+  "public_methods": {},
   "constants": {},
   "repeated_constants": {},
   "comment_blocks": {},

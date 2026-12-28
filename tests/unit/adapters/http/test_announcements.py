@@ -13,12 +13,15 @@ from bot.application.announcements.announcement_audience import (
     AnnouncementAudience,
     AudienceUnavailableError,
 )
-from bot.application.announcements.announcements import (
+from bot.application.announcements.announcement_calendar import AnnouncementCalendar
+from bot.application.announcements.announcement_launcher import (
+    AnnouncementLauncher,
     AnnouncementNotSentError,
-    Announcements,
     NobodyToTellError,
 )
-from bot.application.announcements.announcer import Announcer, NotShownError
+from bot.application.announcements.announcement_trial import AnnouncementTrial, NotShownError
+from bot.application.announcements.announcements import Announcements
+from bot.application.announcements.announcer import Announcer
 from bot.composition.announcements import announcement_stores
 from bot.domain.models.chats.announcement import (
     Announcement,
@@ -65,6 +68,9 @@ def service(mocker):
     announcer = mocker.create_autospec(Announcer, instance=True)
     service = mocker.create_autospec(Announcements, instance=True)
     service.stores, service.audience, service.announcer = stores, audience, announcer
+    service.launcher = mocker.create_autospec(AnnouncementLauncher, instance=True)
+    service.calendar = mocker.create_autospec(AnnouncementCalendar, instance=True)
+    service.trial = mocker.create_autospec(AnnouncementTrial, instance=True)
     return service
 
 
@@ -104,7 +110,7 @@ class TestWhoGetsIn:
         response = await owner.request(method, address, json=body, headers=headers)
 
         assert response.status_code == HTTPStatus.FORBIDDEN
-        for mock in (service, service.stores, service.announcer):
+        for mock in (service, service.stores, service.launcher, service.calendar, service.trial):
             assert mock.mock_calls == []
 
 
@@ -208,14 +214,14 @@ class TestSendTest:
         response = await owner.post(f'{ADDRESS}/test')
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.announcer.send_test.assert_awaited_once_with(*sent_to, ONE)
+        service.trial.send.assert_awaited_once_with(*sent_to, ONE)
 
     @pytest.mark.anyio
     async def test_needs_to_know_who_the_owner_is(self, owner, service, mocker):
         mocker.patch.object(app.state, 'owner_contact', None)
 
         assert (await owner.post(f'{ADDRESS}/test')).status_code == HTTPStatus.CONFLICT
-        service.announcer.send_test.assert_not_awaited()
+        service.trial.send.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_of_nothing_is_not_found(self, owner, service):
@@ -225,7 +231,7 @@ class TestSendTest:
 
     @pytest.mark.anyio
     async def test_says_when_the_platform_refused(self, owner, service):
-        service.announcer.send_test.side_effect = NotShownError
+        service.trial.send.side_effect = NotShownError
 
         response = await owner.post(f'{ADDRESS}/test')
 
@@ -238,7 +244,7 @@ class TestSend:
         response = await owner.post(f'{ADDRESS}/send')
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.send.assert_awaited_once_with('owner', ID)
+        service.launcher.send.assert_awaited_once_with('owner', ID)
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -250,7 +256,7 @@ class TestSend:
         ],
     )
     async def test_says_why_it_did_not_start(self, owner, service, error, status):
-        service.send.side_effect = error
+        service.launcher.send.side_effect = error
 
         assert (await owner.post(f'{ADDRESS}/send')).status_code == status
 
@@ -268,7 +274,9 @@ class TestSchedule:
         response = await owner.put(f'{ADDRESS}/schedule', json={'at': '2999-01-01T09:00:00-03:00'})
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.schedule.assert_awaited_once_with('owner', ID, datetime(2999, 1, 1, 12, tzinfo=UTC))
+        service.calendar.schedule.assert_awaited_once_with(
+            'owner', ID, datetime(2999, 1, 1, 12, tzinfo=UTC)
+        )
 
     @pytest.mark.anyio
     @pytest.mark.parametrize(
@@ -284,14 +292,14 @@ class TestSchedule:
         response = await owner.put(f'{ADDRESS}/schedule', json={'at': moment})
 
         assert response.status_code == status
-        service.schedule.assert_not_awaited()
+        service.calendar.schedule.assert_not_awaited()
 
     @pytest.mark.anyio
     async def test_is_taken_back(self, owner, service):
         response = await owner.delete(f'{ADDRESS}/schedule')
 
         assert response.status_code == HTTPStatus.NO_CONTENT
-        service.schedule.assert_awaited_once_with('owner', ID, None)
+        service.calendar.schedule.assert_awaited_once_with('owner', ID, None)
 
 
 class TestAttachment:
@@ -369,7 +377,7 @@ class TestTooLate:
         ],
     )
     async def test_says_so(self, owner, service, method, part, content):
-        service.schedule.return_value = service.retract.return_value = False
+        service.calendar.schedule.return_value = service.retract.return_value = False
         service.stores.attachments.replace.return_value = False
 
         response = await owner.request(method, f'{ADDRESS}/{part}', **content)

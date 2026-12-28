@@ -19,7 +19,7 @@ class TestRegisterAll:
         ]
         bot = DiscordBot('123456789', core_with(mocker, commands), mocker.Mock())
 
-        bot.register_commands()
+        bot._registrar.register_all()
 
         names = [cmd.name for cmd in bot._tree.get_commands()]
         assert names == ['d20', 'jackpot']
@@ -30,7 +30,7 @@ class TestRegisterAll:
         )
         bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
-        bot.register_commands()
+        bot._registrar.register_all()
 
         names = [c.name for c in bot._tree.get_commands()]
         assert names == ['anime']
@@ -45,7 +45,7 @@ class TestRegisterAll:
         )
         bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
-        bot.register_commands()
+        bot._registrar.register_all()
 
         registered = bot._tree.get_commands()
         slash = cast('app_commands.Command', registered[0])
@@ -58,7 +58,7 @@ class TestRegisterAll:
         cmd = fake_command(CommandConfig(name='d20', platforms=[Platform.DISCORD]))
         bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
-        bot.register_commands()
+        bot._registrar.register_all()
 
         registered = bot._tree.get_commands()
         assert len(registered) == 1
@@ -70,7 +70,7 @@ class TestMakeCallback:
     async def test_callback_invokes_handler(self, mocker, fake_command):
         cmd = fake_command(CommandConfig(name='d20', platforms=[Platform.DISCORD]))
         bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
-        bot.register_commands()
+        bot._registrar.register_all()
 
         callback = bot._registrar._make_callback()
         interaction = mocker.MagicMock()
@@ -89,7 +89,7 @@ class TestDuplicateCommand:
         ]
         bot = DiscordBot('123456789', core_with(mocker, commands), mocker.Mock())
 
-        bot.register_commands()
+        bot._registrar.register_all()
 
         names = [c.name for c in bot._tree.get_commands()]
         assert names.count('d20') == 1
@@ -106,7 +106,7 @@ class TestConfigureOptions:
         )
         bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
-        bot.register_commands()
+        bot._registrar.register_all()
 
         registered = bot._tree.get_commands()
         slash = cast('app_commands.Command', registered[0])
@@ -123,7 +123,7 @@ class TestConfigureOptions:
         )
         bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
-        bot.register_commands()
+        bot._registrar.register_all()
 
         registered = bot._tree.get_commands()
         slash = cast('app_commands.Command', registered[0])
@@ -142,7 +142,7 @@ class TestConfigureOptions:
         )
         bot = DiscordBot('123456789', core_with(mocker, [cmd]), mocker.Mock())
 
-        bot.register_commands()
+        bot._registrar.register_all()
 
         registered = bot._tree.get_commands()
         slash = cast('app_commands.Command', registered[0])

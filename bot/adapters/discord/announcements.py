@@ -17,16 +17,6 @@ class DiscordAnnouncements:
     def __init__(self, client: discord.Client) -> None:
         self._client = client
 
-    async def servers(self, chats: list[str]) -> dict[str, str]:
-        """The server of each channel the bot still sees."""
-        await self._client.wait_until_ready()
-        channels = {chat: self._client.get_channel(int(chat)) for chat in chats}
-        return {
-            chat: str(channel.guild.id)
-            for chat, channel in channels.items()
-            if channel is not None and not isinstance(channel, discord.abc.PrivateChannel)
-        }
-
     async def to_group(self, chat: str, notice: Notice) -> str:
         """Post in the server's welcome channel, whichever of its channels this is."""
         return await self._post(await self._place(chat), notice)

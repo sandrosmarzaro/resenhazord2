@@ -66,7 +66,7 @@ async def lifespan(settings: Settings, fastapi_app: FastAPI) -> AsyncIterator[No
         asyncio.create_task(switches.run()),
         asyncio.create_task(keep_refreshed(runtime.chats)),
         asyncio.create_task(runtime.announcements.announcer.run()),
-        asyncio.create_task(runtime.announcements.run()),
+        asyncio.create_task(runtime.announcements.calendar.run()),
         asyncio.create_task(copy_hourly(*copies)),
     ]
     logger.info('app_started')

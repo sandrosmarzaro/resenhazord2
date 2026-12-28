@@ -49,23 +49,23 @@ class DiscordInteractionHandler:
         strategy = self._registry.get_strategy(text)
 
         if strategy is None:
-            await port.send_message('Comando nao reconhecido.')
+            await port.send('Comando nao reconhecido.')
             return
 
         if strategy.config.group_only and interaction.guild_id is None:
-            await port.send_message('Esse comando so funciona em servidores.')
+            await port.send('Esse comando so funciona em servidores.')
             return
 
         await port.defer(ephemeral=strategy.config.private)
 
         if wrong_channel := nsfw_channel_rejection(strategy, interaction.channel):
-            await port.send_followup(wrong_channel)
+            await port.send(wrong_channel)
             return
 
         data = self._build_command_data(interaction, text)
         rejection = await self._gate.rejection_text(strategy, data)
         if rejection:
-            await port.send_followup(rejection)
+            await port.send(rejection)
         # Empty is someone who gets no reply, such as a blocked member.
         if rejection == '':
             await port.dismiss()
@@ -96,7 +96,7 @@ class DiscordInteractionHandler:
 
     @staticmethod
     async def _follow_up(port: DiscordPort, reply: DiscordReply) -> None:
-        message_id = await port.send_followup(reply.text, embed=reply.embed, file=reply.file)
+        message_id = await port.send(reply.text, embed=reply.embed, file=reply.file)
         embed_text = reply.embed.description if reply.embed else None
         CommandTrail.remember(message_id, reply.text or embed_text or 'file')
 

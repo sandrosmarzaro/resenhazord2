@@ -22,15 +22,9 @@ class TestConnectDiscord:
         shutdown = await discord.connect_discord(settings, runtime)
 
         discord_bot.assert_called_once_with('123', core, chats)
-        discord_bot.return_value.register_commands.assert_called_once_with()
         discord_bot.return_value.start.assert_awaited_once_with('token')
         assert shutdown == discord_bot.return_value.stop
-        core.roles.register.assert_called_once_with(
-            Platform.DISCORD, discord_bot.return_value.standing
-        )
-        core.group_names.register.assert_called_once_with(
-            Platform.DISCORD, discord_bot.return_value.group_name
-        )
-        chats.register.assert_called_once_with(
-            Platform.DISCORD, discord_bot.return_value.channels, discord_bot.return_value.leave
-        )
+        for register in (core.roles.register, core.group_names.register, chats.register):
+            platform, *lookups = register.call_args.args
+            assert platform is Platform.DISCORD
+            assert all(lookup.args == (discord_bot.return_value.client,) for lookup in lookups)

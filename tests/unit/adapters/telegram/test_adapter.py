@@ -218,7 +218,7 @@ class TestIsChatAdmin:
 
         bot.get_chat_member.return_value = mocker.MagicMock(status=ChatMemberStatus.ADMINISTRATOR)
 
-        assert await adapter.is_chat_admin(10, 20) is True
+        assert await adapter.members.is_admin(10, 20) is True
         bot.get_chat_member.assert_awaited_once_with(10, 20)
 
     @pytest.mark.anyio
@@ -227,7 +227,7 @@ class TestIsChatAdmin:
 
         bot.get_chat_member.return_value = mocker.MagicMock(status=ChatMemberStatus.OWNER)
 
-        assert await adapter.is_chat_admin(10, 20) is True
+        assert await adapter.members.is_admin(10, 20) is True
 
     @pytest.mark.anyio
     async def test_false_for_regular_member(self, adapter, bot, mocker):
@@ -235,7 +235,7 @@ class TestIsChatAdmin:
 
         bot.get_chat_member.return_value = mocker.MagicMock(status=ChatMemberStatus.MEMBER)
 
-        assert await adapter.is_chat_admin(10, 20) is False
+        assert await adapter.members.is_admin(10, 20) is False
 
 
 class TestStanding:
@@ -255,5 +255,5 @@ class TestStanding:
     async def test_tells_who_the_person_is_in_the_chat(self, adapter, bot, member, standing):
         bot.get_chat_member.return_value = member
 
-        assert await adapter.standing('-100', '42') is standing
+        assert await adapter.members.standing('-100', '42') is standing
         bot.get_chat_member.assert_awaited_once_with(-100, 42)

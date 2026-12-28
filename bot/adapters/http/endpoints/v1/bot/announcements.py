@@ -12,12 +12,12 @@ from bot.adapters.http.auth.owner_auth import owner_from_the_panel
 from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
 from bot.adapters.http.schemas.announcements import AnnouncementBody, NewAnnouncement, ScheduleBody
 from bot.application.announcements.announcement_audience import AudienceUnavailableError
-from bot.application.announcements.announcements import (
+from bot.application.announcements.announcement_launcher import (
     AnnouncementNotSentError,
-    Announcements,
     NobodyToTellError,
 )
-from bot.application.announcements.announcer import NotShownError
+from bot.application.announcements.announcement_trial import NotShownError
+from bot.application.announcements.announcements import Announcements
 from bot.domain.models.chats.announcement import Announcement, StopReason
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.dev import Dev
@@ -103,7 +103,7 @@ async def send_test(
     if contact is None:
         raise HTTPException(HTTPStatus.CONFLICT)
     try:
-        await service.announcer.send_test(
+        await service.trial.send(
             contact.platform, contact.id.removeprefix(f'{contact.platform}:'), announcement
         )
     except NotShownError as error:
@@ -122,7 +122,7 @@ async def send_test(
 async def send(announcement_id: UUID, person: Person, service: Service) -> None:
     """Start a draft, or go on with one that was stopped."""
     try:
-        await service.send(person.actor, announcement_id)
+        await service.launcher.send(person.actor, announcement_id)
     except AnnouncementNotSentError as error:
         raise HTTPException(HTTPStatus.CONFLICT) from error
     except NobodyToTellError as error:
@@ -152,7 +152,7 @@ async def schedule(
     """Leave a draft to start by itself. The chats are chosen when it starts."""
     if body.at <= datetime.now(UTC):
         raise HTTPException(HTTPStatus.BAD_REQUEST)
-    if not await service.schedule(person.actor, announcement_id, body.at):
+    if not await service.calendar.schedule(person.actor, announcement_id, body.at):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 
@@ -162,7 +162,7 @@ async def schedule(
     responses={HTTPStatus.CONFLICT: {'description': 'It is not scheduled'}},
 )
 async def unschedule(announcement_id: UUID, person: Person, service: Service) -> None:
-    if not await service.schedule(person.actor, announcement_id, None):
+    if not await service.calendar.schedule(person.actor, announcement_id, None):
         raise HTTPException(HTTPStatus.CONFLICT)
 
 

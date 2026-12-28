@@ -8,9 +8,7 @@ from telegram.ext import ChatMemberHandler
 
 from bot.adapters.telegram.bot import TelegramBot
 from bot.data.platform.telegram import NAME_MAX_LENGTH
-from bot.domain.models.chats.announcement import Notice
 from bot.domain.models.command.config import CommandScope, Platform
-from bot.domain.models.people.member_session import MemberRole
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.platform.platform_supervisor import PlatformAuthenticationError
 from tests.unit.adapters.telegram.conftest import FakeCommand
@@ -367,44 +365,3 @@ class TestErrorHandler:
         mock_logger.warning.assert_called_once_with('telegram_error_missing')
         mock_logger.exception.assert_not_called()
         capture.assert_not_called()
-
-
-class TestStanding:
-    @pytest.mark.anyio
-    async def test_looks_the_person_up_through_its_adapter(self, mocker):
-        adapter = mocker.patch('bot.adapters.telegram.bot.TelegramBotAdapter')
-        adapter.return_value.standing = mocker.AsyncMock(return_value=MemberRole.ADMIN)
-        bot = _make_bot(mocker)
-
-        assert await bot.standing('-100', '42') is MemberRole.ADMIN
-        adapter.assert_called_once_with(bot._app.bot)
-        adapter.return_value.standing.assert_awaited_once_with('-100', '42')
-
-    @pytest.mark.anyio
-    async def test_names_a_group_by_its_title(self, mocker):
-        bot = _make_bot(mocker)
-        bot._app.bot.get_chat = mocker.AsyncMock(return_value=mocker.Mock(title='Resenha'))
-
-        assert await bot.group_name('-100') == 'Resenha'
-        bot._app.bot.get_chat.assert_awaited_once_with(-100)
-
-    @pytest.mark.anyio
-    async def test_lists_and_leaves_groups_with_its_own_bot(self, mocker):
-        lister = mocker.patch('bot.adapters.telegram.bot.groups', mocker.AsyncMock())
-        lister.return_value = {'-100': 'Resenha'}
-        bot = _make_bot(mocker)
-
-        assert await bot.groups(['-100']) == {'-100': 'Resenha'}
-        await bot.leave('-100')
-
-        lister.assert_awaited_once_with(bot._app.bot, ['-100'])
-        bot._app.bot.leave_chat.assert_awaited_once_with(-100)
-
-
-class TestAnnouncements:
-    @pytest.mark.anyio
-    async def test_are_sent_by_this_bot(self, mocker):
-        bot = _make_bot(mocker)
-        bot._app.bot.send_message.return_value.message_id = 9
-
-        assert await bot.announcements().send('-1', Notice('Oi', '3EB0A')) == '9'
