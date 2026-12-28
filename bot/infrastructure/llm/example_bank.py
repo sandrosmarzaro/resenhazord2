@@ -10,7 +10,7 @@ from bot.domain.shared.command_registry import CommandRegistry
 
 class _BankBuilder:
     EXCLUDED_SCOPES: ClassVar[frozenset[CommandScope]] = frozenset(
-        {CommandScope.NSFW, CommandScope.DISABLED}
+        {CommandScope.NSFW, CommandScope.INTERNAL, CommandScope.DISABLED}
     )
 
     @classmethod

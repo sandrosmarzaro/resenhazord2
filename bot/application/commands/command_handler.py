@@ -31,8 +31,8 @@ class CommandHandler:
         dev_list: DevCheckPort,
     ) -> None:
         self._registry = registry
-        self._gate = CommandGate(dev_list, config_service)
         settings = Settings()
+        self._gate = CommandGate(dev_list, config_service, home=settings.resenha_jid)
         self._agent_routing = AgentRouting(
             registry,
             agent,

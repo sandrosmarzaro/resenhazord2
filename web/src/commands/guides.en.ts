@@ -68,11 +68,6 @@ export const guides: Record<string, Guide> = {
       ['config bloquear @someone', 'That person can no longer use the bot in the group'],
     ],
   },
-  drive: {
-    title: 'Keep WhatsApp media on Discord',
-    text: "Stores the group's media in a Discord channel, under the category you choose.",
-    examples: [['drive memes funny', 'The media goes to the channel funny, under memes']],
-  },
   grupo: {
     called: 'group',
     title: 'Tag only part of the group',
