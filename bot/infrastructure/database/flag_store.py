@@ -8,7 +8,7 @@ from bot.domain.models.chats.switches import Flag
 from bot.domain.models.command.config import Platform
 from bot.domain.models.people.audit_entry import Change
 from bot.infrastructure.database.audit_store import SqlAuditStore
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 from bot.infrastructure.database.switch_tables import FlagRow
 
 
@@ -16,7 +16,7 @@ class SqlFlagStore:
     """The flags in Postgres. Each change is saved together with its audit entry."""
 
     async def set(self, actor: str, flag: Flag) -> None:
-        async with Database.session() as session:
+        async with database_session() as session:
             before = await self._locked_flag(session, flag.name, flag.platform)
             await session.execute(
                 insert(FlagRow)
@@ -35,7 +35,7 @@ class SqlFlagStore:
 
     async def clear(self, actor: str, name: str, platform: Platform) -> bool:
         """Forget the flag, which leaves it on. False if there was none."""
-        async with Database.session() as session:
+        async with database_session() as session:
             before = await self._locked_flag(session, name, platform)
             if before is None:
                 return False

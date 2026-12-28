@@ -9,7 +9,6 @@ LID = '123456789012345@lid'
 
 @pytest.fixture
 async def service(mongo_uri):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, 'dev_list_test')
     await MongoDBConnection.collection(DevForms.COLLECTION).delete_many({})
 

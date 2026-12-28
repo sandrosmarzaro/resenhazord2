@@ -17,7 +17,7 @@ from bot.infrastructure.announcements.announcement_tables import (
     AttachmentRow,
     DeliveryRow,
 )
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 
 
 async def read_announcements(
@@ -64,11 +64,11 @@ class SqlAnnouncementReader:
     async def latest(self) -> list[Announcement]:
         # The ids are UUIDv7, so they sort by time.
         query = select(AnnouncementRow).order_by(AnnouncementRow.id.desc()).limit(self.MAX_LISTED)
-        async with Database.session() as session:
+        async with database_session() as session:
             return await read_announcements(session, list(await session.scalars(query)))
 
     async def find(self, announcement_id: UUID) -> Announcement | None:
-        async with Database.session() as session:
+        async with database_session() as session:
             row = await session.get(AnnouncementRow, announcement_id)
             return (await read_announcements(session, [row]))[0] if row else None
 
@@ -79,5 +79,5 @@ class SqlAnnouncementReader:
             .where(AnnouncementRow.status == AnnouncementStatus.SCHEDULED)
             .order_by(AnnouncementRow.scheduled_for)
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             return await read_announcements(session, list(await session.scalars(query)))

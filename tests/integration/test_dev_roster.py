@@ -18,10 +18,8 @@ DEV = Dev('5511@s.whatsapp.net', Platform.WHATSAPP)
 
 @pytest.fixture
 async def roster(mongo_uri, postgres_url):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name='dev_roster_test')
-    await MongoDBConnection.client().drop_database('dev_roster_test')
-    Database.reset()
+    await MongoDBConnection.collection('any').database.client.drop_database('dev_roster_test')
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)

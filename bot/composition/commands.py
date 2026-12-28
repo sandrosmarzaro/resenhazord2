@@ -41,6 +41,7 @@ from bot.infrastructure.mongo.mention_list_store import (
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 from bot.infrastructure.outside.child_process import run_process
 from bot.infrastructure.outside.http_client import HttpClient
+from bot.infrastructure.outside.http_downloads import HttpDownloads
 from bot.ports.outside.download_port import DownloadPort
 from bot.ports.outside.http_port import HttpPort
 from bot.ports.outside.issue_tracker_port import IssueTrackerPort
@@ -113,7 +114,7 @@ def _adapters(settings: Settings) -> dict[type, object]:
     token = settings.github_issues_token
     return {
         HttpPort: http,
-        DownloadPort: http,
+        DownloadPort: HttpDownloads(),
         ProcessPort: run_process,
         DiscordService: DiscordService(
             http, settings.discord_token, settings.discord_drive_guild_id

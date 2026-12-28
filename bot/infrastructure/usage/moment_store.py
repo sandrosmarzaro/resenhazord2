@@ -11,7 +11,7 @@ from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.usage.moment import Moment
 from bot.domain.models.usage.traffic import Tally
 from bot.domain.models.usage.usage_map import HourTally, UsageMap
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 from bot.infrastructure.usage.moment_tables import CommandMomentRow
 
 
@@ -28,7 +28,7 @@ class SqlMomentStore:
 
     async def save(self, moments: Sequence[Moment]) -> None:
         """Set the hours' totals. Saving the same ones twice changes nothing."""
-        async with Database.session() as session:
+        async with database_session() as session:
             for batch in batched(moments, self.BATCH, strict=False):
                 await session.execute(self._upsert(batch))
             await session.commit()
@@ -81,7 +81,7 @@ class SqlMomentStore:
             .group_by(CommandMomentRow.country)
             .order_by(total.desc(), CommandMomentRow.country)
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             by_hour = await session.execute(hours)
             by_country = await session.execute(countries)
             return UsageMap(
@@ -101,7 +101,7 @@ class SqlMomentStore:
             .having(worked > 0)
             .order_by(worked.desc(), CommandMomentRow.command_name)
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             return [Tally(name=name, count=count) for name, count in await session.execute(query)]
 
     @staticmethod

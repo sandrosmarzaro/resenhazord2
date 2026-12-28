@@ -21,7 +21,6 @@ TUESDAY = date(2026, 12, 22)
 
 @pytest.fixture
 async def store(postgres_url):
-    Database.reset()
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)

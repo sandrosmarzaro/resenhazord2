@@ -83,10 +83,8 @@ def settings(monkeypatch, mongo_uri, postgres_url, redis_url, flows_rabbitmq_url
 
 @pytest.fixture
 async def stores(settings, mongo_uri, postgres_url, redis_url):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name=FLOWS_DB)
-    await MongoDBConnection.client().drop_database(FLOWS_DB)
-    Database.reset()
+    await MongoDBConnection.collection('any').database.client.drop_database(FLOWS_DB)
     Database.configure(postgres_url)
     async with Database.engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)

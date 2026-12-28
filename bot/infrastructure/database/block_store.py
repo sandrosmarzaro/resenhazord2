@@ -8,7 +8,7 @@ from bot.domain.models.command.config import Platform
 from bot.domain.models.people.audit_entry import Change
 from bot.domain.models.people.global_block import BlockKind, GlobalBlock
 from bot.infrastructure.database.audit_store import SqlAuditStore
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 from bot.infrastructure.database.switch_tables import GlobalBlockRow
 
 
@@ -22,7 +22,7 @@ class SqlBlockStore:
             native_id=block.native_id,
             alt_id=block.alt_id,
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             saved = await session.scalar(
                 new.on_conflict_do_update(
                     constraint='uq_global_block_platform_native',
@@ -42,7 +42,7 @@ class SqlBlockStore:
             return True
 
     async def remove(self, actor: str, block_id: UUID) -> bool:
-        async with Database.session() as session:
+        async with database_session() as session:
             row = await session.scalar(
                 delete(GlobalBlockRow)
                 .where(GlobalBlockRow.id == block_id)

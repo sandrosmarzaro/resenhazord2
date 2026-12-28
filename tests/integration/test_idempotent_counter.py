@@ -8,9 +8,10 @@ from tests.wiring import wired
 
 @pytest.fixture
 async def mongo(mongo_uri):
-    MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, db_name='idempotent_counter_test')
-    await MongoDBConnection.client().drop_database('idempotent_counter_test')
+    await MongoDBConnection.collection('any').database.client.drop_database(
+        'idempotent_counter_test'
+    )
     yield
     await MongoDBConnection.close()
 

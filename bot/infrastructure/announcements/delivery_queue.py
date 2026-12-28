@@ -17,7 +17,7 @@ from bot.infrastructure.announcements.announcement_tables import (
 from bot.infrastructure.announcements.audience_store import SqlAudienceStore
 from bot.infrastructure.announcements.subscriber_store import SqlSubscriberContacts
 from bot.infrastructure.database.config_tables import ChatRow
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 
 
 class SqlDeliveryQueue:
@@ -28,7 +28,7 @@ class SqlDeliveryQueue:
 
     async def next_announcement(self, platform: Platform) -> UUID | None:
         """The oldest announcement being sent with a chat still waiting on this platform."""
-        async with Database.session() as session:
+        async with database_session() as session:
             return await session.scalar(
                 self._waiting(platform).with_only_columns(DeliveryRow.announcement_id)
             )
@@ -38,7 +38,7 @@ class SqlDeliveryQueue:
 
         A chat that turned announcements off since then is skipped.
         """
-        async with Database.session() as session:
+        async with database_session() as session:
             while row := await session.scalar(
                 self._waiting(platform).with_for_update(of=DeliveryRow)
             ):
@@ -83,7 +83,7 @@ class SqlDeliveryQueue:
             .order_by(DeliveryRow.id)
             .limit(1)
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             while found := (await session.execute(query)).first():
                 row, chat = found
                 if chat := chat or await self._person(session, row):

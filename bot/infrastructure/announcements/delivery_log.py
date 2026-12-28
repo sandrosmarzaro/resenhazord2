@@ -11,7 +11,7 @@ from bot.infrastructure.announcements.announcement_closing import close_when_don
 from bot.infrastructure.announcements.announcement_tables import (
     DeliveryRow,
 )
-from bot.infrastructure.database.database import Database
+from bot.infrastructure.database.database import database_session
 
 
 class SqlDeliveryLog:
@@ -20,7 +20,7 @@ class SqlDeliveryLog:
     async def finish(
         self, delivery: Delivery, status: DeliveryStatus, *, message_id: str, error: str | None
     ) -> None:
-        async with Database.session() as session:
+        async with database_session() as session:
             await session.execute(
                 update(DeliveryRow)
                 .where(DeliveryRow.id == delivery.id)
@@ -31,7 +31,7 @@ class SqlDeliveryLog:
 
     async def recover(self, platform: Platform) -> None:
         """Nobody knows whether what a crash interrupted was sent, so it isn't sent again."""
-        async with Database.session() as session:
+        async with database_session() as session:
             interrupted = await session.scalars(
                 update(DeliveryRow)
                 .where(
@@ -49,5 +49,5 @@ class SqlDeliveryLog:
         query = select(func.count()).where(
             DeliveryRow.platform == platform, DeliveryRow.sent_at >= moment
         )
-        async with Database.session() as session:
+        async with database_session() as session:
             return await session.scalar(query) or 0
