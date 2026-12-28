@@ -250,7 +250,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"bot\"} |= \"command_completed\" | json [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" [$__range])) or vector(0)",
           "queryType": "instant"
         }
       ]
@@ -309,7 +309,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | outcome=~\"external_error|unexpected_error\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" | outcome=~\"external_error|unexpected_error\" [$__range])) or vector(0)",
           "queryType": "instant"
         }
       ]
@@ -373,7 +373,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "1 - (sum(count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | outcome=~\"external_error|unexpected_error\" [$__range])) or vector(0)) / sum(count_over_time({service_name=\"bot\"} |= \"command_completed\" | json [$__range]))",
+          "expr": "1 - (sum(count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" | outcome=~\"external_error|unexpected_error\" [$__range])) or vector(0)) / sum(count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" [$__range]))",
           "queryType": "instant"
         }
       ]
@@ -567,7 +567,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (platform) (count_over_time({service_name=\"bot\"} |= \"command_completed\" | json [$__interval]))",
+          "expr": "sum by (platform) (count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" [$__interval]))",
           "legendFormat": "{{platform}}",
           "queryType": "range"
         }
@@ -646,7 +646,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "topk(10, sum by (nome) (count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | label_format nome=`,{{.command}}` [$__range])))",
+          "expr": "topk(10, sum by (nome) (count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" | label_format nome=`,{{.command}}` [$__range])))",
           "queryType": "instant"
         }
       ],
@@ -748,7 +748,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (nome) (count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | outcome=~\"external_error|unexpected_error\" | label_format nome=`,{{.command}} ({{.error_type}})` [$__range]))",
+          "expr": "sum by (nome) (count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" | outcome=~\"external_error|unexpected_error\" | label_format nome=`,{{.command}} ({{.error_type}})` [$__range]))",
           "queryType": "instant"
         }
       ],
@@ -1130,7 +1130,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (command) (count_over_time({service_name=\"bot\"} |= \"command_completed\" | json [$__range]))",
+          "expr": "sum by (command) (count_over_time({service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" [$__range]))",
           "queryType": "instant"
         },
         {
@@ -1139,7 +1139,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "quantile_over_time(0.5, {service_name=\"bot\"} |= \"command_completed\" | json | unwrap duration_ms | __error__=\"\" [$__range]) by (command)",
+          "expr": "quantile_over_time(0.5, {service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" | unwrap duration_ms | __error__=\"\" [$__range]) by (command)",
           "queryType": "instant"
         },
         {
@@ -1148,7 +1148,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "max_over_time({service_name=\"bot\"} |= \"command_completed\" | json | unwrap duration_ms | __error__=\"\" [$__range]) by (command)",
+          "expr": "max_over_time({service_name=\"bot\"} |= \"command_completed\" | json | event=\"command_completed\" | unwrap duration_ms | __error__=\"\" [$__range]) by (command)",
           "queryType": "instant"
         }
       ],
