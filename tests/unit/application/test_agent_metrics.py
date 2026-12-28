@@ -1,6 +1,7 @@
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from structlog.testing import capture_logs
 
 from bot.application.conversation.agent_metrics import record_agent_mapping, record_agent_retrieval
 
@@ -44,3 +45,16 @@ class TestAgentRetrieval:
         retrievals.add.assert_called_once_with(
             1, {'agent.outcome': 'confirmed', 'agent.retrieval.hit': 'true'}
         )
+
+    def test_a_judged_run_is_logged_too(self):
+        with capture_logs() as logs:
+            record_agent_retrieval('command', hit=False)
+
+        assert logs == [
+            {
+                'event': 'agent_examples_judged',
+                'outcome': 'command',
+                'hit': False,
+                'log_level': 'info',
+            }
+        ]

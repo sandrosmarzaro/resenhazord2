@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from time import perf_counter
 from typing import ClassVar
 
 import sentry_sdk
@@ -72,6 +73,7 @@ class LLMCommandMapper:
             system_prompt = self._system_prompt()
             version = system_prompt.version
             prompt = build_prompt(system_prompt.template, self._command_list, data, examples)
+            started = perf_counter()
             response = await self._provider.complete(prompt, self._tools)
         except (LLMProviderError, PromptRegistryError) as error:
             logger.warning('agent_provider_failed', error=str(error))
@@ -80,6 +82,12 @@ class LLMCommandMapper:
             return AgentDecision(
                 AgentOutcome.UNAVAILABLE, text=self.UNAVAILABLE_MSG, prompt_version=version
             )
+        logger.info(
+            'agent_answered',
+            model=response.model,
+            tokens=response.tokens,
+            seconds=perf_counter() - started,
+        )
         if self._budget:
             await self._budget.spend(data, response.tokens)
         decision = self._interpret(data, response)

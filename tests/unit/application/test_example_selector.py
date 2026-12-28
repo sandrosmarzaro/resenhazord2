@@ -1,5 +1,6 @@
 import httpx
 import pytest
+from structlog.testing import capture_logs
 
 from bot.application.agent.example_selector import ExampleSelector
 from bot.data.agent.agent_examples import AGENT_EXAMPLES
@@ -65,6 +66,20 @@ class TestSelect:
         examples = await ExampleSelector(_retriever(mocker, [relevant, noise])).select('time')
 
         assert examples == [relevant]
+
+    @pytest.mark.anyio
+    async def test_tells_how_close_the_search_came(self, mocker):
+        noise = RetrievedExample(text='fato aleatório', command=',fato', score=0.709)
+
+        with capture_logs() as logs:
+            await ExampleSelector(_retriever(mocker, [_PARAPHRASE, noise])).select('carro')
+            await ExampleSelector(_retriever(mocker, [])).select('nada')
+
+        assert [(log['event'], log['kept'], log['best']) for log in logs] == [
+            ('agent_examples_searched', 1, 0.948),
+            ('agent_examples_searched', 0, 0.0),
+        ]
+        assert all(log['seconds'] >= 0 for log in logs)
 
     @pytest.mark.anyio
     async def test_falls_back_to_the_static_slice_on_retrieval_error(self, mocker):

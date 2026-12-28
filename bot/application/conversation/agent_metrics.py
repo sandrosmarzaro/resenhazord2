@@ -1,6 +1,9 @@
 """What the agent counts, through the OTel API, which does nothing while telemetry is off."""
 
+import structlog
 from opentelemetry import metrics, trace
+
+logger = structlog.get_logger()
 
 _meter = metrics.get_meter(__name__)
 
@@ -28,3 +31,5 @@ def record_agent_mapping(outcome: str, provider: str, prompt_version: str) -> No
 
 def record_agent_retrieval(outcome: str, *, hit: bool) -> None:
     _retrievals.add(1, {'agent.outcome': outcome, 'agent.retrieval.hit': str(hit).lower()})
+    # A counter misses events this rare, so the dashboard reads the log.
+    logger.info('agent_examples_judged', outcome=str(outcome), hit=hit)

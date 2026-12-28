@@ -1,4 +1,5 @@
 from operator import attrgetter
+from time import perf_counter
 from typing import ClassVar
 
 import httpx
@@ -29,12 +30,20 @@ class ExampleSelector:
             return self._static_examples()
 
         query = user_input.replace(BOT_MENTION_TAG, '').strip()[:MAX_USER_INPUT_LENGTH]
+        started = perf_counter()
         try:
             retrieved = await self._retriever.retrieve(query, self.MAX_EXAMPLES)
         except httpx.HTTPError as error:
             logger.warning('agent_retrieval_failed', error=str(error))
             return self._static_examples()
-        return [example for example in retrieved if example.score >= self.MIN_SIMILARITY]
+        kept = [example for example in retrieved if example.score >= self.MIN_SIMILARITY]
+        logger.info(
+            'agent_examples_searched',
+            kept=len(kept),
+            best=max((example.score for example in retrieved), default=0.0),
+            seconds=perf_counter() - started,
+        )
+        return kept
 
     def direct_match(
         self, data: CommandData, examples: list[RetrievedExample]
