@@ -34,6 +34,13 @@
       "icon": "dashboard",
       "url": "/d/rz2-access",
       "keepTime": true
+    },
+    {
+      "title": "Bancos e IA",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/rz2-databases",
+      "keepTime": true
     }
   ],
   "time": {
