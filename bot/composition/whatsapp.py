@@ -41,7 +41,8 @@ async def connect_whatsapp(settings: Settings, runtime: Runtime) -> Shutdown:
     try:
         await broker.connect(settings.rabbitmq_url)
         whatsapp = BrokerWhatsAppClient(broker)
-        core.registry.set_whatsapp(whatsapp)
+        for command in core.registry.commands:
+            command.whatsapp = whatsapp
         runtime.people.whatsapp = whatsapp
         core.roles.register(
             Platform.WHATSAPP,

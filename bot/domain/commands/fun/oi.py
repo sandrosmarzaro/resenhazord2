@@ -39,7 +39,7 @@ class OiCommand(Command):
 
         sender = data.participant or data.sender_jid
         text = self.GREETING.format(mention=f'@{strip_jid(sender)}')
-        return [Reply.to(data).text_with(text, [sender])]
+        return [Reply.to(data).text(text, [sender])]
 
     @staticmethod
     def _format_mention(data: CommandData) -> str:

@@ -113,16 +113,16 @@ class TestCommandRegistry:
         with pytest.raises(DuplicateNameError):
             registry.register(repeated)
 
-        assert (registry.get_all(), registry.get_by_name('expulsar')) == ([ban], None)
+        assert (registry.commands, registry.get_by_name('expulsar')) == ([ban], None)
 
-    def test_get_all(self):
+    def test_commands(self):
         registry = CommandRegistry()
         cmd1 = FakeCommand()
         cmd2 = AnotherCommand()
         registry.register(cmd1)
         registry.register(cmd2)
 
-        all_cmds = registry.get_all()
+        all_cmds = registry.commands
         assert len(all_cmds) == 2
         assert cmd1 in all_cmds
         assert cmd2 in all_cmds
@@ -157,7 +157,7 @@ class TestStrategyFastPath:
         another = AnotherCommand()
         registry.register(fake)
         registry.register(another)
-        spy = mocker.spy(another, 'matches')
+        spy = mocker.spy(another.parser, 'matches')
 
         assert registry.get_strategy(',fake') is fake
         spy.assert_not_called()
@@ -172,8 +172,8 @@ class TestMultiWordAliasMatching:
 
         cmd = registry.get_by_name('rule 34')
         assert cmd is not None
-        assert cmd.matches(',rule34') is True
-        assert cmd.matches(',rule 34') is True
+        assert cmd.parser.matches(',rule34') is True
+        assert cmd.parser.matches(',rule 34') is True
 
 
 class TestSpelling:

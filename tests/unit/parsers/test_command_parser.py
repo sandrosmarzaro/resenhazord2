@@ -457,7 +457,7 @@ class TestCommandsWithOptions:
         ],
     )
     def test_parses_options_and_keeps_the_rest(self, command, text, options, rest):
-        result = command.parse(text)
+        result = command.parser.parse(text)
 
         assert result.options == options
         assert result.rest == rest

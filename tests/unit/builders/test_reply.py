@@ -1,13 +1,18 @@
+from pathlib import Path
+
+import pytest
+
 from bot.domain.builders.reply import Reply
 from bot.domain.models.command.command_data import CommandData
+from bot.domain.models.contents.media_source import held
 from bot.domain.models.contents.message import (
     AudioContent,
+    BotMessage,
     Buffer,
     ImageContent,
-    RawContent,
-    StickerContent,
+    MediaUrl,
+    SpooledFile,
     TextContent,
-    VideoContent,
 )
 
 
@@ -40,7 +45,7 @@ class TestReplyTextWith:
     def test_build_text_with_mentions(self):
         data = _make_data()
         mentions = ['123@s.whatsapp.net']
-        msg = Reply.to(data).text_with('hello @123', mentions)
+        msg = Reply.to(data).text('hello @123', mentions)
 
         assert isinstance(msg.content, TextContent)
         assert msg.content.text == 'hello @123'
@@ -68,7 +73,7 @@ class TestReplyImageBuffer:
     def test_build_image_buffer_with_view_once(self):
         data = _make_data()
         buffer = b'fake-image'
-        msg = Reply.to(data).image_buffer(buffer, 'cap')
+        msg = Reply.to(data).image(buffer, 'cap')
 
         assert isinstance(msg.content, ImageContent)
         assert isinstance(msg.content.source, Buffer)
@@ -77,75 +82,26 @@ class TestReplyImageBuffer:
         assert msg.content.view_once is True
 
     def test_image_buffer_can_skip_view_once(self):
-        msg = Reply.to(_make_data()).image_buffer(b'fake-image', view_once=False)
-
-        assert msg.content.view_once is False
-
-    def test_video_buffer_can_skip_view_once(self):
-        msg = Reply.to(_make_data()).video_buffer(b'fake-video', view_once=False)
+        msg = Reply.to(_make_data()).image(b'fake-image', view_once=False)
 
         assert msg.content.view_once is False
 
 
-class TestReplyVideo:
-    def test_build_video_with_view_once(self):
-        data = _make_data()
-        msg = Reply.to(data).video('https://example.com/vid.mp4', 'vid')
+class TestReplySend:
+    def test_carries_any_content_to_the_same_chat(self):
+        content = AudioContent(MediaUrl('https://example.com/audio.mp3'))
 
-        assert isinstance(msg.content, VideoContent)
-        assert msg.content.source.url == 'https://example.com/vid.mp4'
-        assert msg.content.caption == 'vid'
-        assert msg.content.view_once is True
+        message = Reply.to(_make_data()).send(content)
 
-    def test_carries_the_upstream_thumbnail_url(self):
-        data = _make_data()
+        assert message == BotMessage('120363000@g.us', content, quoted_message_id='MSG_1')
 
-        msg = Reply.to(data).video('https://x/v.mp4', thumbnail_url='https://x/t.jpg')
-
-        assert msg.content.thumbnail_url == 'https://x/t.jpg'
-
-
-class TestReplyAudio:
-    def test_build_audio_with_view_once_and_mimetype(self):
-        data = _make_data()
-        msg = Reply.to(data).audio('https://example.com/audio.mp3')
-
-        assert isinstance(msg.content, AudioContent)
-        assert msg.content.source.url == 'https://example.com/audio.mp3'
-        assert msg.content.view_once is True
-        assert msg.content.mimetype == 'audio/mp4'
-
-
-class TestReplySticker:
-    def test_build_sticker(self):
-        data = _make_data()
-        buffer = b'fake-sticker'
-        msg = Reply.to(data).sticker(buffer)
-
-        assert isinstance(msg.content, StickerContent)
-        assert msg.content.data == buffer
-
-    def test_sticker_carries_its_audio_base64(self):
-        msg = Reply.to(_make_data()).sticker(b'fake-sticker', audio=b'ogg-opus')
-
-        assert msg.to_dict()['content']['audio_b64'] == 'b2dnLW9wdXM='
-
-    def test_silent_sticker_sends_no_audio(self):
-        msg = Reply.to(_make_data()).sticker(b'fake-sticker')
-
-        assert 'audio_b64' not in msg.to_dict()['content']
-
-
-class TestReplyRaw:
-    def test_build_raw_content(self):
-        data = _make_data()
-        content = {'image': 'x', 'caption': 'raw'}
-        msg = Reply.to(data).raw(content)
-
-        assert msg.jid == data.jid
-        assert isinstance(msg.content, RawContent)
-        assert msg.content.content == content
-        assert msg.quoted_message_id == 'MSG_1'
+    @pytest.mark.parametrize(
+        ('data', 'source'),
+        [(b'video', Buffer(b'video')), (Path('v.mp4'), SpooledFile(Path('v.mp4')))],
+        ids=['bytes', 'file'],
+    )
+    def test_a_download_stays_where_it_is_held(self, data, source):
+        assert held(data) == source
 
 
 class TestReplyOptions:

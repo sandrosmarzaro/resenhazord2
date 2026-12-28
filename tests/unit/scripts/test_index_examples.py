@@ -13,9 +13,7 @@ def anyio_backend():
 @pytest.fixture
 def retriever(mocker):
     # Nothing here may reach the index, the database or the commands' own services.
-    mocker.patch.object(
-        index_examples, 'register_all_commands'
-    ).return_value.registry.get_all = list
+    mocker.patch.object(index_examples, 'register_all_commands').return_value.registry.commands = []
     mocker.patch.object(index_examples.Database, 'close')
     factory = mocker.patch.object(index_examples, 'UpstashExampleRetriever')
     retriever = factory.from_credentials.return_value

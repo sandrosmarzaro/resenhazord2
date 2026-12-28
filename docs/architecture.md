@@ -288,8 +288,8 @@ Adapters:
   `send_*` call, wrapping buffers in `InputFile(BytesIO(...))`.
 
 Commands that need WhatsApp operations accept `WhatsAppPort` in the `Command`
-constructor and read it via `self.whatsapp`. `CommandRegistry.set_whatsapp(port)`
-injects the port into every registered command at bot startup (the broker client).
+constructor and read it via `self.whatsapp`. `connect_whatsapp` (`bot/composition/whatsapp.py`)
+gives the broker client to every registered command at bot startup.
 
 ## Media Download
 
@@ -345,20 +345,18 @@ from bot.domain.builders.reply import Reply
 
 Reply.to(data).text('olá')
 Reply.to(data).image(url, caption='legenda')
-Reply.to(data).video_buffer(buffer, gif_playback=True)
+Reply.to(data).send(VideoContent(held(video), gif_playback=True))
 ```
 
 `Reply.to(data)` captures `jid`, `quoted_message_id`, and `expiration` from the
 `CommandData`. Terminal methods return a `BotMessage`:
 
-- `text(text)` / `text_with(text, mentions)`
-- `image(url, caption=None)` / `image_buffer(data, caption=None)`
-- `video(url, caption=None)` / `video_buffer(data, caption=None, *, gif_playback=False)`
-- `audio(url, mimetype='audio/mp4')` / `audio_buffer(data, mimetype='audio/mp4')`
-- `sticker(data, pack='', author='')`
-- `raw(content)` for arbitrary payloads
+- `text(text, mentions=None)`
+- `image(url_or_bytes, caption=None, *, view_once=True)`
+- `send(content)` for any other content: `VideoContent`, `AudioContent`, `StickerContent`.
+  `held(download)` gives the source of a download, in memory or in the spool
 
-Media methods default to `view_once=True`. `apply_flags` (`bot/domain/shared/reply_flags.py`) flips
+Media defaults to `view_once=True`. `apply_flags` (`bot/domain/shared/reply_flags.py`) flips
 `view_once` to `False` when the user passes the `show` flag.
 
 ## CommandConfig
@@ -409,7 +407,7 @@ interfaces automatically.
    `parsed.rest`.
 4. Build responses via `Reply.to(data)` (media defaults to `view_once=True`).
 5. If the command needs WhatsApp operations, read `self.whatsapp` — it's injected
-   by `CommandRegistry.set_whatsapp` at startup.
+   by `connect_whatsapp` at startup.
 6. There is nothing to register: `bot/composition/commands.py` finds every `Command` under
    `bot/domain/commands/` and gives its constructor what it asks for, by type or by the name
    of a setting. A new outside service gets one line in `_adapters`, and `None` there turns

@@ -19,6 +19,8 @@ from bot.domain.models.command.config import (
     ParsedCommand,
     Platform,
 )
+from bot.domain.models.contents.audio_content import AudioContent
+from bot.domain.models.contents.media_source import MediaUrl
 from bot.domain.models.contents.message import BotMessage
 from bot.domain.shared.transient_errors import is_transient
 from bot.ports.outside.http_port import HttpPort
@@ -100,7 +102,7 @@ class MusicCommand(Command):
 
         return [
             Reply.to(data).image(track['album']['cover_medium'], caption),
-            Reply.to(data).audio(track['preview']),
+            Reply.to(data).send(AudioContent(MediaUrl(track['preview']))),
         ]
 
     async def _run_jamendo(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
@@ -138,7 +140,7 @@ class MusicCommand(Command):
 
         return [
             Reply.to(data).image(track['image'], caption),
-            Reply.to(data).audio(track['audio']),
+            Reply.to(data).send(AudioContent(MediaUrl(track['audio']))),
         ]
 
     @staticmethod

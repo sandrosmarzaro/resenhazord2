@@ -16,7 +16,9 @@ from bot.domain.models.command.config import (
     ParsedCommand,
     Platform,
 )
+from bot.domain.models.contents.media_source import held
 from bot.domain.models.contents.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.media.download_target import DownloadTarget
 from bot.domain.services.media.instagram_reels import InstagramReels
 from bot.domain.services.media.mp4 import Mp4
@@ -72,4 +74,6 @@ class ReelsCommand(Command):
             self._cookies_path,
             target=DownloadTarget.for_reply(self._spool, data.reply_media_max_bytes),
         )
-        return [Reply.to(data).video_buffer(video, title, gif_playback=Mp4.is_silent(video))]
+        return [
+            Reply.to(data).send(VideoContent(held(video), title, gif_playback=Mp4.is_silent(video)))
+        ]

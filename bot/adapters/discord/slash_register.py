@@ -38,7 +38,7 @@ class DiscordSlashRegistrar:
     def register_all(self) -> None:
         commands = [
             command
-            for command in self._registry.get_all()
+            for command in self._registry.commands
             if Platform.supports(command.config.platforms, Platform.DISCORD)
         ]
         if left_out := commands[MAX_COMMANDS:]:

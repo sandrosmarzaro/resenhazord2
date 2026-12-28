@@ -3,6 +3,7 @@ import pytest
 from bot.domain.builders.reply import Reply
 from bot.domain.commands.base import Command
 from bot.domain.models.command.config import ArgType, Category, CommandConfig, Flag, Platform
+from bot.domain.models.contents.message import Buffer, VideoContent
 from tests.factories.command_data import GroupCommandDataFactory, PrivateCommandDataFactory
 
 
@@ -45,7 +46,7 @@ class VideoCommand(Command):
     async def execute(self, data, parsed):
         if parsed.rest == 'nada':
             return [Reply.to(data).text('Não achei nada')]
-        return [Reply.to(data).video_buffer(b'mp4', 'legenda')]
+        return [Reply.to(data).send(VideoContent(Buffer(b'mp4'), 'legenda'))]
 
 
 class QuoteCommand(Command):

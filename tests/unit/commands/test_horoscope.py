@@ -52,7 +52,7 @@ class TestMatches:
         ],
     )
     def test_matches(self, command, text, expected):
-        assert command.matches(text) is expected
+        assert command.parser.matches(text) is expected
 
 
 class TestExecute:
@@ -166,7 +166,7 @@ class TestExecute:
             'peixes',
         ]
         for sign in signs:
-            assert command.matches(f', horóscopo {sign}'), f'{sign} should match'
+            assert command.parser.matches(f', horóscopo {sign}'), f'{sign} should match'
 
     @pytest.mark.anyio
     async def test_accent_normalization_fallback_for_gemeos(self, command, respx_mock):

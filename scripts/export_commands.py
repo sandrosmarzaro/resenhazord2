@@ -14,7 +14,7 @@ def render() -> str:
     registry = register_all_commands(Settings.model_construct()).registry
     shown = [
         _entry(command)
-        for command in registry.get_all()
+        for command in registry.commands
         if command.config.category
         and command.config.scope in {CommandScope.PUBLIC, CommandScope.ADMIN}
     ]

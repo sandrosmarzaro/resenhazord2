@@ -8,7 +8,7 @@ from bot.domain.commands.base import Command
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import ArgType, Category, CommandConfig, ParsedCommand
 from bot.domain.models.contents.message import BotMessage
-from bot.domain.services.outside.discord import DiscordService
+from bot.domain.services.outside.discord import DiscordService, find_category, find_channel
 
 logger = structlog.get_logger()
 
@@ -87,7 +87,7 @@ class DriveCommand(Command):
     ) -> list[BotMessage]:
         channels = await self.discord.get_channels()
 
-        category_channel = self.discord.find_category(channels, category)
+        category_channel = find_category(channels, category)
         if not category_channel:
             if not is_new:
                 return [
@@ -95,9 +95,9 @@ class DriveCommand(Command):
                         f'Categoria *{category}* não encontrada. Use a flag `new` para criar.'
                     )
                 ]
-            category_channel = await self.discord.create_category(category)
+            category_channel = await self.discord.create_channel(category)
 
-        target_channel = self.discord.find_channel(channels, channel, category_channel['id'])
+        target_channel = find_channel(channels, channel, category_channel['id'])
         if not target_channel:
             if not is_new:
                 return [

@@ -12,7 +12,9 @@ from bot.domain.models.command.config import (
     ParsedCommand,
     Platform,
 )
+from bot.domain.models.contents.media_source import held
 from bot.domain.models.contents.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.media.download_target import DownloadTarget
 from bot.domain.services.media.media_downloader import MediaDownloader
 from bot.domain.services.media.mp4 import Mp4
@@ -58,9 +60,11 @@ class DownloadCommand(Command):
         if video is None:
             # One message per photo, in post order; the caption rides the first only.
             return [
-                Reply.to(data).image_buffer(photo, media.title if index == 0 else None)
+                Reply.to(data).image(photo, media.title if index == 0 else None)
                 for index, photo in enumerate(media.photos)
             ]
         # WhatsApp on Android rejects a video with no audio (X's GIFs), so it goes as a GIF.
         gif_playback = Mp4.is_silent(video)
-        return [Reply.to(data).video_buffer(video, media.title, gif_playback=gif_playback)]
+        return [
+            Reply.to(data).send(VideoContent(held(video), media.title, gif_playback=gif_playback))
+        ]

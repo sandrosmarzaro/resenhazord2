@@ -1,18 +1,13 @@
-from pathlib import Path
 from typing import Self
 
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.contents.message import (
-    AudioContent,
     BotMessage,
     Buffer,
     ImageContent,
     MediaUrl,
-    RawContent,
-    SpooledFile,
-    StickerContent,
+    MessageContent,
     TextContent,
-    VideoContent,
 )
 
 
@@ -26,68 +21,16 @@ class Reply:
     def to(cls, data: CommandData) -> Self:
         return cls(data)
 
-    def text(self, text: str) -> BotMessage:
-        return self._build(TextContent(text=text))
+    def text(self, text: str, mentions: list[str] | None = None) -> BotMessage:
+        return self.send(TextContent(text=text, mentions=mentions or []))
 
-    def text_with(self, text: str, mentions: list[str]) -> BotMessage:
-        return self._build(TextContent(text=text, mentions=mentions))
-
-    def image(self, url: str, caption: str | None = None) -> BotMessage:
-        return self._build(ImageContent(MediaUrl(url), caption=caption, view_once=True))
-
-    def image_buffer(
-        self, data: bytes, caption: str | None = None, *, view_once: bool = True
+    def image(
+        self, image: str | bytes, caption: str | None = None, *, view_once: bool = True
     ) -> BotMessage:
-        return self._build(ImageContent(Buffer(data), caption=caption, view_once=view_once))
+        source = MediaUrl(image) if isinstance(image, str) else Buffer(image)
+        return self.send(ImageContent(source, caption=caption, view_once=view_once))
 
-    def video(
-        self, url: str, caption: str | None = None, *, thumbnail_url: str | None = None
-    ) -> BotMessage:
-        content = VideoContent(
-            MediaUrl(url), caption=caption, view_once=True, thumbnail_url=thumbnail_url
-        )
-        return self._build(content)
-
-    def video_buffer(
-        self,
-        data: bytes | Path,
-        caption: str | None = None,
-        *,
-        gif_playback: bool = False,
-        mentions: list[str] | None = None,
-        view_once: bool = True,
-    ) -> BotMessage:
-        # A download in the reply spool stays a file, never read into memory (#437).
-        source = SpooledFile(data) if isinstance(data, Path) else Buffer(data)
-        content = VideoContent(
-            source,
-            caption=caption,
-            view_once=view_once,
-            gif_playback=gif_playback,
-            mentions=mentions,
-        )
-        return self._build(content)
-
-    def audio(self, url: str, mimetype: str = 'audio/mp4') -> BotMessage:
-        return self._build(AudioContent(MediaUrl(url), view_once=True, mimetype=mimetype))
-
-    def sticker(
-        self, data: bytes, pack: str = '', author: str = '', *, audio: bytes | None = None
-    ) -> BotMessage:
-        return self._build(StickerContent(data=data, pack=pack, author=author, audio=audio))
-
-    def raw(self, content: dict) -> BotMessage:
-        return self._build(RawContent(content=content))
-
-    def _build(
-        self,
-        content: TextContent
-        | ImageContent
-        | VideoContent
-        | AudioContent
-        | StickerContent
-        | RawContent,
-    ) -> BotMessage:
+    def send(self, content: MessageContent) -> BotMessage:
         return BotMessage(
             jid=self._jid,
             content=content,

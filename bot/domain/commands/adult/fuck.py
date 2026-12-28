@@ -10,7 +10,9 @@ from bot.domain.models.command.config import (
     CommandScope,
     ParsedCommand,
 )
+from bot.domain.models.contents.media_source import held
 from bot.domain.models.contents.message import BotMessage
+from bot.domain.models.contents.video_content import VideoContent
 from bot.domain.models.media.download_target import DownloadTarget
 from bot.domain.services.adult.redgifs import RedGifs
 from bot.domain.shared.jid import strip_jid
@@ -53,9 +55,11 @@ class FuckCommand(Command):
         video = await self._redgifs.download(media.url, target)
 
         return [
-            Reply.to(data).video_buffer(
-                video,
-                f'@{sender_phone} está fudendo @{mentioned_phone} 😩',
-                mentions=[sender, mentioned],
+            Reply.to(data).send(
+                VideoContent(
+                    held(video),
+                    f'@{sender_phone} está fudendo @{mentioned_phone} 😩',
+                    mentions=[sender, mentioned],
+                )
             )
         ]

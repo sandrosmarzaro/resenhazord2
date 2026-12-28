@@ -143,7 +143,7 @@ class FootballTeamCommand(Command):
 
     async def _reply(self, data: CommandData, club: TmSquadStats, caption: str) -> list[BotMessage]:
         buffer = await self._http.get_buffer(club.badge_url)
-        return [Reply.to(data).image_buffer(buffer, caption)]
+        return [Reply.to(data).image(buffer, caption)]
 
     async def _full_team(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         liga_code = parsed.options.get('liga')
@@ -151,7 +151,7 @@ class FootballTeamCommand(Command):
         top_n = parsed.number('top')
 
         field_image, caption = await self._full_lineup_builder.build(liga_code, formation, top_n)
-        return [Reply.to(data).image_buffer(field_image, caption)]
+        return [Reply.to(data).image(field_image, caption)]
 
     async def _fifa_team(self, data: CommandData, parsed: ParsedCommand) -> list[BotMessage]:
         if parsed.options.get('liga'):
@@ -159,4 +159,4 @@ class FootballTeamCommand(Command):
             return [Reply.to(data).text(reply)]
         top_n = parsed.number('top')
         field_image, caption = await self._full_lineup_builder.build_fifa(random_formation(), top_n)
-        return [Reply.to(data).image_buffer(field_image, caption)]
+        return [Reply.to(data).image(field_image, caption)]

@@ -41,10 +41,10 @@ class TestMatches:
         'text', [',niver', ',aniversario', ',aniversário', ',birthday', ', NIVER 21/02']
     )
     def test_matches_every_alias(self, command, text):
-        assert command.matches(text) is True
+        assert command.parser.matches(text) is True
 
     def test_ignores_text_without_the_prefix(self, command):
-        assert command.matches('niver') is False
+        assert command.parser.matches('niver') is False
 
 
 class TestGroupOnly:

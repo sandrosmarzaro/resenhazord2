@@ -67,7 +67,7 @@ async def booster_reply(
         )
 
         caption = '\n\n'.join(f'*{i + 1}.* {item.label}' for i, item in enumerate(items))
-        return [Reply.to(data).image_buffer(grid_buffer, caption)]
+        return [Reply.to(data).image(grid_buffer, caption)]
     except Exception as error:
         if is_transient(error):
             raise
