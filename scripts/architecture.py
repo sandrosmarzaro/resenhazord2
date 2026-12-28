@@ -133,8 +133,8 @@ def _is_behavior(item: ast.stmt, owner: ast.ClassDef) -> bool:
     decorators = {ast.unparse(one).rpartition('.')[2] for one in item.decorator_list}
     if decorators & PROPERTIES:
         return False
-    returned = ast.walk(item.returns) if item.returns else ()
-    makes_one = any(isinstance(n, ast.Name) and n.id in {owner.name, 'Self'} for n in returned)
+    returned = ast.unparse(item.returns).split(' | ') if item.returns else ()
+    makes_one = not {owner.name, 'Self'}.isdisjoint(returned)
     return not ('classmethod' in decorators and makes_one)
 
 
