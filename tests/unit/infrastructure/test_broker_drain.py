@@ -21,6 +21,18 @@ class TestStopConsuming:
         warned.assert_called_once_with('graceful_drain_timeout', in_flight=1)
 
 
+class TestClose:
+    @pytest.mark.parametrize('anyio_backend', ['asyncio'])
+    @pytest.mark.anyio
+    async def test_a_broker_that_never_connected_has_nothing_to_close(self):
+        broker = RabbitBroker()
+
+        await broker.close()
+
+        with pytest.raises(RuntimeError, match='not connected'):
+            await broker.messages.publish('', 'queue', b'late')
+
+
 class TestResolve:
     @pytest.mark.parametrize('anyio_backend', ['asyncio'])
     @pytest.mark.anyio

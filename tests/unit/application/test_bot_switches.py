@@ -156,3 +156,10 @@ class TestFirstNotice:
         told = await AwayNotices(redis).is_first('maintenance', GroupCommandDataFactory())
 
         assert told is False
+
+    @pytest.mark.anyio
+    async def test_tells_every_time_without_redis(self):
+        data = GroupCommandDataFactory()
+
+        assert await AwayNotices().is_first('maintenance', data)
+        assert await AwayNotices().is_first('maintenance', data)
