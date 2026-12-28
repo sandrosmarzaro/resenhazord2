@@ -413,7 +413,7 @@
           "refId": "A",
           "instant": true,
           "range": false,
-          "expr": "(sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[1h])) - sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"10000\"}[1h]))) / clamp_min(sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[1h])), 1)"
+          "expr": "(sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[1h])) - sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"10000\"}[1h]))) / clamp_min(sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[1h])), 1)"
         }
       },
       {
@@ -424,7 +424,7 @@
           "refId": "B",
           "instant": true,
           "range": false,
-          "expr": "(sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[5m])) - sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"10000\"}[5m]))) / clamp_min(sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[5m])), 1)"
+          "expr": "(sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[5m])) - sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"10000\"}[5m]))) / clamp_min(sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[5m])), 1)"
         }
       },
       {
@@ -435,7 +435,7 @@
           "refId": "V",
           "instant": true,
           "range": false,
-          "expr": "sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[1h]))"
+          "expr": "sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[1h]))"
         }
       },
       {
@@ -469,7 +469,7 @@
           "refId": "A",
           "instant": true,
           "range": false,
-          "expr": "(sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[6h])) - sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"10000\"}[6h]))) / clamp_min(sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[6h])), 1)"
+          "expr": "(sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[6h])) - sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"10000\"}[6h]))) / clamp_min(sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[6h])), 1)"
         }
       },
       {
@@ -480,7 +480,7 @@
           "refId": "B",
           "instant": true,
           "range": false,
-          "expr": "(sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[30m])) - sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"10000\"}[30m]))) / clamp_min(sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[30m])), 1)"
+          "expr": "(sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[30m])) - sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"10000\"}[30m]))) / clamp_min(sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[30m])), 1)"
         }
       },
       {
@@ -491,7 +491,7 @@
           "refId": "V",
           "instant": true,
           "range": false,
-          "expr": "sum(increase(traces_span_metrics_duration_milliseconds_count{span_name=\"command.run\", command_name!=\"dl\"}[6h]))"
+          "expr": "sum(increase(traces_span_metrics_duration_milliseconds_bucket{span_name=\"command.run\", command_name!=\"dl\", le=\"+Inf\"}[6h]))"
         }
       },
       {
