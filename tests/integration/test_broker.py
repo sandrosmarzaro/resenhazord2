@@ -198,14 +198,11 @@ class TestRpc:
     async def test_rpc_call_round_trips_through_a_responder(self, rabbitmq_url):
         import json
 
-        responder = RabbitBroker()
-        await responder.connect(rabbitmq_url)
-
         async def handle(body: bytes) -> bytes:
             request = json.loads(body)
             return json.dumps({'echo': request['jids']}).encode()
 
-        await respond(responder, 'wa_rpc', handle)
+        responder = await respond(rabbitmq_url, 'wa_rpc', handle)
 
         client = RabbitBroker()
         await client.connect(rabbitmq_url)
@@ -224,9 +221,7 @@ class TestRpc:
     async def test_rpc_call_deletes_its_callback_queue_after_the_reply(
         self, rabbitmq_url, rabbitmq_container
     ):
-        responder = RabbitBroker()
-        await responder.connect(rabbitmq_url)
-        await respond(responder, 'wa_rpc', _echo)
+        responder = await respond(rabbitmq_url, 'wa_rpc', _echo)
         client = RabbitBroker()
         await client.connect(rabbitmq_url)
         before = _queues(rabbitmq_container)
@@ -257,9 +252,7 @@ class TestRpc:
     @pytest.mark.anyio
     async def test_a_reconnect_does_not_bring_back_finished_callback_queues(self):
         with RabbitMqContainer('rabbitmq:3.13') as container:
-            responder = RabbitBroker()
-            await responder.connect(_url(container))
-            await respond(responder, 'wa_rpc', _echo)
+            responder = await respond(_url(container), 'wa_rpc', _echo)
             client = RabbitBroker()
             await client.connect(_url(container))
             async with asyncio.timeout(10):
@@ -327,9 +320,10 @@ class TestRpcWithAWedgedBroker:
             return await client.rpc.call(DEFAULT_EXCHANGE, 'wedged_rpc', b'{}')
 
 
-async def respond(broker: RabbitBroker, queue: str, handler) -> None:
+async def respond(url: str, queue: str, handler) -> aio_pika.abc.AbstractRobustConnection:
     """Stands in for the gateway, which answers the calls."""
-    channel = broker._links.consuming
+    connection = await aio_pika.connect_robust(url)
+    channel = await connection.channel()
     declared = await channel.declare_queue(queue, durable=True)
 
     async def on_request(message: aio_pika.abc.AbstractIncomingMessage) -> None:
@@ -339,6 +333,7 @@ async def respond(broker: RabbitBroker, queue: str, handler) -> None:
             await channel.default_exchange.publish(reply, routing_key=message.reply_to)
 
     await declared.consume(on_request)
+    return connection
 
 
 async def _echo(body: bytes) -> bytes:

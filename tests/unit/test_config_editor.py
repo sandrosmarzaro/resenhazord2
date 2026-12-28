@@ -64,7 +64,8 @@ def data():
     return GroupCommandDataFactory(platform='whatsapp')
 
 
-def _changes(store) -> list[ConfigChange]:
+def _changes(store, data) -> list[ConfigChange]:
+    assert {call.args[0].native_id for call in store.apply.await_args_list} == {data.jid}
     return [call.args[1] for call in store.apply.await_args_list]
 
 
@@ -74,13 +75,13 @@ class TestEnableDisable:
         response = await editor.apply(data, 'on hentai')
 
         assert 'hentai' in response
-        assert _changes(store) == [CommandToggle('hentai', enabled=True)]
+        assert _changes(store, data) == [CommandToggle('hentai', enabled=True)]
 
     @pytest.mark.anyio
     async def test_disable_single_command(self, editor, store, data):
         await editor.apply(data, 'off oi')
 
-        assert _changes(store) == [CommandToggle('oi', enabled=False)]
+        assert _changes(store, data) == [CommandToggle('oi', enabled=False)]
 
 
 class TestSubtypeBatch:
@@ -88,14 +89,14 @@ class TestSubtypeBatch:
     async def test_nsfw_subtype_targets_all_nsfw_commands(self, editor, store, data):
         await editor.apply(data, 'on nsfw')
 
-        toggled = {change.command for change in _changes(store)}
+        toggled = {change.command for change in _changes(store, data)}
         assert toggled == {'hentai', 'porno'}
 
     @pytest.mark.anyio
     async def test_category_subtype_targets_that_category(self, editor, store, data):
         await editor.apply(data, 'off download')
 
-        toggled = {change.command for change in _changes(store)}
+        toggled = {change.command for change in _changes(store, data)}
         assert toggled == {'download'}
 
 
@@ -120,7 +121,7 @@ class TestReset:
     async def test_reset_clears_override(self, editor, store, data):
         await editor.apply(data, 'reset hentai')
 
-        assert _changes(store) == [CommandToggle('hentai', enabled=None)]
+        assert _changes(store, data) == [CommandToggle('hentai', enabled=None)]
 
     @pytest.mark.anyio
     async def test_reset_unknown_token_clears_nothing(self, editor, store, data):
@@ -144,7 +145,7 @@ class TestPolicy:
     async def test_sets_curated(self, editor, store, data):
         response = await editor.apply(data, 'policy curated')
 
-        assert _changes(store) == [ChatPolicy.CURATED]
+        assert _changes(store, data) == [ChatPolicy.CURATED]
         assert 'curated' in response
 
     @pytest.mark.anyio
@@ -181,7 +182,7 @@ class TestDevAdmin:
     async def test_off_takes_it_back(self, editor, store, data):
         response = await editor.apply(data, 'dev OFF')
 
-        assert _changes(store) == [DevAccess(enabled=False)]
+        assert _changes(store, data) == [DevAccess(enabled=False)]
         assert response == '🚫 Devs voltam a precisar ser admin aqui.'
 
     @pytest.mark.anyio
