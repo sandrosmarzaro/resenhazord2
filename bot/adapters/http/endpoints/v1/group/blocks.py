@@ -7,9 +7,9 @@ from uuid import UUID, uuid7
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from bot.adapters.http.auth.owner_auth import owner_from_the_panel
-from bot.adapters.http.auth.staff_auth import Staff, staff, staff_with
+from bot.adapters.http.auth.staff_auth import Devs, Staff, staff, staff_with
 from bot.adapters.http.endpoints.v1.bot.flags import Switches
-from bot.adapters.http.endpoints.v1.staff.devs import Roster, person_ids
+from bot.adapters.http.endpoints.v1.staff.devs import person_ids
 from bot.adapters.http.schemas.group import BlockBody, ListedBlock, NamedGroup
 from bot.application.chats.people import People
 from bot.domain.models.command.config import Platform
@@ -53,10 +53,10 @@ async def list_groups(chats: Chats) -> list[NamedGroup]:
 
 
 async def requested_block(
-    body: BlockBody, request: Request, roster: Roster, chats: Chats
+    body: BlockBody, request: Request, devs: Devs, chats: Chats
 ) -> GlobalBlock:
     ids = await _ids_to_block(body, request.app.state.people, chats)
-    if await roster.has_any(ids):
+    if await devs.is_dev(*ids):
         raise HTTPException(HTTPStatus.CONFLICT)
     return GlobalBlock(uuid7(), body.platform, body.kind, *ids)
 

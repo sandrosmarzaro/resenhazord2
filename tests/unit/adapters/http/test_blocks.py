@@ -7,8 +7,6 @@ import pytest
 from bot.adapters.http.app import app
 from bot.adapters.http.auth.owner_auth import OwnerAuth
 from bot.adapters.http.endpoints.v1.group import blocks
-from bot.adapters.http.endpoints.v1.staff.devs import dev_roster
-from bot.application.chats.dev_roster import DevRoster
 from bot.application.chats.group_names import GroupNames
 from bot.application.chats.people import People
 from bot.application.commands.bot_switches import BotSwitches
@@ -19,6 +17,7 @@ from bot.infrastructure.access.owner_tokens import OwnerTokens
 from bot.infrastructure.database.block_store import SqlBlockStore
 from bot.infrastructure.database.chat_store import SqlChatStore
 from bot.infrastructure.database.switch_store import SqlSwitchStore
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 
 ORIGIN = 'https://panel.test'
 TOKENS = OwnerTokens(b's' * 32)
@@ -37,10 +36,10 @@ def anyio_backend():
 
 
 @pytest.fixture
-def roster(mocker):
-    roster = mocker.create_autospec(DevRoster, instance=True)
-    roster.has_any.return_value = False
-    return roster
+def devs(mocker):
+    devs = mocker.create_autospec(MongoDevCheck, instance=True)
+    devs.is_dev.return_value = False
+    return devs
 
 
 @pytest.fixture
@@ -58,7 +57,7 @@ def switches(mocker):
 
 
 @pytest.fixture
-async def anyone(mocker, roster, store, switches):
+async def anyone(mocker, devs, store, switches):
     async def known(platform):
         groups = {'whatsapp': {'1@g.us': 'Resenha', '2@g.us': ''}, 'telegram': {'-3': ''}}
         return groups.get(platform, {})
@@ -78,7 +77,7 @@ async def anyone(mocker, roster, store, switches):
         mocker.patch.object(app.state, key, value, create=True)
     app.dependency_overrides[SqlBlockStore] = lambda: store
     app.dependency_overrides[SqlChatStore] = lambda: chats
-    app.dependency_overrides[dev_roster] = lambda: roster
+    app.dependency_overrides[MongoDevCheck] = lambda: devs
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url='https://api.test') as client:
         yield client
@@ -178,13 +177,13 @@ class TestAdd:
         store.add.assert_not_awaited()
 
     @pytest.mark.anyio
-    async def test_never_a_dev(self, owner, store, roster):
-        roster.has_any.return_value = True
+    async def test_never_a_dev(self, owner, store, devs):
+        devs.is_dev.return_value = True
 
         response = await owner.post('/v1/blocks', json=PERSON)
 
         assert response.status_code == HTTPStatus.CONFLICT
-        roster.has_any.assert_awaited_once_with([PHONE, '77@lid'])
+        devs.is_dev.assert_awaited_once_with(PHONE, '77@lid')
         store.add.assert_not_awaited()
 
 

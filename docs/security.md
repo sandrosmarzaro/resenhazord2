@@ -2,7 +2,7 @@
 
 ## CommandParser — regex safety
 
-`CommandParserRegex.escape()` (`bot/domain/parsers/command_parser_regex.py`) escapes ASCII regex metacharacters before replacing non-ASCII chars with `.`:
+`escape()` (`bot/domain/parsers/command_parser_regex.py`) escapes ASCII regex metacharacters before replacing non-ASCII chars with `.`:
 
 ```python
 escaped = cls.METACHARS.sub(r'\\\g<0>', text)
@@ -13,7 +13,7 @@ This means command `name`, `aliases`, `flags`, and `options[].values` are safe t
 
 ## args_pattern — avoid ReDoS
 
-Never use nested quantifiers inside repeating groups (e.g. `(?:@\d+\s*)*`). The outer `\s*` injected by `CommandParserRegex.build()` creates overlap and causes catastrophic backtracking.
+Never use nested quantifiers inside repeating groups (e.g. `(?:@\d+\s*)*`). The outer `\s*` injected by `build_pattern()` creates overlap and causes catastrophic backtracking.
 
 **Safe pattern** — separate the whitespace outside the repeating unit:
 

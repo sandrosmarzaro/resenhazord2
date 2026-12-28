@@ -1,6 +1,6 @@
 import pytest
 
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import DevForms, MongoDevCheck, MongoDevList
 from bot.infrastructure.mongo.mongodb import MongoDBConnection
 
 PHONE = '5527900000003@s.whatsapp.net'
@@ -11,7 +11,7 @@ LID = '123456789012345@lid'
 async def service(mongo_uri):
     MongoDBConnection.reset()
     MongoDBConnection.configure(mongo_uri, 'dev_list_test')
-    await MongoDBConnection.collection(MongoDevList.COLLECTION).delete_many({})
+    await MongoDBConnection.collection(DevForms.COLLECTION).delete_many({})
 
     yield MongoDevList()
 
@@ -19,7 +19,7 @@ async def service(mongo_uri):
 
 
 async def store_legacy(*jids: str) -> None:
-    collection = MongoDBConnection.collection(MongoDevList.COLLECTION)
+    collection = MongoDBConnection.collection(DevForms.COLLECTION)
     await collection.insert_many([{'_id': jid} for jid in jids])
 
 
@@ -29,7 +29,7 @@ class TestAdd:
     async def test_a_dev_is_recognized_by_either_form(self, service, sender):
         await service.add([PHONE, LID])
 
-        assert await service.is_dev(sender) is True
+        assert await MongoDevCheck().is_dev(sender) is True
 
     @pytest.mark.anyio
     async def test_a_dev_is_listed_once(self, service):
@@ -49,7 +49,7 @@ class TestAdd:
 
         await service.add([PHONE])
 
-        assert await service.is_dev(LID) is True
+        assert await MongoDevCheck().is_dev(LID) is True
 
     @pytest.mark.anyio
     async def test_merges_the_entries_stored_apart(self, service):
@@ -69,8 +69,8 @@ class TestRemove:
         removed = await service.remove([known])
 
         assert removed is True
-        assert await service.is_dev(PHONE) is False
-        assert await service.is_dev(LID) is False
+        assert await MongoDevCheck().is_dev(PHONE) is False
+        assert await MongoDevCheck().is_dev(LID) is False
 
     @pytest.mark.anyio
     async def test_keeps_the_other_devs(self, service):

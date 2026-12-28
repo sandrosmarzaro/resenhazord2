@@ -17,7 +17,7 @@ from bot.domain.models.contents.image_content import ImageContent
 from bot.domain.models.contents.message import BotMessage, Buffer, MediaUrl
 from bot.domain.models.contents.text_content import TextContent
 from bot.infrastructure.bug_report.execution_store import ExecutionStore
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 
 if TYPE_CHECKING:
     from bot.domain.models.command.command_data import CommandData
@@ -630,7 +630,7 @@ class TestScopeGating:
 
     @pytest.mark.anyio
     async def test_refuses_a_dev_command_to_a_non_dev(self, handler, port, mocker, registry):
-        mocker.patch.object(MongoDevList, 'is_dev', mocker.AsyncMock(return_value=False))
+        mocker.patch.object(MongoDevCheck, 'is_dev', mocker.AsyncMock(return_value=False))
         strategy = make_strategy(mocker, [])
         strategy.config.scope = CommandScope.DEV
         registry.get_strategy.return_value = strategy

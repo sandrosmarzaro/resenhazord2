@@ -4,7 +4,7 @@ from collections.abc import Callable
 from bot.domain.commands.base import Command, EndListener
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig
-from bot.domain.parsers.command_parser_regex import CommandParserRegex
+from bot.domain.parsers.command_parser_regex import name_pattern
 from bot.domain.shared.text import strip_accents
 from bot.ports.platform.whatsapp_port import WhatsAppPort
 
@@ -59,7 +59,7 @@ class CommandRegistry:
 
     def _compile_names(self) -> re.Pattern[str]:
         names = sorted(self._by_name, key=len, reverse=True)
-        patterns = '|'.join(map(CommandParserRegex.name_pattern, names))
+        patterns = '|'.join(map(name_pattern, names))
         return re.compile(rf'\s*,\s*({patterns})', re.IGNORECASE)
 
     def _spelled(self, name: str) -> Command | None:

@@ -13,11 +13,11 @@ from bot.adapters.http.auth.owner_auth import OwnerAuth, owner_auth, owner_cooki
 from bot.domain.models.people.member_session import MemberSession
 from bot.domain.models.people.owner_scope import DEV_SCOPES, OwnerScope
 from bot.infrastructure.access.session_tokens import InvalidSessionError, SessionTokens
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 
 staff_cookie = APIKeyCookie(name='__Host-staff', scheme_name='Staff', auto_error=False)
 
-Devs = Annotated[MongoDevList, Depends()]
+Devs = Annotated[MongoDevCheck, Depends()]
 StaffCookie = Annotated[str | None, Depends(staff_cookie)]
 
 

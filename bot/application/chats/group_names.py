@@ -1,10 +1,12 @@
 import asyncio
 from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import replace
 from typing import ClassVar
 
 import structlog
 
 from bot.domain.models.command.config import Platform
+from bot.domain.models.people.member_session import MemberSession
 
 logger = structlog.get_logger()
 
@@ -40,6 +42,12 @@ class GroupNames:
             for chat, name in zip(asked, answers, strict=True)
             if isinstance(name, str) and name
         }
+
+    async def named(self, session: MemberSession) -> MemberSession:
+        if not session.native_id:
+            return session
+        names = await self.of(session.platform, [session.native_id])
+        return replace(session, name=names.get(session.native_id, ''))
 
     async def _name(self, lookup: NameLookup, chat: str) -> str | None:
         async with asyncio.timeout(self.TIMEOUT_SECONDS):

@@ -4,7 +4,7 @@ from dataclasses import replace
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import APIKeyCookie
 
 from bot.adapters.http.auth.member_auth import (
@@ -31,12 +31,15 @@ router = APIRouter(prefix='/v1')
     dependencies=[Depends(from_the_panel), Depends(within_the_limit)],
 )
 async def exchange(
-    body: LoginToken, response: Response, auth: Annotated[MemberAuth, Depends(member_auth)]
+    body: LoginToken,
+    request: Request,
+    response: Response,
+    auth: Annotated[MemberAuth, Depends(member_auth)],
 ) -> None:
     session = await auth.links.redeem(body.token)
     if session is None:
         raise HTTPException(HTTPStatus.UNAUTHORIZED)
-    _start(response, auth, await auth.groups.named(session))
+    _start(response, auth, await request.app.state.group_names.named(session))
 
 
 @router.post(

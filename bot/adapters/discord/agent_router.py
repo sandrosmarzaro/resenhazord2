@@ -11,7 +11,7 @@ from bot.application.commands.command_gate import CommandGate
 from bot.data.agent.agent_replies import CLARIFY_PREFIX, SUGGEST_PREFIX
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import Platform
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 
 logger = structlog.get_logger()
 
@@ -29,12 +29,12 @@ class DiscordAgentRouter:
         self,
         core: BotCore,
         renderer: DiscordResponseRenderer | None = None,
-        dev_list: MongoDevList | None = None,
+        dev_list: MongoDevCheck | None = None,
     ) -> None:
         self._agent = core.agent
         self._registry = core.registry
         self._renderer = renderer or DiscordResponseRenderer()
-        self._gate = CommandGate(dev_list or MongoDevList(), core.config)
+        self._gate = CommandGate(dev_list or MongoDevCheck(), core.config)
 
     async def handle_dm(self, message: discord.Message) -> None:
         await self._dispatch(message, self._dm_data(message))

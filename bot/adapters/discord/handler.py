@@ -15,7 +15,7 @@ from bot.domain.exceptions import BotError
 from bot.domain.models.command.command_data import CommandData
 from bot.domain.models.command.config import CommandConfig, OptionDef, Platform
 from bot.infrastructure.bug_report.command_trail import CommandTrail
-from bot.infrastructure.mongo.dev_list_store import MongoDevList
+from bot.infrastructure.mongo.dev_list_store import MongoDevCheck
 from bot.ports.platform.discord_port import DiscordPort
 
 logger = structlog.get_logger()
@@ -29,12 +29,12 @@ class DiscordInteractionHandler:
         self,
         core: BotCore,
         renderer: DiscordResponseRenderer | None = None,
-        dev_list: MongoDevList | None = None,
+        dev_list: MongoDevCheck | None = None,
     ) -> None:
         self._registry = core.registry
         self._executions = core.executions
         self._renderer = renderer or DiscordResponseRenderer()
-        self._gate = CommandGate(dev_list or MongoDevList(), core.config)
+        self._gate = CommandGate(dev_list or MongoDevCheck(), core.config)
         self._name_map: dict[str, str] = {}
 
     def register_name(self, discord_name: str, registry_text: str) -> None:

@@ -2,7 +2,7 @@ from typing import Protocol
 
 
 class DevCheckPort(Protocol):
-    async def is_dev(self, jid: str) -> bool: ...
+    async def is_dev(self, *ids: str) -> bool: ...
 
 
 class DevListPort(Protocol):
