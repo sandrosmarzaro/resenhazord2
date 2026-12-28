@@ -93,7 +93,8 @@ kept forever and name nobody.
 Visit records exist only for the site: address, command, moment and outcome. They are dropped
 after 90 days, and only the owner sees them.
 
-A new administration screen, **Uso**, has:
+The administration screen **Uso** had the list below until 2026-12-28, when it moved to the
+[access dashboard](observability-dashboards.md#the-access-dashboard) in Grafana:
 
 - a heat map of hour by command, always in Brasília time, with filters for platform, country
   and period;

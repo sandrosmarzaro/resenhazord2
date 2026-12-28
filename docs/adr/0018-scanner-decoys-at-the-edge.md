@@ -21,11 +21,12 @@ waste their time. The core node has little memory to spare
 - **One data point per probe in Workers Analytics Engine**, kept for three months: host,
   path, method, IP, country, region, network (ASN) and user agent. The IP shows repeat
   visitors and gives something to look up in an abuse list. It is personal data under the
-  LGPD, so only the owner screen shows it and it expires with the row. The query string,
+  LGPD, so only the owner sees it and it expires with the row. The query string,
   the body and any submitted credential are never stored.
-- **The panel is the only reader.** `GET /v1/ops/traffic` joins the probes with the
-  Security Events. User agents and paths are attacker-controlled text, so the screen
-  renders them as plain text only.
+- **Grafana is the reader**, since 2026-12-28. Its access dashboard asks Cloudflare for the probes,
+  the Security Events and the visits, with a token that only reads. Until then a screen of the panel
+  did it through the core, which had to keep a token and code for numbers that the bot never uses.
+  User agents and paths are attacker-controlled text, and Grafana's tables show them as text.
 - **Decoys get deeper in steps.** The first release answers 404 and records. Later ones
   add:
   1. a fake `.env` whose only credentials are canary tokens, which alert when someone
@@ -49,7 +50,7 @@ waste their time. The core node has little memory to spare
 ## Consequences
 
 - The WAF and Bot Fight Mode run first and stop some probes before the Worker. The
-  screen shows both counts, since neither is the whole picture.
+  dashboard shows both counts, since neither is the whole picture.
 - The fake `.env` and the maze answer 200, so the visitor counts leave their paths out.
 - The maze is only on the front's host, since the apex serves no `robots.txt`. It has 781
   pages, so following all of it takes about 2,300 of the day's 100,000 requests.

@@ -55,10 +55,6 @@ class Settings(BaseSettings):
     owner_emails: str = ''
     cf_access_team_domain: str = ''
     cf_access_aud: str = ''
-    # What the owner sees of the site's traffic (ADR 0018).
-    cloudflare_analytics_token: str = ''
-    cloudflare_account_id: str = ''
-    cloudflare_zone_id: str = ''
 
     # Change both together, after emptying the subscriber table (ADR 0019).
     contact_encryption_key: str = ''

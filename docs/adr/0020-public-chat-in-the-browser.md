@@ -49,10 +49,12 @@ The address comes from `CF-Connecting-IP`, as in the login.
 
 - `command_moment` has one row for each hour, platform, command, country and timezone, with runs and
   failures. The hour is in UTC with the timezone next to it, so the local hour can always be
-  worked out. The screen shows Brasília time.
+  worked out. The dashboard shows Brasília time.
 - `chat_visit` has one row for each command asked on the site, with the address. A daily task
   deletes rows older than 90 days, the time the decoys keep theirs
   ([ADR 0018](./0018-scanner-decoys-at-the-edge.md)).
+
+Since 2026-12-28 the access dashboard in Grafana reads both tables, in place of a screen of the panel.
 
 Both are gathered in Redis and copied to Postgres every hour, as the usage counts are, because a
 write for each command would keep Neon awake.
@@ -77,7 +79,8 @@ chats are counted the same way, which doesn't tell who uses the bot in private.
 
 ## Consequences
 
-- The address is personal data under the LGPD. Only the owner's screen shows it, and it expires. The
+- The address is personal data under the LGPD. Only the owner's dashboard in Grafana
+  shows it, and it expires. The
   owner chose not to put a notice in the chat.
 - New settings in the core's `.env`: `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`. The API gives the
   front the first, which is public. Without them there is no chat.

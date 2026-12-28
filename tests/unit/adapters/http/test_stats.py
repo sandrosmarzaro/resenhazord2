@@ -16,7 +16,7 @@ from bot.domain.commands.fun.d20 import D20Command
 from bot.domain.constants import BR_TIMEZONE
 from bot.domain.models.chats.chat_config import ChatKey, ChatType
 from bot.domain.models.people.member_session import MemberRole, MemberSession
-from bot.domain.models.usage.traffic import Tally
+from bot.domain.models.usage.tally import Tally
 from bot.domain.shared.command_registry import CommandRegistry
 from bot.infrastructure.access.login_links import LoginLinks
 from bot.infrastructure.access.session_tokens import SessionTokens
